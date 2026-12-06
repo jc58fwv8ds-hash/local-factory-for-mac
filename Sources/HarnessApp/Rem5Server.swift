@@ -78,8 +78,13 @@ actor Rem5Server {
         await ImageGenerationService.releaseLanguageModels()   // Ollama's models
         BackburnerServer.raiseWiredLimitIfNeeded(for: "Qwen4(rem5)")
         try FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: log.path, contents: nil)
+        // Appended, not cleared (2026-12-06): when serve.sh's guard stops the server the App starts it again at once, and
+        // a cleared log lost why it stopped. Started over past 64 MB, the previous one kept as .old.
+        Self.rotate(log, above: 64 << 20)
+        if !FileManager.default.fileExists(atPath: log.path) { FileManager.default.createFile(atPath: log.path, contents: nil) }
         let output = try FileHandle(forWritingTo: log)
+        try output.seekToEnd()
+        output.write(Data("\n==== \(Date().formatted(.iso8601)) Local Factory starts the server (\(model))\n".utf8))
         let server = Process()
         server.executableURL = URL(fileURLWithPath: "/bin/bash")
         server.arguments = [serve.path, "run"]
@@ -102,6 +107,14 @@ actor Rem5Server {
         }
         stop()
         throw Failure.didNotStart(log.path)
+    }
+
+    static func rotate(_ log: URL, above limit: Int) {
+        let size = (try? FileManager.default.attributesOfItem(atPath: log.path)[.size] as? Int) ?? 0
+        guard size > limit else { return }
+        let old = log.appendingPathExtension("old")
+        try? FileManager.default.removeItem(at: old)
+        try? FileManager.default.moveItem(at: log, to: old)
     }
 
     private func isHealthy() async -> Bool {

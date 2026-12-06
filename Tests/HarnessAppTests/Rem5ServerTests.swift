@@ -90,6 +90,19 @@ struct Rem5ServerTests {
         #expect(catalog.visionModel == nil && catalog.writing.first?.model == "rem5:/m/q.gguf")
     }
 
+    @Test func theServerLogIsKeptUntilItGrowsLarge() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rem5-log-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let log = dir.appendingPathComponent("rem5-server.log")
+        try Data(repeating: 65, count: 100).write(to: log)
+        Rem5Server.rotate(log, above: 1000)
+        #expect(FileManager.default.fileExists(atPath: log.path))
+        Rem5Server.rotate(log, above: 10)
+        #expect(!FileManager.default.fileExists(atPath: log.path))
+        #expect(try Data(contentsOf: log.appendingPathExtension("old")).count == 100)
+    }
+
     @Test func anOptionCanSayItsModelReadsPictures() throws {
         let json = #"{"writing":[{"id":"q","label":"Q","runtime":"Backburner","model":"rem5:/m/q.gguf","seesPictures":true},{"id":"s","label":"S","runtime":"Backburner","model":"gguf:/m/s.gguf"}],"image":[]}"#
         let catalog = try JSONDecoder().decode(PurposeModelCatalog.self, from: Data(json.utf8))
