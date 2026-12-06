@@ -10,8 +10,9 @@ struct NaturalLanguageExplanationTests {
         project.conversation = [ConversationMessage(role: .user, content: raw)]
         let before = project
         let messages = ProjectPromptBuilder.messages(for: project)
-        let system = messages.first?.content ?? ""
-        #expect(system.components(separatedBy: NaturalLanguageExplanationGuidance.instructions).count == 2)
+        // with the rest of this turn's context, after the latest user message (2026-12-07)
+        let latest = messages.last?.content ?? ""
+        #expect(latest.components(separatedBy: NaturalLanguageExplanationGuidance.instructions).count == 2)
         #expect(messages.last?.role == .user)
         #expect(messages.last?.content.hasPrefix(raw) == true)
         #expect(messages.last?.content.contains(ConversationResponseGuard.instructions) == true)

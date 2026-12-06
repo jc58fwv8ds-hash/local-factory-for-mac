@@ -180,8 +180,9 @@ enum ModelInferenceChecks {
         try expect(
             casualAdaptation.usesCasualJapanese
                 && casualAdaptation.interpretation.contains("原文")
-                && casualPrompt.first?.content.contains("丁寧すぎない") == true
-                && casualPrompt.first?.content.contains("実行済みのように書かない") == true,
+                // this turn's context (tone included) sits after the latest user message (2026-12-07)
+                && casualPrompt.last?.content.contains("丁寧すぎない") == true
+                && casualPrompt.last?.content.contains("実行済みのように書かない") == true,
             "Casual Japanese instructions were not adapted safely"
         )
         casualProject.conversation.append(

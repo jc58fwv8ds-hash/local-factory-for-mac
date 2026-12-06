@@ -27,7 +27,8 @@ struct ConversationPromptHistoryTests {
         #expect(system.contains("後からのユーザーの訂正を優先"))
         #expect(system.contains("未依頼の期間・自動化・第三の案を持ち込まない"))
         #expect(system.contains("希望にない端末の役割・保存先・機能を足さない"))
-        #expect(system.contains("一部省略"))
+        #expect(ProjectPromptBuilder.messages(for: project).last?.content.contains("一部省略") == true)
+        #expect(!system.contains("一部省略"))
     }
 
     /// The model server reuses a prompt it read before up to the first character that differs. Between moves of the
@@ -55,6 +56,33 @@ struct ConversationPromptHistoryTests {
         #expect(kept >= 18, "kept \(kept), moved \(moved)")
         let history = ConversationPromptHistory(project: project)
         #expect(history.messages.reduce(0) { $0 + $1.content.count } <= ConversationPromptHistory.maximumCharacters)
+    }
+
+    /// The 制作 side too: its system message no longer quotes the latest instruction, so it stays the same, and each turn
+    /// only adds to the previous prompt (without this turn's context and reminder) until the window moves.
+    @Test func aProductionConversationOnlyAddsToItsPromptBetweenWindowMoves() throws {
+        var project = project([])
+        let model = ModelSelection(identifier: "rem5:/m/q.gguf", displayName: "Qwen4", runtime: .backburner)
+        var previous: [InferenceMessage]?
+        var kept = 0, moved = 0
+        for turn in 0..<20 {
+            let item = ProjectInferenceWorkflow.accept(instruction: "指示\(turn): " + String(repeating: "画面", count: 40 + turn % 7 * 20),
+                                                       workItemID: UUID(), in: &project)
+            let prompt = ProjectPromptBuilder.messages(for: project)
+            if let previous {
+                #expect(prompt[0] == previous[0], "system changed at turn \(turn)")
+                var before = previous
+                let latest = before.removeLast().content
+                let text = String(latest[..<(latest.range(of: "\n\nHarnessによる今回の整理")?.lowerBound ?? latest.endIndex)])
+                if prompt.starts(with: before) && prompt.count > before.count && prompt[before.count].content == text {
+                    kept += 1
+                } else { moved += 1 }
+            }
+            ProjectInferenceWorkflow.complete(response: "案\(turn): " + String(repeating: "構成の案。", count: 80 + turn % 5 * 40),
+                                             model: model, workItemID: item, in: &project)
+            previous = prompt
+        }
+        #expect(kept >= 12, "kept \(kept), moved \(moved)")
     }
 
     @Test func longAnswersCannotDisplaceShortUserConstraints() {
@@ -165,7 +193,8 @@ struct ConversationPromptHistoryTests {
         let system = try #require(messages.first?.content)
         #expect(!system.contains("実装もテストも完全に完了しました"))
         #expect(system.contains("今回の案の実装・検証の証拠にはなりません"))
-        #expect(system.contains("実装の現状は確認できません"))
+        // this turn's context sits after the latest user message (2026-12-07)
+        #expect(messages.last?.content.contains("実装の現状は確認できません") == true)
         #expect(messages.contains { $0.role == .assistant && $0.content.contains("実装・実行・検証の証拠ではありません") })
         #expect(project == before)
     }

@@ -19,12 +19,18 @@ public struct ConversationPromptHistory: Sendable {
     public static let referenceStep = 3
     public let messages: [InferenceMessage]
     public let wasTruncated: Bool
+    /// The latest user message's place in `messages`, its text and its reminder's quoted user context: what
+    /// `messages(withLatestContext:)` needs to put this turn's context between the text and the reminder.
+    private let latestIndex: Int?
+    private let latestText: String
+    private let latestClarification: String?
 
     private struct Entry {
         let turn: Int
         let isUser: Bool
         let message: InferenceMessage
         let wasTruncated: Bool
+        var latestParts: (text: String, clarification: String?)? = nil
     }
 
     public init(project: HarnessProject) {
@@ -50,7 +56,8 @@ public struct ConversationPromptHistory: Sendable {
                 let content = shouldGuard
                     ? ConversationResponseGuard.appending(to: excerpt, clarifyingContext: clarification) : excerpt
                 entries.append(Entry(turn: usersSeen, isUser: true, message: InferenceMessage(role: .user, content: content),
-                                     wasTruncated: excerpt != raw))
+                                     wasTruncated: excerpt != raw,
+                                     latestParts: shouldGuard ? (excerpt, clarification) : nil))
                 usersSeen += 1
             } else {
                 let reference: PromptReferenceText.FormattedReference
@@ -79,6 +86,22 @@ public struct ConversationPromptHistory: Sendable {
         let kept = entries.filter { $0.turn >= ($0.isUser ? userStart : referenceStart) }
         messages = kept.map(\.message)
         wasTruncated = kept.count < entries.count || kept.contains(where: \.wasTruncated)
+        latestIndex = kept.firstIndex { $0.latestParts != nil }
+        latestText = latestIndex.flatMap { kept[$0].latestParts?.text } ?? ""
+        latestClarification = latestIndex.flatMap { kept[$0].latestParts?.clarification }
+    }
+
+    /// The messages with this turn's context (2026-12-07: the 制作 side's reading of the latest instruction, the current
+    /// activity, the plan...) after the latest user message's own text and before its reminder. In the system message it
+    /// changed the prompt near its start every turn, and the model server read everything again (0 of 35,963 tokens
+    /// reused in a live 12-turn 制作 conversation). Here it goes away next turn with the reminder, and what comes before
+    /// stays as it was. Not counted against the window's room: it was not when it sat in the system message either.
+    public func messages(withLatestContext context: String) -> [InferenceMessage] {
+        guard let latestIndex, !context.isEmpty else { return messages }
+        var result = messages
+        result[latestIndex] = InferenceMessage(role: .user, content: ConversationResponseGuard.appending(
+            to: latestText + "\n\n" + context, clarifyingContext: latestClarification))
+        return result
     }
 
     /// The first turn kept: the earliest multiple of `step` from which the entries fit, else the earliest turn that fits

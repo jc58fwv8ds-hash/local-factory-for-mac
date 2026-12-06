@@ -40,7 +40,7 @@ struct InstructionSubmissionTests {
         #expect(timing.attempts[0].promptCharacters == requests[2].messages.reduce(0) { $0 + $1.content.count })
         let reloaded = WorkspaceStore(repository: fixture.repository, inferenceProvider: fixture.provider)
         #expect(reloaded.lastConversationPerformance == nil)
-        #expect(requests.last?.messages.first?.content.contains("次の候補: 端末間の役割を設計") == true)
+        #expect(requests.last?.messages.last?.content.contains("次の候補: 端末間の役割を設計") == true)
         #expect(try fixture.repository.loadLibrary()?.selectedRecord?.project == store.project)
     }
 
