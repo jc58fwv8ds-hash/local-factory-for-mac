@@ -137,10 +137,12 @@ struct OrchestratedEditService: OrchestratedEditing {
                 try await TaskOrchestrator.runTask(candidate: candidate, root: root, key: key,
                                                    model: Self.routedModel(model), output: output)
             }
-            // The whole task runs under one lease, so a 125B request in the chat waits instead of stopping the 27B mid-task.
-            if model.runtime == .backburner {
-                try await ModelRuntimes.shared.withLease(ModelRuntimes.defaultBackburner) {
-                    try await ModelRuntimes.Backburner().start(model: nil); try await run()
+            // The whole task runs under one lease, so a request for another large model in the chat waits instead of
+            // stopping this one mid-task. The lease and the server are the chosen model's (2026-12-06: always the default
+            // 27B before, whose file was gone, so a chosen "gguf:" or "rem5:" model never ran this flow).
+            if model.runtime == .backburner, let target = ModelRuntimes.target(backburnerModel: model.identifier) {
+                try await ModelRuntimes.shared.withLease(target) {
+                    try await ModelRuntimes.backend(target.backend)?.start(model: target.model); try await run()
                 }
             } else { try await run() }
         } catch {

@@ -16,5 +16,7 @@ struct InferenceRouteTests {
     @Test func backburnerPrefixRoutesToTheAppManagedServer() {
         #expect(InferenceRoute.resolve("backburner:qwen3.8-27b-iq4xs", default: .ollama) == (.backburner, "qwen3.8-27b-iq4xs"))
         #expect(InferenceRoute.resolve("backburner:qwen3.8-27b-iq4xs@t0.7", default: .ollama) == (.backburner, "qwen3.8-27b-iq4xs"))
+        // Qwen4 on rem5: the identifier keeps its own prefix, which picks the server (8088) and its lease
+        #expect(InferenceRoute.resolve("backburner:rem5:/m/q.gguf", default: .ollama) == (.backburner, "rem5:/m/q.gguf"))
     }
 }

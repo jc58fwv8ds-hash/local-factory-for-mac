@@ -38,7 +38,7 @@ extension WorkspaceStore {
     static func automaticFallback(_ settings: PurposeModelSettings) -> ModelSelection? {
         for purpose in [ModelPurpose.writing, .conversation] {
             guard let selection = settings.chosen(purpose)?.selection, selection.runtime == .backburner else { continue }
-            if let path = BackburnerServer.modelPath(from: selection.identifier), !FileManager.default.fileExists(atPath: path) { continue }
+            if let path = ModelRuntimes.modelFile(selection.identifier), !FileManager.default.fileExists(atPath: path) { continue }
             return selection
         }
         return nil

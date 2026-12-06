@@ -116,7 +116,7 @@ actor BackburnerServer {
     private func start(model: String?) async throws {
         let serve = directory.appendingPathComponent("scripts/serve.sh")
         guard FileManager.default.isExecutableFile(atPath: serve.path) else { throw Failure.notInstalled }
-        raiseWiredLimitIfNeeded()
+        Self.raiseWiredLimitIfNeeded()
         // A llama-server whose proxy is gone still holds 8180 and answers nothing: it is a leftover, stopped before starting.
         if Self.portInUse(8180) { Self.stopLeftoverServer() }
         for _ in 0..<30 where Self.portInUse(8180) { try await Task.sleep(for: .seconds(1)) }
@@ -173,12 +173,13 @@ actor BackburnerServer {
         return (response as? HTTPURLResponse)?.statusCode == 200
     }
 
-    private func raiseWiredLimitIfNeeded() {
+    /// Also used by the other large local models (Rem5Server): the limit resets at every restart of the Mac.
+    static func raiseWiredLimitIfNeeded(for name: String = "Backburner") {
         let memoryMB = Int(ProcessInfo.processInfo.physicalMemory / 1_048_576)
         guard let current = Int(Self.run("/usr/sbin/sysctl", ["-n", "iogpu.wired_limit_mb"]).trimmingCharacters(in: .whitespacesAndNewlines)),
               let want = Self.wiredLimitToRequest(memoryMB: memoryMB, currentLimitMB: current) else { return }
         let script = "do shell script \"/usr/sbin/sysctl iogpu.wired_limit_mb=\(want)\" with administrator privileges "
-            + "with prompt \"Backburner がモデルを GPU メモリに保持できるように設定します(再起動まで有効)。\""
+            + "with prompt \"\(name) がモデルを GPU メモリに保持できるように設定します(再起動まで有効)。\""
         _ = Self.run("/usr/bin/osascript", ["-e", script])
     }
 
@@ -195,8 +196,8 @@ actor BackburnerServer {
     }
 }
 
-/// The large local models' one owner (ModelRuntimeCoordinator): the 27B on Backburner and the 125B MoE on Strata do not fit
-/// in memory together, so a request holds a lease while it runs and a request for the other model waits for it.
+/// The large local models' one owner (ModelRuntimeCoordinator): the 27B on Backburner, the 125B MoE on Strata and Qwen4 on
+/// rem5 do not fit in memory together, so a request holds a lease while it runs and a request for another model waits for it.
 enum ModelRuntimes {
     struct Backburner: ModelRuntimeBackend {
         func start(model: String?) async throws { try await BackburnerServer.shared.ensureRunning(model: model) }
@@ -206,18 +207,43 @@ enum ModelRuntimes {
         func start(model: String?) async throws { try await StrataServer.shared.ensureRunning(config: model ?? "") }
         func stop() async { await StrataServer.shared.stop() }
     }
-    static let shared = ModelRuntimeCoordinator(backends: ["backburner": Backburner(), "strata": Strata()])
+    struct Rem5: ModelRuntimeBackend {
+        func start(model: String?) async throws {
+            guard let model else { throw Rem5Server.Failure.modelMissing("-") }
+            try await Rem5Server.shared.ensureRunning(model: model)
+        }
+        func stop() async { await Rem5Server.shared.stop() }
+    }
+    static let shared = ModelRuntimeCoordinator(backends: ["backburner": Backburner(), "strata": Strata(), "rem5": Rem5()])
 
-    /// The target a Backburner-runtime request needs ("strata:<config>" → Strata, "gguf:<path>" or the default 27B →
-    /// Backburner); nil for requests that need neither (the helper Mac's model, other runtimes).
+    /// The target a Backburner-runtime request needs; nil for requests that need none (other runtimes).
     static func target(for request: InferenceRequest) -> ModelRuntimeCoordinator.Target? {
-        guard request.runtime == .backburner, !request.modelIdentifier.hasPrefix("helper:") else { return nil }
-        if let config = StrataServer.configPath(from: request.modelIdentifier) { return .init(backend: "strata", model: config) }
-        return .init(backend: "backburner", model: BackburnerServer.modelPath(from: request.modelIdentifier))
+        guard request.runtime == .backburner else { return nil }
+        return target(backburnerModel: request.modelIdentifier)
     }
 
-    /// The default 27B (code mode's model).
-    static let defaultBackburner = ModelRuntimeCoordinator.Target(backend: "backburner")
+    /// The server a Backburner-runtime model identifier needs: "strata:<config>" → Strata, "rem5:<gguf>" → rem5, "gguf:<path>"
+    /// or the default 27B → Backburner; nil for the helper Mac's model, which needs none here.
+    static func target(backburnerModel identifier: String) -> ModelRuntimeCoordinator.Target? {
+        guard !identifier.hasPrefix("helper:") else { return nil }
+        if let config = StrataServer.configPath(from: identifier) { return .init(backend: "strata", model: config) }
+        if let model = Rem5Server.modelPath(from: identifier) { return .init(backend: "rem5", model: model) }
+        return .init(backend: "backburner", model: BackburnerServer.modelPath(from: identifier))
+    }
+
+    static func backend(_ name: String?) -> (any ModelRuntimeBackend)? {
+        switch name {
+        case "backburner": Backburner()
+        case "strata": Strata()
+        case "rem5": Rem5()
+        default: nil
+        }
+    }
+
+    /// The model file a Backburner-runtime identifier names ("gguf:" or "rem5:"), nil for the default 27B and the others.
+    static func modelFile(_ identifier: String) -> String? {
+        BackburnerServer.modelPath(from: identifier) ?? Rem5Server.modelPath(from: identifier)
+    }
 }
 
 /// Runs each Backburner-runtime request under a lease for its model; every other runtime passes straight through.
@@ -231,6 +257,7 @@ struct BackburnerAwareInferenceProvider: ModelInferenceProvider {
     }
 
     func events(for request: InferenceRequest) async -> AsyncThrowingStream<String, Error> {
+        let request = VisionRoute.apply(request, visionModel: PurposeModelSettings().visionModel)
         guard let target = ModelRuntimes.target(for: request) else { return await base.events(for: request) }
         await InferenceIndicator.shared.begin(.waiting)
         let lease: ModelRuntimeCoordinator.Lease
@@ -240,8 +267,7 @@ struct BackburnerAwareInferenceProvider: ModelInferenceProvider {
         do {
             await InferenceIndicator.shared.enter(.loading)
             // Under the lease the model stays; starting again only checks that it still answers (or restarts it after a crash).
-            if target.backend == "strata" { try await ModelRuntimes.Strata().start(model: target.model) }
-            else { try await ModelRuntimes.Backburner().start(model: target.model) }
+            try await ModelRuntimes.backend(target.backend)?.start(model: target.model)
         } catch {
             await ModelRuntimes.shared.release(lease)
             await InferenceIndicator.shared.finish()
@@ -260,13 +286,14 @@ struct BackburnerAwareInferenceProvider: ModelInferenceProvider {
                         continuation.yield(piece)
                     }
                     continuation.finish()
-                } catch where !gave && target.backend == "backburner" && Self.leftBroken(error) {
+                } catch where !gave && ["backburner", "rem5"].contains(target.backend) && Self.leftBroken(error) {
                     // The GPU timed out (another program used it at the same time) and llama.cpp's Metal backend stays
                     // broken until it is started again (2026-11-16: every later request answered 「Compute error.」).
                     // Started again and asked once more.
                     do {
-                        await BackburnerServer.shared.stop()
-                        try await ModelRuntimes.Backburner().start(model: target.model)
+                        let backend = ModelRuntimes.backend(target.backend)
+                        await backend?.stop()
+                        try await backend?.start(model: target.model)
                         for try await piece in await base.events(for: request) {
                             await InferenceIndicator.shared.piece()
                             continuation.yield(piece)
@@ -297,6 +324,8 @@ struct LoggingInferenceProvider: ModelInferenceProvider {
     }
 
     func events(for request: InferenceRequest) async -> AsyncThrowingStream<String, Error> {
+        // recorded as sent: a request with pictures for a model that cannot see them goes to the vision model
+        let request = VisionRoute.apply(request, visionModel: PurposeModelSettings().visionModel)
         let upstream = await base.events(for: request)
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"

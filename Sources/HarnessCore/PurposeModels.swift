@@ -67,6 +67,8 @@ public struct PurposeModelCatalog: Codable, Equatable, Sendable {
     public var roles: [String: String]?
     /// A code change the normal model refuses is retried once with this writing option (id).
     public var codeRefusalFallback: String?
+    /// Requests with pictures for a rem5 model go to this writing option (id) instead (VisionRoute); absent: rem5 reads them.
+    public var visionModel: String?
     /// Words in a request and the motion sentence always added to the picture or video prompt for them (2026-11-07: the
     /// prompt writer softened acts into still poses; a direct motion sentence made the video model draw them). The user's
     /// to edit in the catalog file.

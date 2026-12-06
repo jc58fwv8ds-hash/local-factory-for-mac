@@ -32,8 +32,16 @@ struct PurposeModelSettings {
     /// The catalog's model for a role, only when its file is still on this Mac (2026-11-23: the role named a trashed 35B, and
     /// the repair stopped at 「Backburner を起動できませんでした」; 2026-11-25: the prompt writer's 9B was gone after a cleanup).
     func role(_ name: String) -> ModelSelection? {
-        guard let selection = catalog.roles?[name].flatMap({ catalog.option(id: $0, for: .writing)?.selection }) else { return nil }
-        if selection.runtime == .backburner, let path = BackburnerServer.modelPath(from: selection.identifier),
+        catalog.roles?[name].flatMap(onThisMac)
+    }
+
+    /// The model requests with pictures go to instead of a rem5 model (VisionRoute), when the catalog names one on this Mac.
+    var visionModel: ModelSelection? { catalog.visionModel.flatMap(onThisMac) }
+
+    /// The writing option `id`, only when its model file is on this Mac ("gguf:" and "rem5:" files).
+    private func onThisMac(_ id: String) -> ModelSelection? {
+        guard let selection = catalog.option(id: id, for: .writing)?.selection else { return nil }
+        if selection.runtime == .backburner, let path = ModelRuntimes.modelFile(selection.identifier),
            !FileManager.default.fileExists(atPath: path) { return nil }
         return selection
     }
