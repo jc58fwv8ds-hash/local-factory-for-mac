@@ -42,6 +42,9 @@ public struct PurposeModelOption: Codable, Equatable, Identifiable, Sendable {
     /// A video longer than one clip, made scene by scene (2026-11-08): {plan} (the scenes, JSON), {image}, {output},
     /// {seed}, {seconds} (one scene), {home}.
     public var longCommand: [String]?
+    /// Writing: the model reads pictures itself (2026-12-06: Qwen4 on rem5 with its projector). The App knows picture-reading
+    /// models by name only for a few downloads; a local file is text-only unless its option says so.
+    public var seesPictures: Bool?
 
     public init(id: String, label: String, note: String? = nil, runtime: RuntimeKind? = nil, model: String? = nil,
                 command: [String]? = nil, badge: String? = nil) {
@@ -51,7 +54,8 @@ public struct PurposeModelOption: Codable, Equatable, Identifiable, Sendable {
 
     public var selection: ModelSelection? {
         guard let runtime, let model else { return nil }
-        return ModelSelection(identifier: model, displayName: label, runtime: runtime)
+        return ModelSelection(identifier: model, displayName: label, runtime: runtime,
+                              capabilities: seesPictures == true ? [.textConversation, .imageUnderstanding] : nil)
     }
 }
 

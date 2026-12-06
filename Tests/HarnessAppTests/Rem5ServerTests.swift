@@ -90,6 +90,17 @@ struct Rem5ServerTests {
         #expect(catalog.visionModel == nil && catalog.writing.first?.model == "rem5:/m/q.gguf")
     }
 
+    @Test func anOptionCanSayItsModelReadsPictures() throws {
+        let json = #"{"writing":[{"id":"q","label":"Q","runtime":"Backburner","model":"rem5:/m/q.gguf","seesPictures":true},{"id":"s","label":"S","runtime":"Backburner","model":"gguf:/m/s.gguf"}],"image":[]}"#
+        let catalog = try JSONDecoder().decode(PurposeModelCatalog.self, from: Data(json.utf8))
+        let qwen4 = try #require(catalog.writing.first?.selection)
+        let other = try #require(catalog.writing.last?.selection)
+        #expect(VisualModelCapabilityResolver.capabilities(for: qwen4).contains(.imageUnderstanding))
+        #expect(!VisualModelCapabilityResolver.capabilities(for: other).contains(.imageUnderstanding))
+        #expect(VisualModelRoutingPolicy.decision(for: .understandReference,
+                                                  capabilities: VisualModelCapabilityResolver.capabilities(for: qwen4)).route == .visionModel)
+    }
+
     /// Real start → text and picture request → stop against the installed rem5 server. Opt-in: HARNESS_REM5_LIVE=1 (needs
     /// ~/rem5-serve, the Qwen4 GGUF and projector, nothing else on 8080/8088/8090, and the wired limit already raised or a
     /// person at the keyboard for the password dialog).

@@ -144,9 +144,13 @@ extension WorkspaceStore {
         // to by itself (2026-11-12, the user: model switching is the Factory's to do, not the person's).
         var modelOverride = modelOverride
         if !images.isEmpty {
+            // a project keeps the selection it was given; the catalog option may say since then that the model reads pictures
+            let catalog = purposeSettings.catalog
             let sees = { (model: ModelSelection) in
                 VisualModelRoutingPolicy.decision(for: .understandReference,
-                                                  capabilities: VisualModelCapabilityResolver.capabilities(for: model)).route == .visionModel }
+                                                  capabilities: VisualModelCapabilityResolver.capabilities(for: model)).route == .visionModel
+                    || catalog.writing.contains { $0.model == model.identifier && $0.seesPictures == true }
+                    || (catalog.conversation ?? []).contains { $0.model == model.identifier && $0.seesPictures == true } }
             if let chosen = modelOverride ?? record.project.selectedModel, sees(chosen) {
                 // the chosen model sees pictures
             } else if let reader = pictureReadingModel {
