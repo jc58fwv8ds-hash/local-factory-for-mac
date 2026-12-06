@@ -167,14 +167,15 @@ enum SuiteTaskRunner {
         var ollama: [[String: Any]] = []
         for pid in pids.prefix(max(0, Int(bytes))) where pid > 0 {
             var name = [CChar](repeating: 0, count: 256)
-            guard proc_name(pid, &name, UInt32(name.count)) > 0,
-                  ["ollama", "llama-server"].contains(where: String(cString: name).lowercased().contains) else { continue }
+            guard proc_name(pid, &name, UInt32(name.count)) > 0 else { continue }
+            let processName = String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            guard ["ollama", "llama-server"].contains(where: processName.lowercased().contains) else { continue }
             var info = rusage_info_v4()
             let status = withUnsafeMutablePointer(to: &info) {
                 $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
             }
             guard status == 0 else { continue }
-            ollama.append(["pid": Int(pid), "name": String(cString: name), "physFootprintBytes": Int(info.ri_phys_footprint),
+            ollama.append(["pid": Int(pid), "name": processName, "physFootprintBytes": Int(info.ri_phys_footprint),
                            "lifetimeMaxPhysFootprintBytes": Int(info.ri_lifetime_max_phys_footprint)])
         }
         result["ollama"] = ollama
