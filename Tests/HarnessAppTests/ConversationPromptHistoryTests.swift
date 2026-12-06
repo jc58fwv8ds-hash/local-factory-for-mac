@@ -8,7 +8,7 @@ struct ConversationPromptHistoryTests {
             user("まずクラウドで処理してね"), answer("クラウドの案です"),
             user("やっぱりMacだけ。まだ実行しないでね"), answer("Macの案にします")
         ])
-        for index in 0..<6 {
+        for index in 0..<8 {
             project.conversation += [user("画面の調整\(index)"), answer("調整案\(index)")]
         }
         project.conversation.append(user("ここまでの案を短く教えてちょ"))
@@ -19,7 +19,8 @@ struct ConversationPromptHistoryTests {
         #expect(users[1] == "やっぱりMacだけ。まだ実行しないでね")
         #expect(users.last?.hasPrefix("ここまでの案を短く教えてちょ") == true)
         #expect(users.last?.contains(ConversationResponseGuard.instructions) == true)
-        #expect(history.messages.filter { $0.role == .assistant }.count == 6)
+        // 10 answers (turns 0–9), at most 8: the answers kept start on turn 3, a multiple of their step
+        #expect(history.messages.filter { $0.role == .assistant }.count == 7)
         #expect(history.wasTruncated)
         #expect(project == original)
         let system = try #require(ProjectPromptBuilder.messages(for: project).first?.content)
@@ -27,6 +28,33 @@ struct ConversationPromptHistoryTests {
         #expect(system.contains("未依頼の期間・自動化・第三の案を持ち込まない"))
         #expect(system.contains("希望にない端末の役割・保存先・機能を足さない"))
         #expect(system.contains("一部省略"))
+    }
+
+    /// The model server reuses a prompt it read before up to the first character that differs. Between moves of the
+    /// window, each turn's prompt is the previous one (without the reminder on its latest message) with more after it.
+    @Test func aGrowingChatOnlyAddsToItsPromptBetweenWindowMoves() {
+        var project = project([])
+        var previous: [InferenceMessage]?
+        var kept = 0, moved = 0
+        for turn in 0..<40 {
+            project.conversation.append(user("質問\(turn): " + String(repeating: "ねこ", count: 60 + (turn * 37) % 150)))
+            let prompt = ProjectPromptBuilder.messages(for: project, isChat: true)
+            if let previous, turn >= 8 {
+                var before = previous
+                let latest = before.removeLast().content
+                let mark = "\n\nHarnessによる回答時の確認"
+                let text = String(latest[..<(latest.range(of: mark)?.lowerBound ?? latest.endIndex)])
+                let stays = prompt.starts(with: before) && prompt.count > before.count
+                    && prompt[before.count].role == .user && prompt[before.count].content.hasPrefix(text)
+                if stays { kept += 1 } else { moved += 1 }
+            }
+            project.conversation.append(answer("答え\(turn): " + String(repeating: "いぬ", count: 400 + (turn * 211) % 900)))
+            previous = prompt
+        }
+        // before the stepped window: 0 of 32 (each turn dropped an answer near the start)
+        #expect(kept >= 18, "kept \(kept), moved \(moved)")
+        let history = ConversationPromptHistory(project: project)
+        #expect(history.messages.reduce(0) { $0 + $1.content.count } <= ConversationPromptHistory.maximumCharacters)
     }
 
     @Test func longAnswersCannotDisplaceShortUserConstraints() {
