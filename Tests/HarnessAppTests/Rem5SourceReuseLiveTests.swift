@@ -26,6 +26,24 @@ struct Rem5SourceReuseLiveTests {
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["HARNESS_REM5_LIVE_SOURCE"] == "1"))
     func aConnectedFolderConversationReusesThePromptTheServerAlreadyRead() async throws {
+        try await Self.run(editing: false)
+    }
+
+    /// The same conversation while the folder changes, as when the person edits code between turns: before turn 4 the
+    /// last file the App sends gets a new line near its top, before turn 8 the first one does.
+    /// Opt-in: HARNESS_REM5_LIVE_SOURCE_EDITS=1; rows to HARNESS_REM5_LIVE_SOURCE_OUT.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["HARNESS_REM5_LIVE_SOURCE_EDITS"] == "1"))
+    func aChangingFolderOnlyRereadsFromTheChangedFile() async throws {
+        try await Self.run(editing: true)
+    }
+
+    static func insert(_ line: String, into file: URL) throws {
+        var lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+        lines.insert(line, at: min(2, lines.count))
+        try lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+    }
+
+    static func run(editing: Bool) async throws {
         let model = "rem5:{home}/Models/qwen4-35b-a3b-uncensored/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf"
         // a fixed copy of real code: this checkout's HarnessKernelPilot sources (31 files, more than the source budget)
         let original = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -38,11 +56,22 @@ struct Rem5SourceReuseLiveTests {
         var project = HarnessProject(name: "検証パイロット", summary: "検証用のコマンドラインツール", targets: [.macOS], stage: .design,
                                      progress: 0, currentActivity: "相談中", workItems: [], activity: [], conversation: [])
         var rows: [[String: Any]] = []
+        var sent: [String] = []
         for (index, text) in Self.turns.enumerated() {
+            var edited = ""
+            if editing, index == 4, let last = sent.last {
+                edited = last
+                try insert("// 2026-12-07: 失敗時はログを残してから終了する", into: folder.appendingPathComponent(last))
+            }
+            if editing, index == 8, let first = sent.first {
+                edited = first
+                try insert("// 2026-12-07: 入力の検証を先に行う", into: folder.appendingPathComponent(first))
+            }
             let workItem = ProjectInferenceWorkflow.accept(instruction: text, workItemID: UUID(), in: &project)
             let snapshot = try await ProjectSourceContextCollector().collect(
                 path: folder.path, budget: SourceContextBudgetPolicy.budget(for: selection))
             let chosen = SourceContextSelectionPolicy.select(snapshot, for: project)
+            if index == 0 { sent = snapshot.files.map(\.relativePath) }
             ProjectInferenceWorkflow.preparedSourceContext(chosen, in: &project)
             let request = InferenceRequest(runtime: .backburner, modelIdentifier: model,
                                            messages: ProjectPromptBuilder.messages(for: project, sourceContext: chosen.snapshot),
@@ -65,10 +94,10 @@ struct Rem5SourceReuseLiveTests {
             let read = timings["prompt_n"] as? Int ?? -1
             let files = chosen.snapshot?.files.count ?? 0
             let characters = chosen.snapshot?.files.reduce(0) { $0 + $1.content.count } ?? 0
-            rows.append(["turn": index, "strategy": "\(chosen.strategy)", "files": files, "source_chars": characters,
+            rows.append(["turn": index, "strategy": "\(chosen.strategy)", "files": files, "source_chars": characters, "edited": edited,
                          "cached": cached, "read": read, "prompt_ms": timings["prompt_ms"] as? Double ?? -1,
                          "seconds": Date().timeIntervalSince(started), "answer": String(answer.prefix(300))])
-            print("SOURCE turn \(index) \(chosen.strategy) \(files) files: cached \(cached) read \(read) \(String(answer.prefix(60)).replacingOccurrences(of: "\n", with: " "))")
+            print("SOURCE turn \(index) \(edited.isEmpty ? "" : "edited \(edited) ")\(chosen.strategy) \(files) files: cached \(cached) read \(read) \(String(answer.prefix(60)).replacingOccurrences(of: "\n", with: " "))")
             ProjectInferenceWorkflow.complete(response: answer, model: selection, workItemID: workItem, in: &project)
         }
         if let out = ProcessInfo.processInfo.environment["HARNESS_REM5_LIVE_SOURCE_OUT"] {
