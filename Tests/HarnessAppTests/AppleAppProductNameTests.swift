@@ -35,6 +35,20 @@ struct CodeChatIntentTests {
         #expect(CodeChatIntent.isContinue("続けて") && CodeChatIntent.isContinue("進めよう。"))
         #expect(!CodeChatIntent.isContinue("続けて画面も作って"))
     }
+
+    /// 2026-12-07, the 制作 conversation through the App's screens: both were sent to 「おまかせ」 instead of being answered.
+    @Test func aQuestionIsTalkWhateverWordsItHolds() {
+        #expect(CodeChatIntent.isQuestion("エラー処理で気になる点はある？"))
+        #expect(CodeChatIntent.isQuestion("ここまでの話を短くまとめて。"))
+        // the same words said as a report, or a request put as a question, are still work
+        #expect(!CodeChatIntent.isQuestion("エラーが出る。"))
+        #expect(!CodeChatIntent.isQuestion("保存するとエラーになる。なぜ？"))
+        #expect(!CodeChatIntent.isQuestion("エラーを直してくれる？"))
+        #expect(!CodeChatIntent.isQuestion("エラー処理を足すべきじゃない？"))
+        #expect(!CodeChatIntent.isQuestion("翻訳の部分からは外して、読み上げの部分にまとめて"))
+        #expect(CodeChatIntent.isQuestion("なぜ落ちるの？"))
+        #expect(CodeChatIntent.isQuestion("エラーが出たらどうなるの"))
+    }
 }
 
 struct EmptyTestDetectionTests {

@@ -176,7 +176,50 @@ enum CodeChatIntent {
 
     static func asksForWork(_ text: String) -> Bool {
         let holds = ["まだ何も", "相談", "言い直", "説明して", "教えて", "どう思う"]
-        if holds.contains(where: text.contains) || holdsOffWork(text) || isContinue(text) { return false }
+        if holds.contains(where: text.contains) || holdsOffWork(text) || isContinue(text) || summarizesTalk(text) { return false }
+        // Judged by sentence: what is asked as a question is talk, whatever words it holds (2026-12-07: 「エラー処理で気になる点は
+        // ある？」 held 「エラー」, was taken as a bug report and sent to 「おまかせ」). Only the sentences that are not questions
+        // can ask for work.
+        let sentences = Self.sentences(text)
+        if sentences.contains(where: isQuestionSentence) {
+            let told = sentences.filter { !isQuestionSentence($0) }
+            return !told.isEmpty && asksForWorkInStatements(told.joined(separator: "\n"))
+        }
+        return asksForWorkInStatements(text)
+    }
+
+    /// 「ここまでの話を短くまとめて」: a summary of the conversation, not work on the code (2026-12-07: it ended as a request and
+    /// was sent to 「おまかせ」). 「読み上げの部分にまとめて」 (code moved together) stays work.
+    static func summarizesTalk(_ text: String) -> Bool {
+        text.range(of: #"(話|会話|やりとり|やり取り|返答|答え|説明|内容)を?.{0,8}(まとめて|要約して)"#, options: .regularExpression) != nil
+    }
+
+    /// The message cut into sentences, each with its own end mark (「？」 kept, so a question can be told from a statement).
+    static func sentences(_ text: String) -> [String] {
+        var found: [String] = []
+        let pattern = try! NSRegularExpression(pattern: #"[^。!！？?\n]+[。!！？?]*"#)
+        let whole = NSRange(text.startIndex..., in: text)
+        for match in pattern.matches(in: text, range: whole) {
+            guard let range = Range(match.range, in: text) else { continue }
+            let sentence = text[range].trimmingCharacters(in: .whitespaces)
+            if !sentence.isEmpty { found.append(sentence) }
+        }
+        return found
+    }
+
+    /// A sentence asked as a question: it ends in 「？」 or a question ending (「…の」「…か」「…かな」). Not a request put as one
+    /// (「追加してくれる？」「直してもらえますか」) and not a suggestion (「日本語だけで良いのでは？」「…すべきじゃない？」), which ask for work.
+    static func isQuestionSentence(_ sentence: String) -> Bool {
+        let marked = sentence.hasSuffix("？") || sentence.hasSuffix("?")
+        let body = sentence.trimmingCharacters(in: CharacterSet(charactersIn: "？?。!！ 　"))
+        guard marked || body.range(of: #"(の|か|かな|かしら|っけ)$"#, options: .regularExpression) != nil else { return false }
+        let request = #"(て|で)(くれ|くれる|くれない|くれます|くれません|もらえ|もらえる|もらえない|もらえます|もらえません|いただけ|いただける|いただけます|いただけません|ほしい|欲しい)(か|かな)?$"#
+        let suggestion = #"(では|じゃない|じゃん|べき|べきでは|方がいい|ほうがいい|方が良い|ほうが良い)(か|かな|の)?$"#
+        return body.range(of: request, options: .regularExpression) == nil
+            && body.range(of: suggestion, options: .regularExpression) == nil
+    }
+
+    static func asksForWorkInStatements(_ text: String) -> Bool {
         if mentionsCrash(text) || mentionsNotWorking(text) { return true }
         // Feedback after trying the app is work too (2026-11-12: 「…が問題」「日本語だけで良いのでは？」「…できたら良いだけ
         // だよね」 went to the chat as a question, and its pictures were refused there).
