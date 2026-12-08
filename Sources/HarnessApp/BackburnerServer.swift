@@ -80,7 +80,7 @@ actor BackburnerServer {
            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let path = object["model_path"] as? String {
             return path
         }
-        // splash has no /props: the model it serves is named by its identifier (BackburnerServer+Splash).
+        // A fallback for an OpenAI-compatible server without llama-server's /props; the model it serves is named by its identifier.
         var models = URLRequest(url: URL(string: "http://127.0.0.1:8080/v1/models")!)
         models.timeoutInterval = 3
         guard let (data, _) = try? await URLSession.shared.data(for: models),
@@ -94,7 +94,6 @@ actor BackburnerServer {
         for pattern in ["backburner/scripts/serve.sh", "scripts/proxy.py", "backburner/llama.cpp/build-metal/bin/llama-server"] {
             _ = run("/usr/bin/pkill", ["-f", pattern])
         }
-        stopSplash()
     }
 
     /// Something still listens on the port (the llama-server behind the proxy).
@@ -104,7 +103,6 @@ actor BackburnerServer {
 
     /// Stops only a server this App started; a server the user launched in Terminal is left alone.
     func stop() {
-        if process?.executableURL?.path == Self.splashExecutable { Self.stopSplash() }
         process?.terminate()
         process = nil
         currentModel = nil
@@ -137,10 +135,7 @@ actor BackburnerServer {
         // The helper Mac reads the last layers of long prompts alongside (HelperNode.prepareSplitTail); its tail is cut from
         // the default 27B, so only that model is split.
         if model == nil, let tail = await HelperNode.shared.prepareSplitTail() { environment["LLAMA_SPLIT_TAIL"] = tail }
-        if let model, let arguments = Self.splashArguments(model: model) {
-            server.executableURL = URL(fileURLWithPath: Self.splashExecutable)
-            server.arguments = arguments
-        } else if let model {
+        if let model {
             // Another GGUF than the default 27B: the DFlash drafter is trained for that 27B and slows a fine-tune down
             // (a 27B fine-tune: 8.1 tokens/s with it, 10.4 without, measured 2026-10-10), so it runs without speculation.
             environment["MODEL"] = model
@@ -156,7 +151,7 @@ actor BackburnerServer {
         try server.run()
         process = server
         currentModel = model
-        // Model load takes ~25 s on a warm SSD (splash's first preparation and warm-up longer); allow up to 8 minutes.
+        // Model load takes ~25 s on a warm SSD; allow up to 8 minutes.
         for _ in 0..<480 {
             if await isHealthy() { return }
             guard server.isRunning else { break }
