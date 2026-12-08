@@ -8,6 +8,13 @@ A local-first Mac app for building and fixing software through conversation. Cha
 built and tested in an OS sandbox, and shown as a reviewable card in the chat; nothing touches your project until you
 approve it. No cloud API is required.
 
+## 推論エンジン(rem5 / Qwen4)
+
+会話とコード生成の頭脳は、Apple M5 向けに最適化した llama.cpp フォーク [rem5](https://github.com/jc58fwv8ds-hash/llama.cpp) と Qwen4-35B-A3B(MoE、Q4_K_M)です。画像の入力も Qwen4(mmproj)が受けます。推論サーバーはアプリが自ら起動・停止し([rem5-serve](https://github.com/jc58fwv8ds-hash/rem5-serve))、設計と実測の記録は [factory-reports](https://github.com/jc58fwv8ds-hash/factory-reports) にあります。
+
+この `rem5-qwen4` が公開の主ブランチです。iPhone からプロジェクトの会話を読み書きできる「ハーネスリモート」フェーズ1(バージョン 0.9.255)は `harness-remote-phase1` ブランチで開発しています。
+
+
 ## できること
 
 - **チャットで修正を指示**:Swift パッケージを接続したプロジェクトで「〜を直して」と書くと、計画 → 修正 → ビルド →
