@@ -56,13 +56,22 @@ public actor LocalModelService {
                     reports.append(RuntimeReport(runtime: runtime, availability: .installedButStopped, detail: "Ollamaを起動してください"))
                 }
             case .backburner:
-                // Fixed model from the Backburner install; the App starts the server the first time it is used.
-                let model = FileManager.default.homeDirectoryForCurrentUser
+                // Fixed local models; the App starts the matching server (rem5/Backburner) the first time each is used.
+                let rem5Model = FileManager.default.homeDirectoryForCurrentUser
+                    .appendingPathComponent("Models/qwen4-35b-a3b-uncensored/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf").path
+                if FileManager.default.fileExists(atPath: rem5Model) {
+                    models.append(InstalledModel(identifier: "rem5:" + rem5Model, displayName: "Qwen4 35B A3B (rem5)",
+                                                 sizeLabel: "23.4 GB", runtime: .backburner, localPath: rem5Model,
+                                                 capabilities: [.textConversation, .imageUnderstanding]))
+                }
+                let qwen27Model = FileManager.default.homeDirectoryForCurrentUser
                     .appendingPathComponent("Models/Qwen3.8-27B-IQ4_XS.gguf").path
-                if FileManager.default.fileExists(atPath: model) {
+                if FileManager.default.fileExists(atPath: qwen27Model) {
                     models.append(InstalledModel(identifier: "qwen3.8-27b-iq4xs", displayName: "Qwen3.8-27B (Backburner 高速)",
-                                                 sizeLabel: "15.5 GB", runtime: .backburner, localPath: model,
+                                                 sizeLabel: "15.5 GB", runtime: .backburner, localPath: qwen27Model,
                                                  capabilities: [.textConversation]))
+                }
+                if FileManager.default.fileExists(atPath: rem5Model) || FileManager.default.fileExists(atPath: qwen27Model) {
                     reports.append(RuntimeReport(runtime: runtime, availability: .ready, detail: "使うときに自動で起動します"))
                 } else {
                     reports.append(RuntimeReport(runtime: runtime, availability: .failed, detail: "モデルファイルが見つかりません"))

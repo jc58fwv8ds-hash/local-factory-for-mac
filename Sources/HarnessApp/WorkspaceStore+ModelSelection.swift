@@ -14,24 +14,35 @@ extension WorkspaceStore {
         }
     }
 
-    /// True when a request has a model to go to: the one picked for this project, or the 27B the App loads by itself
+    /// True when a request has a model to go to: the one picked for this project, or the model the App loads by itself
     /// (2026-11-04, the user: 「AI 未接続」 showed while everything worked; nobody should have to pick a model first).
     var hasConfiguredModel: Bool { effectiveModel != nil }
 
     var effectiveModel: ModelSelection? { project.selectedModel ?? Self.automaticModel }
 
-    /// Backburner's 27B when it is installed: started on first use and stopped when another model needs the memory.
+    /// The main local model when it is installed: started on first use and stopped when another model needs the memory.
     nonisolated(unsafe) static var allowsAutomaticModel = true
 
+    /// rem5's Qwen4 (2026-12-06, the current main model) when its file is here, else Backburner's Qwen3.8-27B, else the
+    /// model picked for writing or conversation when its file is on this Mac (2026-11-19: the old 27B went to the Trash
+    /// while Saluki did all the work; 「AI 未接続」 showed, and a request's plan waited an hour in silence for a model
+    /// nobody had to pick).
     static var automaticModel: ModelSelection? {
         guard allowsAutomaticModel else { return nil }
+        let rem5 = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Models/qwen4-35b-a3b-uncensored/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf")
+        if FileManager.default.fileExists(atPath: rem5.path) {
+            return ModelSelection(
+                identifier: "rem5:" + rem5.path,
+                displayName: "Qwen4 35B A3B(rem5、自動で読み込み)",
+                runtime: .backburner,
+                capabilities: [.textConversation, .imageUnderstanding]
+            )
+        }
         let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Models/Qwen3.8-27B-IQ4_XS.gguf")
         if FileManager.default.fileExists(atPath: file.path) {
             return ModelSelection(identifier: "qwen3.8-27b-iq4xs", displayName: "Qwen 3.8 27B(自動で読み込み)", runtime: .backburner)
         }
-        // Without that file, the model picked for writing or conversation, when its file is on this Mac (2026-11-19: the
-        // old 27B went to the Trash while Saluki did all the work; 「AI 未接続」 showed, and a request's plan waited an hour
-        // in silence for a model nobody had to pick).
         return automaticFallback(PurposeModelSettings())
     }
 
