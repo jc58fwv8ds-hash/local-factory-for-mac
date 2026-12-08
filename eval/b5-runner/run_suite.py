@@ -5,6 +5,11 @@ python3 run_suite.py --candidate <checkout> --out <dir> [--model <model>] [--onl
 Default backend (2026-10-06): Backburner (Qwen3.8-27B IQ4_XS, OpenAI-compatible at 127.0.0.1:8080), ~2x faster than Ollama with
 equal or better success on C2. Start it first (`~/backburner/scripts/serve.sh`, or let the App start it). Ollama models still work
 with an explicit `--model <ollama model>`.
+To measure against rem5/Qwen4 (the current main model, 2026-12-06) instead, start it first (`~/rem5-serve/serve.sh`, or let the
+App start it) and pass `--model "backburner:rem5:$HOME/Models/qwen4-35b-a3b-uncensored/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf"`
+(the `backburner:` prefix routes through `.backburner`; the inner `rem5:` prefix then selects rem5's port 8088 over the default
+8080). Note: this script's own 300s `--timeout` can be too short for a *sandboxed* first `swift build` of a task's package even
+once the model itself has answered (the model call usually returns in 15-30s); raise `--timeout` if tasks end in `runnerError`.
 Refuses to run unless every frozen file still matches SUITE-FREEZE.json. Never retries a task: one run per task,
 its kpi.json is appended to <out>/results.jsonl as measured (failures included)."""
 import argparse, json, os, subprocess, sys, time, urllib.request

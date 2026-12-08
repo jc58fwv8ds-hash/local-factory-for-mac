@@ -15,6 +15,10 @@ Local Factory for Mac の計測の仕組みを試すための、公開用の小�
 
 - 課題の検証(変更前は失敗、正しい変更は合格、誤った変更は隠しテストで失敗):
   `python3 eval/sample-suite/validate_suite.py --dynamic --candidate .`
-- 計測(既定は Backburner。Ollama のモデルなら `--model <名前>`):
+- 計測(既定は Backburner/Qwen3.8-27B。Ollama のモデルなら `--model <名前>`):
   `python3 eval/b5-runner/run_suite.py --candidate . --suite sample-suite --out work/sample-run`
+- rem5/Qwen4(現行主力)で計測する場合は、rem5 を起動した上で `--model` に `backburner:rem5:` 接頭辞付きの gguf パスを渡す:
+  `python3 eval/b5-runner/run_suite.py --candidate . --suite sample-suite --out work/sample-run --timeout 900 \`
+  `--model "backburner:rem5:$HOME/Models/qwen4-35b-a3b-uncensored/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf"`
+  (サンドボックス内の初回ビルドは既定の300秒を超えることがあるため `--timeout` を伸ばしてください)
 - 偽成功 = 見えるテストは通ったが、隠しテストで失敗したもの。
