@@ -34,8 +34,11 @@ final class AgentRemoteLink {
     var message = ""
 
     @ObservationIgnored private let agent: AgentStore
-    @ObservationIgnored private var listener: NWListener?
-    @ObservationIgnored private var pairingListener: NWListener?
+    /// The project conversation side of the link (2026-12-08); set once from the app's root. Weak: this link is a
+    /// singleton that outlives any one `WorkspaceStore` in tests.
+    @ObservationIgnored private weak var workspace: WorkspaceStore?
+    @ObservationIgnored private var listeners: [NWListener] = []
+    @ObservationIgnored private var pairingListeners: [NWListener] = []
     @ObservationIgnored private var connections: [ObjectIdentifier: AgentRemoteConnection] = [:]
     @ObservationIgnored private var pairingDecision: ((Bool) -> Void)?
     @ObservationIgnored private let queue = DispatchQueue(label: "local.factory.agent.remote")
@@ -51,38 +54,58 @@ final class AgentRemoteLink {
         }
     }
 
+    /// Lets the link reach the selected project's conversation (2026-12-08). Called once from the app's root; the
+    /// Computer-Use agent side works without this (`agent` above), as it always did.
+    func attach(workspace: WorkspaceStore) {
+        self.workspace = workspace
+    }
+
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
         enabled ? startListening() : stopAll()
     }
 
-    /// Opens pairing for two minutes.
+    /// Opens pairing for two minutes, on the Tailscale interface and loopback only (5-3: never the plain LAN/Wi-Fi
+    /// interface, so a third party on the same home network cannot even get a TCP connection going during the
+    /// two minutes this is open).
     func openPairing() {
         guard isEnabled else { return }
-        pairingListener?.cancel()
-        do {
-            let listener = try NWListener(using: .tcp, on: NWEndpoint.Port(rawValue: AgentWire.port + 1)!)
-            listener.service = NWListener.Service(name: Host.current().localizedName, type: AgentWire.pairingBonjourType)
-            listener.newConnectionHandler = { [weak self] connection in
-                Task { @MainActor in self?.accept(connection, pairing: true) }
+        for listener in pairingListeners { listener.cancel() }
+        pairingListeners = []
+        let hosts = Self.bindHosts()
+        guard !hosts.isEmpty else { message = "つなぐ受付を開けませんでした: 待ち受け先が見つかりません"; return }
+        let hasTailscale = hosts.contains(where: \.isTailscale)
+        for (host, isTailscale) in hosts {
+            do {
+                let parameters = NWParameters.tcp
+                parameters.requiredLocalEndpoint = .hostPort(host: .init(host), port: .init(rawValue: AgentWire.port + 1)!)
+                let listener = try NWListener(using: parameters)
+                // Only one listener advertises Bonjour, or mDNS would reject the second as a duplicate name.
+                if isTailscale || !hasTailscale {
+                    listener.service = NWListener.Service(name: Host.current().localizedName, type: AgentWire.pairingBonjourType)
+                }
+                listener.newConnectionHandler = { [weak self] connection in
+                    Task { @MainActor in self?.accept(connection, pairing: true) }
+                }
+                listener.start(queue: queue)
+                pairingListeners.append(listener)
+            } catch {
+                message = "つなぐ受付を開けませんでした: \(error.localizedDescription)"
             }
-            listener.start(queue: queue)
-            pairingListener = listener
-            let until = Date().addingTimeInterval(120)
-            pairingOpenUntil = until
-            message = "iPhone の Local Factory Remote から、この Mac を選んでください(2 分間)"
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(120))
-                if self?.pairingOpenUntil == until { self?.closePairing() }
-            }
-        } catch {
-            message = "つなぐ受付を開けませんでした: \(error.localizedDescription)"
+        }
+        guard !pairingListeners.isEmpty else { return }
+        let until = Date().addingTimeInterval(120)
+        pairingOpenUntil = until
+        message = "iPhone の Local Factory Remote から、この Mac を選んでください(2 分間)"
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(120))
+            if self?.pairingOpenUntil == until { self?.closePairing() }
         }
     }
 
     func closePairing() {
-        pairingListener?.cancel()
-        pairingListener = nil
+        for listener in pairingListeners { listener.cancel() }
+        pairingListeners = []
         pairingOpenUntil = nil
         decidePairing(false)
     }
@@ -130,8 +153,8 @@ final class AgentRemoteLink {
     // MARK: listening
 
     private func startListening() {
-        listener?.cancel()
-        listener = nil
+        for listener in listeners { listener.cancel() }
+        listeners = []
         guard !devices.isEmpty else { message = "「iPhone をつなぐ」で最初の iPhone をつないでください"; return }
         message = "準備しています"
         let ids = devices.map(\.id)
@@ -141,21 +164,45 @@ final class AgentRemoteLink {
         }
     }
 
+    /// Binds the Tailscale interface and loopback only, never the plain LAN/Wi-Fi interface (5-3). Bonjour still finds
+    /// the Mac at home (decision 1): the paired iPhone is also on the tailnet, so the address mDNS reports for this
+    /// host's name is the Tailscale one, which is the one actually listening.
     private func openListener(keys: [(UUID, Data)]) {
-        guard isEnabled, listener == nil else { return }
+        guard isEnabled, listeners.isEmpty else { return }
         guard !keys.isEmpty else { message = "iPhone の鍵を読めませんでした。もう一度つないでください"; return }
-        do {
-            let listener = try NWListener(using: Self.tlsParameters(keys: keys))
-            listener.service = NWListener.Service(name: Host.current().localizedName, type: AgentWire.bonjourType)
-            listener.newConnectionHandler = { [weak self] connection in
-                Task { @MainActor in self?.accept(connection, pairing: false) }
+        let hosts = Self.bindHosts()
+        guard !hosts.isEmpty else { message = "受付を開けませんでした: 待ち受け先が見つかりません"; return }
+        let hasTailscale = hosts.contains(where: \.isTailscale)
+        for (host, isTailscale) in hosts {
+            do {
+                let parameters = Self.tlsParameters(keys: keys)
+                parameters.requiredLocalEndpoint = .hostPort(host: .init(host), port: .init(rawValue: AgentWire.port)!)
+                let listener = try NWListener(using: parameters)
+                if isTailscale || !hasTailscale {
+                    listener.service = NWListener.Service(name: Host.current().localizedName, type: AgentWire.bonjourType)
+                }
+                listener.newConnectionHandler = { [weak self] connection in
+                    Task { @MainActor in self?.accept(connection, pairing: false) }
+                }
+                listener.start(queue: queue)
+                listeners.append(listener)
+            } catch {
+                message = "受付を開けませんでした: \(error.localizedDescription)"
             }
-            listener.start(queue: queue)
-            self.listener = listener
-            message = "つないだ iPhone からの依頼を受け付けています"
-        } catch {
-            message = "受付を開けませんでした: \(error.localizedDescription)"
         }
+        guard !listeners.isEmpty else { return }
+        message = hasTailscale
+            ? "つないだ iPhone からの依頼を受け付けています(家の中と Tailscale)"
+            : "つないだ iPhone からの依頼を受け付けています(家の中のみ。Tailscale につなぐと家の外からも使えます)"
+    }
+
+    /// This Mac's loopback and (if up) current Tailscale address, as bind targets (5-3, 2026-12-08).
+    private static func bindHosts() -> [(host: String, isTailscale: Bool)] {
+        var hosts: [(host: String, isTailscale: Bool)] = [(host: "127.0.0.1", isTailscale: false)]
+        if let tailscale = addresses().first(where: \.isTailscale) {
+            hosts.append((host: tailscale.ip, isTailscale: true))
+        }
+        return hosts
     }
 
     private func restartListening() {
@@ -164,7 +211,8 @@ final class AgentRemoteLink {
     }
 
     private func stopAll() {
-        listener?.cancel(); listener = nil
+        for listener in listeners { listener.cancel() }
+        listeners = []
         closePairing()
         for connection in connections.values { connection.close() }
         connections = [:]
@@ -173,7 +221,9 @@ final class AgentRemoteLink {
     }
 
     private func accept(_ connection: NWConnection, pairing: Bool) {
-        let link = AgentRemoteConnection(connection: connection, isPairing: pairing, link: self, agent: agent, queue: queue)
+        let link = AgentRemoteConnection(
+            connection: connection, isPairing: pairing, link: self, agent: agent, workspace: workspace, queue: queue
+        )
         connections[ObjectIdentifier(link)] = link
         connectedCount = connections.values.filter { !$0.isPairing }.count
         link.start()

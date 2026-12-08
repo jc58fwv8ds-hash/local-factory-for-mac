@@ -5,7 +5,8 @@ import PackageDescription
 let package = Package(
     name: "Harness",
     platforms: [
-        .macOS(.v14)
+        .macOS(.v14),
+        .iOS(.v17)
     ],
     products: [
         .executable(name: "Harness", targets: ["HarnessApp"]),
@@ -13,7 +14,8 @@ let package = Package(
         .executable(name: "HarnessKernelPilot", targets: ["HarnessKernelPilot"]),
         .executable(name: "HarnessIOSPilot", targets: ["HarnessIOSPilot"]),
         .library(name: "HarnessCore", targets: ["HarnessCore"]),
-        .library(name: "HarnessKernel", targets: ["HarnessKernel"])
+        .library(name: "HarnessKernel", targets: ["HarnessKernel"]),
+        .library(name: "HarnessWire", targets: ["HarnessWire"])
     ],
     targets: [
         .target(name: "HarnessKernelContracts"),
@@ -26,7 +28,10 @@ let package = Package(
         .target(name: "TaskOrchestrator", dependencies: ["HarnessCore", "HarnessKernel", "HarnessExecution"]),
         .executableTarget(name: "HarnessKernelPilot", dependencies: ["HarnessExecution", "TaskOrchestrator"]),
         .executableTarget(name: "HarnessIOSPilot", dependencies: ["HarnessExecution"]),
-        .target(name: "HarnessCore"),
+        // Types shared with HarnessRemote (iOS): no macOS-only API (Process(), proc_* syscalls, Security
+        // certificate lookups, …) so it can target iOS too, unlike the rest of HarnessCore (2026-12-08).
+        .target(name: "HarnessWire"),
+        .target(name: "HarnessCore", dependencies: ["HarnessWire"]),
         .executableTarget(
             name: "HarnessApp",
             dependencies: ["HarnessCore", "HarnessExecution", "TaskOrchestrator"],

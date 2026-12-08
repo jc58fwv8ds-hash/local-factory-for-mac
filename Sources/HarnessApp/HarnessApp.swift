@@ -8,9 +8,12 @@ struct HarnessApp: App {
     @State private var appearance = AppearanceSettings()
 
     init() {
-        _store = State(initialValue: WorkspaceStore(
+        let store = WorkspaceStore(
             repository: HarnessAppEnvironment.workspaceRepository()
-        ))
+        )
+        _store = State(initialValue: store)
+        // Lets a paired iPhone read and write the selected project's conversation, not only Computer Use (2026-12-08).
+        AgentRemoteLink.shared.attach(workspace: store)
     }
 
     var body: some Scene {

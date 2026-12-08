@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import HarnessWire
 import Network
 import Observation
 import Security
@@ -30,6 +31,15 @@ final class AgentClient {
     /// When the Mac expects the running request to be done.
     var expectedEnd: Date?
     var draft = ""
+
+    // MARK: the project selected on the Mac (2026-12-08): the same paired link, generalized past Computer Use.
+    var projectID: UUID?
+    var projectName: String?
+    var projectMessages: [ConversationMessage] = []
+    var projectIsGenerating = false
+    var projectStreamingText: String?
+    var projectNotice = ""
+    var projectDraft = ""
 
     @ObservationIgnored private var connection: NWConnection?
     @ObservationIgnored private var browser: NWBrowser?
@@ -88,6 +98,11 @@ final class AgentClient {
         saved = nil
         disconnect(byUser: true)
         entries = []
+        projectID = nil
+        projectName = nil
+        projectMessages = []
+        projectIsGenerating = false
+        projectStreamingText = nil
     }
 
     func setAwayHost(_ host: String) {
@@ -175,6 +190,21 @@ final class AgentClient {
 
     func interrupt() { send(AgentWire.Command(kind: .interrupt)) }
 
+    // MARK: the project selected on the Mac (2026-12-08)
+
+    func sendProjectDraft() {
+        let text = projectDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        send(AgentWire.Command(kind: .request, target: .project, text: text))
+        projectDraft = ""
+    }
+
+    func interruptProject() { send(AgentWire.Command(kind: .interrupt, target: .project)) }
+
+    /// Asks the Mac to send the selected project's conversation again (pull to refresh); the Mac also sends it
+    /// unasked whenever it changes, so this is only for the device's own peace of mind.
+    func refreshProjectHistory() { send(AgentWire.Command(kind: .history, target: .project)) }
+
     // MARK: transport
 
     private func browse(type: String, update: @escaping @MainActor @Sendable ([String]) -> Void) {
@@ -231,6 +261,7 @@ final class AgentClient {
     }
 
     private func handle(_ event: AgentWire.Event) {
+        guard event.target != .project else { handleProject(event); return }
         switch event.kind {
         case .receipt:
             if let macKey = event.publicKey, let key = pairingKey, let result = try? AgentWire.pairingResult(privateKey: key, macKey: macKey) {
@@ -253,6 +284,26 @@ final class AgentClient {
             running = event.running ?? false
             approvalID = event.approvalID
             expectedEnd = event.expectedEnd
+        }
+    }
+
+    /// The selected project's conversation never goes through pairing/approval, so only `.history`, `.state` and
+    /// `.receipt` carry it (see `AgentWire.Event` on the Mac side, `AgentRemoteConnection.handleProject`).
+    private func handleProject(_ event: AgentWire.Event) {
+        switch event.kind {
+        case .history:
+            projectMessages = event.messages ?? []
+            projectID = event.projectID
+            projectName = event.projectName
+        case .state:
+            projectIsGenerating = event.running ?? false
+            projectStreamingText = event.text
+            if let id = event.projectID { projectID = id }
+            if let name = event.projectName { projectName = name }
+        case .receipt:
+            if let text = event.text { projectNotice = text }
+        case .paired, .entry:
+            break
         }
     }
 
