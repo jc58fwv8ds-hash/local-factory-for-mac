@@ -5,6 +5,11 @@ set -euo pipefail
 readonly max_swift_lines=350
 integer failure_count=0
 
+if ! command -v rg >/dev/null 2>&1; then
+    print -u2 "Architecture: ripgrep (rg) is required but was not found on PATH."
+    exit 69
+fi
+
 # Compile-time target dependencies and import allowlists keep the new kernel headless.
 for kernel_target in HarnessKernelContracts HarnessKernel HarnessKernelPersistence HarnessExecution; do
     case "$kernel_target" in
@@ -139,7 +144,7 @@ readonly model_boundaries=(
 )
 
 readonly visual_boundaries=(
-    Sources/HarnessCore/VisualAssetTypes.swift
+    Sources/HarnessWire/VisualAssetTypes.swift
     Sources/HarnessCore/VisualAnalysisPolicy.swift
     Sources/HarnessCore/VisualActionAuthorityPolicy.swift
     Sources/HarnessCore/VisualAttachmentPolicy.swift
