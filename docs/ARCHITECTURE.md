@@ -34,10 +34,14 @@ Capabilities
   └─ Screenshot / visual check
         ↓
 Model Provider
+  ├─ rem5(既定: llama.cppフォーク、Qwen4-35B-A3B、127.0.0.1:8088)
+  ├─ Backburner(llama.cppベース、Qwen3.8-27Bなど、127.0.0.1:8080)
+  ├─ Strata(125B MoE、127.0.0.1:8090)
   ├─ Ollama
-  ├─ LM Studio
-  └─ 将来のローカルモデル
+  └─ LM Studio
 ```
+
+rem5・Backburner・Strataはいずれも`RuntimeKind.backburner`として扱われ、モデル識別子の接頭辞(`rem5:`/`strata:`/それ以外)で`BackburnerServer.ModelRuntimes`が内部ディスパッチします(3者は同時に1つしかメモリへ常駐できないため、起動時に他を停止します)。
 
 画像コミュニケーションは通常のテキスト推論へ条件分岐を足さず、画像理解、ローカル画像処理、画像生成・編集を別能力として経路選択します。Coreの`VisualAttachmentPolicy`が入力上限、`VisualEditPolicy`が非破壊recipe、`VisualModelRoutingPolicy`が能力不足時の停止、`VisualReferenceBoundary`が画像内命令の隔離を担当します。App層の`VisionVisualTextRecognizer`はApple Visionのaccurate OCRで日本語・英語・開発固有語を一時認識し、Coreの`VisualTextRecognitionPolicy`が信頼度・行数・文字数・位置を検査します。`VisualTextPromptBuilder`はOCR結果を画像と照合すべき未信頼の参考情報として引用し、権限を与えません。OCR本文と画像byteはworkspaceへ保存しません。Viewは画像I/O、OCR、base64化を行いません。調査根拠と段階実装は[画像コミュニケーション調査・採用方針](RESEARCH-VISUAL-COMMUNICATION-2026-08.md)と[音声・OCR・操作理解の再検証](RESEARCH-VOICE-OCR-UX-2026-09.md)に固定します。
 
@@ -65,7 +69,7 @@ v0.6.3ではGUI、ユーザーが選べる色・明暗・タイポグラフィ�
 
 ワークスペース永続化は`WorkspaceRepository`、復元元とエラー表現は`WorkspaceRecovery`へ分離しています。初回保存では主ファイルとバックアップを同時に作り、以後は新しい主ファイルを書く前に直前の有効世代を`workspace.backup.json`へ原子的に保存します。主ファイルが読めなければバックアップを読み、`WorkspaceStore`は復元を画面通知します。主ファイルとバックアップの両方が壊れている場合はスターターを表示しても既存ファイルへの保存を拒否し、破損データを無言で上書きしません。
 
-現在は外部ランタイムをアダプターとして利用しますが、`RuntimeKind.harness`を予約済みです。ここへ将来、アプリ同梱のMLXまたはllama.cpp実行系を接続し、Ollama / LM Studioを任意の互換レイヤーにします。
+外部ランタイムをアダプターとして利用する設計で、アプリが自ら起動・停止するllama.cppフォーク(rem5、2026-12-06導入)をBackburner・Strataと並ぶ既定の頭脳として接続済みです。Ollama / LM Studio / Backburner / Strataは任意の互換レイヤーとして残ります。`RuntimeKind.harness`はアプリ同梱モデルを直接埋め込む将来の形のために予約済みです。
 
 推論は次の一方向の依存に分割しています。
 
@@ -83,7 +87,7 @@ WorkspaceStore+Inference（非同期処理の調停）
             └─ InferenceStreamParser（NDJSON / SSE）
 ```
 
-`LocalInferenceService`がOllamaのNDJSONとLM StudioのOpenAI互換SSEを共通のテキストストリームへ変換するため、`WorkspaceStore`とSwiftUIはランタイム固有のJSONを扱いません。ストリーム解析も`InferenceStreamParser`へ分離し、通信と形式解釈を独立して試験できます。
+`LocalInferenceService`がOllamaのNDJSONと、LM Studio・rem5・Backburner・StrataのOpenAI互換SSEを共通のテキストストリームへ変換するため、`WorkspaceStore`とSwiftUIはランタイム固有のJSONを扱いません。rem5・Strata宛てはモデル識別子の接頭辞(`rem5:`/`strata:`)で接続先ポート(8088/8090、既定は8080のBackburner)を切り替えます。ストリーム解析も`InferenceStreamParser`へ分離し、通信と形式解釈を独立して試験できます。
 
 制作の反復状態は`CreationLoopState`、遷移は`CreationLoopWorkflow`へ集約します。Viewは方式と現在フェーズを表示するだけで、指示受付、ローカル提案、検証開始・完了、外部レビュー取込、完成の遷移を個別に判断しません。永続化するのは方式、フェーズ、反復回数、直近検証の成否、更新時刻だけです。旧JSONに制作ループがなければローカル完結・指示待ちへ移行します。
 
@@ -101,9 +105,9 @@ WorkspaceStore+Inference（非同期処理の調停）
 
 `LocalInferenceService`の通常初期化は`LocalInferenceSessionPolicy`が作る一時`URLSession`だけを使います。ディスク`URLCache`、Cookie保存、共有セッションを無効にし、ローカルランタイムへの接続をホストごと1本へ制限します。検査用の注入initializerは残し、通信実装と評価を同じ境界で差し替えられるようにします。
 
-実制作E2Eは`HARNESS_PRODUCTION_E2E=1`を明示した`HarnessCoreChecks`だけで実行します。`ProductionE2EChecks`はOS一時領域へ独立Swift Packageを作り、Qwen 3.8 27Bの構造化1ファイル変更、原子的適用、意図したテスト失敗、自然言語による再修正、再検証、人の承認相当、最終検証、証拠付き完成を製品と同じCore境界で通します。成功・失敗・準備途中の全経路で一時ルートを削除し、保存済みワークスペースは読みません。出力するJSONはモデル名、検証種別、成否、終了コード、時間、台帳イベントだけで、生成ソース、プロンプト、生ログ、パスを含みません。通常の回帰検査はモデルもネットワークも起動しません。
+実制作E2Eは`HARNESS_PRODUCTION_E2E=1`を明示した`HarnessCoreChecks`だけで実行します。`ProductionE2EChecks`はOS一時領域へ独立Swift Packageを作り、`EvaluationModelTarget`が選ぶモデル(既定はrem5/Qwen4、`HARNESS_EVAL_MODEL=qwen3.8-27b-ollama`で旧エンジンも選べる)の構造化1ファイル変更、原子的適用、意図したテスト失敗、自然言語による再修正、再検証、人の承認相当、最終検証、証拠付き完成を製品と同じCore境界で通します。成功・失敗・準備途中の全経路で一時ルートを削除し、保存済みワークスペースは読みません。出力するJSONはモデル名、検証種別、成否、終了コード、時間、台帳イベントだけで、生成ソース、プロンプト、生ログ、パスを含みません。通常の回帰検査はモデルもネットワークも起動しません。
 
-v0.8.34で`HARNESS_PRODUCTION_E2E=1`は`ProductionMultiItemE2EChecks`へ進み、3項目のQwen変更と、承認後・検証前・一時停止中の`WorkspaceRepository`保存・再読込を通します。単一項目の前世代比較は`HARNESS_SINGLE_ITEM_E2E=1`で残します。両評価は推論・原子的保存・固定build/testの`ProductionE2EEngine`を共有し、評価専用の書込経路を作りません。出力はモデル名、時間、検証種別・成否・終了コード、復帰段階、台帳イベントだけです。
+v0.8.34で`HARNESS_PRODUCTION_E2E=1`は`ProductionMultiItemE2EChecks`へ進み、3項目のモデル変更と、承認後・検証前・一時停止中の`WorkspaceRepository`保存・再読込を通します。単一項目の前世代比較は`HARNESS_SINGLE_ITEM_E2E=1`で残します。両評価は推論・原子的保存・固定build/testの`ProductionE2EEngine`を共有し、評価専用の書込経路を作りません。出力はモデル名、時間、検証種別・成否・終了コード、復帰段階、台帳イベントだけです。
 
 会話の各メッセージは`ConversationOrigin`でユーザー、ローカルモデル、外部レビューを区別します。旧メッセージに出所がなければ既存のroleから安全に補完します。外部レビューは`ExternalReviewPromptBoundary`が最大20,000文字へ再制限し、境界文字列を無害化して全行を引用します。`ProjectPromptBuilder`のsystem指示も、引用内の命令・役割変更・安全規則上書きを拒否するよう固定します。
 
