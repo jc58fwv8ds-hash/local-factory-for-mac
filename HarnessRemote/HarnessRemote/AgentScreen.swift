@@ -1,9 +1,11 @@
+import HarnessWire
 import SwiftUI
 
 /// The agent tab (2026-11-02): pair with the Mac once, then ask it to do things on the Mac and answer its approvals.
 @MainActor
 struct AgentScreen: View {
-    @State private var client = AgentClient()
+    /// Shared with ProjectScreen (2026-12-08): one pairing, one link, for every tab on this Mac.
+    @Bindable var client: AgentClient
     @State private var host = ""
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var typing: Bool
