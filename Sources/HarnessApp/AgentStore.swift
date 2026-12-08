@@ -35,9 +35,20 @@ final class AgentStore {
     @ObservationIgnored let model = AgentStore.agentModel
 
     /// The agent reads a screen or search results every step, so how fast a model reads matters more than how well it
-    /// writes (2026-11-04: the 27B read 75-90 tokens a second, 12-18 s a step). Qwen 3.6 35B A3B (3B active) when it is
-    /// installed, else the 27B; loaded by itself like every Backburner model.
+    /// writes (2026-11-04: the 27B read 75-90 tokens a second, 12-18 s a step). rem5's Qwen4 (2026-12-06, the current
+    /// main model; it already reads screenshots via its projector) when it is installed, else Qwen 3.6 35B A3B (3B
+    /// active), else the 27B; loaded by itself like every Backburner model.
     static var agentModel: ModelSelection {
+        let rem5 = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Models/qwen4-35b-a3b-uncensored/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf")
+        if FileManager.default.fileExists(atPath: rem5.path) {
+            return ModelSelection(
+                identifier: "rem5:" + rem5.path,
+                displayName: "Qwen4 35B A3B(rem5)",
+                runtime: .backburner,
+                capabilities: [.textConversation, .imageUnderstanding]
+            )
+        }
         let fast = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Models/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf")
         // The projector is fetched after the model, so its presence also says the model file is complete.
         let projector = fast.deletingPathExtension().appendingPathExtension("mmproj.gguf")
