@@ -10,3 +10,4 @@ work/
 .build-release-arm64/
 .build-release-x86_64/
 .build-release-support/
+outputs/
