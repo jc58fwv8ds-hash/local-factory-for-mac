@@ -124,7 +124,7 @@ struct ModelManagerView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("内蔵AIランタイムを準備中")
                             .font(.harness(.subheadline, weight: .semibold))
-                        Text("現在は rem5(既定)・Backburner・Strata・Ollama・LM Studio のいずれかが必要です。将来はLocal Factoryだけでモデルを導入・実行できるようにします。")
+                        Text("現在は rem5(既定)・Backburner・Ollama・LM Studio のいずれかが必要です。将来はLocal Factoryだけでモデルを導入・実行できるようにします。")
                             .font(.harness(.caption))
                             .foregroundStyle(.secondary)
                     }

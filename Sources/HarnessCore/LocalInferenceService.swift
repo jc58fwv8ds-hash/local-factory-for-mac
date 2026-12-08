@@ -78,9 +78,6 @@ public actor LocalInferenceService: ModelInferenceProvider {
     public static let backburnerChatURL = "http://127.0.0.1:8080/v1/chat/completions"
     /// The light-job helper Mac's small model, forwarded to this port over SSH by the app (HelperNode, 2026-10-18).
     public static let helperChatURL = "http://127.0.0.1:18081/v1/chat/completions"
-    /// The 125B MoE on Strata (2026-10-25), started by the App in place of the 27B: model identifiers "strata:<config>".
-    public static let strataChatURL = "http://127.0.0.1:8090/v1/chat/completions"
-    public static let strataPrefix = "strata:"
     /// Qwen4-35B-A3B with its image projector on the rem5 llama-server (2026-12-06), started by the App in place of the 27B:
     /// model identifiers "rem5:<gguf>". Its grammar decoder keeps response_format, so the schema stays out of the prompt.
     public static let rem5ChatURL = "http://127.0.0.1:8088/v1/chat/completions"
@@ -99,7 +96,6 @@ public actor LocalInferenceService: ModelInferenceProvider {
                 ?? URL(string: "http://127.0.0.1:1234/v1/chat/completions")!
         case .backburner:
             url = URL(string: request.modelIdentifier.hasPrefix("helper:") ? Self.helperChatURL
-                : request.modelIdentifier.hasPrefix(Self.strataPrefix) ? Self.strataChatURL
                 : request.modelIdentifier.hasPrefix(Self.rem5Prefix) ? Self.rem5ChatURL : Self.backburnerChatURL)!
         case .harness:
             throw InferenceError.unsupportedRuntime(.harness)

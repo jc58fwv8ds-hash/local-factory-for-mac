@@ -191,16 +191,12 @@ actor BackburnerServer {
     }
 }
 
-/// The large local models' one owner (ModelRuntimeCoordinator): the 27B on Backburner, the 125B MoE on Strata and Qwen4 on
-/// rem5 do not fit in memory together, so a request holds a lease while it runs and a request for another model waits for it.
+/// The large local models' one owner (ModelRuntimeCoordinator): the 27B on Backburner and Qwen4 on rem5 do not fit in
+/// memory together, so a request holds a lease while it runs and a request for another model waits for it.
 enum ModelRuntimes {
     struct Backburner: ModelRuntimeBackend {
         func start(model: String?) async throws { try await BackburnerServer.shared.ensureRunning(model: model) }
         func stop() async { await BackburnerServer.shared.stop() }
-    }
-    struct Strata: ModelRuntimeBackend {
-        func start(model: String?) async throws { try await StrataServer.shared.ensureRunning(config: model ?? "") }
-        func stop() async { await StrataServer.shared.stop() }
     }
     struct Rem5: ModelRuntimeBackend {
         func start(model: String?) async throws {
@@ -209,7 +205,7 @@ enum ModelRuntimes {
         }
         func stop() async { await Rem5Server.shared.stop() }
     }
-    static let shared = ModelRuntimeCoordinator(backends: ["backburner": Backburner(), "strata": Strata(), "rem5": Rem5()])
+    static let shared = ModelRuntimeCoordinator(backends: ["backburner": Backburner(), "rem5": Rem5()])
 
     /// The target a Backburner-runtime request needs; nil for requests that need none (other runtimes).
     static func target(for request: InferenceRequest) -> ModelRuntimeCoordinator.Target? {
@@ -217,11 +213,10 @@ enum ModelRuntimes {
         return target(backburnerModel: request.modelIdentifier)
     }
 
-    /// The server a Backburner-runtime model identifier needs: "strata:<config>" → Strata, "rem5:<gguf>" → rem5, "gguf:<path>"
-    /// or the default 27B → Backburner; nil for the helper Mac's model, which needs none here.
+    /// The server a Backburner-runtime model identifier needs: "rem5:<gguf>" → rem5, "gguf:<path>" or the default 27B →
+    /// Backburner; nil for the helper Mac's model, which needs none here.
     static func target(backburnerModel identifier: String) -> ModelRuntimeCoordinator.Target? {
         guard !identifier.hasPrefix("helper:") else { return nil }
-        if let config = StrataServer.configPath(from: identifier) { return .init(backend: "strata", model: config) }
         if let model = Rem5Server.modelPath(from: identifier) { return .init(backend: "rem5", model: model) }
         return .init(backend: "backburner", model: BackburnerServer.modelPath(from: identifier))
     }
@@ -229,7 +224,6 @@ enum ModelRuntimes {
     static func backend(_ name: String?) -> (any ModelRuntimeBackend)? {
         switch name {
         case "backburner": Backburner()
-        case "strata": Strata()
         case "rem5": Rem5()
         default: nil
         }

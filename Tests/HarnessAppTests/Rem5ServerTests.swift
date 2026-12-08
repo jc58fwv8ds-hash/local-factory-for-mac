@@ -18,7 +18,6 @@ struct Rem5ServerTests {
 
     @Test func eachBackburnerModelNeedsItsOwnServer() {
         #expect(ModelRuntimes.target(backburnerModel: "rem5:/m/q.gguf") == .init(backend: "rem5", model: "/m/q.gguf"))
-        #expect(ModelRuntimes.target(backburnerModel: "strata:/s/c.json") == .init(backend: "strata", model: "/s/c.json"))
         #expect(ModelRuntimes.target(backburnerModel: "gguf:/m/s.gguf") == .init(backend: "backburner", model: "/m/s.gguf"))
         #expect(ModelRuntimes.target(backburnerModel: "qwen3.8-27b-iq4xs") == .init(backend: "backburner", model: nil))
         #expect(ModelRuntimes.target(backburnerModel: "helper:qwen3-8b") == nil)
@@ -115,7 +114,7 @@ struct Rem5ServerTests {
     }
 
     /// Real start → text and picture request → stop against the installed rem5 server. Opt-in: HARNESS_REM5_LIVE=1 (needs
-    /// ~/rem5-serve, the Qwen4 GGUF and projector, nothing else on 8080/8088/8090, and the wired limit already raised or a
+    /// ~/rem5-serve, the Qwen4 GGUF and projector, nothing else on 8080/8088, and the wired limit already raised or a
     /// person at the keyboard for the password dialog).
     @Test(.enabled(if: ProcessInfo.processInfo.environment["HARNESS_REM5_LIVE"] == "1"))
     func liveStartAnswerSeeAndStop() async throws {

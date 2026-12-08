@@ -43,7 +43,7 @@ def main(out, suite_name="suite-b5"):
         "modelSecondsTotal": sum(u.get("seconds", 0) for u in usage),
         "peakHarnessRSSBytes": max((r.get("memory", {}).get("harnessMaxRSSBytes", 0) for r in valid), default=0),
     }
-    # 2026-12-08: the local model runtime is Ollama, Backburner, Strata or rem5 depending on --model, not just Ollama
+    # 2026-12-08: the local model runtime is Ollama, Backburner or rem5 depending on --model, not just Ollama
     # (the Swift side's `memory.ollama` field name predates that and still lists any of their processes). Renamed to a
     # runtime-neutral key; the old key stays too so existing dashboards/scripts keep reading the same number.
     report["peakLocalModelFootprintBytes"] = max((o.get("lifetimeMaxPhysFootprintBytes", 0) for r in valid

@@ -28,12 +28,10 @@ public enum InferencePayloadEncoder {
                 )
             )
         case .lmStudio, .backburner:
-            // A server without a grammar decoder (Strata, 2026-10-25) validates a response_format reply before sending any
-            // of it: nothing streams, so the first-token watchdog cut off 4 of 30 tasks, and 4 more ended on its
-            // "did not return valid JSON". With HARNESS_OPENAI_SCHEMA_IN_PROMPT=1 the schema goes into the prompt instead.
-            // Strata never constrains output to a schema, whichever route reaches it.
-            let toStrata = request.runtime == .backburner && request.modelIdentifier.hasPrefix(LocalInferenceService.strataPrefix)
-            let schemaInPrompt = schema != nil && (schemaInPrompt && request.runtime == .lmStudio || toStrata)
+            // A server without a grammar decoder validates a response_format reply before sending any of it: nothing
+            // streams, so the first-token watchdog cut off 4 of 30 tasks, and 4 more ended on its "did not return valid
+            // JSON". With HARNESS_OPENAI_SCHEMA_IN_PROMPT=1 the schema goes into the prompt instead.
+            let schemaInPrompt = schema != nil && schemaInPrompt && request.runtime == .lmStudio
             return try JSONEncoder().encode(
                 OpenAIInferencePayload(
                     model: request.modelIdentifier,

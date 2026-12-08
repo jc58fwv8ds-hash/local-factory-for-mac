@@ -1,7 +1,7 @@
 import Foundation
 
-/// A local model server the coordinator can start and stop (Backburner's 27B, Strata's 125B MoE). It knows how to start,
-/// stop and serve; when to start or stop it is the coordinator's decision alone, so no server stops another.
+/// A local model server the coordinator can start and stop (Backburner's 27B, rem5's Qwen4). It knows how to start, stop
+/// and serve; when to start or stop it is the coordinator's decision alone, so no server stops another.
 public protocol ModelRuntimeBackend: Sendable {
     /// Starts the server for `model` (nil: its default model), or returns at once when it already serves it.
     func start(model: String?) async throws

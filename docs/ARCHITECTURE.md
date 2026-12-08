@@ -36,12 +36,11 @@ Capabilities
 Model Provider
   ├─ rem5(既定: llama.cppフォーク、Qwen4-35B-A3B、127.0.0.1:8088)
   ├─ Backburner(llama.cppベース、Qwen3.8-27Bなど、127.0.0.1:8080)
-  ├─ Strata(125B MoE、127.0.0.1:8090)
   ├─ Ollama
   └─ LM Studio
 ```
 
-rem5・Backburner・Strataはいずれも`RuntimeKind.backburner`として扱われ、モデル識別子の接頭辞(`rem5:`/`strata:`/それ以外)で`BackburnerServer.ModelRuntimes`が内部ディスパッチします(3者は同時に1つしかメモリへ常駐できないため、起動時に他を停止します)。
+rem5・Backburnerはいずれも`RuntimeKind.backburner`として扱われ、モデル識別子の接頭辞(`rem5:`/それ以外)で`BackburnerServer.ModelRuntimes`が内部ディスパッチします(2者は同時に1つしかメモリへ常駐できないため、起動時に他を停止します)。
 
 画像コミュニケーションは通常のテキスト推論へ条件分岐を足さず、画像理解、ローカル画像処理、画像生成・編集を別能力として経路選択します。Coreの`VisualAttachmentPolicy`が入力上限、`VisualEditPolicy`が非破壊recipe、`VisualModelRoutingPolicy`が能力不足時の停止、`VisualReferenceBoundary`が画像内命令の隔離を担当します。App層の`VisionVisualTextRecognizer`はApple Visionのaccurate OCRで日本語・英語・開発固有語を一時認識し、Coreの`VisualTextRecognitionPolicy`が信頼度・行数・文字数・位置を検査します。`VisualTextPromptBuilder`はOCR結果を画像と照合すべき未信頼の参考情報として引用し、権限を与えません。OCR本文と画像byteはworkspaceへ保存しません。Viewは画像I/O、OCR、base64化を行いません。調査根拠と段階実装は「画像コミュニケーション調査・採用方針」と「音声・OCR・操作理解の再検証」の社内検討記録(本リポジトリには同梱していません)に固定します。
 
@@ -69,7 +68,7 @@ v0.6.3ではGUI、ユーザーが選べる色・明暗・タイポグラフィ�
 
 ワークスペース永続化は`WorkspaceRepository`、復元元とエラー表現は`WorkspaceRecovery`へ分離しています。初回保存では主ファイルとバックアップを同時に作り、以後は新しい主ファイルを書く前に直前の有効世代を`workspace.backup.json`へ原子的に保存します。主ファイルが読めなければバックアップを読み、`WorkspaceStore`は復元を画面通知します。主ファイルとバックアップの両方が壊れている場合はスターターを表示しても既存ファイルへの保存を拒否し、破損データを無言で上書きしません。
 
-外部ランタイムをアダプターとして利用する設計で、アプリが自ら起動・停止するllama.cppフォーク(rem5、2026-12-06導入)をBackburner・Strataと並ぶ既定の頭脳として接続済みです。Ollama / LM Studio / Backburner / Strataは任意の互換レイヤーとして残ります。`RuntimeKind.harness`はアプリ同梱モデルを直接埋め込む将来の形のために予約済みです。
+外部ランタイムをアダプターとして利用する設計で、アプリが自ら起動・停止するllama.cppフォーク(rem5、2026-12-06導入)をBackburnerと並ぶ既定の頭脳として接続済みです。Ollama / LM Studio / Backburnerは任意の互換レイヤーとして残ります。`RuntimeKind.harness`はアプリ同梱モデルを直接埋め込む将来の形のために予約済みです。
 
 推論は次の一方向の依存に分割しています。
 
@@ -87,7 +86,7 @@ WorkspaceStore+Inference（非同期処理の調停）
             └─ InferenceStreamParser（NDJSON / SSE）
 ```
 
-`LocalInferenceService`がOllamaのNDJSONと、LM Studio・rem5・Backburner・StrataのOpenAI互換SSEを共通のテキストストリームへ変換するため、`WorkspaceStore`とSwiftUIはランタイム固有のJSONを扱いません。rem5・Strata宛てはモデル識別子の接頭辞(`rem5:`/`strata:`)で接続先ポート(8088/8090、既定は8080のBackburner)を切り替えます。ストリーム解析も`InferenceStreamParser`へ分離し、通信と形式解釈を独立して試験できます。
+`LocalInferenceService`がOllamaのNDJSONと、LM Studio・rem5・BackburnerのOpenAI互換SSEを共通のテキストストリームへ変換するため、`WorkspaceStore`とSwiftUIはランタイム固有のJSONを扱いません。rem5宛てはモデル識別子の接頭辞(`rem5:`)で接続先ポート(8088、既定は8080のBackburner)を切り替えます。ストリーム解析も`InferenceStreamParser`へ分離し、通信と形式解釈を独立して試験できます。
 
 制作の反復状態は`CreationLoopState`、遷移は`CreationLoopWorkflow`へ集約します。Viewは方式と現在フェーズを表示するだけで、指示受付、ローカル提案、検証開始・完了、外部レビュー取込、完成の遷移を個別に判断しません。永続化するのは方式、フェーズ、反復回数、直近検証の成否、更新時刻だけです。旧JSONに制作ループがなければローカル完結・指示待ちへ移行します。
 

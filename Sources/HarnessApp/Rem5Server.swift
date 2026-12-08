@@ -4,9 +4,9 @@ import HarnessCore
 /// Starts the rem5 llama-server (`~/rem5-serve/serve.sh`, 127.0.0.1:8088) for Qwen4-35B-A3B with its image projector
 /// (2026-12-06: the coding model; every call but the ones with pictures, then those too once the projector was found), and
 /// stops it again. serve.sh fixes the server's settings (context, caches, projector) and is installed from the rem5 source
-/// (`scripts/rem5/install.sh`), so the App passes only the model file. It and the 27B (Backburner) or the 125B (Strata) do
-/// not fit in memory together: the coordinator stops those first; a server the user started elsewhere is never stopped,
-/// and this one is then refused with a message instead (serve.sh refuses too, beside any other large model).
+/// (`scripts/rem5/install.sh`), so the App passes only the model file. It and the 27B (Backburner) do not fit in memory
+/// together: the coordinator stops that first; a server the user started elsewhere is never stopped, and this one is then
+/// refused with a message instead (serve.sh refuses too, beside any other large model).
 actor Rem5Server {
     static let shared = Rem5Server()
 
@@ -69,9 +69,9 @@ actor Rem5Server {
         guard FileManager.default.isExecutableFile(atPath: serve.path) else { throw Failure.notInstalled(serve.path) }
         guard FileManager.default.fileExists(atPath: model) else { throw Failure.modelMissing(model) }
         if process != nil { stop() }
-        // The coordinator has just stopped this App's Backburner or Strata; give them a moment to free their ports, and
-        // refuse when a server started elsewhere still holds one.
-        for (port, what) in [(Self.port, "ポート \(Self.port) の別のサーバー"), (8080, "27B のサーバー(Backburner)"), (8090, "125B のサーバー(Strata)")] {
+        // The coordinator has just stopped this App's Backburner; give it a moment to free its port, and refuse when a
+        // server started elsewhere still holds one.
+        for (port, what) in [(Self.port, "ポート \(Self.port) の別のサーバー"), (8080, "27B のサーバー(Backburner)")] {
             for _ in 0..<30 where BackburnerServer.portInUse(port) { try await Task.sleep(for: .seconds(1)) }
             if BackburnerServer.portInUse(port) { throw Failure.otherServerBusy(what) }
         }

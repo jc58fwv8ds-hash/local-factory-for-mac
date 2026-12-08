@@ -124,8 +124,8 @@ struct ImageGenerationService: ImageGenerating {
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
-    /// Frees GPU memory for the image model: unloads every model Ollama holds (Backburner and Strata are stopped by the
-    /// coordinator's "no model" lease the caller holds).
+    /// Frees GPU memory for the image model: unloads every model Ollama holds (Backburner is stopped by the coordinator's
+    /// "no model" lease the caller holds).
     static func releaseLanguageModels() async {
         guard let ps = URL(string: "http://127.0.0.1:11434/api/ps"),
               let (data, _) = try? await URLSession.shared.data(from: ps),
