@@ -11,13 +11,26 @@ final class AgentRemoteConnection {
     private let connection: NWConnection
     private weak var link: AgentRemoteLink?
     private let agent: AgentStore
+    /// The selected project's conversation (2026-12-08); nil in tests/contexts that never attached one, in which case
+    /// a `.project`-target command gets a plain "not available" receipt instead of silently doing nothing.
+    private weak var workspace: WorkspaceStore?
     private let queue: DispatchQueue
     private var buffer = Data()
     private var listener: UUID?
     private var closed = false
+    /// What the last project push told the device, so a change in library or in generation only sends again when
+    /// something the device would actually see has changed (2026-12-08).
+    private var lastProjectID: UUID?
+    private var lastProjectMessageCount: Int?
+    private var lastProjectStreaming: String?
+    private var lastProjectGenerating: Bool?
 
-    init(connection: NWConnection, isPairing: Bool, link: AgentRemoteLink, agent: AgentStore, queue: DispatchQueue) {
-        self.connection = connection; self.isPairing = isPairing; self.link = link; self.agent = agent; self.queue = queue
+    init(
+        connection: NWConnection, isPairing: Bool, link: AgentRemoteLink, agent: AgentStore, workspace: WorkspaceStore?,
+        queue: DispatchQueue
+    ) {
+        self.connection = connection; self.isPairing = isPairing; self.link = link; self.agent = agent
+        self.workspace = workspace; self.queue = queue
     }
 
     func start() {
@@ -61,6 +74,10 @@ final class AgentRemoteConnection {
                 self?.send(AgentWire.Event(kind: .entry, entries: [entry]))
                 self?.sendState()
             }
+            sendProjectHistory(force: true)
+            sendProjectState(force: true)
+            observeProjectLibrary()
+            observeProjectGeneration()
         }
         receive()
     }
@@ -90,11 +107,94 @@ final class AgentRemoteConnection {
         }
         if isPairing {
             await pair(command)
+        } else if command.target == .project {
+            handleProject(command)
         } else if let op = command.op {
             send(AgentWire.Event(kind: .receipt, text: agent.handle(op)))
             sendState()
         } else if command.kind == .history {
             send(AgentWire.Event(kind: .history, entries: Array(agent.entries.suffix(60))))
+        }
+    }
+
+    // MARK: the selected project's conversation (2026-12-08)
+
+    private func handleProject(_ command: AgentWire.Command) {
+        guard let workspace else {
+            send(AgentWire.Event(kind: .receipt, target: .project, text: "この Mac はプロジェクトの会話に対応していません"))
+            return
+        }
+        switch command.kind {
+        case .request:
+            guard let text = command.text else { return }
+            let decision = workspace.acceptRemoteInstruction(text)
+            send(AgentWire.Event(kind: .receipt, target: .project, text: decision.message))
+            sendProjectState()
+        case .interrupt:
+            workspace.stopGeneration()
+            send(AgentWire.Event(kind: .receipt, target: .project, text: "止めました"))
+        case .history:
+            sendProjectHistory(force: true)
+        case .pair, .approve:
+            break
+        }
+    }
+
+    private func sendProjectHistory(force: Bool = false) {
+        guard let workspace else { return }
+        let record = workspace.library.selectedRecord
+        let messages = record?.project.conversation ?? []
+        guard force || record?.id != lastProjectID || messages.count != lastProjectMessageCount else { return }
+        lastProjectID = record?.id
+        lastProjectMessageCount = messages.count
+        send(AgentWire.Event(
+            kind: .history, target: .project, messages: messages, projectID: record?.id, projectName: record?.project.name
+        ))
+    }
+
+    private func sendProjectState(force: Bool = false) {
+        guard let workspace else { return }
+        let record = workspace.library.selectedRecord
+        let generating = workspace.isGenerating && workspace.generationProjectID == record?.id
+        let streaming = generating ? workspace.streamingResponse : nil
+        guard force || generating != lastProjectGenerating || streaming != lastProjectStreaming else { return }
+        lastProjectGenerating = generating
+        lastProjectStreaming = streaming
+        send(AgentWire.Event(
+            kind: .state, target: .project, text: streaming, projectID: record?.id, projectName: record?.project.name,
+            running: generating
+        ))
+    }
+
+    /// Re-registers itself after every change (Observation's own pattern): a project switch, a new message, or an
+    /// edit anywhere in the library (cheap to re-check; `sendProjectHistory` only sends when the count actually moved).
+    private func observeProjectLibrary() {
+        guard let workspace, !closed else { return }
+        withObservationTracking {
+            _ = workspace.library
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, !self.closed else { return }
+                self.sendProjectHistory()
+                self.sendProjectState()
+                self.observeProjectLibrary()
+            }
+        }
+    }
+
+    /// Streaming text is its own tracking pass: it changes every delta, far more often than the library does.
+    private func observeProjectGeneration() {
+        guard let workspace, !closed else { return }
+        withObservationTracking {
+            _ = workspace.streamingResponse
+            _ = workspace.generationPhase
+            _ = workspace.generationProjectID
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, !self.closed else { return }
+                self.sendProjectState()
+                self.observeProjectGeneration()
+            }
         }
     }
 
