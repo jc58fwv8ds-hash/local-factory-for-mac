@@ -41,14 +41,16 @@ struct StrataLiveTests {
         await BackburnerServer.shared.stop()
     }
 
-    /// The way the composer sends it: chat mode, 文章を書く, the 125B picked from the local catalog (config/purpose-models.json).
+    /// The way the composer sends it: chat mode, 文章を書く, the 125B picked from a 文章を書く catalog entry. A synthetic
+    /// catalog, not config/purpose-models.json (2026-12-08: the real catalog's writing options are the uncensored ones,
+    /// not the plain Strata 125B this test exercises, and 文章を書く itself is unreachable from the UI since 2026-11-07).
     @MainActor
     @Test(.enabled(if: ProcessInfo.processInfo.environment["HARNESS_STRATA_LIVE"] != nil), .timeLimit(.minutes(20)))
     func theComposerWritesWithThe125B() async throws {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("config/purpose-models.json")
-        let catalog = PurposeModelCatalog.load(from: file)
-        try #require(catalog.option(id: "qwen38-flash-next-125b", for: .writing) != nil)
+        let catalog = PurposeModelCatalog(writing: [
+            PurposeModelOption(id: "qwen38-flash-next-125b", label: "Qwen 3.8 Flash Next 125B",
+                               runtime: .backburner, model: "strata:{home}/Strata/strata-q2_0-m4.json")
+        ])
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("strata-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         let repository = WorkspaceRepository(fileURL: base.appendingPathComponent("workspace.json"))
