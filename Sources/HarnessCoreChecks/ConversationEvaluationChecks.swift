@@ -8,8 +8,8 @@ enum ConversationEvaluationChecks {
         let label = environment["HARNESS_CONVERSATION_EVAL_LABEL"] ?? "unlabelled"
         let trials = Int(environment["HARNESS_CONVERSATION_EVAL_TRIALS"] ?? "1") ?? 0
         try expect((1...3).contains(trials), "Conversation evaluation trials must be 1...3")
-        let entry = try require(ModelCatalogEntry.recommended.first)
-        let identifier = try require(entry.identifier(for: .ollama))
+        let model = try EvaluationModelTarget.resolved()
+        let identifier = model.identifier
         let inference = LocalInferenceService()
         var failureCount = 0
         let suite = environment["HARNESS_CONVERSATION_EVAL_SUITE"] ?? "conversation"
@@ -20,7 +20,7 @@ enum ConversationEvaluationChecks {
             for trial in 1...trials {
                 let projectBefore = scenario.project
                 let request = InferenceRequest(
-                    runtime: .ollama, modelIdentifier: identifier,
+                    runtime: model.runtime, modelIdentifier: identifier,
                     messages: ProjectPromptBuilder.messages(for: scenario.project, sourceContext: scenario.source),
                     maximumOutputTokens: InferenceOutputBudget.conversation
                 )

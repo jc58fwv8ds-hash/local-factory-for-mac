@@ -5,16 +5,11 @@ enum ProductionE2EChecks {
     private static let targetPath = "Sources/Greeting/Greeting.swift"
 
     static func run() async throws {
-        let entry = try require(ModelCatalogEntry.recommended.first)
-        let identifier = try require(entry.identifier(for: .ollama))
+        let model = try EvaluationModelTarget.resolved()
+        let identifier = model.identifier
         let fixture = try ProductionFixture()
         defer { fixture.remove() }
 
-        let model = ModelSelection(
-            identifier: identifier,
-            displayName: entry.displayName,
-            runtime: .ollama
-        )
         var project = fixture.project(model: model)
         let engine = ProductionE2EEngine(model: model)
         let startedAt = Date()

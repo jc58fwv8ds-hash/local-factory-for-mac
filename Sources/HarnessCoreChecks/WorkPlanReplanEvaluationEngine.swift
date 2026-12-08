@@ -14,15 +14,7 @@ struct WorkPlanReplanEvaluationEngine {
     }
 
     static func recommended() throws -> WorkPlanReplanEvaluationEngine {
-        let entry = try require(ModelCatalogEntry.recommended.first)
-        let identifier = try require(entry.identifier(for: .ollama))
-        return WorkPlanReplanEvaluationEngine(
-            model: ModelSelection(
-                identifier: identifier,
-                displayName: entry.displayName,
-                runtime: .ollama
-            )
-        )
+        WorkPlanReplanEvaluationEngine(model: try EvaluationModelTarget.resolved())
     }
 
     func propose(

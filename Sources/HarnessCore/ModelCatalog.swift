@@ -9,6 +9,9 @@ public struct ModelCatalogEntry: Identifiable, Codable, Equatable, Sendable {
     public let isRecommended: Bool
     public let ollamaIdentifier: String
     public let lmStudioIdentifier: String
+    /// The Backburner-runtime identifier (e.g. "rem5:<gguf>"), for entries that are a local file rather than something
+    /// downloaded through Ollama/LM Studio. Nil for the acquisition-catalog entries above.
+    public let backburnerIdentifier: String?
     public let matchingTokens: [String]
     public let capabilities: Set<VisualModelCapability>
 
@@ -21,6 +24,7 @@ public struct ModelCatalogEntry: Identifiable, Codable, Equatable, Sendable {
         isRecommended: Bool,
         ollamaIdentifier: String,
         lmStudioIdentifier: String,
+        backburnerIdentifier: String? = nil,
         matchingTokens: [String] = [],
         capabilities: Set<VisualModelCapability> = [.textConversation]
     ) {
@@ -32,6 +36,7 @@ public struct ModelCatalogEntry: Identifiable, Codable, Equatable, Sendable {
         self.isRecommended = isRecommended
         self.ollamaIdentifier = ollamaIdentifier
         self.lmStudioIdentifier = lmStudioIdentifier
+        self.backburnerIdentifier = backburnerIdentifier
         self.matchingTokens = matchingTokens
         self.capabilities = capabilities
     }
@@ -41,7 +46,7 @@ public struct ModelCatalogEntry: Identifiable, Codable, Equatable, Sendable {
         case .harness: nil
         case .ollama: ollamaIdentifier
         case .lmStudio: lmStudioIdentifier
-        case .backburner: nil
+        case .backburner: backburnerIdentifier
         }
     }
 }
@@ -72,6 +77,24 @@ public extension ModelCatalogEntry {
             matchingTokens: ["qwen3.5", "9b", "q4"]
         )
     ]
+
+    /// Qwen4 35B A3B on rem5 (2026-12-06 フェーズ2): the current main coding/evaluation model, run locally through
+    /// Backburner's rem5 backend (127.0.0.1:8088). It is not something the app downloads through Ollama/LM Studio, so it
+    /// is kept out of `recommended` (the acquisition catalog `ModelManagerView`/`ModelAcquisitionChecks` use) and offered
+    /// separately to evaluation paths that want the current main model (see `EvaluationModelTarget` in HarnessCoreChecks).
+    static let rem5Qwen4 = ModelCatalogEntry(
+        id: "qwen4-35b-rem5",
+        displayName: "Qwen4 35B A3B(rem5)",
+        summary: "rem5で動かすコーディング・評価の主力モデル(画像も読める)",
+        parameterLabel: "35B A3B(活性3B) ・ Q4_K_M",
+        estimatedSizeGB: 23.4,
+        isRecommended: true,
+        ollamaIdentifier: "",
+        lmStudioIdentifier: "",
+        backburnerIdentifier: "rem5:{home}/Models/qwen4-35b-a3b-uncensored/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+        matchingTokens: ["qwen4", "35b", "rem5"],
+        capabilities: [.textConversation, .imageUnderstanding]
+    )
 }
 
 public enum VisualModelCapabilityResolver {

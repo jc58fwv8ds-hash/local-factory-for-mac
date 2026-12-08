@@ -10,9 +10,8 @@ enum ReplySuggestionEvaluationChecks {
     }
 
     static func run() async throws {
-        let entry = try require(ModelCatalogEntry.recommended.first)
-        let identifier = try require(entry.identifier(for: .ollama))
-        let model = ModelSelection(identifier: identifier, displayName: entry.displayName, runtime: .ollama)
+        let model = try EvaluationModelTarget.resolved()
+        let identifier = model.identifier
         let inference = LocalInferenceService()
         let requestedMode = ProcessInfo.processInfo.environment["HARNESS_REPLY_SUGGESTIONS_EVAL_MODE"] ?? "both"
         try expect(["both", "reply-suggestions"].contains(requestedMode), "Unknown reply evaluation mode")
@@ -34,7 +33,7 @@ enum ReplySuggestionEvaluationChecks {
                         var baseline = project
                         baseline.conversation.append(user("この話を次にどう進めるか、僕が送れる頼み方を2〜3個考えて。それぞれ何が分かるかも短く教えてね。まだ実行しないで。"))
                         output = try await collect(InferenceRequest(
-                            runtime: .ollama, modelIdentifier: identifier,
+                            runtime: model.runtime, modelIdentifier: identifier,
                             messages: ProjectPromptBuilder.messages(for: baseline),
                             maximumOutputTokens: InferenceOutputBudget.conversation
                         ), inference: inference)
