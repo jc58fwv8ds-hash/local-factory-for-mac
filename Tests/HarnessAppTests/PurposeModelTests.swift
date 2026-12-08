@@ -146,7 +146,11 @@ struct PurposeModelTests {
             let catalog = PurposeModelCatalog.load(from: file)
             #expect(!catalog.writing.isEmpty && !catalog.image.isEmpty)
             #expect(catalog.writing.allSatisfy { $0.selection != nil } && catalog.image.allSatisfy { $0.command != nil })
-            #expect(catalog.option(id: catalog.codeRefusalFallback, for: .writing) != nil)
+            // codeRefusalFallback is optional (2026-12-08: removed from the local catalog along with Saluki's retirement);
+            // when set, it still has to resolve.
+            if let fallback = catalog.codeRefusalFallback {
+                #expect(catalog.option(id: fallback, for: .writing) != nil)
+            }
         }
         #expect(PurposeModelCatalog.load(from: URL(fileURLWithPath: "/dev/null")) == .empty)
         #expect(BackburnerServer.modelPath(from: "gguf:{home}/m.gguf") == FileManager.default.homeDirectoryForCurrentUser.path + "/m.gguf")
