@@ -8,6 +8,13 @@ A local-first Mac app for building and fixing software through conversation. Cha
 built and tested in an OS sandbox, and shown as a reviewable card in the chat; nothing touches your project until you
 approve it. No cloud API is required.
 
+## 推論エンジン(rem5 / Qwen4)
+
+会話とコード生成の頭脳は、Apple M5 向けに最適化した llama.cpp フォーク [rem5](https://github.com/jc58fwv8ds-hash/llama.cpp) と Qwen4-35B-A3B(MoE、Q4_K_M)です。画像の入力も Qwen4(mmproj)が受けます。推論サーバーはアプリが自ら起動・停止し([rem5-serve](https://github.com/jc58fwv8ds-hash/rem5-serve))、設計と実測の記録は [factory-reports](https://github.com/jc58fwv8ds-hash/factory-reports) にあります。
+
+この `rem5-qwen4` が公開の主ブランチです。iPhone からプロジェクトの会話を読み書きできる「ハーネスリモート」フェーズ1(バージョン 0.9.255)は `harness-remote-phase1` ブランチで開発しています。
+
+
 ## できること
 
 - **チャットで修正を指示**:Swift パッケージを接続したプロジェクトで「〜を直して」と書くと、計画 → 修正 → ビルド →
@@ -69,11 +76,16 @@ approve it. No cloud API is required.
 
 - Apple シリコンの Mac、macOS 14 以降(OS 内蔵モデルを使う意図の判定は macOS 26 以降)
 - Xcode(ビルドとテストに使います)
-- メモリ 32GB 以上を推奨(27B 級のモデルを使う場合)
-- ローカルモデル(どれか 1 つ)
-  - [Ollama](https://ollama.com):例 `ollama pull hf.co/lmstudio-community/Qwen3.8-27B-GGUF:Q4_K_M`
-  - [Backburner](https://github.com/StayLameBro/backburner)(llama.cpp ベースの高速化。導入済みならアプリが自動で起動します)
-  - LM Studio など OpenAI 互換のサーバー
+- メモリ 32GB 以上を推奨(頭脳の Qwen4-35B-A3B は GPU に約 23.4GB 常駐します。27B 級の代替モデルを使う場合も同程度を推奨)
+- ローカルモデル
+  - **rem5(既定・推奨)**:[rem5](https://github.com/jc58fwv8ds-hash/llama.cpp)(Apple M5 向けに最適化した llama.cpp フォーク)と
+    [rem5-serve](https://github.com/jc58fwv8ds-hash/rem5-serve) を `scripts/rem5/install.sh` で導入し、Qwen4-35B-A3B(MoE、Q4_K_M)の
+    gguf を手元に置きます。導入後は `~/rem5-serve/serve.sh`(127.0.0.1:8088)をアプリが自ら起動・停止するので、手動でサーバーを
+    立てる必要はありません。
+  - **代替**(rem5 を導入しない場合):
+    - [Ollama](https://ollama.com):例 `ollama pull hf.co/lmstudio-community/Qwen3.8-27B-GGUF:Q4_K_M`(旧エンジン・Qwen3.8-27B)
+    - [Backburner](https://github.com/StayLameBro/backburner)(llama.cpp ベースの高速化。導入済みならアプリが自動で起動します)
+    - LM Studio など OpenAI 互換のサーバー
 
 ## ビルドと起動
 
