@@ -8,6 +8,7 @@ public enum ValidationFailureDomain: String, Equatable, Hashable, Sendable {
     case signing
     case dependency
     case resources
+    case sandboxRestricted
     case mixed
     case unknown
 
@@ -24,6 +25,7 @@ public enum ValidationFailureDomain: String, Equatable, Hashable, Sendable {
         case .signing: "署名設定の確認が必要です"
         case .dependency: "依存関係または通信の復旧が必要です"
         case .resources: "Macの空き容量またはメモリの確認が必要です"
+        case .sandboxRestricted: "検証環境の書き込み制限が原因です（コードの問題ではありません）"
         case .mixed: "コードと実行環境の問題が混ざっています"
         case .unknown: "原因の種類をまだ安全に特定できません"
         }
@@ -45,6 +47,8 @@ public enum ValidationFailureDomain: String, Equatable, Hashable, Sendable {
             "通信状態と依存パッケージの取得状態を確認し、同じ検証をやり直します。"
         case .resources:
             "起動ディスクの空き容量と使用中のアプリを確認し、余裕を作ってから再検証します。"
+        case .sandboxRestricted:
+            "Local Factory側の検証環境の設定を確認してください。ソースコードを直しても解決しません。同じ内容で再検証すれば直ることもあります。"
         case .mixed:
             "先に実行環境を直して再検証し、残ったコードの問題だけを修正対象にします。"
         case .unknown:
@@ -108,6 +112,11 @@ public enum ValidationFailureClassifier {
         if containsAny(output, signingMarkers) { domains.insert(.signing) }
         if containsAny(output, dependencyMarkers) { domains.insert(.dependency) }
         if containsAny(output, resourceMarkers) { domains.insert(.resources) }
+        // "Operation not permitted" alone is too generic; require it alongside a cache/sandbox signal so an
+        // unrelated permission bug in the user's own code is not mistaken for this.
+        if output.contains("operation not permitted"), containsAny(output, sandboxMarkers) {
+            domains.insert(.sandboxRestricted)
+        }
         return domains
     }
 
@@ -147,6 +156,10 @@ public enum ValidationFailureClassifier {
     private static let resourceMarkers = [
         "no space left on device", "disk full", "out of memory",
         "cannot allocate memory", "too many open files"
+    ]
+    private static let sandboxMarkers = [
+        "org.swift.swiftpm", "library/caches", "sandbox-exec",
+        "deny(1) file-write", "deny file-write"
     ]
     private static let testMarkers = [
         "xctassert", "test run failed", "test case '", " tests failed",

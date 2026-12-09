@@ -15,7 +15,15 @@ public enum XcodeIsolation {
         func quote(_ path: String) -> String {
             "\"" + path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
         }
-        let writable = [workDirectory.path] + [_CS_DARWIN_USER_TEMP_DIR, _CS_DARWIN_USER_CACHE_DIR].compactMap(userDirectory)
+        // Xcode's own package graph loading caches compiled Package.swift manifests at this fixed path under the
+        // real home directory (not the per-user temp/cache folders above, and not redirected by any xcodebuild
+        // flag), even with -disableAutomaticPackageResolution and dependencies already cloned. Without this, the
+        // first isolated build after a cold cache failed with "Operation not permitted", reported as an
+        // unclassifiable code failure (2026-12-09).
+        let swiftPMManifestCache = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Caches/org.swift.swiftpm", isDirectory: true).path
+        let writable = [workDirectory.path, swiftPMManifestCache]
+            + [_CS_DARWIN_USER_TEMP_DIR, _CS_DARWIN_USER_CACHE_DIR].compactMap(userDirectory)
         return """
         (version 1)
         (allow default)

@@ -38,6 +38,23 @@ struct ValidationFailureClassificationTests {
         #expect(!assessment.permitsCodeChanges)
     }
 
+    @Test func sandboxCacheDenialIsNotMistakenForAnUnfixableCodeFailure() {
+        let assessment = classify(
+            kind: .xcodeBuild,
+            output: "error: failed to write to /Users/x/Library/Caches/org.swift.swiftpm/manifests: Operation not permitted"
+        )
+
+        #expect(assessment.domain == .sandboxRestricted)
+        #expect(!assessment.permitsCodeChanges)
+    }
+
+    @Test func unrelatedPermissionErrorWithoutASandboxSignalStaysUnknown() {
+        let assessment = classify(kind: .build, output: "fatal error: Operation not permitted")
+
+        #expect(assessment.domain == .unknown)
+        #expect(!assessment.permitsCodeChanges)
+    }
+
     @Test func environmentSignalInsideATestIsNotMistakenForATestBug() {
         let assessment = classify(
             kind: .xcodeTest,
