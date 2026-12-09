@@ -19,6 +19,10 @@ extension WorkspaceStore {
             attachedFolder = nil
             return
         }
+        // 検証完了後の確認待ち(awaitingHarnessReview/awaitingExternalReview)は、インスペクタ側の特定の画面を開かなくても、
+        // 会話へ次の指示を送ればそれだけで解除して制作ループを前へ進める(2026-12-09)。以降のどの経路がこの指示を
+        // 処理するかに関わらず、ここで必ず解除する。
+        unstickCreationLoopAwaitingReview()
         // コード: a request is built 「おまかせ」, its progress written back here (2026-11-10).
         // 「iPhone に入れて」: built, installed and opened on the iPhone, told in the chat (2026-11-11).
         if submitDeviceRun() { return }
@@ -90,6 +94,23 @@ extension WorkspaceStore {
             return
         }
         submitConversationInstruction()
+    }
+
+    /// Any validation anywhere sets `creationLoop.phase` to awaitingHarnessReview/awaitingExternalReview, including a
+    /// baseline check an おまかせ run makes before it plans anything — so this is not reliably "the user is about to
+    /// decide something right now," and was getting stuck there until the one review screen in the inspector was
+    /// opened by hand. Sending the next instruction from the chat, whatever it says, is itself the decision to move on
+    /// (2026-12-09 handover item 5).
+    private func unstickCreationLoopAwaitingReview() {
+        let hasContent = !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !documentAttachments.isEmpty || attachedFolder != nil || !visualAttachments.items.isEmpty
+        guard hasContent else { return }
+        let stuckPhases: Set<CreationLoopPhase> = [.awaitingHarnessReview, .awaitingExternalReview]
+        guard stuckPhases.contains(project.creationLoop.phase) else { return }
+        library.updateSelectedProject { project in
+            CreationLoopWorkflow.acceptedInstruction(in: &project)
+        }
+        persist()
     }
 
     private func submitConversationInstruction() {

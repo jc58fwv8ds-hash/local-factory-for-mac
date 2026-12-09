@@ -136,6 +136,14 @@ struct ActivityInspectorView: View {
             }
             .font(.harness(.caption))
             .foregroundStyle(.secondary)
+
+            if store.project.creationLoop.phase == .awaitingHarnessReview
+                || store.project.creationLoop.phase == .awaitingExternalReview,
+               let record = store.library.selectedRecord {
+                Button("検証結果を確認する") { beginValidation(record) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
         }
         .inspectorCard()
     }

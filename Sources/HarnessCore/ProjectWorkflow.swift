@@ -59,9 +59,12 @@ public struct ProjectFactory: Sendable {
             summary: draft.summary.trimmingCharacters(in: .whitespacesAndNewlines),
             targets: normalizedTargets(draft.targets),
             stage: draft.stage,
-            progress: draft.stage == .concept ? 0.06 : 0,
-            currentActivity: "構想を整理する準備ができました",
-            workItems: [
+            progress: origin == .imported ? 0 : (draft.stage == .concept ? 0.06 : 0),
+            currentActivity: origin == .imported ? "既存のソースを読み込みました" : "構想を整理する準備ができました",
+            // 構想段階の雛形項目は新規プロジェクトのためのもの。既存フォルダを読み込んだプロジェクトは既に
+            // コードと目的を持っているので、これを未完了のまま残すと会話の指示より先に完成をブロックしてしまう
+            // (2026-12-09)。
+            workItems: origin == .imported ? [] : [
                 WorkItem(
                     title: "目的と利用者を整理",
                     detail: "何を、誰のために作るかを会話から明確にします",
