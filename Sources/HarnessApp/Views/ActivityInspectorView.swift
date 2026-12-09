@@ -223,7 +223,9 @@ struct ActivityInspectorView: View {
             ? store.resumeCurrentRunItem()
             : store.beginNextRunItem()
         guard let selection else { return }
-        beginFileEdit(record, initialInstruction: selection.instruction)
+        // 連続制作（RunCoordinator）の1項目は、おまかせ実行と同じく確認なしで複数ファイルを適用する
+        // （手動の「安全なファイル編集」シートの確認フローは beginFileEdit の既定値のまま残す）。
+        beginFileEdit(record, initialInstruction: selection.instruction, startsAutopilotPlan: true)
     }
 
     private func continueRunItem() {

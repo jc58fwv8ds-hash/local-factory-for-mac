@@ -9,6 +9,8 @@ struct GitRestorePointsView: View {
     @State private var pendingCheckpoint: GitFileCheckpoint?
     @State private var restoringCheckpointID: UUID?
     @State private var errorMessage: String?
+    @State private var isConfirmingRestoreAll = false
+    @State private var isRestoringAll = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,6 +48,18 @@ struct GitRestorePointsView: View {
                 Text("現在の内容が保存直後と一致する場合だけ、\(checkpoint.relativePath)を元へ戻します。")
             }
         }
+        .confirmationDialog(
+            "すべての復元ポイントへ戻しますか？",
+            isPresented: $isConfirmingRestoreAll,
+            titleVisibility: .visible
+        ) {
+            Button("すべて元に戻す", role: .destructive) {
+                Task { await restoreAll() }
+            }
+            Button("キャンセル", role: .cancel) {}
+        } message: {
+            Text("この一覧にある\(checkpoints.count)件の変更を、新しい順に保存前の内容へ戻します。")
+        }
     }
 
     private var header: some View {
@@ -61,6 +75,13 @@ struct GitRestorePointsView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            if isRestoringAll {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("すべて元に戻す") { isConfirmingRestoreAll = true }
+                    .buttonStyle(.bordered)
+                    .disabled(checkpoints.isEmpty || restoringCheckpointID != nil)
+            }
             Button("完了") { dismiss() }
                 .keyboardShortcut(.cancelAction)
         }
@@ -92,7 +113,7 @@ struct GitRestorePointsView: View {
             } else {
                 Button("復元") { pendingCheckpoint = checkpoint }
                     .buttonStyle(.bordered)
-                    .disabled(restoringCheckpointID != nil)
+                    .disabled(restoringCheckpointID != nil || isRestoringAll)
             }
         }
         .padding(12)
@@ -113,6 +134,28 @@ struct GitRestorePointsView: View {
             errorMessage = error.localizedDescription
         }
         restoringCheckpointID = nil
+    }
+
+    /// Restores every listed checkpoint, newest first (the order new checkpoints are inserted, so a file touched more
+    /// than once is always restored from its latest save backward).
+    private func restoreAll() async {
+        isRestoringAll = true
+        errorMessage = nil
+        var restoredCount = 0
+        for checkpoint in checkpoints {
+            do {
+                _ = try await provider.restore(checkpoint)
+                await provider.discard(checkpoint)
+                onRestored(checkpoint)
+                restoredCount += 1
+            } catch {
+                errorMessage = "\(restoredCount)件を元に戻した後、\(checkpoint.relativePath)で止まりました：\(error.localizedDescription)"
+                isRestoringAll = false
+                return
+            }
+        }
+        isRestoringAll = false
+        dismiss()
     }
 
     private var confirmationBinding: Binding<Bool> {
