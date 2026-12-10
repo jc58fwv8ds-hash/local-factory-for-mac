@@ -214,6 +214,8 @@ v0.8.7では、`AsyncThrowingStream`の消費側キャンセルが例外では�
 
 リモート指示は`RemoteInstructionBoundary`が通信版、8KB、4,000文字、空値、制御文字を検査し、`RemotePeerTransport`がMultipeerConnectivityの暗号化必須セッションと6桁招待コードだけを扱います。`RemoteControlStore`は接続表示、最大100件の受信ID重複拒否、受付結果の返信を調停します。`WorkspaceStore+InstructionSubmission`は通常入力とリモート入力を同じ`ProjectInferenceWorkflow`へ渡し、履歴の`remoteUser`出所を失いません。待受、コード、端末名、受信IDはセッション内だけで、ワークスペースへ保存しません。
 
+これとは別に、ハーネスリモート フェーズ1(0.9.255)で `AgentWire` を導入しました。ワイヤ型は macOS / iOS 両対応のターゲット `HarnessWire`(AgentWire、AgentProtocol、ConversationMessage、VisualAssetTypes)に切り出して Mac 本体と iPhone アプリ(HarnessRemote)で共有し、対象(Target: エージェント / プロジェクト会話)を指定して同じメッセージ種別でやり取りします。接続は端末ごとの鍵による TLS-PSK(ポート 47820)で暗号化し、待受は Tailscale のアドレスとループバックだけに絞ります。プロジェクト会話の変化は購読で検知して iPhone へ送り、iPhone の「会話」タブから双方向に読み書きできます。上の制作指示リモート(MultipeerConnectivity)は当面併存し、フェーズ2で AgentWire へ一本化して廃止する予定です。
+
 v0.8.6では継続指示を`ContinuationInstruction`の文全体の分類、`ProjectInstructionContext`の直前依頼・未完了作業の選択、`ProjectInstructionAcceptance`の会話受付・応答記録へ分離しています。`WorkItem.responseToMessageID`はAI応答記録と元の制作項目を区別する任意の会話参照です。旧データはnilのまま読め、継続文しか持たない旧項目も削除せず候補から除外します。連続した継続指示は直前の会話に対応する未編集の応答記録だけを再利用し、各回の原文は会話へ残します。名前や内容を手編集した項目は参照を解除して通常の制作項目へ戻します。AI応答を完了しても元の制作項目・制作進捗は変わりません。Storeは受付が返すIDを推論とチェックポイントへ渡し、未解決のチェックポイントがある場合は入力を保持して受付を止めます。受付と非同期推論の調停も別extensionへ分割しました。
 
 v0.8.9では`ContinuationResponsePolicy`が単独の継続指示に対応する直前のローカル回答を選び、外部レビューや別の未回答の具体指示をまたいだ回答は除外します。前回答はassistantの参考文章として最大8,000文字＋省略表示へ制限し、systemへ回答本文を混ぜません。長い具体指示は先頭と末尾を残し、末尾の禁止事項も内部理解へ引き継ぎます。同文判定は外側の空白とCRLF差だけを吸収し、意味の類似度や数字・コード内空白の無視は使いません。`WorkspaceStore+ConversationResponse`が同じ推論・予算・承認範囲で1回だけ再検討し、専用フェーズで表示します。失敗や再度の同文は確認待ちへ戻し、キャンセルは既存チェックポイントを保持します。再検討の指示と不採用の返答は永続会話へ混ぜず、制作サイクルも増やしません。言い換えによる意味上の重複を完全に検出する機構ではありません。
