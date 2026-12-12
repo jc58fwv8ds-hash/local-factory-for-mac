@@ -31,6 +31,13 @@ public enum MissingResourceCheck {
         // is a suffix, not a bundled resource the project must contain (2026-12-12: this false positive sent the
         // repair loop into BackburnerServer.swift three times and damaged working code).
         if line.contains("appendingPathExtension") || line.contains("appendingPathComponent") { return [] }
+        // Only bundle-resource contexts count: a download manifest's expectedFiles, a model folder's contents,
+        // and other on-disk paths name files the project must not contain (2026-12-12: VoiceEngineTypes.swift
+        // was "repaired" into a duplicated manifest). A bare literal assigned to a file-name variable is the
+        // original 2026-11-11 case and still counts.
+        let bundleContext = line.contains("forResource") || line.contains("Bundle")
+            || line.range(of: #"(fileName|resourceName|modelFile|modelName)\s*="#, options: .regularExpression) != nil
+        if !bundleContext { return [] }
         let joined = extensions.joined(separator: "|")
         var names = matches(#""([A-Za-z0-9_.\-]+\.(?:"# + joined + #"))""#, in: line)
         let pairs = matches(#"forResource:\s*"([A-Za-z0-9_.\-]+)"\s*,\s*withExtension:\s*"("# + joined + #")""#, in: line, groups: 2)
