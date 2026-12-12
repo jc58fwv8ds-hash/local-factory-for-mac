@@ -268,4 +268,15 @@ extension FileChangeAutopilot {
             return text.range(of: #"#expect|#require|XCTAssert|XCTUnwrap|XCTFail"#, options: .regularExpression) == nil
         }
     }
+
+    /// Static checks a passing build cannot show, minus ones already repaired this run: the same diagnostic again
+    /// means the check or the repair is wrong, and repairing again only damages working code
+    /// (2026-12-12: BackburnerServer.swift, three rounds).
+    func staticCheckDiagnostics(root: URL, savedFiles: [String]) -> [BuildFailureDiagnostic] {
+        let all = MissingResourceCheck.diagnostics(rootURL: root) + BackgroundCallbackCheck.diagnostics(rootURL: root)
+            + DuplicateLiteralKeyCheck.diagnostics(rootURL: root) + BundledPromptCheck.diagnostics(rootURL: root)
+            + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles,
+                before: { [rootPath] in UnfinishedCodeCheck.committed($0, root: rootPath) })
+        return all.filter { !repairedStaticChecks.contains($0.relativePath + "|" + $0.message) }
+    }
 }

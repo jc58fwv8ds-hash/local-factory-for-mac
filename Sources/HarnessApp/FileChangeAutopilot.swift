@@ -26,7 +26,7 @@ final class FileChangeAutopilot {
     private var retriedUnchanged = false
     /// Static-check diagnostics already repaired once this run; the same one again means the check or the repair
     /// is wrong, and repairing again only damages working code (2026-12-12: BackburnerServer.swift, three rounds).
-    private var repairedStaticChecks: Set<String> = []
+    var repairedStaticChecks: Set<String> = []
     var planRetried = false
     /// Files of the plan whose change was checked against their step (once each; 2026-11-16).
     var stepChecked: [String: Int] = [:]
@@ -44,7 +44,7 @@ final class FileChangeAutopilot {
     /// The last failed check's repair plan: starting a repair selects the file, which clears the check's result.
     private var lastFailedPlan: BuildRepairPlan?
     /// Kept across launches (2026-11-12: after the Factory was reinstalled, the set-aside tests were tried six times again).
-    private var rootPath = ""
+    var rootPath = ""
     var setAsideFiles: Set<String> {
         get { Set(UserDefaults.standard.stringArray(forKey: "harness.autopilot.setAside." + rootPath) ?? []) }
         set {
@@ -225,11 +225,7 @@ final class FileChangeAutopilot {
         // What a passing build cannot show (2026-11-11): a model file the code names and the project lacks, and callbacks
         // that stop the app on the iPhone.
         let root = URL(fileURLWithPath: session.rootPath)
-        let staticChecks = MissingResourceCheck.diagnostics(rootURL: root) + BackgroundCallbackCheck.diagnostics(rootURL: root)
-            + DuplicateLiteralKeyCheck.diagnostics(rootURL: root) + BundledPromptCheck.diagnostics(rootURL: root)
-            + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles,
-                before: { [rootPath = session.rootPath] in UnfinishedCodeCheck.committed($0, root: rootPath) })
-        let missing = staticChecks.filter { !repairedStaticChecks.contains($0.relativePath + "|" + $0.message) }
+        let missing = staticCheckDiagnostics(root: root, savedFiles: savedFiles)
         if passed, repairRounds < Self.maximumRepairRounds, let first = missing.first {
             repairedStaticChecks.formUnion(missing.map { $0.relativePath + "|" + $0.message })
             repairRounds += 1
