@@ -1,12 +1,14 @@
 # Local Factory for Mac
 
 手元の Mac だけで動く、会話でソフトウェアを作る・直すためのアプリです。
-チャットで「ここを直して」と頼むと、ローカルの AI が修正案を作り、**ビルドとテストを隔離環境で通したものだけ**を
-会話の中のカードとして見せます。承認するまでプロジェクトは変わりません。
+チャットで「ここを直して」と頼むと、ローカルの AI が修正案を作り、**ビルドとテストを隔離環境で通したもの**を
+会話の中のカードで見せながら、そのまま適用します。変更はあとから一覧・差分で確認でき、まとめて元に戻せます。
+削除・署名・公開・外部への送信など元に戻せない操作だけは、実行前に確認します。
 
 A local-first Mac app for building and fixing software through conversation. Changes are proposed by a local model,
-built and tested in an OS sandbox, and shown as a reviewable card in the chat; nothing touches your project until you
-approve it. No cloud API is required.
+built and tested in an OS sandbox, and applied right behind a reviewable card in the chat; every change is listed
+afterward and can be rolled back, together or one at a time. Only irreversible steps — deleting files, signing,
+publishing, or sending anything outside the Mac — stop and ask first. No cloud API is required.
 
 ## 推論エンジン(rem5 / Qwen4)
 

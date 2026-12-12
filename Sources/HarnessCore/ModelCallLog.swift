@@ -12,6 +12,9 @@ public enum ModelCallLog {
     public static func record(_ request: InferenceRequest, response: String?, error: Error?, seconds: Double,
                               to file: URL? = destination) {
         guard let file else { return }
+        // Item 7(2026-12-10本人決定): observation only — the breakdown is read off the request exactly as it was
+        // already built, never used to change it, so the model server's prompt cache is unaffected.
+        let breakdown = PromptTokenEstimate.breakdown(for: request.messages)
         var entry: [String: Any] = [
             "time": ISO8601DateFormatter().string(from: Date()),
             "runtime": request.runtime.rawValue,
@@ -19,11 +22,16 @@ public enum ModelCallLog {
             "maximumOutputTokens": request.maximumOutputTokens,
             "messages": request.messages.map { ["role": $0.role.rawValue, "content": $0.content] },
             "seconds": (seconds * 10).rounded() / 10,
+            "promptTokensEstimate": breakdown.total,
+            "promptTokensByCategory": breakdown.asDictionary,
         ]
         if let temperature = request.temperature { entry["temperature"] = temperature }
         if !request.images.isEmpty { entry["images"] = request.images.count }
         if let response { entry["response"] = response }
         if let error { entry["error"] = String(describing: error) }
+        if let warned = PromptBudgetMonitor.note(tokens: breakdown.total, breakdown: breakdown) {
+            entry["promptBudgetWarning"] = "~\(warned.warning.tokens) tokens, budget \(PromptBudgetMonitor.warningThresholdTokens)"
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys]) else { return }
         lock.lock(); defer { lock.unlock() }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

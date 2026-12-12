@@ -11,7 +11,24 @@ struct XcodeIsolationTests {
         #expect(profile.contains("(deny network*)") && profile.contains("(deny file-write*)"))
         #expect(profile.contains("(subpath \"/private/tmp/HarnessDerivedData-x\")"))   // the real path, not the /tmp link
         #expect(profile.contains("/private/var/folders/"))
-        #expect(!profile.contains("(subpath \"/Users"))
+        // The one deliberate, narrow exception under the real home directory: Xcode's package graph loading writes
+        // SwiftPM's compiled-manifest cache here with no redirect flag, even with dependencies already cloned and
+        // -disableAutomaticPackageResolution set (2026-12-09). Nothing else under /Users is ever allowed.
+        let swiftPMManifestCache = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Caches/org.swift.swiftpm").path
+        #expect(profile.contains("(subpath \"\(swiftPMManifestCache)\")"))
+        let withoutSwiftPMCache = profile.replacingOccurrences(
+            of: "(subpath \"\(swiftPMManifestCache)\")",
+            with: ""
+        )
+        #expect(!withoutSwiftPMCache.contains("(subpath \"/Users"))
+    }
+
+    @Test func profileAllowsWritingTheSwiftPMManifestCache() {
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("XcodeIsolation-\(UUID())")
+        let profile = XcodeIsolation.profile(workDirectory: work)
+
+        #expect(profile.contains("org.swift.swiftpm"))
     }
 
     @Test func aSandboxedCommandCannotWriteOutsideOrReachTheNetwork() throws {

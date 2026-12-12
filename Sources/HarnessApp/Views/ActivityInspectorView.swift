@@ -136,6 +136,14 @@ struct ActivityInspectorView: View {
             }
             .font(.harness(.caption))
             .foregroundStyle(.secondary)
+
+            if store.project.creationLoop.phase == .awaitingHarnessReview
+                || store.project.creationLoop.phase == .awaitingExternalReview,
+               let record = store.library.selectedRecord {
+                Button("検証結果を確認する") { beginValidation(record) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
         }
         .inspectorCard()
     }
@@ -223,7 +231,9 @@ struct ActivityInspectorView: View {
             ? store.resumeCurrentRunItem()
             : store.beginNextRunItem()
         guard let selection else { return }
-        beginFileEdit(record, initialInstruction: selection.instruction)
+        // 連続制作（RunCoordinator）の1項目は、おまかせ実行と同じく確認なしで複数ファイルを適用する
+        // （手動の「安全なファイル編集」シートの確認フローは beginFileEdit の既定値のまま残す）。
+        beginFileEdit(record, initialInstruction: selection.instruction, startsAutopilotPlan: true)
     }
 
     private func continueRunItem() {

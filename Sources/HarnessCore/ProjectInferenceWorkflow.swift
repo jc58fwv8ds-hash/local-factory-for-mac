@@ -75,6 +75,25 @@ public enum ProjectInferenceWorkflow {
         )
     }
 
+    /// 項目7(2026-12-10本人決定): 長い実行でプロンプト量が文脈上限に近づいたら、黙って打ち切る・失敗させるのではなく
+    /// 活動表示に警告を出す。計測(PromptBudgetMonitor)自体はプロンプトの組み立てを変えない観測専用。
+    public static func promptBudgetWarning(
+        _ warning: PromptBudgetMonitor.Warning,
+        in project: inout HarnessProject
+    ) {
+        let breakdown = warning.breakdown
+        project.activity.insert(
+            ActivityEvent(
+                title: "会話の文脈量が上限に近づいています",
+                detail: "推定約\(warning.tokens)トークン(上限\(PromptBudgetMonitor.contextWindowTokens)の目安)"
+                    + "・履歴\(breakdown.history)・ソース引用\(breakdown.sourceCitation)・システム\(breakdown.system)"
+                    + "・道具の結果\(breakdown.toolResult)。長くなった会話は、新しい会話に切り分けることを検討してください。",
+                kind: .warning
+            ),
+            at: 0
+        )
+    }
+
     public static func complete(
         response: String,
         model: ModelSelection,
