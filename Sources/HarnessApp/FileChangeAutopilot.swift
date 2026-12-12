@@ -95,8 +95,7 @@ final class FileChangeAutopilot {
     func stop(_ session: FileChangeSession) {
         afterPassing = nil
         session.stopAll()
-        // Stopped by the person: the requests waiting after this one stop too (2026-11-16: 「止める」 went straight on to
-        // the next request of the split message).
+        // Stopped by the person: waiting requests stop too (2026-11-16).
         finish("止めました。ここまでの変更は保存されています。", closed: true)
     }
 
@@ -165,8 +164,7 @@ final class FileChangeAutopilot {
             return finish("案を作れませんでした" + (session.errorMessage.map { "(\($0))" } ?? "") + "。")
         }
         retriedUnchanged = false
-        // The second writer, once it has given a usable change, writes the rest of this run (2026-11-12: it fixed one of
-        // four tests where the first gave nothing, then the first gave nothing again).
+        // A second writer that produced a usable change writes the rest (2026-11-12).
         if let second = session.secondWriter { keptWriter = second }
         session.secondWriter = nil
         status = "保存して確かめています…"
@@ -342,8 +340,7 @@ final class FileChangeAutopilot {
     func finish(_ message: String, closed: Bool = false, good: Bool? = nil) {
         isOn = false
         endedAt = Date()
-        // Stopped before the request itself (the project as it was did not pass): the requests waiting after it would stop
-        // at the same place, so they wait for 「続けて」 instead (2026-11-12: four requests ended the same way in a minute).
+        // Blocked before the request: waiting requests wait for 「続けて」 (2026-11-12).
         let blocked = afterPassing != nil
         let ended = good ?? (message.hasPrefix("できました") || message.hasPrefix("頼まれたことは、すでにできていました"))
         if ended { Self.setPendingRepair(false, root: rootPath) }
