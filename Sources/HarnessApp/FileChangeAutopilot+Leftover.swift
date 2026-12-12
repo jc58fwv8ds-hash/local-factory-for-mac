@@ -279,4 +279,38 @@ extension FileChangeAutopilot {
                 before: { [rootPath] in UnfinishedCodeCheck.committed($0, root: rootPath) })
         return all.filter { !repairedStaticChecks.contains($0.relativePath + "|" + $0.message) }
     }
+
+    /// Removes a build-breaking file this run created (untracked by git) after repairs are exhausted,
+    /// keeping a copy beside the project, then revalidates. Tracked files are never removed here.
+    func removeRunCreatedBlocker(_ session: FileChangeSession, plan: BuildRepairPlan) -> Bool {
+        let root = URL(fileURLWithPath: session.rootPath)
+        for target in plan.targets where savedFiles.contains(target.relativePath) {
+            let file = root.appendingPathComponent(target.relativePath)
+            guard FileManager.default.fileExists(atPath: file.path),
+                  !Self.isGitTracked(target.relativePath, root: root) else { continue }
+            let kept = root.appendingPathComponent(".harness-removed")
+                .appendingPathComponent(target.relativePath)
+            try? FileManager.default.createDirectory(
+                at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: kept)
+            guard (try? FileManager.default.moveItem(at: file, to: kept)) != nil else { continue }
+            repairRounds = 0
+            onReport?("直し続けても通らなかったので、この制作で作った\((target.relativePath as NSString).lastPathComponent)を外して確かめ直します(コピーは .harness-removed に残しました)。")
+            status = "作ったファイルを外して確かめ直しています…"
+            session.validation.start(onComplete: { _ in })
+            return true
+        }
+        return false
+    }
+
+    static func isGitTracked(_ relativePath: String, root: URL) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = ["-C", root.path, "ls-files", "--error-unmatch", "--", relativePath]
+        process.standardOutput = Pipe()
+        process.standardError = Pipe()
+        guard (try? process.run()) != nil else { return true }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
+    }
 }
