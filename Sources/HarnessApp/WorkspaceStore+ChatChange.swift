@@ -37,6 +37,9 @@ final class ChatChange: Identifiable {
     /// Up to three points to settle before building, with the user's answers (empty answer = おまかせ).
     var questions: [ClarifyQuestions.Point] = []
     @ObservationIgnored var applied: [(FileChangeProposal, GitFileCheckpoint?)] = []
+    /// Claimed synchronously (before any `await`) at the top of `applyChatChange`, so the automatic apply that now
+    /// follows every ready card (item 6) and a manual "適用する" click racing it cannot both apply the same change.
+    @ObservationIgnored var isApplying = false
 
     init(id: UUID, instruction: String) {
         self.id = id
@@ -88,20 +91,29 @@ extension WorkspaceStore {
         guard !cleaned.isEmpty else { return false }
         var instruction = cleaned
         var seeds: [ChatExample] = []
-        if let previous = chatChanges.values.first(where: { $0.status == .ready }) {
+        // Not one whose automatic apply (item 6) has already been claimed: that apply is not cancellation-aware, so
+        // discarding it here to merge would just have it reappear as `.applied` moments later with the old instruction.
+        let pending = chatChanges.values.first(where: { $0.status == .ready && !$0.isApplying })
+        // Auto-apply (item 6) means a change is almost always `.applied` by the time its examples get answered, not
+        // still `.ready`; the 違う examples it carries and a typed correction on them are still this project's to
+        // remember either way, whichever of the two `previous` turns out to be.
+        let previous = pending ?? chatChanges.values.filter { $0.status == .applied }
+            .max { ($0.runStartedAt ?? .distantPast) < ($1.runStartedAt ?? .distantPast) }
+        if let previous {
             seeds = previous.examples.filter { $0.answer == .wrong && !$0.expression.isEmpty }
             // A typed correction after 違う on one of its examples is a convention of this project too.
             if capturesCorrection, let wrong = previous.examples.first(where: { $0.answer == .wrong }) {
                 rememberConvention("「\(wrong.situation)」のとき: \(cleaned)")
             }
-            previous.status = .discarded
-            instruction = previous.instruction + "\n\n追加の指示: " + cleaned
+        }
+        if let pending {
+            pending.status = .discarded
+            instruction = pending.instruction + "\n\n追加の指示: " + cleaned
         } else {
             // Already applied: the new instruction may continue that change, on the project as it now is (2026-11-04).
-            let applied = chatChanges.values.filter { $0.status == .applied }.max { ($0.runStartedAt ?? .distantPast) < ($1.runStartedAt ?? .distantPast) }
-            if let applied {
+            if let previous {
                 instruction = "今回の指示: " + cleaned + "\n\n直前に反映した変更の指示(今回の指示がその続きなら、反映済みの内容を活かして足りない所だけ直す。作り直さない): "
-                    + String(applied.instruction.prefix(1_500))
+                    + String(previous.instruction.prefix(1_500))
             }
             if let conventions = project.conventions, !conventions.isEmpty {
                 instruction += "\n\nこのプロジェクトでこれまでに確かめた決まり(守ること):\n"
@@ -155,8 +167,12 @@ extension WorkspaceStore {
             change.examples = Self.chatExamples(record: outcome.runRecord)
             if let start = change.runStartedAt { JobTimeEstimates().record("code", seconds: Date().timeIntervalSince(start)) }
             change.status = .ready
-            appendAssistantNote("修正案ができました(\(proposals.count) ファイル、テスト合格)。内容を確かめて「適用する」を押すと、プロジェクトに反映します。"
-                + (change.cautions.isEmpty ? "" : " 要確認の点が \(change.cautions.count) つあります。"))
+            // 検証(ビルド・テスト)済みの通常のファイル変更は、確認待ちで止めずに適用してよい(2026-12-10本人決定、項目6)。
+            // カードの「取り消す」でいつでも戻せる。不可逆な操作(削除・署名・公開・外部送信)はこの経路を通らない。
+            appendAssistantNote("修正案ができました(\(proposals.count) ファイル、テスト合格)。反映します。"
+                + (change.cautions.isEmpty ? "" : " 要確認の点が \(change.cautions.count) つあります。")
+                + " 気になるときはカードの「取り消す」で戻せます。")
+            await applyChatChange(change)
             if var post = outcome.postCheck {
                 // Every change is checked after its card is shown (2026-10-10).
                 post.seeds = change.seeds.map { ["situation": $0.situation, "quantity": $0.quantity, "setup": $0.setup,
@@ -167,7 +183,8 @@ extension WorkspaceStore {
                 Task {
                     let updated = await service.postChecks(post)
                     change.isChecking = false
-                    guard let updated, change.status == .ready else { return }
+                    // 修正自体は直前で既に適用済み(項目6)なので、ここに戻ってくる頃には .ready ではなく .applied になっている。
+                    guard let updated, change.status == .ready || change.status == .applied else { return }
                     change.cautions = Self.chatChangeCautions(record: updated, instruction: change.instruction)
                     change.examples = Self.chatExamples(record: updated)
                     await self.addAgreedTest(from: updated, to: change, root: root)
@@ -193,7 +210,8 @@ extension WorkspaceStore {
     func addAgreedTest(from record: URL, to change: ChatChange, root: String) async {
         let result = (try? JSONSerialization.jsonObject(with: Data(contentsOf: record))) as? [String: Any] ?? [:]
         guard let agreed = ((result["exampleCheck"] as? [String: Any])?["agreedTest"]) as? [String: String],
-              let path = agreed["path"], let content = agreed["content"], change.status == .ready else { return }
+              let path = agreed["path"], let content = agreed["content"],
+              change.status == .ready || change.status == .applied else { return }
         let existing = try? String(contentsOf: URL(fileURLWithPath: root).appendingPathComponent(path), encoding: .utf8)
         let made: FileChangeProposal?
         if let existing {
@@ -202,9 +220,31 @@ extension WorkspaceStore {
         } else {
             made = try? await fileEditor.makeCreationProposal(rootPath: root, relativePath: path, proposedContent: content)
         }
-        guard let made, change.status == .ready else { return }
-        change.proposals.append(made)
+        guard let made else { return }
         change.cautions.append("「違う」と答えた場面の正しい動きを、今後の修正で崩れないようにテスト(\(path))として一緒に追加します")
+        guard change.status == .ready else {
+            // 本体の修正は既に適用済み(項目6)。この追加のテストファイルだけ単独で同じように適用する。
+            guard let projectID = library.selectedRecord?.id else { return }
+            change.proposals.append(made)
+            _ = await applyOneMoreProposal(made, to: change, root: root, projectID: projectID)
+            return
+        }
+        change.proposals.append(made)
+    }
+
+    /// Applies a single proposal that arrived after the rest of the change was already applied (addAgreedTest, item 6).
+    private func applyOneMoreProposal(_ proposal: FileChangeProposal, to change: ChatChange, root: String, projectID: UUID) async -> Bool {
+        let checkpoint = try? await gitCheckpointProvider.create(rootPath: root, proposal: proposal)
+        do {
+            try await fileEditor.apply(rootPath: root, proposal: proposal)
+        } catch {
+            if let checkpoint { await gitCheckpointProvider.discard(checkpoint) }
+            appendAssistantNote("要確認のテストファイル(\(proposal.relativePath))は追加できませんでした: \(error.localizedDescription)")
+            return false
+        }
+        change.applied.append((proposal, checkpoint))
+        recordAppliedFileChange(AppliedFileChange(proposal: proposal, checkpoint: checkpoint), projectID: projectID)
+        return true
     }
 
     static func chatExamples(record: URL) -> [ChatExample] {
@@ -248,7 +288,10 @@ extension WorkspaceStore {
 
     /// Applies every file of the change; if one fails, the files already applied are reverted (all or nothing).
     func applyChatChange(_ change: ChatChange) async {
-        guard change.status == .ready, let root = library.selectedRecord?.sourceLocation else { return }
+        guard change.status == .ready, !change.isApplying,
+              let record = library.selectedRecord, let root = record.sourceLocation else { return }
+        change.isApplying = true
+        defer { change.isApplying = false }
         change.applied = []
         do {
             for proposal in change.proposals {
@@ -260,11 +303,13 @@ extension WorkspaceStore {
                     throw error
                 }
                 change.applied.append((proposal, checkpoint))
+                // 他の復元ポイント(おまかせ・連続制作)と同じ一覧・一括巻き戻しに乗せる(2026-12-10本人決定、項目6)。
+                recordAppliedFileChange(AppliedFileChange(proposal: proposal, checkpoint: checkpoint), projectID: record.id)
             }
             change.status = .applied
             appendAssistantNote("適用しました(\(change.proposals.count) ファイル)。取り消すときはカードの「取り消す」を押してください。")
         } catch {
-            let stuck = await revertApplied(change, root: root)
+            let stuck = await revertApplied(change, root: root, projectID: record.id)
             if stuck.isEmpty {
                 presentNotice("適用できませんでした。変更は元に戻しました: \(error.localizedDescription)", kind: .information)
             } else {
@@ -277,8 +322,8 @@ extension WorkspaceStore {
     }
 
     func revertChatChange(_ change: ChatChange) async {
-        guard change.status == .applied, let root = library.selectedRecord?.sourceLocation else { return }
-        let stuck = await revertApplied(change, root: root)
+        guard change.status == .applied, let record = library.selectedRecord, let root = record.sourceLocation else { return }
+        let stuck = await revertApplied(change, root: root, projectID: record.id)
         guard stuck.isEmpty else {
             appendAssistantNote("一部を元に戻せませんでした。次のファイルは修正後のままです: " + stuck.joined(separator: "、")
                 + "。もう一度「取り消す」を押すと、残りだけを戻します。")
@@ -289,19 +334,24 @@ extension WorkspaceStore {
     }
 
     func discardChatChange(_ change: ChatChange) {
-        guard change.status == .ready || change.status == .running || change.status == .asking else { return }
+        // Once the automatic apply (item 6) has claimed the change, it is not cancellation-aware and would finish
+        // and overwrite `.discarded` with `.applied` moments later; `取り消す` (revertChatChange) is the way back
+        // once it settles, so a discard arriving in that narrow window is simply not honored.
+        guard !change.isApplying, change.status == .ready || change.status == .running || change.status == .asking
+        else { return }
         change.task?.cancel()
         change.status = .discarded
     }
 
     /// Reverts the applied files in reverse order. Returns the files that could not be reverted ("path(理由)"); those stay in
     /// `change.applied` with their checkpoints, so a later 取り消す retries exactly them.
-    private func revertApplied(_ change: ChatChange, root: String) async -> [String] {
+    private func revertApplied(_ change: ChatChange, root: String, projectID: UUID) async -> [String] {
         var stuck: [(FileChangeProposal, GitFileCheckpoint?)] = [], reasons: [String] = []
         for (proposal, checkpoint) in change.applied.reversed() {
             do {
                 try await fileEditor.revert(rootPath: root, proposal: proposal)
                 if let checkpoint { await gitCheckpointProvider.discard(checkpoint) }
+                recordRevertedFileChange(AppliedFileChange(proposal: proposal, checkpoint: checkpoint), projectID: projectID)
             } catch {
                 stuck.insert((proposal, checkpoint), at: 0)
                 reasons.append("\(proposal.relativePath)(\(error.localizedDescription))")
