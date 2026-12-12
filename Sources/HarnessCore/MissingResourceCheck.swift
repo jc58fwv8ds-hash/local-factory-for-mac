@@ -27,6 +27,9 @@ public enum MissingResourceCheck {
 
     /// File names in a line: a literal "name.gguf", or forResource: "name", withExtension: "gguf".
     static func namedFiles(in line: String) -> [String] {
+        // Comments name example files, not resources (2026-12-12: this file's own doc comment was flagged
+        // at every baseline and "repaired" repeatedly).
+        if line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { return [] }
         // appendingPathExtension("mmproj.gguf") builds a sibling path from a user-chosen model file; the literal
         // is a suffix, not a bundled resource the project must contain (2026-12-12: this false positive sent the
         // repair loop into BackburnerServer.swift three times and damaged working code).
