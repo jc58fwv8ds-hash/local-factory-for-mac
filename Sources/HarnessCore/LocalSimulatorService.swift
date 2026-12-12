@@ -24,10 +24,14 @@ public struct LocalSimulatorService: SimulatorProviding, Sendable {
     /// (2026-12-12: runtimes were installed but zero devices, so every Xcode test check was unverified).
     public func createIPhoneDevice() async throws -> SimulatorDevice {
         let environment = try await simulatorEnvironment()
-        let runtimes = try await run(
-            arguments: ["simctl", "list", "runtimes", "--json"], environment: environment)
-        let types = try await run(
-            arguments: ["simctl", "list", "devicetypes", "--json"], environment: environment)
+        // The JSON listings are ~66 KB each, past the default 40 KB output tail: parsing the tail failed and
+        // creation silently never happened (2026-12-12).
+        let listing = BoundedCommandRunner(maximumOutputBytes: 300_000)
+        func list(_ arguments: [String]) async throws -> BoundedCommandResult {
+            try await listing.run(executableURL: Self.xcrunURL, arguments: arguments, environment: environment)
+        }
+        let runtimes = try await list(["simctl", "list", "runtimes", "--json"])
+        let types = try await list(["simctl", "list", "devicetypes", "--json"])
         guard runtimes.exitCode == 0, types.exitCode == 0,
               let runtime = Self.newestIOSRuntime(in: runtimes.output),
               let type = Self.newestIPhoneType(in: types.output) else {
