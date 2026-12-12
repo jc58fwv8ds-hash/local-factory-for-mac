@@ -27,6 +27,9 @@ actor Rem5Server {
     private let health = URL(string: "http://127.0.0.1:\(Rem5Server.port)/health")!
     private var process: Process?
     private var currentModel: String?
+    /// A healthy rem5 server this App did not start (a previous Factory instance, or serve.sh by hand):
+    /// used as-is and never stopped by this App (2026-12-12: refusing it blocked every model call after a reinstall).
+    private var adopted = false
     private var starting: Task<Void, Error>?
 
     var log: URL {
@@ -42,8 +45,9 @@ actor Rem5Server {
     }
 
     func ensureRunning(model: String) async throws {
-        // Only a server this App started counts: another program answering on 8088 is not known to serve this model.
         if process?.isRunning == true, currentModel == model, await isHealthy() { return }
+        if adopted, currentModel == model, await isHealthy() { return }
+        if await adoptIfServingQwen4() { currentModel = model; return }
         if let starting { return try await starting.value }
         let task = Task { try await start(model: model) }
         starting = task
@@ -51,11 +55,25 @@ actor Rem5Server {
         try await task.value
     }
 
-    var isRunning: Bool { process?.isRunning == true }
+    var isRunning: Bool { process?.isRunning == true || adopted }
+
+    /// The server on 8088 is ours to use when it is healthy and reports the qwen4-rem5 model serve.sh registers;
+    /// anything else answering there stays unknown and is refused as before.
+    private func adoptIfServingQwen4() async -> Bool {
+        guard await isHealthy() else { return false }
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/v1/models")!)
+        request.timeoutInterval = 2
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let text = String(data: data, encoding: .utf8),
+              text.contains("qwen4-rem5") else { return false }
+        adopted = true
+        return true
+    }
 
     /// Stops only the server this App started. serve.sh runs llama-server in its own process (exec), so the process this
     /// App holds is the server itself; serve.sh's swap watcher ends with it.
     func stop() {
+        if adopted { adopted = false; currentModel = nil; return }
         guard let process else { return }
         let pid = process.processIdentifier
         process.terminate()

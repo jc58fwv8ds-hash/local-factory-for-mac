@@ -30,7 +30,7 @@ public enum MissingResourceCheck {
         // appendingPathExtension("mmproj.gguf") builds a sibling path from a user-chosen model file; the literal
         // is a suffix, not a bundled resource the project must contain (2026-12-12: this false positive sent the
         // repair loop into BackburnerServer.swift three times and damaged working code).
-        if line.contains("appendingPathExtension") { return [] }
+        if line.contains("appendingPathExtension") || line.contains("appendingPathComponent") { return [] }
         let joined = extensions.joined(separator: "|")
         var names = matches(#""([A-Za-z0-9_.\-]+\.(?:"# + joined + #"))""#, in: line)
         let pairs = matches(#"forResource:\s*"([A-Za-z0-9_.\-]+)"\s*,\s*withExtension:\s*"("# + joined + #")""#, in: line, groups: 2)
