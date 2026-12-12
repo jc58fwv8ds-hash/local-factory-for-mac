@@ -129,7 +129,26 @@ public enum BuildFailureAnalyzer {
         )
     }
 
-    private static func parseDiagnostic(_ line: String) -> ParsedDiagnostic? {
+    private static func parseDiagnostic(_ rawLine: String) -> ParsedDiagnostic? {
+        // SwiftPM prints "error: /path/File.swift:6:8 unable to resolve module dependency: 'UIKit'" with ANSI
+        // colour codes; neither shape matched the markers below, so the failure was "unclassified" and the run
+        // stopped instead of repairing (2026-12-13).
+        let line = rawLine.replacingOccurrences(
+            of: "\u{001B}\\[[0-9;]*m", with: "", options: .regularExpression)
+        if line.hasPrefix("error: ") || line.hasPrefix("fatal error: ") {
+            let rest = String(line.dropFirst(line.hasPrefix("error: ") ? 7 : 13))
+            if let match = rest.range(
+                of: #"^(.+\.(?:swift|m|mm|c|cc|cpp|h|hpp)):([0-9]+):([0-9]+) (.+)$"#,
+                options: .regularExpression) {
+                let parts = String(rest[match])
+                let fields = parts.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false)
+                if fields.count == 4, let lineNumber = Int(fields[1]), let column = Int(fields[2]) {
+                    return ParsedDiagnostic(
+                        path: String(fields[0]), line: lineNumber, column: column,
+                        message: String(fields[3]).trimmingCharacters(in: .whitespaces))
+                }
+            }
+        }
         let markers = [": fatal error: ", ": error: "]
         guard let marker = markers.compactMap({ marker -> (String, Range<String.Index>)? in
             line.range(of: marker).map { (marker, $0) }

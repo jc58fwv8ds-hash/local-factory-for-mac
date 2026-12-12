@@ -288,6 +288,8 @@ final class FileChangeAutopilot {
             afterPassing = nil; isOn = false; repairRounds = 0; consolidate(text); return }
         guard repairRounds < Self.maximumRepairRounds else {
             if setAsideOldTests(session) { return }
+            // A run-created file still breaking the build is removed and rechecked (2026-12-13).
+            if removeRunCreatedBlocker(session, plan: plan) { return }
             // The request's own files are written: 「続けて」 fixes what is left rather than planning it again.
             if afterPassing == nil, !savedFiles.isEmpty || Self.hasPendingRepair(root: rootPath) {
                 Self.setPendingRepair(true, root: rootPath)
