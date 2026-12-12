@@ -313,4 +313,33 @@ extension FileChangeAutopilot {
         process.waitUntilExit()
         return process.terminationStatus == 0
     }
+
+    /// Unclassified failure -> the model diagnoses from raw evidence; same apply/verify loop (2026-12-13).
+    func modelDiagnosisPlan(report: ProjectValidationReport, session: FileChangeSession) -> BuildRepairPlan? {
+        let failed = report.checks.filter { !$0.succeeded }
+        let clean = failed.map(\.output).joined(separator: "\n")
+            .replacingOccurrences(of: "\u{001B}\\[[0-9;]*m", with: "", options: .regularExpression)
+        let lines = clean.split(whereSeparator: \.isNewline)
+            .filter { $0.lowercased().contains("error") }.suffix(40)
+        guard !failed.isEmpty, !lines.isEmpty else { return nil }
+        let root = session.rootPath + "/"
+        var named: [String] = []
+        for token in lines.joined(separator: " ").split(whereSeparator: { " \t\"':()".contains($0) }) {
+            let text = String(token)
+            if text.hasPrefix(root), text.hasSuffix(".swift") {
+                let relative = String(text.dropFirst(root.count))
+                if !named.contains(relative) { named.append(relative) }
+            }
+        }
+        let targets = Array((named.isEmpty ? savedFiles.suffix(3) : named.prefix(3)))
+        guard !targets.isEmpty else { return nil }
+        let message = "原因を自動特定できませんでした。エラー出力を診断し、このファイル側で直せる原因"
+            + "（存在しない型・モジュールへの参照、importの誤り、型の不整合など）は直してください。"
+            + "存在しない型や関数を捏造せず実在する定義に合わせ、このファイルが原因でなければ変更しないでください。\n"
+            + String(lines.joined(separator: "\n").suffix(3_000))
+        return BuildRepairPlan(targets: targets.map {
+            BuildRepairTarget(relativePath: $0, diagnostics: [BuildFailureDiagnostic(
+                validationKind: failed[0].kind, relativePath: $0, line: nil, column: nil, message: message)])
+        }, unresolvedErrorCount: lines.count)
+    }
 }

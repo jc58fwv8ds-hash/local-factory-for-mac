@@ -210,20 +210,16 @@ final class FileChangeAutopilot {
     func validationFinished(_ session: FileChangeSession) async {
         guard isOn, let report = session.validation.report else { return }
         if report.succeeded { setAsideFiles = [] }
-        // An environment-only failure (the isolated xcodebuild cannot evaluate a local package manifest, a missing
-        // simulator, signing, …) is not the code's fault and must not stop the run or the queue behind it
-        // (2026-12-12, the user: 「製作中に何度も止まるなんてダメ」). It is noted as unverified and work continues.
+        // Environment-only failures must not stop the run (2026-12-12); noted as unverified.
         let assessment = ValidationFailureClassifier.classify(report: report, analysis: session.validation.failureAnalysis)
         let environmentOnly = !report.succeeded && assessment.domain.isEnvironmentOnly
         let passed = report.succeeded || onlySetAsideFail(session) || environmentOnly
-        // A test file this run saved that checks nothing is not a pass (2026-11-10: a model asked not to fake a final class
-        // emptied the test instead, and the project 「passed」).
+        // A saved test that checks nothing is not a pass (2026-11-10).
         if passed, let empty = Self.emptyTests(savedFiles, root: session.rootPath).first {
             return finish("ビルドは通りましたが、\((empty as NSString).lastPathComponent) のテストが何も確かめていません。"
                 + "何を確かめてほしいか(例: 初めは止まっている、履歴は新しい順など)を書いて、もう一度頼んでください。")
         }
-        // What a passing build cannot show (2026-11-11): a model file the code names and the project lacks, and callbacks
-        // that stop the app on the iPhone.
+        // What a passing build cannot show (2026-11-11).
         let root = URL(fileURLWithPath: session.rootPath)
         let missing = staticCheckDiagnostics(root: root, savedFiles: savedFiles)
         if passed, repairRounds < Self.maximumRepairRounds, let first = missing.first {
@@ -237,7 +233,7 @@ final class FileChangeAutopilot {
             session.askAI()
             return
         }
-        // 「続けて」 after a run that left only errors: once they are fixed, the request is done (not planned again).
+        // 「続けて」 after leftover errors: fixed means done.
         if passed, afterPassing != nil, Self.hasPendingRepair(root: rootPath) {
             afterPassing = nil
             return finish(verdict(fixedLeftover: true, report: report,
@@ -261,7 +257,7 @@ final class FileChangeAutopilot {
                                   environmentUnverified: environmentOnly ? assessment.title : nil))
         }
         lastFailedPlan = keepingBetter(session, previous: lastFailedPlan, new: session.validation.failureAnalysis?.repairPlan)
-        // A newer iOS asked for by the code, and the person's iPhone has it: the project's minimum iOS goes up (2026-11-17).
+        // Raise minimum iOS when the code asks and the iPhone has it (2026-11-17).
         if let plan = lastFailedPlan, case let messages = plan.targets.flatMap({ $0.diagnostics.map(\.message) }),
            let version = DeploymentTargetRaise.required(messages), !raisedTarget,
            let old = DeploymentTargetRaise.raise(root: session.rootPath, to: version) {
@@ -271,14 +267,23 @@ final class FileChangeAutopilot {
             session.validation.start(onComplete: { _ in })
             return
         }
-        // Old tests set aside are not repaired again while something new fails (2026-11-13: a run whose change broke one
-        // test spent its repairs on the reading tests set aside the day before).
+        // Set-aside old tests are not repaired while something new fails (2026-11-13).
         if let full = lastFailedPlan, case let fresh = full.targets.filter({ !setAsideFiles.contains($0.relativePath) }),
            !fresh.isEmpty, fresh.count < full.targets.count {
             lastFailedPlan = BuildRepairPlan(targets: fresh, unresolvedErrorCount: full.unresolvedErrorCount)
         }
+        if (lastFailedPlan?.targets.isEmpty ?? true), repairRounds < Self.maximumRepairRounds,
+           let diagnosis = modelDiagnosisPlan(report: report, session: session) {
+            // Unclassified failure: the model diagnoses it from raw evidence (2026-12-13).
+            repairRounds += 1
+            onReport?("原因を特定できなかったので、エラー出力をもとにAIに診断させて直します(\(repairRounds) 回目)。")
+            status = "AIがエラーを診断しています…"
+            await session.continueRepair(with: diagnosis)
+            session.askAI()
+            return
+        }
         guard let plan = lastFailedPlan, !plan.targets.isEmpty else {
-            // Said in plain words, without asking the person to pick files (2026-11-12, the user is not a developer).
+            // Plain words; never ask the person to pick files (2026-11-12).
             let reason = report.checks.first { !$0.succeeded }.flatMap { Self.plainReason($0.output) } ?? ""
             return finish("確かめたら通りませんでしたが、直す場所を特定できませんでした。" + reason
                 + "\(assessment.title)。\(assessment.nextAction)"
@@ -290,7 +295,7 @@ final class FileChangeAutopilot {
             if setAsideOldTests(session) { return }
             // A run-created file still breaking the build is removed and rechecked (2026-12-13).
             if removeRunCreatedBlocker(session, plan: plan) { return }
-            // The request's own files are written: 「続けて」 fixes what is left rather than planning it again.
+            // 「続けて」 fixes leftovers rather than replanning.
             if afterPassing == nil, !savedFiles.isEmpty || Self.hasPendingRepair(root: rootPath) {
                 Self.setPendingRepair(true, root: rootPath)
             }
