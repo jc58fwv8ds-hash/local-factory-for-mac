@@ -60,6 +60,9 @@ public struct XcodeProjectValidationService: ProjectValidating, Sendable {
         ) else {
             throw ProjectValidationError.xcodeSchemeUnavailable(container.name)
         }
+        // Manifest evaluation must not nest its sandbox inside ours (see XcodeManifestSandbox).
+        XcodeManifestSandbox.acquire()
+        defer { XcodeManifestSandbox.release() }
         var buildResult = try await runner.run(
             kind: .xcodeBuild,
             executableURL: URL(fileURLWithPath: "/usr/bin/sandbox-exec"),

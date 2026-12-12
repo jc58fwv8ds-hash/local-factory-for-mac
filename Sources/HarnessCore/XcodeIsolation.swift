@@ -58,3 +58,46 @@ public enum XcodeIsolation {
         return rest.reduce(URL(fileURLWithPath: String(cString: real))) { $0.appendingPathComponent($1) }.path
     }
 }
+
+/// Xcode evaluates Swift package manifests inside its own sandbox. Inside Factory's isolation that nested
+/// sandbox_apply is refused whenever the outer profile denies anything the inner one allows (network, writes
+/// outside the run folder), so every Xcode project with a local package reference failed validation with
+/// "sandbox-exec: sandbox_apply: Operation not permitted" (2026-12-12, measured). The SwiftPM path already
+/// solves this with --disable-sandbox: the nested sandbox goes away, the outer one stays, and manifest code
+/// still runs with no network and writes confined to the run folder. Xcode's equivalent switch is the
+/// IDEPackageSupportDisableManifestSandbox default; it is turned on only while an isolated build/test runs
+/// and restored afterwards, reference-counted so overlapping validations do not switch it off under each other.
+public enum XcodeManifestSandbox {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var holders = 0
+    private nonisolated(unsafe) static var previous: Bool?
+
+    public static func acquire() {
+        lock.lock()
+        defer { lock.unlock() }
+        if holders == 0 {
+            previous = CFPreferencesCopyAppValue(
+                "IDEPackageSupportDisableManifestSandbox" as CFString,
+                "com.apple.dt.Xcode" as CFString) as? Bool
+            CFPreferencesSetAppValue(
+                "IDEPackageSupportDisableManifestSandbox" as CFString,
+                kCFBooleanTrue,
+                "com.apple.dt.Xcode" as CFString)
+            CFPreferencesAppSynchronize("com.apple.dt.Xcode" as CFString)
+        }
+        holders += 1
+    }
+
+    public static func release() {
+        lock.lock()
+        defer { lock.unlock() }
+        holders = max(0, holders - 1)
+        guard holders == 0 else { return }
+        CFPreferencesSetAppValue(
+            "IDEPackageSupportDisableManifestSandbox" as CFString,
+            previous.map { $0 ? kCFBooleanTrue : kCFBooleanFalse },
+            "com.apple.dt.Xcode" as CFString)
+        CFPreferencesAppSynchronize("com.apple.dt.Xcode" as CFString)
+        previous = nil
+    }
+}
