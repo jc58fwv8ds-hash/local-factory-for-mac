@@ -11,7 +11,7 @@ final class FileChangeAutopilot {
     static let maximumRepairRounds = 6
 
     private(set) var isOn = false
-    private(set) var repairRounds = 0
+    var repairRounds = 0
     var status: String?
     /// When a run ended (finished, stopped or gave up); the screen opened from the chat closes then (2026-11-11).
     private(set) var endedAt: Date?
