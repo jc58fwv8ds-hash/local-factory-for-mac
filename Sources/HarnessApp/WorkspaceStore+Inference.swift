@@ -208,6 +208,15 @@ extension WorkspaceStore {
             return
         }
 
+        // 項目7(2026-12-10本人決定): 直近の呼び出しが文脈上限の警告線を越えていれば、黙って進めず活動表示に出す
+        // (計測自体はこの呼び出しより前、プロンプトを組み立てて送った側で既に行われている・観測専用)。
+        let budgetWarning: PromptBudgetMonitor.Warning?
+        if let latest = PromptBudgetMonitor.latest, latest.generation > lastShownPromptBudgetGeneration {
+            lastShownPromptBudgetGeneration = latest.generation
+            budgetWarning = latest.warning
+        } else {
+            budgetWarning = nil
+        }
         library.updateProject(projectID) { project in
             ProjectInferenceWorkflow.complete(
                 response: response,
@@ -219,6 +228,7 @@ extension WorkspaceStore {
                 .modelInference,
                 in: &project
             )
+            if let budgetWarning { ProjectInferenceWorkflow.promptBudgetWarning(budgetWarning, in: &project) }
         }
         if let response = library.records.first(where: { $0.id == projectID })?.project.conversation.last,
            response.origin == .localModel, !generationTimings.isEmpty {

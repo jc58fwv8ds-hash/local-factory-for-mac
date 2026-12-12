@@ -78,6 +78,10 @@ final class WorkspaceStore {
     var generationProjectID: UUID?
     var generationTimings: [InferenceResponseTiming] = []
     var lastConversationPerformance: ConversationPerformance?
+    /// The last PromptBudgetMonitor generation already shown to the user (項目7): a long conversation keeps crossing
+    /// the same warning line every turn once it is past it, so this is tracked per-store to surface it once instead
+    /// of repeating it every turn.
+    @ObservationIgnored var lastShownPromptBudgetGeneration = 0
 
     let runtimes: [RuntimeCandidate]
     let modelManager: ModelManagerStore
