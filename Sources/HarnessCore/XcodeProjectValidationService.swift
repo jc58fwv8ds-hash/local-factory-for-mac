@@ -196,7 +196,12 @@ public struct XcodeProjectValidationService: ProjectValidating, Sendable {
             return unavailableTestCheck("Simulatorを確認できませんでした：\(error.localizedDescription)")
         }
         let last = UserDefaults.standard.string(forKey: XcodeTestDestinationSelector.lastDeviceKey)
-        guard let destination = XcodeTestDestinationSelector.preferred(from: devices, last: last) else {
+        var destination = XcodeTestDestinationSelector.preferred(from: devices, last: last)
+        if destination == nil {
+            // Solve it instead of skipping verification: create the missing simulator (2026-12-12).
+            destination = try? await simulatorService.createIPhoneDevice()
+        }
+        guard let destination else {
             return unavailableTestCheck("利用できるiPhone Simulatorがありません。XcodeのComponentsを確認してください。")
         }
         let result = try await runner.run(

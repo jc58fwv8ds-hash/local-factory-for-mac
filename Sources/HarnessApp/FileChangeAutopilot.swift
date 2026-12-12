@@ -24,6 +24,9 @@ final class FileChangeAutopilot {
     /// Plans a request instead of repairing (two copies of the same work: one is taken out; 2026-11-18).
     @ObservationIgnored var onConsolidate: ((String) -> Void)?
     private var retriedUnchanged = false
+    /// Static-check diagnostics already repaired once this run; the same one again means the check or the repair
+    /// is wrong, and repairing again only damages working code (2026-12-12: BackburnerServer.swift, three rounds).
+    private var repairedStaticChecks: Set<String> = []
     var planRetried = false
     /// Files of the plan whose change was checked against their step (once each; 2026-11-16).
     var stepChecked: [String: Int] = [:]
@@ -222,12 +225,13 @@ final class FileChangeAutopilot {
         // What a passing build cannot show (2026-11-11): a model file the code names and the project lacks, and callbacks
         // that stop the app on the iPhone.
         let root = URL(fileURLWithPath: session.rootPath)
-        if passed, repairRounds < Self.maximumRepairRounds,
-           case let missing = MissingResourceCheck.diagnostics(rootURL: root) + BackgroundCallbackCheck.diagnostics(rootURL: root)
-               + DuplicateLiteralKeyCheck.diagnostics(rootURL: root) + BundledPromptCheck.diagnostics(rootURL: root)
-               + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles,
-                                                 before: { [rootPath = session.rootPath] in UnfinishedCodeCheck.committed($0, root: rootPath) }),
-           let first = missing.first {
+        let staticChecks = MissingResourceCheck.diagnostics(rootURL: root) + BackgroundCallbackCheck.diagnostics(rootURL: root)
+            + DuplicateLiteralKeyCheck.diagnostics(rootURL: root) + BundledPromptCheck.diagnostics(rootURL: root)
+            + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles,
+                before: { [rootPath = session.rootPath] in UnfinishedCodeCheck.committed($0, root: rootPath) })
+        let missing = staticChecks.filter { !repairedStaticChecks.contains($0.relativePath + "|" + $0.message) }
+        if passed, repairRounds < Self.maximumRepairRounds, let first = missing.first {
+            repairedStaticChecks.formUnion(missing.map { $0.relativePath + "|" + $0.message })
             repairRounds += 1
             let name = (first.relativePath as NSString).lastPathComponent
             status = "iPhone で動かすと困る所を直しています(\(first.relativePath))…"

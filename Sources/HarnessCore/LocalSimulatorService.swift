@@ -20,6 +20,63 @@ public struct LocalSimulatorService: SimulatorProviding, Sendable {
         return SimulatorDeviceParser.devices(from: result.output)
     }
 
+    /// No iPhone simulator exists on this Mac: create one instead of giving up on test verification
+    /// (2026-12-12: runtimes were installed but zero devices, so every Xcode test check was unverified).
+    public func createIPhoneDevice() async throws -> SimulatorDevice {
+        let environment = try await simulatorEnvironment()
+        let runtimes = try await run(
+            arguments: ["simctl", "list", "runtimes", "--json"], environment: environment)
+        let types = try await run(
+            arguments: ["simctl", "list", "devicetypes", "--json"], environment: environment)
+        guard runtimes.exitCode == 0, types.exitCode == 0,
+              let runtime = Self.newestIOSRuntime(in: runtimes.output),
+              let type = Self.newestIPhoneType(in: types.output) else {
+            throw SimulatorServiceError.serviceUnavailable("iPhone Simulatorを作成できませんでした")
+        }
+        let created = try await run(
+            arguments: ["simctl", "create", "Local Factory iPhone", type, runtime],
+            environment: environment)
+        let id = created.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard created.exitCode == 0, UUID(uuidString: id) != nil else {
+            throw SimulatorServiceError.serviceUnavailable(summary(of: created.output))
+        }
+        let devices = try await listDevices()
+        guard let device = devices.first(where: { $0.id == id }) else {
+            throw SimulatorServiceError.serviceUnavailable("作成したSimulatorが一覧に出ませんでした")
+        }
+        return device
+    }
+
+    static func newestIOSRuntime(in json: String) -> String? {
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let runtimes = object["runtimes"] as? [[String: Any]] else { return nil }
+        return runtimes
+            .filter { ($0["isAvailable"] as? Bool) == true }
+            .compactMap { $0["identifier"] as? String }
+            .filter { $0.contains(".iOS-") }
+            .max { XcodeTestDestinationSelector.runtimeVersion($0)
+                .lexicographicallyPrecedes(XcodeTestDestinationSelector.runtimeVersion($1)) }
+    }
+
+    static func newestIPhoneType(in json: String) -> String? {
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let types = object["devicetypes"] as? [[String: Any]] else { return nil }
+        let iPhones = types.compactMap { entry -> (name: String, id: String)? in
+            guard let name = entry["name"] as? String, name.hasPrefix("iPhone"),
+                  let id = entry["identifier"] as? String else { return nil }
+            return (name, id)
+        }
+        // The highest model number wins; ties prefer the plain model over Plus/Max/mini variants.
+        func rank(_ name: String) -> (Int, Int) {
+            let number = name.split(separator: " ").compactMap { Int($0) }.max() ?? 0
+            let plain = name.split(separator: " ").count == 2 ? 1 : 0
+            return (number, plain)
+        }
+        return iPhones.max { rank($0.name) < rank($1.name) }?.id
+    }
+
     public func boot(_ device: SimulatorDevice) async throws {
         let identifier = try validatedIdentifier(device.id)
         guard device.state != .booted else { return }
