@@ -208,16 +208,14 @@ final class FileChangeAutopilot {
     func validationFinished(_ session: FileChangeSession) async {
         guard isOn, let report = session.validation.report else { return }
         if report.succeeded { setAsideFiles = [] }
-        // Environment-only failures must not stop the run (2026-12-12); noted as unverified.
+        // Environment-only failures do not stop the run (2026-12-12).
         let assessment = ValidationFailureClassifier.classify(report: report, analysis: session.validation.failureAnalysis)
         let environmentOnly = !report.succeeded && assessment.domain.isEnvironmentOnly
         let passed = report.succeeded || onlySetAsideFail(session) || environmentOnly
-        // A saved test that checks nothing is not a pass (2026-11-10).
         if passed, let empty = Self.emptyTests(savedFiles, root: session.rootPath).first {
             return finish("ビルドは通りましたが、\((empty as NSString).lastPathComponent) のテストが何も確かめていません。"
                 + "何を確かめてほしいか(例: 初めは止まっている、履歴は新しい順など)を書いて、もう一度頼んでください。")
         }
-        // What a passing build cannot show (2026-11-11).
         let root = URL(fileURLWithPath: session.rootPath)
         let missing = staticCheckDiagnostics(root: root, savedFiles: savedFiles)
         if passed, repairRounds < Self.maximumRepairRounds, let first = missing.first {
