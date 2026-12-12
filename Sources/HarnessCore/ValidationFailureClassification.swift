@@ -16,6 +16,16 @@ public enum ValidationFailureDomain: String, Equatable, Hashable, Sendable {
         self == .implementation || self == .testBehavior
     }
 
+    /// The failure is in the verification environment, not the code (2026-12-12: an isolated xcodebuild cannot
+    /// evaluate a local package's manifest — nested sandbox — so every such project stopped the whole queue).
+    /// An autonomous run notes it as unverified and keeps going instead of stopping.
+    public var isEnvironmentOnly: Bool {
+        switch self {
+        case .toolchain, .simulator, .signing, .dependency, .resources, .sandboxRestricted: true
+        case .implementation, .testBehavior, .mixed, .unknown: false
+        }
+    }
+
     public var title: String {
         switch self {
         case .implementation: "コード内の原因候補を確認しました"

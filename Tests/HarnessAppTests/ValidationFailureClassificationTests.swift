@@ -26,7 +26,8 @@ struct ValidationFailureClassificationTests {
         ("Unable to find a destination matching iPhone Simulator", .simulator),
         ("Signing requires a development team", .signing),
         ("failed to clone repository: could not resolve host", .dependency),
-        ("write failed: no space left on device", .resources)
+        ("write failed: no space left on device", .resources),
+        ("xcodebuild: error: Could not resolve package dependencies: sandbox-exec: sandbox_apply: Operation not permitted", .sandboxRestricted)
     ])
     func environmentFailuresBlockCodeChanges(
         output: String,
@@ -36,6 +37,7 @@ struct ValidationFailureClassificationTests {
 
         #expect(assessment.domain == expected)
         #expect(!assessment.permitsCodeChanges)
+        #expect(assessment.domain.isEnvironmentOnly)
     }
 
     @Test func sandboxCacheDenialIsNotMistakenForAnUnfixableCodeFailure() {

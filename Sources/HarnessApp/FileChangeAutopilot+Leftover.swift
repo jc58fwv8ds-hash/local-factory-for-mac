@@ -240,12 +240,14 @@ extension FileChangeAutopilot {
 
     /// The end of a run that went through, told as this run's change apart from failures that were there before it
     /// (2026-11-25 review: 「ビルドとテストに合格しました」 was said with set-aside tests still failing).
-    func verdict(fixedLeftover: Bool, report: ProjectValidationReport) -> RunVerdict {
+    func verdict(fixedLeftover: Bool, report: ProjectValidationReport,
+                 environmentUnverified: String? = nil) -> RunVerdict {
         let name: (String) -> String = { ($0 as NSString).lastPathComponent }
         return RunVerdict(saved: savedFiles.count, repairRounds: repairRounds,
                           stillFailingBefore: report.succeeded ? [] : setAsideFiles.map(name),
                           leftOut: fixedLeftover ? [] : stepChecked.filter { $0.value > StepCheck.maximumChecks }.keys.map(name),
-                          unverified: stepUnverified.filter { savedFiles.contains($0) }.map(name), fixedLeftover: fixedLeftover)
+                          unverified: stepUnverified.filter { savedFiles.contains($0) }.map(name),
+                          fixedLeftover: fixedLeftover, environmentUnverified: environmentUnverified)
     }
 
     func finish(_ verdict: RunVerdict) {

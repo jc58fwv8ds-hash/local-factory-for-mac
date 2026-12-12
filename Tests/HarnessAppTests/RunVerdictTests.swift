@@ -20,6 +20,15 @@ struct RunVerdictTests {
         #expect(verdict.message.contains("全部のテストに合格したわけではありません"))
     }
 
+    @Test func environmentUnverifiedIsNotAPass() {
+        let verdict = RunVerdict(saved: 3, repairRounds: 0,
+                                 environmentUnverified: "検証環境の書き込み制限が原因です（コードの問題ではありません）")
+        #expect(!verdict.isFullPass)
+        #expect(!verdict.message.contains("合格しました"))
+        #expect(verdict.message.contains("未検証: 検証環境の書き込み制限が原因です"))
+        #expect(verdict.message.contains("止めずに進めましたが"))
+    }
+
     @Test func uncheckedAndLeftOutStepsAreNamed() {
         let verdict = RunVerdict(saved: 2, repairRounds: 0, leftOut: ["B.swift"], unverified: ["A.swift"])
         #expect(verdict.message.contains("未確認: A.swift"))

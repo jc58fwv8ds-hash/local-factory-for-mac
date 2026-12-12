@@ -207,7 +207,12 @@ final class FileChangeAutopilot {
     func validationFinished(_ session: FileChangeSession) async {
         guard isOn, let report = session.validation.report else { return }
         if report.succeeded { setAsideFiles = [] }
-        let passed = report.succeeded || onlySetAsideFail(session)
+        // An environment-only failure (the isolated xcodebuild cannot evaluate a local package manifest, a missing
+        // simulator, signing, …) is not the code's fault and must not stop the run or the queue behind it
+        // (2026-12-12, the user: 「製作中に何度も止まるなんてダメ」). It is noted as unverified and work continues.
+        let assessment = ValidationFailureClassifier.classify(report: report, analysis: session.validation.failureAnalysis)
+        let environmentOnly = !report.succeeded && assessment.domain.isEnvironmentOnly
+        let passed = report.succeeded || onlySetAsideFail(session) || environmentOnly
         // A test file this run saved that checks nothing is not a pass (2026-11-10: a model asked not to fake a final class
         // emptied the test instead, and the project 「passed」).
         if passed, let empty = Self.emptyTests(savedFiles, root: session.rootPath).first {
@@ -235,20 +240,25 @@ final class FileChangeAutopilot {
         // 「続けて」 after a run that left only errors: once they are fixed, the request is done (not planned again).
         if passed, afterPassing != nil, Self.hasPendingRepair(root: rootPath) {
             afterPassing = nil
-            return finish(verdict(fixedLeftover: true, report: report))
+            return finish(verdict(fixedLeftover: true, report: report,
+                                  environmentUnverified: environmentOnly ? assessment.title : nil))
         }
         if passed, let next = afterPassing {
             afterPassing = nil
             isOn = false
             status = "ビルドとテストが通りました。頼まれたことに進みます…"
-            onReport?(!report.succeeded ? "前からある所のテスト以外は通りました\(setAsideNote)。頼まれたことに進みます。"
+            onReport?(environmentOnly
+                      ? "検証環境の都合で今のプロジェクトのビルド確認ができませんでした(\(assessment.title))。"
+                        + "コードの問題ではないので、確認できないまま頼まれたことに進みます。"
+                      : !report.succeeded ? "前からある所のテスト以外は通りました\(setAsideNote)。頼まれたことに進みます。"
                       : repairRounds == 0 ? "今のプロジェクトは通りました。頼まれたことに進みます。"
                       : "直して通るようになりました(修正 \(repairRounds) 回)。頼まれたことに進みます。")
             next()
             return
         }
         if passed {
-            return finish(verdict(fixedLeftover: false, report: report))
+            return finish(verdict(fixedLeftover: false, report: report,
+                                  environmentUnverified: environmentOnly ? assessment.title : nil))
         }
         lastFailedPlan = keepingBetter(session, previous: lastFailedPlan, new: session.validation.failureAnalysis?.repairPlan)
         // A newer iOS asked for by the code, and the person's iPhone has it: the project's minimum iOS goes up (2026-11-17).
@@ -270,8 +280,9 @@ final class FileChangeAutopilot {
         guard let plan = lastFailedPlan, !plan.targets.isEmpty else {
             // Said in plain words, without asking the person to pick files (2026-11-12, the user is not a developer).
             let reason = report.checks.first { !$0.succeeded }.flatMap { Self.plainReason($0.output) } ?? ""
-            return finish("確かめたら通りませんでしたが、どこを直せばよいかを見つけられませんでした。" + reason
-                + "様子を言葉で書いてもらえれば(例: 「〜すると止まる」)、それをもとに直します。")
+            return finish("確かめたら通りませんでしたが、直す場所を特定できませんでした。" + reason
+                + "\(assessment.title)。\(assessment.nextAction)"
+                + "「続けて」と書けば、もう一度確かめて直しを試みます。")
         }
         if let consolidate = onConsolidate, let text = consolidationRequest(session, plan: plan) {
             afterPassing = nil; isOn = false; repairRounds = 0; consolidate(text); return }

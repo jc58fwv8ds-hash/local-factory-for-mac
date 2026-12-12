@@ -16,19 +16,24 @@ public struct RunVerdict: Equatable, Sendable {
     public var unverified: [String]
     /// 「続けて」 after a run that left only errors: the leftover errors were fixed.
     public var fixedLeftover: Bool
+    /// Verification could not run because of the environment (its plain-words title); the change is unverified.
+    public var environmentUnverified: String?
 
     public init(saved: Int, repairRounds: Int, stillFailingBefore: [String] = [], leftOut: [String] = [],
-                unverified: [String] = [], fixedLeftover: Bool = false) {
+                unverified: [String] = [], fixedLeftover: Bool = false, environmentUnverified: String? = nil) {
         self.saved = saved
         self.repairRounds = repairRounds
         self.stillFailingBefore = stillFailingBefore.sorted()
         self.leftOut = leftOut.sorted()
         self.unverified = unverified.sorted()
         self.fixedLeftover = fixedLeftover
+        self.environmentUnverified = environmentUnverified
     }
 
     /// Every test passed and every step was checked and went in.
-    public var isFullPass: Bool { stillFailingBefore.isEmpty && leftOut.isEmpty && unverified.isEmpty }
+    public var isFullPass: Bool {
+        stillFailingBefore.isEmpty && leftOut.isEmpty && unverified.isEmpty && environmentUnverified == nil
+    }
 
     public var message: String {
         let counts = fixedLeftover ? "修正 \(repairRounds) 回" : "保存 \(saved) 件、修正 \(repairRounds) 回"
@@ -39,7 +44,11 @@ public struct RunVerdict: Equatable, Sendable {
         }
         var lines: [String] = []
         let what = fixedLeftover ? "残っていたエラーの直し" : "今回の変更"
-        if stillFailingBefore.isEmpty {
+        if let environmentUnverified {
+            lines.append("\(what): 保存しました(\(counts))。")
+            lines.append("未検証: \(environmentUnverified)。検証環境の都合でビルドとテストを確認できませんでした。"
+                + "コードの問題とは限らないので止めずに進めましたが、合格したわけではありません。")
+        } else if stillFailingBefore.isEmpty {
             lines.append("\(what): ビルドとテストは通りました(\(counts))。")
         } else {
             lines.append("\(what): ビルドは通り、前から通らないテスト以外は通りました(\(counts))。")
