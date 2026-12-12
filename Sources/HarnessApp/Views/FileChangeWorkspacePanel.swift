@@ -65,7 +65,7 @@ struct FileChangeWorkspacePanel: View {
 
     @ViewBuilder
     private func orchestratedSummary(_ run: OrchestratedEditOutcome) -> some View {
-        Label("オーケストレーター実行(実験): テスト通過(\(run.testsPassedResult))。要件検証は未完了です。承認するまでプロジェクトは変わりません。",
+        Label("オーケストレーター実行(実験): テスト通過(\(run.testsPassedResult))。要件検証は未完了です。" + (session.isApplied ? "変更は適用済みで、あとからまとめて元に戻せます。" : "承認するまでプロジェクトは変わりません。"),
               systemImage: "checklist")
             .font(.harness(.caption))
             .foregroundStyle(.secondary)
@@ -75,7 +75,7 @@ struct FileChangeWorkspacePanel: View {
     /// The other files of the same change: reviewed here and applied or reverted together with the file above.
     private var relatedChanges: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("ほかに変更されるファイル(\(session.relatedProposals.count)件、承認するとまとめて適用・取り消しされます)")
+            Text("ほかに変更されるファイル(\(session.relatedProposals.count)件、" + (session.isApplied ? "適用済みで、まとめて取り消しできます" : "承認するとまとめて適用・取り消しされます") + ")")
                 .font(.harness(.caption, weight: .semibold))
             ForEach(session.relatedProposals, id: \.relativePath) { related in
                 DisclosureGroup {
