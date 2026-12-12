@@ -97,6 +97,34 @@ struct InstructionSubmissionTests {
         #expect(store.visibleConversationPerformance?.attempts.count == 1)
     }
 
+    // Validation leaves `creationLoop.phase` at awaitingHarnessReview/awaitingExternalReview until the user says what's
+    // next; the only way in used to be the one review screen in the inspector (2026-12-09 handover item 5). Sending the
+    // next instruction from the chat is itself that decision, so it must unstick the phase on its own.
+    @Test func sendingAnInstructionAfterValidationResumesTheCreationLoop() async throws {
+        let fixture = try SubmissionFixture()
+        defer { fixture.removeFiles() }
+        let store = fixture.store
+        for phase in [CreationLoopPhase.awaitingHarnessReview, .awaitingExternalReview] {
+            store.library.updateSelectedProject { $0.creationLoop.phase = phase }
+            store.instruction = "確認しました。進めてください"
+            store.submitInstruction()
+            #expect(store.project.creationLoop.phase == .localModelWorking)
+            await store.inferenceTask?.value
+        }
+    }
+
+    // A route that never touches CreationLoopWorkflow itself (app install has its own card, not a conversation
+    // turn) must still unstick the phase, since `submitInstruction` does it once up front before routing.
+    @Test func sendingAnAppInstallRequestAfterValidationAlsoResumesTheCreationLoop() throws {
+        let fixture = try SubmissionFixture()
+        defer { fixture.removeFiles() }
+        let store = fixture.store
+        store.library.updateSelectedProject { $0.creationLoop.phase = .awaitingHarnessReview }
+        store.instruction = "Xcodeをインストールして"
+        store.submitInstruction()
+        #expect(store.project.creationLoop.phase == .localModelWorking)
+    }
+
     @Test func busySubmissionKeepsInputAndDoesNotCreateWork() throws {
         let fixture = try SubmissionFixture()
         defer { fixture.removeFiles() }
