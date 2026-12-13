@@ -8,10 +8,12 @@ import HarnessCore
 @MainActor
 @Observable
 final class FileChangeAutopilot {
-    static let maximumRepairRounds = 6
+    static let maximumRepairRounds = 24 // progress-based: stop on repeated identical failure, not a small fixed cap (2026-12-13)
 
     private(set) var isOn = false
     var repairRounds = 0
+    var lastFailureSignature = ""
+    var repeatedFailureCount = 0
     var status: String?
     /// When a run ended (finished, stopped or gave up); the screen opened from the chat closes then (2026-11-11).
     private(set) var endedAt: Date?
@@ -95,7 +97,6 @@ final class FileChangeAutopilot {
     func stop(_ session: FileChangeSession) {
         afterPassing = nil
         session.stopAll()
-        // Stopped by the person: waiting requests stop too (2026-11-16).
         finish("止めました。ここまでの変更は保存されています。", closed: true)
     }
 
@@ -164,7 +165,6 @@ final class FileChangeAutopilot {
             return finish("案を作れませんでした" + (session.errorMessage.map { "(\($0))" } ?? "") + "。")
         }
         retriedUnchanged = false
-        // A second writer that produced a usable change writes the rest (2026-11-12).
         if let second = session.secondWriter { keptWriter = second }
         session.secondWriter = nil
         status = "保存して確かめています…"
@@ -208,7 +208,6 @@ final class FileChangeAutopilot {
     func validationFinished(_ session: FileChangeSession) async {
         guard isOn, let report = session.validation.report else { return }
         if report.succeeded { setAsideFiles = [] }
-        // Environment-only failures do not stop the run (2026-12-12).
         let assessment = ValidationFailureClassifier.classify(report: report, analysis: session.validation.failureAnalysis)
         let environmentOnly = !report.succeeded && assessment.domain.isEnvironmentOnly
         let passed = report.succeeded || onlySetAsideFail(session) || environmentOnly
@@ -229,7 +228,6 @@ final class FileChangeAutopilot {
             session.askAI()
             return
         }
-        // 「続けて」 after leftover errors: fixed means done.
         if passed, afterPassing != nil, Self.hasPendingRepair(root: rootPath) {
             afterPassing = nil
             return finish(verdict(fixedLeftover: true, report: report,
@@ -253,7 +251,6 @@ final class FileChangeAutopilot {
                                   environmentUnverified: environmentOnly ? assessment.title : nil))
         }
         lastFailedPlan = keepingBetter(session, previous: lastFailedPlan, new: session.validation.failureAnalysis?.repairPlan)
-        // Raise minimum iOS when the code asks and the iPhone has it (2026-11-17).
         if let plan = lastFailedPlan, case let messages = plan.targets.flatMap({ $0.diagnostics.map(\.message) }),
            let version = DeploymentTargetRaise.required(messages), !raisedTarget,
            let old = DeploymentTargetRaise.raise(root: session.rootPath, to: version) {
@@ -263,7 +260,6 @@ final class FileChangeAutopilot {
             session.validation.start(onComplete: { _ in })
             return
         }
-        // Set-aside old tests are not repaired while something new fails (2026-11-13).
         if let full = lastFailedPlan, case let fresh = full.targets.filter({ !setAsideFiles.contains($0.relativePath) }),
            !fresh.isEmpty, fresh.count < full.targets.count {
             lastFailedPlan = BuildRepairPlan(targets: fresh, unresolvedErrorCount: full.unresolvedErrorCount)
@@ -287,7 +283,10 @@ final class FileChangeAutopilot {
         }
         if let consolidate = onConsolidate, let text = consolidationRequest(session, plan: plan) {
             afterPassing = nil; isOn = false; repairRounds = 0; consolidate(text); return }
-        guard repairRounds < Self.maximumRepairRounds else {
+        let signature = plan.targets.flatMap { $0.diagnostics.map { $0.relativePath + "|" + $0.message } }.sorted().joined(separator: ";")
+        repeatedFailureCount = signature == lastFailureSignature ? repeatedFailureCount + 1 : 0
+        lastFailureSignature = signature
+        guard repairRounds < Self.maximumRepairRounds, repeatedFailureCount < 3 else {
             if setAsideOldTests(session) { return }
             // A run-created file still breaking the build is removed and rechecked (2026-12-13).
             if removeRunCreatedBlocker(session, plan: plan) { return }
