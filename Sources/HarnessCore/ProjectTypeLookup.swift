@@ -9,7 +9,8 @@ public enum ProjectTypeLookup {
         let patterns = [#"no type named '([A-Z][A-Za-z0-9_]*)'"#,
                         #"cannot find type '([A-Z][A-Za-z0-9_]*)'"#,
                         #"'([A-Z][A-Za-z0-9_]*)' is not a member type"#,
-                        #"cannot find '([A-Z][A-Za-z0-9_]*)' in scope"#]
+                        #"cannot find '([A-Z][A-Za-z0-9_]*)' in scope"#,
+                        #"does not conform to protocol '([A-Z][A-Za-z0-9_]*)'"#]
         guard let type = patterns.compactMap({ pattern -> String? in
             message.range(of: pattern, options: .regularExpression)
                 .map { String(message[$0].split(separator: "'")[1]) }
@@ -26,6 +27,16 @@ public enum ProjectTypeLookup {
                 let name = String(t[match].split(separator: " ").last ?? "")
                 if name == type {
                     declared.append("\(url.lastPathComponent): \(t.prefix(120))")
+                    if t.contains("protocol") {
+                        let body = text.components(separatedBy: "\n")
+                        if let start = body.firstIndex(where: { $0.contains(t) }) {
+                            for extra in body.dropFirst(start + 1).prefix(12) {
+                                let e = extra.trimmingCharacters(in: .whitespaces)
+                                if e == "}" { break }
+                                if !e.isEmpty { declared.append("  \(e.prefix(140))") }
+                            }
+                        }
+                    }
                 } else if name.contains(type) || type.contains(name) {
                     similar.append(name)
                 }
@@ -33,7 +44,7 @@ public enum ProjectTypeLookup {
         }
         if !declared.isEmpty {
             return "\(type) は次の所で宣言されています(importや修飾をこれに合わせ、別の場所に作らないこと):\n"
-                + declared.prefix(4).map { "- " + $0 }.joined(separator: "\n")
+                + declared.prefix(16).map { "- " + $0 }.joined(separator: "\n")
         }
         let names = Array(NSOrderedSet(array: similar)).compactMap { $0 as? String }.prefix(8)
         return "\(type) という型はこのプロジェクトにありません。"
