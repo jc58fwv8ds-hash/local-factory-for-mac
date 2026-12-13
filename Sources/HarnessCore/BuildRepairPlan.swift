@@ -51,6 +51,8 @@ public struct BuildRepairTarget: Identifiable, Equatable, Sendable {
             if !own.isEmpty { text += "\n" + own.joined(separator: "\n") + "\nこの一覧にある名前だけを使い、ない名前を作らないでください。" }
             let values = Set(diagnostics.prefix(4).compactMap { ProjectValueLookup.hint(for: $0.message, projectRoot: projectRoot) }).sorted()
             if !values.isEmpty { text += "\n" + values.joined(separator: "\n") }
+            let types = Set(diagnostics.prefix(4).compactMap { ProjectTypeLookup.hint(for: $0.message, projectRoot: projectRoot) }).sorted()
+            if !types.isEmpty { text += "\n" + types.joined(separator: "\n") }
         }
         // The project's own functions those lines call, when the error is about the call's arguments (2026-11-16).
         if let projectRoot {
