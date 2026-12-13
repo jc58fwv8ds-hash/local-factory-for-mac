@@ -8,7 +8,8 @@ public enum ProjectTypeLookup {
     public static func hint(for message: String, projectRoot: URL) -> String? {
         let patterns = [#"no type named '([A-Z][A-Za-z0-9_]*)'"#,
                         #"cannot find type '([A-Z][A-Za-z0-9_]*)'"#,
-                        #"'([A-Z][A-Za-z0-9_]*)' is not a member type"#]
+                        #"'([A-Z][A-Za-z0-9_]*)' is not a member type"#,
+                        #"cannot find '([A-Z][A-Za-z0-9_]*)' in scope"#]
         guard let type = patterns.compactMap({ pattern -> String? in
             message.range(of: pattern, options: .regularExpression)
                 .map { String(message[$0].split(separator: "'")[1]) }
