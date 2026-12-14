@@ -23,6 +23,10 @@ struct HarnessCoreChecks {
             try await ProductionE2EChecks.run()
             return
         }
+        if ProcessInfo.processInfo.environment["HARNESS_NEW_APP_DEVICE_E2E"] == "1" {
+            try await NewAppDeviceE2EChecks.run()
+            return
+        }
         if ProcessInfo.processInfo.environment["HARNESS_REPLY_SUGGESTIONS_EVAL"] == "1" {
             try await ReplySuggestionEvaluationChecks.run()
             return
