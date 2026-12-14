@@ -32,6 +32,7 @@ enum ComputerOperatorPreparation: Equatable {
     case recoveryRequired
 }
 
+
 @MainActor
 @Observable
 final class ComputerOperatorSession {
@@ -52,6 +53,7 @@ final class ComputerOperatorSession {
     @ObservationIgnored let validationProvider: any ProjectValidating
     @ObservationIgnored let controller = MacComputerController()
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var executorInitialized = false
     @ObservationIgnored private var activeProjectID: UUID?
     @ObservationIgnored private var checkpointStartedAt = Date()
     @ObservationIgnored private var resultHandler: ((UUID, ComputerOperationResult) -> Void)?
@@ -202,17 +204,17 @@ final class ComputerOperatorSession {
                 guard !Task.isCancelled else { break }
                 uncertainStepIndex = index
                 persistCheckpoint()
-                let result = await execute(plan.steps[index], rootPath: rootPath)
+                let result = await executeStep(plan.steps[index], rootPath: rootPath)
                 guard !Task.isCancelled else { break }
-                results.append(result)
+                self.results.append(result)
                 if let projectID = activeProjectID {
                     resultHandler?(projectID, result)
                 }
-                uncertainStepIndex = nil
+                self.uncertainStepIndex = nil
                 if result.succeeded {
-                    nextStepIndex = index + 1
+                    self.nextStepIndex = index + 1
                 } else {
-                    nextStepIndex = index
+                    self.nextStepIndex = index
                     stoppedByFailure = true
                 }
                 persistCheckpoint(clearIfFinished: true)
@@ -252,6 +254,11 @@ final class ComputerOperatorSession {
         task?.cancel()
     }
 
+    private func executeStep(_ step: ComputerOperationStep, rootPath: String?) async -> ComputerOperationResult {
+        executorInitialized = true
+        return await execute(step, rootPath: rootPath)
+    }
+
     func reset() {
         guard !isBusy else { return }
         let projectID = activeProjectID
@@ -270,8 +277,7 @@ final class ComputerOperatorSession {
             checkpointHandler?(projectID, nil)
             return
         }
-        checkpointHandler?(
-            projectID,
+        checkpointHandler?(projectID,
             ComputerOperationCheckpoint(
                 instruction: instruction,
                 plan: plan,

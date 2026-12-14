@@ -13,8 +13,8 @@ extension FileChangeSession {
         let creationPath = newFileRelativePath.trimmingCharacters(in: .whitespacesAndNewlines)
         let existingDocument = document
         let createsFile = isCreatingNewFile
-        if let orchestrator, !createsFile, let existingDocument = document {
-            return askOrchestrator(orchestrator, document: existingDocument, instruction: instruction, model: model)
+        if let orchestrator, !createsFile, let doc = existingDocument {
+            return askOrchestrator(orchestrator, document: doc, instruction: instruction, model: model)
         }
         isGenerating = true
         errorMessage = nil

@@ -33,6 +33,10 @@ enum PDFEditor {
     }
 
     /// Applies the operations starting from the first attached file; returns the result and a line per operation.
+    func execute(files: [URL]) throws -> (PDFDocument, [String]) {
+        return try PDFEditor.apply([Operation(op: "extract", pages: "all")], files: files)
+    }
+
     static func apply(_ operations: [Operation], files: [URL]) throws -> (PDFDocument, [String]) {
         guard let first = files.first, let document = PDFDocument(url: first) else {
             throw Failure.unreadable(files.first?.lastPathComponent ?? "PDF")

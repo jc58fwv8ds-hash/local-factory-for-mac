@@ -1,5 +1,8 @@
 import Foundation
 import HarnessCore
+import HarnessWire
+import SwiftUI
+import UniformTypeIdentifiers
 
 extension ComputerOperatorSession {
     func execute(

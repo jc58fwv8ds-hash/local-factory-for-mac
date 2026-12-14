@@ -45,6 +45,10 @@ public struct PurposeModelOption: Codable, Equatable, Identifiable, Sendable {
     /// Writing: the model reads pictures itself (2026-12-06: Qwen4 on rem5 with its projector). The App knows picture-reading
     /// models by name only for a few downloads; a local file is text-only unless its option says so.
     public var seesPictures: Bool?
+    /// Video: the command line for video generation; {prompt}, {output}, {seed}, {width}, {height}, {home} are filled in.
+    public var video: [String]?
+    /// Alias for `video`, used by AgentStore (2026-12-09).
+    public var videoGeneration: [String]? { video }
 
     public init(id: String, label: String, note: String? = nil, runtime: RuntimeKind? = nil, model: String? = nil,
                 command: [String]? = nil, badge: String? = nil) {

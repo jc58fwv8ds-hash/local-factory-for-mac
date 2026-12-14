@@ -125,6 +125,32 @@ final class MacComputerController {
         }
     }
 
+    func execute(
+        application name: String,
+        label: String,
+        action: String = kAXPressAction as String
+    ) throws {
+        let application = try runningApplication(named: name)
+        guard hasAccessibilityPermission else {
+            throw MacComputerControllerError.accessibilityPermissionRequired
+        }
+        let root = AXUIElementCreateApplication(application.processIdentifier)
+        guard let element = elements(in: root).first(where: {
+            snapshot(for: $0).label.localizedCaseInsensitiveCompare(label) == .orderedSame
+        }) else {
+            throw MacComputerControllerError.elementNotFound(label)
+        }
+        var actions: CFArray?
+        guard AXUIElementCopyActionNames(element, &actions) == .success,
+              let values = actions as? [String],
+              values.contains(action) else {
+            throw MacComputerControllerError.actionUnavailable(label)
+        }
+        guard AXUIElementPerformAction(element, action as CFString) == .success else {
+            throw MacComputerControllerError.actionUnavailable(label)
+        }
+    }
+
     private func runningApplication(named name: String) throws -> NSRunningApplication {
         let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let match = NSWorkspace.shared.runningApplications.first(where: {

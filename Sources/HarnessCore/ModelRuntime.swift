@@ -22,6 +22,12 @@ public struct RuntimeCandidate: Identifiable, Codable, Equatable, Sendable {
         self.executablePath = executablePath
         self.isInstalled = isInstalled
     }
+
+    public static var allCandidates: [RuntimeCandidate] {
+        RuntimeKind.allCases.map { kind in
+            RuntimeCandidate(kind: kind, executablePath: "", isInstalled: false)
+        }
+    }
 }
 
 public struct ModelRuntimeProbe: Sendable {

@@ -52,11 +52,66 @@ public enum AgentWire {
     public enum Target: String, Codable, Sendable {
         case agent
         case project
+        /// 2026-12-14: the project picker and model-management screens on the device, which are about neither the
+        /// single Computer-Use conversation (`.agent`) nor the selected project's own conversation (`.project`).
+        case projectList
+    }
+
+    /// An attached image, document, or voice recording carried as part of a `Command`/`Event`. Kept as its own
+    /// small, wire-only type (rather than reusing `HarnessApp`'s own attachment model) so `HarnessWire` does not
+    /// depend upward on the app module.
+    public enum AttachmentKind: String, Codable, Sendable {
+        case image
+        case document
+        case voice
+    }
+
+    /// One entry in the project-picker list sent to the device (2026-12-14).
+    public struct ProjectSummary: Codable, Equatable, Sendable {
+        public let id: UUID
+        public let name: String
+        public let messageCount: Int
+
+        public init(id: UUID, name: String, messageCount: Int) {
+            self.id = id; self.name = name; self.messageCount = messageCount
+        }
+    }
+
+    /// One entry in the model-management list sent to the device (2026-12-14). `runtime` is the runtime's raw
+    /// value, not the `HarnessCore` runtime type itself, for the same reason as `AttachmentKind`.
+    public struct ModelInfo: Codable, Equatable, Sendable {
+        public let identifier: String
+        public let displayName: String
+        public let runtime: String
+
+        public init(identifier: String, displayName: String, runtime: String) {
+            self.identifier = identifier; self.displayName = displayName; self.runtime = runtime
+        }
+    }
+
+    /// One artifact card (image/video/file-diff/plan) sent to the device (2026-12-14). `kind` is the app-side
+    /// `ArtifactCardKind` raw value, kept as a plain `String` for the same module-layering reason as `ModelInfo.runtime`.
+    public struct ArtifactCard: Codable, Equatable, Sendable {
+        public let id: UUID
+        public let kind: String
+        public let title: String
+        public let url: String?
+
+        public init(id: UUID, kind: String, title: String, url: String?) {
+            self.id = id; self.kind = kind; self.title = title; self.url = url
+        }
     }
 
     /// Device → Mac.
     public struct Command: Codable, Equatable, Sendable {
-        public enum Kind: String, Codable, Sendable { case pair, request, approve, interrupt, history }
+        public enum Kind: String, Codable, Sendable {
+            case pair, request, approve, interrupt, history
+            /// 2026-12-14: project picker, attachment upload, model management, approval decisions carried over the
+            /// project-conversation link, and a request to (re-)send the selected project's artifact cards.
+            case projectList, attachment, modelManagement, approval, artifactCard
+            /// 2026-12-14: the project list's response leg and a request to switch the active project (ProjectListTests).
+            case projectListResponse, projectSelect
+        }
         public var kind: Kind
         /// Which conversation this is about; `nil` means `.agent`.
         public var target: Target?
@@ -66,14 +121,28 @@ public enum AgentWire {
         /// pair: the device's name and public key.
         public var deviceName: String?
         public var publicKey: Data?
+        /// attachment: the kind and raw bytes of the attached file; `text` carries its file name.
+        public var attachmentKind: AttachmentKind?
+        public var attachmentData: Data?
+        /// projectListResponse: the JSON-encoded `[ProjectSummary]` (kept as a string so HarnessWire does not need
+        /// its own copy of the HarnessApp-side `ProjectSummary` type). projectSelect: the target project's UUID string.
+        public var payload: String?
+        public var projectID: String?
 
         public init(
             kind: Kind, target: Target? = nil, text: String? = nil, id: UUID? = nil, allowed: Bool? = nil,
-            deviceName: String? = nil, publicKey: Data? = nil
+            deviceName: String? = nil, publicKey: Data? = nil, attachmentKind: AttachmentKind? = nil,
+            attachmentData: Data? = nil, payload: String? = nil, projectID: String? = nil
         ) {
             self.kind = kind; self.target = target; self.text = text; self.id = id
             self.allowed = allowed; self.deviceName = deviceName; self.publicKey = publicKey
+            self.attachmentKind = attachmentKind; self.attachmentData = attachmentData
+            self.payload = payload; self.projectID = projectID
         }
+
+        /// approval: which approval this decision is for. An alias for `id` (every command already carries one
+        /// generic identifier field; `approval` just gives it a clearer name at its own call sites).
+        public var approvalID: UUID? { id }
 
         /// The op for the agent core, or nil for the link's own commands (pair, history) or for a project-target command.
         public var op: AgentOp? {
@@ -82,14 +151,21 @@ public enum AgentWire {
             case .request: return text.map { .request($0, .remote) }
             case .approve: return id.map { .approve($0, allowed ?? false) }
             case .interrupt: return .interrupt
-            case .pair, .history: return nil
+            case .pair, .history, .projectList, .attachment, .modelManagement, .approval, .artifactCard,
+                 .projectListResponse, .projectSelect:
+                return nil
             }
         }
     }
 
     /// Mac → device.
     public struct Event: Codable, Equatable, Sendable {
-        public enum Kind: String, Codable, Sendable { case paired, receipt, entry, history, state }
+        public enum Kind: String, Codable, Sendable {
+            case paired, receipt, entry, history, state
+            /// 2026-12-14: see `Command.Kind` for what each of these carries back.
+            case capabilities, projectList, projectListRequest, projectListResponse
+            case projectSelectRequest, projectSelectResponse, modelManagement, artifactCard
+        }
         public var kind: Kind
         /// Which conversation this is about; `nil` means `.agent`.
         public var target: Target?
@@ -108,17 +184,35 @@ public enum AgentWire {
         public var approvalID: UUID?
         /// state: when the running request should be done, going by earlier ones (the iPhone shows the time left).
         public var expectedEnd: Date?
+        /// capabilities: which attachment kinds this Mac accepts.
+        public var attachmentKinds: [AttachmentKind]?
+        /// projectList: every project in the library, and which one is selected.
+        public var projects: [ProjectSummary]?
+        public var selectedProjectID: UUID?
+        /// modelManagement: every available model, and which one is active.
+        public var models: [ModelInfo]?
+        public var activeModel: String?
+        /// state (project target): the current generation phase/plan, alongside `running`/`text` (the streamed reply).
+        public var phase: String?
+        public var plan: String?
+        /// artifactCard (project target): the selected project's current artifact cards.
+        public var artifacts: [ArtifactCard]?
 
         public init(
             kind: Kind, target: Target? = nil, text: String? = nil, entries: [AgentEntry]? = nil,
             messages: [ConversationMessage]? = nil, projectID: UUID? = nil, projectName: String? = nil,
             publicKey: Data? = nil, deviceID: UUID? = nil, running: Bool? = nil, approvalID: UUID? = nil,
-            expectedEnd: Date? = nil
+            expectedEnd: Date? = nil, attachmentKinds: [AttachmentKind]? = nil, projects: [ProjectSummary]? = nil,
+            selectedProjectID: UUID? = nil, models: [ModelInfo]? = nil, activeModel: String? = nil,
+            phase: String? = nil, plan: String? = nil, artifacts: [ArtifactCard]? = nil
         ) {
             self.kind = kind; self.target = target; self.text = text; self.entries = entries
             self.messages = messages; self.projectID = projectID; self.projectName = projectName
             self.publicKey = publicKey; self.deviceID = deviceID
             self.running = running; self.approvalID = approvalID; self.expectedEnd = expectedEnd
+            self.attachmentKinds = attachmentKinds; self.projects = projects
+            self.selectedProjectID = selectedProjectID; self.models = models; self.activeModel = activeModel
+            self.phase = phase; self.plan = plan; self.artifacts = artifacts
         }
     }
 

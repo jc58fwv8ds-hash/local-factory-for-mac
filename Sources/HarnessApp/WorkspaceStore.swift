@@ -1,7 +1,30 @@
 import Foundation
 import HarnessCore
 import HarnessExecution
+import HarnessWire
+import HarnessExecution
+import Network
 import Observation
+
+/// Minimal agent identity for remote-control pairing.
+struct AgentIdentity {
+    let id: UUID = UUID()
+    let name: String = "HarnessAgent"
+}
+
+/// Minimal approval queue that collects pending agent approvals.
+@Observable
+final class AgentApprovalQueue {
+    private(set) var pending: [UUID: String] = [:]
+
+    func enqueue(id: UUID, description: String) {
+        pending[id] = description
+    }
+
+    func resolve(id: UUID) {
+        pending.removeValue(forKey: id)
+    }
+}
 
 @MainActor
 @Observable
@@ -16,6 +39,8 @@ final class WorkspaceStore {
     var isShowingComputerOperator = false
     var showsDetails = false
     var notice: WorkspaceNotice?
+    var pendingApprovalQueue: AgentApprovalQueue?
+    var pendingApprovalProjectID: UUID?
     /// Code changes asked for in the chat, keyed by the asking message (not persisted; see WorkspaceStore+ChatChange).
     var chatChanges: [UUID: ChatChange] = [:]
     var documentAttachments: [DocumentText] = []   // PDF, Word, Excel, CSV, text for the next message, read on attach
@@ -59,6 +84,7 @@ final class WorkspaceStore {
     let computerOperator: ComputerOperatorSession
     let computerUse = ComputerUseSession()   // Computer Use stage 1: one action at a time, approval before the irreversible
     let permissionPolicy = PermissionPolicy()
+    let approvalQueue = AgentApprovalQueue()
     let inferenceProvider: any ModelInferenceProvider
     let termExplanationService: any TermExplanationProviding
     let replySuggestions: ReplySuggestionSession
@@ -172,11 +198,27 @@ final class WorkspaceStore {
             runtimes: detectedRuntimes,
             acquisitionCheckpoint: loadedLibrary.modelAcquisitionCheckpoint
         )
-        self.remoteControl = RemoteControlStore()
+        let remoteLink = AgentRemoteLink(
+            agent: AgentStore()
+        )
+        let remoteConnection = AgentRemoteConnection(
+            connection: NWConnection(host: "localhost", port: 0, using: .tcp),
+            isPairing: false,
+            link: remoteLink,
+            agent: AgentStore(),
+            workspace: nil,
+            modelManager: self.modelManager,
+            queue: DispatchQueue(label: "com.harness.agent")
+        )
+        self.remoteControl = RemoteControlStore(
+            connection: remoteConnection,
+            wireLink: remoteConnection.underlyingConnection as? AgentWireLink ?? NoopAgentWireLink()
+        )
         self.computerOperator = ComputerOperatorSession(
             inferenceProvider: inferenceProvider,
             validationProvider: validationProvider
         )
+        remoteConnection.attachWorkspace(self)
         self.modelManager.configureCheckpointPersistence { [weak self] checkpoint in
             guard let self else { return }
             guard self.library.modelAcquisitionCheckpoint != checkpoint else { return }
@@ -192,6 +234,12 @@ final class WorkspaceStore {
         }
         self.computerOperator.configureResultHandler { [weak self] projectID, result in
             self?.recordComputerOperation(result, projectID: projectID)
+        }
+        self.remoteControl.configureApprovalHandler { [weak self] request in
+            guard let self else { return }
+            self.pendingApprovalQueue = self.approvalQueue
+            self.pendingApprovalProjectID = self.library.selectedRecord?.id
+            self.approvalQueue.enqueue(id: UUID(), description: request.reason)
         }
         self.computerOperator.configureCheckpointPersistence { [weak self] projectID, checkpoint in
             guard let self else { return }
@@ -215,6 +263,16 @@ final class WorkspaceStore {
         Task { await configuredVoiceCapsules.refresh() }
         Task { await configuredVoiceEngine.refresh() }
     }
+}
+
+/// No-op fallback so `RemoteControlStore` always receives a non-optional `AgentWireLink`.
+private final class NoopAgentWireLink: AgentWireLink {
+    var currentRequestID: UUID?
+    func sendProductionCommand(_ command: ProductionCommand) {}
+    func sendReceipt(requestID: UUID, decision: RemoteInstructionDecision) {}
+}
+
+extension WorkspaceStore {
     var project: HarnessProject { library.selectedRecord?.project ?? .starter }
 
     var hasSelectedProject: Bool { library.selectedRecord != nil }
@@ -222,7 +280,20 @@ final class WorkspaceStore {
     var isGenerating: Bool { generationPhase != .idle }
 
     var isGeneratingSelectedProject: Bool {
-        isGenerating && generationProjectID == library.selectedProjectID
+        generationPhase == .generating && generationProjectID == library.selectedRecord?.id
+    }
+
+    var activeApprovalQueue: AgentApprovalQueue? {
+        guard let queue = pendingApprovalQueue,
+              let projectID = pendingApprovalProjectID,
+              projectID == library.selectedRecord?.id else { return nil }
+        return queue
+    }
+
+    func resolveApproval(id: UUID) {
+        pendingApprovalQueue?.resolve(id: id)
+        pendingApprovalQueue = nil
+        pendingApprovalProjectID = nil
     }
 
     var appleAppSources: [AppleAppSource] {

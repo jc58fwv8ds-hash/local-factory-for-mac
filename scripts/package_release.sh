@@ -133,10 +133,31 @@ fi
 if [[ -d "${project_root}/HarnessRemote/HarnessRemote.xcodeproj" ]]; then
     rsync -a --exclude xcuserdata --exclude '*.xcuserstate' "${project_root}/HarnessRemote/" "${staged_contents}/Resources/HarnessRemote/"
 fi
+# AgentWire protocol definitions and resources
+if [[ -d "${project_root}/HarnessWire/Resources" ]]; then
+    ditto "${project_root}/HarnessWire/Resources" "${staged_contents}/Resources/AgentWire"
+fi
 /usr/bin/lipo -create \
     "${project_root}/.build-release-arm64/arm64-apple-macosx/release/Harness" \
     "${project_root}/.build-release-x86_64/x86_64-apple-macosx/release/Harness" \
     -output "${staged_contents}/MacOS/Harness"
+
+# HarnessWire framework (AgentWire protocol library)
+if [[ -d "${project_root}/.build-release-arm64/arm64-apple-macosx/release/HarnessWire.framework" ]]; then
+    ditto "${project_root}/.build-release-arm64/arm64-apple-macosx/release/HarnessWire.framework" \
+        "${staged_contents}/Frameworks/HarnessWire.framework"
+elif [[ -d "${project_root}/.build-release-arm64/arm64-apple-macosx/release/HarnessWire.xcframework" ]]; then
+    ditto "${project_root}/.build-release-arm64/arm64-apple-macosx/release/HarnessWire.xcframework" \
+        "${staged_contents}/Frameworks/HarnessWire.xcframework"
+fi
+mkdir -p "${staged_contents}/Frameworks"
+if [[ -d "${project_root}/.build-release-arm64/arm64-apple-macosx/release/HarnessWire.framework" ]]; then
+    ditto "${project_root}/.build-release-arm64/arm64-apple-macosx/release/HarnessWire.framework" \
+        "${staged_contents}/Frameworks/HarnessWire.framework"
+elif [[ -d "${project_root}/.build-release-arm64/arm64-apple-macosx/release/HarnessWire.xcframework" ]]; then
+    ditto "${project_root}/.build-release-arm64/arm64-apple-macosx/release/HarnessWire.xcframework" \
+        "${staged_contents}/Frameworks/HarnessWire.xcframework"
+fi
 # Xcode 27 の lipo は -verify_arch に CPU を 1 つずつしか取らない
 /usr/bin/lipo "${staged_contents}/MacOS/Harness" -verify_arch arm64
 /usr/bin/lipo "${staged_contents}/MacOS/Harness" -verify_arch x86_64
@@ -156,15 +177,19 @@ env \
 if [[ "${signing_identity}" == "-" || "${signing_identity}" == "Local Factory Local Signing" ]]; then
     # Ad-hoc or the Mac's own signature: no Apple timestamp or notarization-style hardened runtime (local use only).
     codesign --force --deep --sign "${signing_identity}" "${staged_app}"
+    codesign --force --deep --sign "${signing_identity}" "${staged_contents}/Frameworks/HarnessWire.framework" 2>/dev/null || true
 else
     codesign \
-        --force \
-        --deep \
-        --options runtime \
-        --timestamp \
-        --sign "${signing_identity}" \
-        "${staged_app}"
-fi
+            --force \
+            --deep \
+            --options runtime \
+            --timestamp \
+            --sign "${signing_identity}" \
+            "${staged_app}"
+        codesign --force --deep --options runtime --timestamp \
+            --sign "${signing_identity}" \
+            "${staged_contents}/Frameworks/HarnessWire.framework" 2>/dev/null || true
+    fi
 
 codesign --verify --deep --strict --verbose=2 "${staged_app}"
 ditto -c -k --sequesterRsrc --keepParent "${staged_app}" "${staged_archive}"

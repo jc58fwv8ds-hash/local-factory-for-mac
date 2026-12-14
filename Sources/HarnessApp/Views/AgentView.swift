@@ -1,65 +1,96 @@
 import HarnessCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The agent screen (2026-11-02): a conversation in which the user asks for things to be done on this Mac (apps, Safari,
 /// web search); the agent's actions, its questions and the approvals it waits for appear in the same list.
+/// Production commands arrive via AgentWire and are shown in the 制作指示 tab.
 struct AgentView: View {
     @Bindable var agent: AgentStore
     @Bindable var link: AgentRemoteLink = .shared
-    @State private var showsRemote = false
+    @State private var selectedTab = 0
+    @State private var showingProjectList = false
+    @State private var showingFolderPicker = false
+    @State private var selectedProductionCard: ProductionCard?
     var onInstallRemoteApp: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            if showsRemote { AgentRemoteCard(link: link, onInstallApp: onInstallRemoteApp).padding(.horizontal, 20).padding(.bottom, 12) }
-            Divider()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        if agent.entries.isEmpty { emptyState }
-                        ForEach(agent.entries) { entry in
-                            row(entry).id(entry.id)
-                        }
-                    }
-                    .padding(20)
-                    .frame(maxWidth: 820, alignment: .leading)
-                }
-                .onChange(of: agent.entries.count) {
-                    if let last = agent.entries.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
-                }
+            Picker("", selection: $selectedTab) {
+                Text("エージェント").tag(0)
+                Text("会話").tag(1)
+                Text("制作指示").tag(2)
+                Text("制作").tag(3)
             }
-            if agent.isRunning, let start = agent.startedAt {
-                RemainingTimeLabel(kind: "agent", startedAt: start).padding(.horizontal, 20).padding(.vertical, 6)
-            }
-            if let approval = agent.pendingApproval { approvalCard(approval) }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 20).padding(.vertical, 6)
             Divider()
-            composer
+            switch selectedTab {
+            case 2: productionTab
+            case 3: productionCardListTab
+            default: conversationTab
+            }
         }
-        .onAppear { if link.devices.isEmpty { showsRemote = true } }
+        .onAppear { if link.devices.isEmpty { selectedTab = 2 } }
+        .sheet(isPresented: $showingProjectList) {
+            ProjectListView(store: agent, onSelect: { id in
+                agent.activeProject = agent.projectList.first { $0.id == id }
+                showingProjectList = false
+            })
+        }
+        .fileImporter(
+            isPresented: $showingFolderPicker,
+            allowedContentTypes: [.directory],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let url = urls.first {
+                agent.selectProject(id: url.path)
+            }
+        }
     }
+
+    // MARK: - Header
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("エージェント").font(.harness(.title2, weight: .bold))
+                if let project = agent.activeProject {
+                    Text(project.name).font(.harness(.caption)).foregroundStyle(.secondary)
+                }
             }
+            Button { showingProjectList = true } label: {
+                Image(systemName: "folder")
+            }
+            .buttonStyle(.borderless)
+            .help("プロジェクトを選択")
             Spacer()
             VStack(alignment: .trailing, spacing: 3) {
                 status(agent.hasAccessibilityPermission, "画面の操作", "システム設定 > プライバシーとセキュリティ > アクセシビリティ で許可が要ります")
                 status(agent.searchInstalled, "手元の検索(RustXNG)", "未導入: 検索は Safari で開いて読みます")
-                Button {
-                    showsRemote.toggle()
-                } label: {
-                    Label(link.isEnabled ? "iPhone から: 受付中(\(link.connectedCount))" : "iPhone とつなぐ", systemImage: "iphone.radiowaves.left.and.right")
-                        .font(.harness(.subheadline, weight: .semibold))
-                }
-                // 2026-11-04, the user could not find where to pair an iPhone: a real button, and the card open by itself
-                // until one is paired.
-                .buttonStyle(.borderedProminent)
+                connectionBanner
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
+    }
+
+    @ViewBuilder
+    private var connectionBanner: some View {
+        if link.connectedCount > 0 {
+            Label("iPhone 接続中(\(link.connectedCount))", systemImage: "iphone.radiowaves.left.and.right")
+                .font(.harness(.caption, weight: .semibold))
+                .foregroundStyle(.green)
+        } else {
+            Label("iPhone 未接続", systemImage: "iphone.radiowaves.left.and.right.slash")
+                .font(.harness(.caption, weight: .semibold))
+                .foregroundStyle(.orange)
+        }
+    }
+
+    private func selectProject(_ project: ProjectInfo) {
+        agent.selectProject(id: project.id)
     }
 
     private func status(_ ok: Bool, _ title: String, _ help: String) -> some View {
@@ -67,6 +98,33 @@ struct AgentView: View {
             .font(.harness(.caption, weight: .semibold))
             .foregroundStyle(ok ? .green : .orange)
             .help(ok ? title : help)
+    }
+
+    // MARK: - Conversation Tab
+
+    @ViewBuilder
+    private var conversationTab: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    if agent.entries.isEmpty { emptyState }
+                    ForEach(agent.entries) { entry in
+                        row(entry).id(entry.id)
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: 820, alignment: .leading)
+            }
+            .onChange(of: agent.entries.count) {
+                if let last = agent.entries.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+            }
+        }
+        if agent.isRunning, let start = agent.startedAt {
+            RemainingTimeLabel(kind: "agent", startedAt: start).padding(.horizontal, 20).padding(.vertical, 6)
+        }
+        if let approval = agent.pendingApproval { approvalCard(approval) }
+        Divider()
+        composer
     }
 
     private var emptyState: some View {
@@ -146,5 +204,66 @@ struct AgentView: View {
             }
         }
         .padding(14)
+    }
+
+    // MARK: - Production Card List Tab
+
+    private var productionCardListTab: some View {
+        NavigationStack {
+            List(agent.productionCards) { card in
+                NavigationLink(value: card) {
+                    HStack(spacing: 10) {
+                        Image(systemName: ProductionCardKindIcon.symbol(for: card.kind))
+                            .foregroundStyle(.secondary)
+                        Text(card.title).font(.harness(.body)).lineLimit(2)
+                    }
+                }
+            }
+            .navigationDestination(for: ProductionCard.self) { card in
+                ProductionCardDetailView(card: card)
+            }
+            .overlay {
+                if agent.productionCards.isEmpty {
+                    Text("制作カードはまだありません").font(.harness(.subheadline)).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    // MARK: - Production Tab
+
+    private var productionTab: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                if link.connectedCount == 0 {
+                    AgentRemoteCard(link: link, onInstallApp: onInstallRemoteApp)
+                        .padding(.bottom, 8)
+                }
+                if agent.productionCards.isEmpty {
+                    Text("制作指示はまだありません").font(.harness(.subheadline)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 40)
+                }
+                ForEach(agent.productionCards) { card in
+                    productionCardView(card)
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: 820, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func productionCardView(_ card: ProductionCard) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: ProductionCardKindIcon.symbol(for: card.kind))
+                    .foregroundStyle(ProductionCardKindIcon.tint(for: card.kind))
+                Text(card.title).font(.harness(.caption, weight: .semibold))
+            }
+            ProductionCardDetailView(card: card)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
     }
 }

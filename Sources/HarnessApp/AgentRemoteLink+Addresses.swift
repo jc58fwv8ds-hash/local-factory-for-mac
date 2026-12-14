@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Network
 
 extension AgentRemoteLink {
     struct Address: Identifiable, Equatable {
@@ -7,6 +8,8 @@ extension AgentRemoteLink {
         let isTailscale: Bool
         var id: String { ip }
     }
+
+    // MARK: – Local address enumeration
 
     /// This Mac's IPv4 addresses a device can reach: the home network's, and Tailscale's (100.64.0.0/10) for away from home.
     static func addresses() -> [Address] {

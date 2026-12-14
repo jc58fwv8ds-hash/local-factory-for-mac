@@ -1,4 +1,5 @@
 import HarnessCore
+import HarnessWire
 import SwiftUI
 
 @main

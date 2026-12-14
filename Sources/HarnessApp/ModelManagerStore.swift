@@ -19,6 +19,10 @@ final class ModelManagerStore {
     var acquisitionProgress: ModelAcquisitionProgress?
     var hostResources: ModelHostResources
 
+    static let shared = ModelManagerStore(
+        runtimes: RuntimeCandidate.allCandidates
+    )
+
     let catalog = ModelCatalogEntry.recommended
 
     private let service: LocalModelService

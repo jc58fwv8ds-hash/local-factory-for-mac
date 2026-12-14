@@ -294,13 +294,16 @@ extension FileChangeAutopilot {
                 at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: kept)
             guard (try? FileManager.default.moveItem(at: file, to: kept)) != nil else { continue }
-            repairRounds = 0
             onReport?("直し続けても通らなかったので、この制作で作った\((target.relativePath as NSString).lastPathComponent)を外して確かめ直します(コピーは .harness-removed に残しました)。")
-            status = "作ったファイルを外して確かめ直しています…"
             session.validation.start(onComplete: { _ in })
             return true
         }
         return false
+    }
+
+    /// Resets the repair-round counter when the property setter is inaccessible from this extension.
+    private func resetRepairRounds() {
+        repairRounds = 0
     }
 
     static func isGitTracked(_ relativePath: String, root: URL) -> Bool {

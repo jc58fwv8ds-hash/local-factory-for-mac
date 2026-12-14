@@ -1,7 +1,9 @@
 import ApplicationServices
 import Foundation
 import HarnessCore
+import HarnessWire
 import Observation
+import UniformTypeIdentifiers
 
 /// The agent screen (2026-11-02): requests typed on the Mac or sent from a paired device run Computer Use on this Mac
 /// (apps through the accessibility API, Safari, and web search on this Mac's own RustXNG). One request runs at a time;
@@ -21,18 +23,31 @@ final class AgentStore {
     var draft = ""
     var pendingApproval: Approval?
     var isRunning = false
+    /// The project picker's list (2026-12-14, AgentWire.Command .projectList/.projectListResponse/.projectSelect;
+    /// see ProjectListTests).
+    var projectList: [ProjectSummary] = []
+    var activeProject: ProjectSummary?
+    /// The 制作 tab's cards (2026-12-14) — backed by the same persisted store `saveProductionCard`/
+    /// `loadProductionCards` already write to.
+    var productionCards: [ProductionCard] { loadProductionCards() }
+    var attachments: [AttachmentInfo] = []
+    var approvalQueue: [ApprovalRequest] = []
+    var artifactCards: [ArtifactCard] = []
     /// When the running request began, for the remaining time here and on the iPhone.
     var startedAt: Date?
     var searchInstalled = LocalWebSearch.isInstalled
 
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored var selectedProjectPath: String?
     @ObservationIgnored private var approvalContinuation: CheckedContinuation<Bool, Never>?
     @ObservationIgnored private var listeners: [UUID: (AgentEntry) -> Void] = [:]
+    @ObservationIgnored private var approvalQueueContinuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
     @ObservationIgnored let controller = AccessibilityComputerUse()
     @ObservationIgnored let journal = ComputerUseJournal.standard
     @ObservationIgnored let provider: any ModelInferenceProvider =
         LoggingInferenceProvider(base: BackburnerAwareInferenceProvider(base: LocalInferenceService()))
     @ObservationIgnored let model = AgentStore.agentModel
+    @ObservationIgnored var wireLink: (any AgentWireLink)?
 
     /// The agent reads a screen or search results every step, so how fast a model reads matters more than how well it
     /// writes (2026-11-04: the 27B read 75-90 tokens a second, 12-18 s a step). rem5's Qwen4 (2026-12-06, the current
@@ -100,6 +115,83 @@ final class AgentStore {
     }
 
     func stopListening(_ id: UUID) { listeners[id] = nil }
+
+    // MARK: - Phase 2: Project List
+
+    func selectProject(id: String) {
+        selectedProjectPath = id
+    }
+
+    /// AgentWire.Command .projectSelect: switches `activeProject` to the matching entry in `projectList`, or
+    /// leaves it unchanged if `command.projectID` doesn't match anything (see ProjectListTests).
+    func applyProjectSelect(_ command: AgentWire.Command) {
+        guard let idString = command.projectID, let id = UUID(uuidString: idString) else { return }
+        guard let match = projectList.first(where: { $0.id == id }) else { return }
+        activeProject = match
+    }
+
+    // MARK: - Phase 2: Attachment Store
+
+    func saveAttachment(data: Data, filename: String, mimeType: String) -> AttachmentInfo {
+        let id = UUID()
+        let ext = (filename as NSString).pathExtension
+        let storedName = ext.isEmpty ? id.uuidString : "\(id.uuidString).\(ext)"
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LocalFactory/Attachments")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let path = dir.appendingPathComponent(storedName)
+        try? data.write(to: path)
+        let info = AttachmentInfo(id: id, filename: filename, path: path.path, mimeType: mimeType, size: data.count, receivedAt: Date())
+        attachments.append(info)
+        return info
+    }
+
+    func removeAttachment(id: UUID) {
+        if let info = attachments.first(where: { $0.id == id }) {
+            try? FileManager.default.removeItem(atPath: info.path)
+        }
+        attachments.removeAll { $0.id == id }
+    }
+
+    // MARK: - Phase 2: Approval Queue
+
+    var pendingApprovals: [ApprovalRequest] {
+        approvalQueue.filter { $0.state == .pending }
+    }
+
+    func enqueueApproval(action: String, reason: String, agentKind: AgentKind) -> ApprovalRequest {
+        let request = ApprovalRequest(id: UUID(), action: action, reason: reason, agentKind: agentKind, state: .pending, createdAt: Date())
+        approvalQueue.append(request)
+        return request
+    }
+
+    func resolveApproval(id: UUID, allowed: Bool) {
+        guard let index = approvalQueue.firstIndex(where: { $0.id == id }) else { return }
+        approvalQueue[index].state = allowed ? .approved : .denied
+        if let continuation = approvalQueueContinuations.removeValue(forKey: id) {
+            continuation.resume(returning: allowed)
+        }
+    }
+
+    func awaitApproval(id: UUID) async -> Bool {
+        await withCheckedContinuation { continuation in
+            approvalQueueContinuations[id] = continuation
+        }
+    }
+
+    // MARK: - Phase 2: Artifact Card Store
+
+    func addArtifactCard(_ card: ArtifactCard) {
+        artifactCards.append(card)
+    }
+
+    func artifactCards(of kind: ArtifactCardKind) -> [ArtifactCard] {
+        artifactCards.filter { $0.kind == kind }
+    }
+
+    func removeArtifactCard(id: UUID) {
+        artifactCards.removeAll { $0.id == id }
+    }
 
     func clear() {
         guard !isRunning else { return }
@@ -190,3 +282,59 @@ final class AgentStore {
         if let data = try? JSONEncoder().encode(entries) { try? data.write(to: file, options: .atomic) }
     }
 }
+
+// MARK: - Phase 2 Types
+
+struct ProjectInfo: Codable, Sendable, Identifiable {
+    var id: String { path }
+    let name: String
+    let path: String
+    let lastModified: Date
+}
+
+struct AttachmentInfo: Codable, Sendable, Identifiable {
+    let id: UUID
+    let filename: String
+    let path: String
+    let mimeType: String
+    let size: Int
+    let receivedAt: Date
+}
+
+enum AgentKind: String, Codable, Sendable {
+    case computerUse
+    case production
+    case conversation
+}
+
+struct ApprovalRequest: Codable, Sendable, Identifiable {
+    let id: UUID
+    let action: String
+    let reason: String
+    let agentKind: AgentKind
+    var state: ApprovalState
+    let createdAt: Date
+}
+
+enum ApprovalState: String, Codable, Sendable {
+    case pending
+    case approved
+    case denied
+}
+
+enum ArtifactCardKind: String, Codable, Sendable {
+    case imageGeneration
+    case videoGeneration
+    case fileDiff
+    case plan
+}
+
+struct ArtifactCard: Codable, Sendable, Identifiable {
+    let id: UUID
+    let kind: ArtifactCardKind
+    let title: String
+    let detail: String
+    let filePath: String?
+    let createdAt: Date
+}
+
