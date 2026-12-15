@@ -119,11 +119,14 @@ struct BatchPipelineReplayTests {
         #expect(source == Self.meter)
     }
 
-    @Test func wrongBehaviourIsReplannedOnceThenFailsAndRollsBack() async throws {
+    @Test func wrongBehaviourIsReplannedThenRepeatedReplanFailsAndRollsBack() async throws {
         let wrong = Self.edit("return v", "return min(v, 9)")
-        let (record, source, _) = try await run("fail", plans: [Self.plan(), Self.plan()], edits: [wrong, wrong])
+        let (record, source, _) = try await run("fail", plans: [Self.plan(), Self.plan(), Self.plan()],
+            edits: [wrong, wrong, wrong])
         #expect(record["harnessResult"] as? String == "HARNESS_FAIL", "\(record)")
         #expect((record["recoveryActions"] as? [String])?.contains("requirementReplan") == true)
+        #expect((record["recoveryActions"] as? [String])?.contains("repeatedReplan") == true)
+        #expect(record["phase"] as? String == "failed:replanRepeated", "\(record)")
         #expect(record["rollbackResult"] as? String == RollbackOutcome.ATTEMPTED_SUCCESS.rawValue, "\(record)")
         #expect(source == Self.meter)                                        // no edit left behind
     }
@@ -175,5 +178,47 @@ struct BatchPipelineReplayTests {
         #expect(record["harnessResult"] as? String == "HARNESS_FAIL", "\(record)")
         #expect((record["phase"] as? String)?.hasPrefix("failed:") == true)
         #expect(source == Self.meter)
+    }
+
+    // 2026-12-15 recovery paths: a rejected edit list, a repeated replan, and a plan that
+    // fails for a new reason after a replan each get one bounded observation round.
+    @Test func oversizedProposalIsRejectedWithCountsThenReproposed() async throws {
+        let wholeFile = Self.edit(Self.meter, Self.meter.replacingOccurrences(of: "return v", with: "return min(v, 10)"))
+        let (record, source, prompts) = try await run("proposal-repair", plans: [Self.plan()],
+            edits: [wholeFile, Self.edit("return v", "return min(v, 10)")])
+        #expect(record["phase"] as? String == "testsPassedRequirementVerificationPending", "\(record)")
+        #expect((record["recoveryActions"] as? [String])?.contains("proposalRepair") == true)
+        #expect(prompts.contains { $0.contains("edit list was rejected") && $0.contains("at most 10") })
+        #expect(source.contains("min(v, 10)"))
+    }
+
+    @Test func repeatedReplanIsShownTheRepetitionThenRecovers() async throws {
+        let wrong = Self.edit("return v", "return min(v, 9)")
+        let (record, source, prompts) = try await run("repeated-replan",
+            plans: [Self.plan(), Self.plan(), Self.plan()],
+            edits: [wrong, wrong, Self.edit("return v", "return min(v, 10)")])
+        #expect(record["phase"] as? String == "testsPassedRequirementVerificationPending", "\(record)")
+        #expect((record["recoveryActions"] as? [String])?.contains("repeatedReplan") == true)
+        #expect(prompts.contains { $0.contains("reproduced the rejected change exactly") })
+        #expect(source.contains("min(v, 10)"))
+    }
+
+    @Test func planFailingForANewReasonAfterReplanGetsOneMoreRound() async throws {
+        let ids = ObjectiveClauses.segment(Self.objective).filter(\.mandatoryCandidate).map(\.clauseID)
+        let incomplete: [String: Any] = ["requirements": [["requirement": "Meter.level returns at most 10",
+            "source_clause_ids": ids.isEmpty ? ["C1"] : ids, "relevant_symbols": ["Meter.level"],
+            "editable_targets": [String](), "read_only_evidence": [String](), "rationale": "clamp",
+            "coverage": "incomplete", "no_change_reason": ""]]]
+        let incompleteJSON = String(decoding: try JSONSerialization.data(withJSONObject: incomplete), as: UTF8.self)
+        let (record, source, prompts) = try await run("clause-followup",
+            plans: ["not json", incompleteJSON, Self.plan()],
+            edits: [Self.edit("return v", "return min(v, 10)")])
+        #expect(record["phase"] as? String == "testsPassedRequirementVerificationPending", "\(record)")
+        let actions = record["recoveryActions"] as? [String] ?? []
+        #expect(actions.contains("clauseReplan(planUnavailable)"))
+        #expect(actions.contains("clauseReplan(requirementWithoutTargetOrReason)"))
+        // Observations accumulate: the third plan prompt still carries the first refusal.
+        #expect(prompts.last { $0.contains("Plan before editing") }?.contains("could not be read as the required JSON") == true)
+        #expect(source.contains("min(v, 10)"))
     }
 }

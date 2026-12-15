@@ -119,6 +119,22 @@ public enum RequirementCoverage {
         /// One follow-up after the tests pass when the code the change added has a known Swift pitfall (SwiftPitfalls);
         /// only edits inside those functions are kept, and only if it builds and the tests still pass. Outside the cap.
         case pitfallRepair
+        /// One re-proposal after the edit list itself was rejected (scope / line / edit-count limits, a file
+        /// outside EDITABLE, an invalid operation), with the deterministic rejection diagnostics handed back as
+        /// an observation. Recorded 2026-12-15 (pm-01): a whole-file rewrite of 154 lines against a 26-line
+        /// budget was rejected with no recovery at all, although the model was never told the counts.
+        /// Outside the cap like formatRepair: it is the form of the answer, not a semantic repair.
+        case proposalRepair
+        /// One further clause replan when the replanned plan fails for a *different* reason than the replan
+        /// before it (progress, like compilerFollowUp). Recorded 2026-12-15 (s-03): the single clauseReplan
+        /// was spent on a plan self-contradiction, the next plan regressed to incomplete, and the task ended
+        /// although that new failure had never been shown to the model. A repeated reason still stops.
+        /// Outside the cap; the plan loop (3) still bounds it.
+        case clauseReplanFollowUp
+        /// One further attempt when a replan reproduced the rejected change exactly: the repetition itself is
+        /// handed back as an observation and the model must re-derive instead of resubmitting. Recorded
+        /// 2026-12-15 (s-12). Outside the cap; the attempt count (3, reachable only this way) bounds it.
+        case repeatedReplan
     }
 
     /// Clause Coverage Gate: every mandatory clause must be cited by a requirement that
@@ -155,10 +171,13 @@ public enum RequirementCoverage {
 
     /// Replan feedback for requirements that have neither editable targets nor a
     /// no-change reason (for example preservation constraints left without a reason).
-    public static func incompleteFeedback(_ assessment: Assessment) -> String {
+    public static func incompleteFeedback(_ assessment: Assessment, editable: [String] = []) -> String {
         "These requirements have no editable target and no no_change_reason: \(assessment.uncovered). "
-            + "Give each one editable targets from EDITABLE, or — if it only requires keeping something unchanged — "
-            + "empty editable_targets and a concrete no_change_reason."
+            + "Give each one editable_targets naming the file that will change"
+            + (editable.isEmpty ? " (from EDITABLE)" : " — the EDITABLE files are: \(editable.joined(separator: ", "))")
+            + ", or — if it only requires keeping something unchanged — "
+            + "empty editable_targets and a concrete no_change_reason. A requirement that needs a code "
+            + "change must name its file; leaving both empty rejects the whole plan."
     }
 
     /// Uncovered-clause replan feedback: objective clauses and the model's own plan only.
@@ -187,7 +206,7 @@ public enum RequirementCoverage {
     /// later compiler, runtime or requirement repair.
     public struct Budget: Sendable, Equatable {
         public static let taskLimit = 2
-        static let uncapped: Set<Recovery> = [.anchorRepair, .compilerFollowUp1, .compilerFollowUp2, .replanCompilerRepair, .leftoverRepair, .examinerRepair, .formatRepair, .callerRepair, .pitfallRepair]
+        static let uncapped: Set<Recovery> = [.anchorRepair, .compilerFollowUp1, .compilerFollowUp2, .replanCompilerRepair, .leftoverRepair, .examinerRepair, .formatRepair, .callerRepair, .pitfallRepair, .proposalRepair, .clauseReplanFollowUp, .repeatedReplan]
         public private(set) var used: [Recovery] = []
         public init() {}
         public func allows(_ kind: Recovery) -> Bool {

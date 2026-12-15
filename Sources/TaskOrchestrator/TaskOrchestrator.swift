@@ -155,7 +155,7 @@ package enum TaskOrchestrator {
                 record["modelFirstPass"] = budget.used.contains(.anchorRepair) ? "MODEL_FIRST_PASS_FAIL" : "MODEL_FIRST_PASS_\(verdict)"
             }
             if repaired { record["modelCompilerRepair"] = "MODEL_COMPILER_REPAIR_\(verdict)" }
-            if attempt == 2 {
+            if attempt >= 2 {
                 if runtimeFeedback != nil { record["modelRuntimeRepair"] = "MODEL_RUNTIME_REPAIR_\(verdict)" }
                 else { record["modelRequirementReplan"] = "MODEL_REQUIREMENT_REPLAN_\(verdict)" }
             }
@@ -164,7 +164,9 @@ package enum TaskOrchestrator {
             try Self.recordFailure(stage, error, rollback: rollback, record: record, budget: budget)
         }
 
-        attempts: for attempt in 1...2 {
+                // Attempt 3 is reachable only through the repeated-replan recovery below; every other
+        // failure path breaks out by attempt 2.
+        attempts: for attempt in 1...3 {
             let dir = output.appendingPathComponent("attempt-\(attempt)")
             record["attempt"] = attempt; record["phase"] = "planning"; try record.save()
             try await ledger.begin("plan")
@@ -192,15 +194,28 @@ package enum TaskOrchestrator {
                 proposals = try await BatchProposalStage.propose(directory: dir, plan: plan, objective: task.objective,
                     model: model, scope: &scope, sources: sources, protected: protected, appendOnly: task.appendOnly,
                     maxEdits: task.maxEdits, maxLines: task.maxLines, root: root, editor: editor, budget: &budget, record: record,
-                    runtimeFeedback: runtimeFeedback, outputTokens: min(max(task.proposalOutputTokens ?? 2048, 512), 8192))
+                    runtimeFeedback: runtimeFeedback, outputTokens: min(max(task.proposalOutputTokens ?? 2048, 512), 8192),
+                    feedback: feedback)
                 guard Set(task.appendOnly).isSubset(of: Set(proposals.map(\.relativePath))) else { throw Failure.testDiff }
             } catch {
                 record["failureClass"] = "ACI / Context (proposal rejected)"; label(attempt, repaired: false, pass: false)
                 try fail("proposal", error); break attempts
             }
-            // A replan that reproduces the rejected change is a repeated failure: stop before
-            // spending build/test time on it.
+            // A replan that reproduces the rejected change is not applied or re-tested. Once, the
+            // repetition itself is handed back as an observation and the model re-derives with a
+            // different approach (2026-12-15 s-12); a second repetition ends the task.
             if let previousDiff, RuntimeRepair.fingerprint(proposals) == previousDiff {
+                if attempt == 2, budget.consume(.repeatedReplan) {
+                    record.append("recoveryActions", "repeatedReplan"); try record.save()
+                    let observation = "Your replan reproduced the rejected change exactly, so it was not applied. "
+                        + "Do not resubmit the same change. Re-derive it from the objective: for every requirement, "
+                        + "walk its example through your planned change step by step, find where the result would "
+                        + "differ from the example, and change the approach there."
+                    feedback = [feedback, runtimeFeedback, observation].compactMap { $0 }.joined(separator: "\n")
+                    runtimeFeedback = nil; runtimePlan = nil
+                    try await ledger.end("propose", succeeded: false)
+                    continue attempts
+                }
                 record["failureClass"] = "Repeated failure (replan reproduced the previous proposal)"
                 label(attempt, repaired: false, pass: false)
                 try fail("replanRepeated", Failure.scope); break attempts

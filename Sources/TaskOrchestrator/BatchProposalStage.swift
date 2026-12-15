@@ -40,14 +40,15 @@ enum BatchProposalStage {
                         scope: inout BatchScope, sources: [String: String], protected: Set<String>,
                         appendOnly: [String], maxEdits: Int, maxLines: Int, root: URL,
                         editor: RecordedProjectFileEditor, budget: inout RequirementCoverage.Budget,
-                        record: BatchRunRecord, runtimeFeedback: String? = nil, outputTokens: Int = 2048) async throws -> [FileChangeProposal] {
+                        record: BatchRunRecord, runtimeFeedback: String? = nil, outputTokens: Int = 2048,
+                        feedback: String? = nil) async throws -> [FileChangeProposal] {
         let planJSON = String(decoding: try JSONEncoder().encode(plan), as: UTF8.self)
-        var queue = ["proposal"], anchorFeedback: String?, formatFeedback: String?, tokens = outputTokens
+        var queue = ["proposal"], anchorFeedback: String?, formatFeedback: String?, rejectionFeedback: String?, tokens = outputTokens
         while !queue.isEmpty {
             let name = queue.removeFirst()
             let dir = directory.appendingPathComponent(name)
             let editableNow = scope.editable, readOnlyNow = scope.readOnly, tokensNow = tokens
-            let notes = [formatFeedback, anchorFeedback].compactMap { $0 }
+            let notes = [feedback, formatFeedback, anchorFeedback, rejectionFeedback].compactMap { $0 }
             let repairNote = notes.isEmpty ? nil : notes.joined(separator: "\n")
             let available = runtimeFeedback == nil && budget.allows(.contextReplan)
             record.increment("modelProposalCount"); try record.save()
@@ -84,8 +85,22 @@ enum BatchProposalStage {
                     record.append("recoveryActions", "anchorRepair"); record["anchorRepair"] = report; try record.save()
                     queue.append(name + "-anchor"); continue
                 }
+                // Rejection repair: the edit list itself was refused (limits, scope, invalid operation).
+                // Hand the deterministic counts back as an observation and let the model re-propose once,
+                // instead of ending the task on a refusal it was never shown (2026-12-15 pm-01). A
+                // context request (explicit or implied by an edit to a shown non-editable file) still goes
+                // through escalation below, so it is not intercepted here.
                 let request = batch.flatMap { $0.context_request ?? ContextEscalation.implicitRequest(
                     fromEditsIn: $0, editable: Set(editableNow), sources: sources) }
+                if rejectionFeedback == nil, request == nil, let batch,
+                   let observation = Self.rejectionFeedback(error, batch: batch, editable: Set(editableNow),
+                       protected: protected, appendOnly: Set(appendOnly), maxEdits: maxEdits, maxLines: maxLines),
+                   budget.consume(.proposalRepair) {
+                    rejectionFeedback = observation
+                    record.append("recoveryActions", "proposalRepair"); record["proposalRejection"] = observation
+                    try record.save()
+                    queue.append(name + "-repair"); continue
+                }
                 guard available, let request else { throw Stop.rejected(String(describing: error)) }
                 let decision = ContextEscalation.evaluate(request, objective: objective, targets: editableNow,
                     contextSet: editableNow + readOnlyNow, sources: sources, protected: protected)
@@ -121,6 +136,51 @@ enum BatchProposalStage {
         return (false, "Your previous edits were rejected: append_block is only for the append-only paths, and "
             + "\(misused.sorted()) already exist. To add code to an existing file, use replace_exact: quote a short unique "
             + "anchor (for example the closing lines of the type the code belongs in) and put the anchor plus the new code in new_text.")
+    }
+
+    /// Deterministic observation for a rejected edit list: what the Harness measured, against which
+    /// limit, so the model can diagnose and re-propose. Nil for failures other stages already handle
+    /// (ambiguous anchors, cut-off lists, append misuse) and for anything not measurable here.
+    static func rejectionFeedback(_ error: Error, batch: StructuredEditBatch, editable: Set<String>,
+                                  protected: Set<String>, appendOnly: Set<String>,
+                                  maxEdits: Int, maxLines: Int) -> String? {
+        guard let structured = error as? StructuredEditError,
+              structured == .scopeViolation || structured == .invalidInstruction else { return nil }
+        var findings: [String] = []
+        if batch.edits.isEmpty { findings.append("the edit list was empty") }
+        if batch.edits.count > maxEdits {
+            findings.append("it had \(batch.edits.count) edits; at most \(maxEdits) are allowed")
+        }
+        // Same accounting as StructuredEditBatch.proposedContents: old+new text, per edit.
+        let lines = batch.edits.reduce(0) {
+            $0 + ($1.operation == "replace_exact" ? $1.expected_old_text.components(separatedBy: "\n").count : 0)
+                + $1.new_text.components(separatedBy: "\n").count
+        }
+        if lines > maxLines {
+            findings.append("its old+new text totalled \(lines) lines; at most \(maxLines) are allowed, "
+                + "so do not rewrite whole files — quote only the few lines around each change as the anchor")
+        }
+        let outside = Set(batch.edits.map(\.file)).subtracting(editable).subtracting(appendOnly).sorted()
+        if !outside.isEmpty {
+            findings.append("it edited files outside EDITABLE: \(outside.joined(separator: ", "))")
+        }
+        let guarded = Set(batch.edits.map(\.file)).intersection(protected).sorted()
+        if !guarded.isEmpty {
+            findings.append("it edited protected files that must not change: \(guarded.joined(separator: ", "))")
+        }
+        let invalid = batch.edits.filter {
+            !["replace_exact", "append_block"].contains($0.operation)
+                || ($0.operation == "replace_exact" && ($0.expected_old_text.isEmpty || $0.expected_old_text == $0.new_text))
+        }
+        if !invalid.isEmpty {
+            findings.append("\(invalid.count) edit(s) were invalid (unknown operation, empty anchor, or new_text identical to the anchor)")
+        }
+        if findings.isEmpty {
+            findings.append("it violated the edit scope (paths, limits or operations as stated above)")
+        }
+        return "Your previous edit list was rejected before anything was applied: "
+            + findings.joined(separator: "; ")
+            + ". Return the complete corrected edit list, implementing the same plan within those limits."
     }
 
     static func savedResponse(in directory: URL) -> String? {

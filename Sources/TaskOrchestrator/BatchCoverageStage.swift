@@ -15,6 +15,20 @@ enum BatchCoverageStage {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var note = feedback
         var previousReady: RequirementCoveragePlan?
+        // Recovery observations accumulate instead of replacing each other, and a replan that fails
+        // for a different reason than the one before it earns one further round with the new failure
+        // shown to the model; the same reason twice still stops (2026-12-15 s-03).
+        var replanReasons: Set<String> = []
+        func accumulate(_ observation: String) {
+            note = [note, observation].compactMap { $0 }.joined(separator: "\n")
+        }
+        func consumeReplan(reason: String, budget: inout RequirementCoverage.Budget) -> Bool {
+            guard !replanReasons.contains(reason) else { return false }
+            let kind: RequirementCoverage.Recovery = replanReasons.isEmpty ? .clauseReplan : .clauseReplanFollowUp
+            guard budget.consume(kind) else { return false }
+            replanReasons.insert(reason)
+            return true
+        }
         for index in 1...3 {
             let readOnlyForModel = Dictionary(uniqueKeysWithValues: sources.filter { scope.readOnly.contains($0.key) }.map { file, source in
                 let symbol = targetCandidates.filter { $0.file == file }
@@ -37,7 +51,14 @@ enum BatchCoverageStage {
             try JSONSerialization.data(withJSONObject: ["response": response, "feedback": note ?? ""], options: [.prettyPrinted])
                 .write(to: directory.appendingPathComponent("plan-\(index).json"), options: .atomic)
             guard var plan = try? JSONDecoder().decode(RequirementCoveragePlan.self, from: Data(response.utf8)) else {
-                throw Stop.planUnavailable
+                guard index < 3, consumeReplan(reason: "planUnavailable", budget: &budget) else {
+                    throw Stop.planUnavailable
+                }
+                record.append("recoveryActions", "clauseReplan(planUnavailable)")
+                record.increment("clauseReplanCount"); try record.save()
+                accumulate("Your previous plan could not be read as the required JSON. Return the complete "
+                    + "plan again as JSON only, in exactly the shape stated above, keeping every field short.")
+                continue
             }
             var assessment = RequirementCoverage.assess(plan, editable: Set(scope.editable),
                 readOnly: Set(scope.readOnly), sources: sources)
@@ -146,32 +167,42 @@ enum BatchCoverageStage {
                              "droppedProseNumbers": $0.droppedProseNumbers] as [String: Any]
                         })
                         try record.save()
-                        if index < 3, budget.consume(.clauseReplan) {
+                        if index < 3, consumeReplan(reason: "planSelfContradiction", budget: &budget) {
                             record.append("recoveryActions", "clauseReplan(planSelfContradiction)")
                             record.increment("clauseReplanCount")
-                            note = RequirementCoverage.planContradictionFeedback(contradictions)
+                            accumulate(RequirementCoverage.planContradictionFeedback(contradictions))
                             continue
                         }
                     }
                     return plan
                 }
-                guard budget.consume(.clauseReplan) else {
+                guard index < 3, consumeReplan(reason: "objectiveClauseUncovered", budget: &budget) else {
                     record["extractionFailure"] = true
                     throw Stop.objectiveClauseUncovered(coverage.uncovered)
                 }
                 record.append("recoveryActions", "clauseReplan(OBJECTIVE_CLAUSE_UNCOVERED)")
                 record.increment("clauseReplanCount")
-                note = RequirementCoverage.clauseReplanFeedback(coverage, clauses: clauses)
-            case .planRequestsEscalation: throw Stop.promotionRejected
+                accumulate(RequirementCoverage.clauseReplanFeedback(coverage, clauses: clauses))
+            case .planRequestsEscalation:
+                // The requested files could not be promoted; show that refusal and let the model
+                // re-plan inside EDITABLE instead of ending on it.
+                guard index < 3, consumeReplan(reason: "promotionRejected", budget: &budget) else {
+                    throw Stop.promotionRejected
+                }
+                record.append("recoveryActions", "clauseReplan(promotionRejected)")
+                record.increment("clauseReplanCount"); try record.save()
+                accumulate("These files you listed as editable targets cannot be made editable: "
+                    + "\(assessment.requestedFiles.joined(separator: ", ")). Re-plan using only EDITABLE "
+                    + "files as targets, or give a concrete no_change_reason where no file must change.")
             case .incomplete:
                 // One bounded replan when there is something editable to target; with an empty
                 // EditableTargets set a replan cannot help (context failure) and is not attempted.
-                guard !scope.editable.isEmpty, budget.consume(.clauseReplan) else {
+                guard !scope.editable.isEmpty, index < 3, consumeReplan(reason: "requirementWithoutTargetOrReason", budget: &budget) else {
                     throw Stop.coverageIncomplete("no editable target or no-change reason, no related evidence")
                 }
                 record.append("recoveryActions", "clauseReplan(requirementWithoutTargetOrReason)")
                 record.increment("clauseReplanCount")
-                note = RequirementCoverage.incompleteFeedback(assessment)
+                accumulate(RequirementCoverage.incompleteFeedback(assessment, editable: scope.editable))
             case .needsContextReplan:
                 // Harness-driven under-escalation replan, once per task (shared with context_request).
                 guard budget.consume(.contextReplan) else {
@@ -179,7 +210,7 @@ enum BatchCoverageStage {
                 }
                 record.append("recoveryActions", "contextReplan(harnessDetectedUnderEscalation)")
                 record["underEscalationDetected"] = true
-                note = RequirementCoverage.contextReplanFeedback(assessment)
+                accumulate(RequirementCoverage.contextReplanFeedback(assessment))
             }
         }
         throw Stop.coverageIncomplete("replan budget exhausted")
