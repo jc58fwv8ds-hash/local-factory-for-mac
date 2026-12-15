@@ -14,6 +14,9 @@ struct StudioView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            if store.workspaceMode != .chat {
+                ProductionStatusBar(state: productionState)
+            }
             Divider().opacity(0.55)
             ScrollViewReader { proxy in
                 ScrollView {
@@ -44,6 +47,17 @@ struct StudioView: View {
         .sheet(isPresented: $isShowingWorkPlanEditor) {
             WorkPlanEditorView(store: store)
         }
+    }
+
+    /// Running vs. waiting-for-decision, from the store's existing state (ProductionStatusBar).
+    private var productionState: ProductionState {
+        ProductionState.derive(
+            isGenerating: store.isGeneratingSelectedProject,
+            runningChanges: store.chatChanges.values.filter { $0.status == .running }.count,
+            readyChanges: store.chatChanges.values.filter { $0.status == .ready }.count,
+            approvalWaiting: store.activeApprovalQueue != nil,
+            needsAttentionItems: store.project.workItems.filter { $0.status == .needsAttention }.count,
+            workItems: store.project.workItems)
     }
 
     /// The logo's smoke rises while a reply is generated or a chat change is being made.
