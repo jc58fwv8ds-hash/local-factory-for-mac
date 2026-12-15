@@ -69,7 +69,7 @@ struct VoiceLibraryView: View {
             } label: {
                 Label("声を追加", systemImage: "plus")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .accessibilityIdentifier(HarnessAccessibilityID.voiceAdd)
         }
         .padding(.horizontal, 28)
@@ -110,7 +110,7 @@ struct VoiceLibraryView: View {
             .buttonStyle(.bordered)
         }
         .padding(18)
-        .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
+        .background(Color.accentColor.opacity(0.07), in: Rectangle())
     }
 
     private var includedSection: some View {

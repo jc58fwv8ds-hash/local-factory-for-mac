@@ -28,7 +28,7 @@ struct ModelAcquisitionResumeNotice: View {
 
             HStack {
                 Button("取得を再開", action: onResume)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .disabled(!canResume)
                 Button("記録を破棄", role: .destructive, action: onDiscard)
                     .buttonStyle(.bordered)
@@ -36,7 +36,7 @@ struct ModelAcquisitionResumeNotice: View {
             .controlSize(.small)
         }
         .padding(14)
-        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
+        .background(Color.accentColor.opacity(0.08), in: Rectangle())
     }
 
     private var resumeDescription: String {

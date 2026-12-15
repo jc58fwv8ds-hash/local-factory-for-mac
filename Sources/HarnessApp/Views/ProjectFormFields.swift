@@ -63,7 +63,7 @@ private struct TargetPlatformButton: View {
             .padding(.vertical, 8)
             .background(
                 isSelected ? Color.accentColor.opacity(0.1) : Color.secondary.opacity(0.07),
-                in: RoundedRectangle(cornerRadius: 9)
+                in: Rectangle()
             )
         }
         .buttonStyle(.plain)

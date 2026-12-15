@@ -64,7 +64,7 @@ struct SimulatorView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.accentColor.opacity(0.06), in: Rectangle())
     }
 
     @ViewBuilder
@@ -128,7 +128,7 @@ struct SimulatorView: View {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .clipShape(Rectangle())
                     .shadow(color: .black.opacity(0.12), radius: 12, y: 5)
                 Text("\(screenshot.device.name)・\(screenshot.capturedAt, style: .time)")
                     .font(.harness(.caption))
@@ -163,11 +163,11 @@ struct SimulatorView: View {
             if let device = session.selectedDevice {
                 if device.state == .booted {
                     Button("スクリーンショットを取得") { session.captureSelected() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                         .disabled(session.isBusy)
                 } else {
                     Button("この端末を起動") { session.bootSelected() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                         .disabled(session.isBusy || device.state == .other)
                 }
             }
@@ -202,7 +202,7 @@ private struct SimulatorDeviceRow: View {
             .padding(9)
             .background(
                 Color.accentColor.opacity(isSelected ? 0.1 : 0.025),
-                in: RoundedRectangle(cornerRadius: 9)
+                in: Rectangle()
             )
         }
         .buttonStyle(.plain)

@@ -21,7 +21,7 @@ struct VisualAttachmentStrip: View {
                                     .foregroundStyle(.secondary)
                             }
                                 .frame(width: 78, height: 54)
-                                .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+                                .background(.quaternary.opacity(0.35), in: Rectangle())
                         }
                     }
                 }
@@ -47,7 +47,7 @@ struct VisualAttachmentStrip: View {
                 .resizable()
                 .scaledToFill()
                 .frame(width: 54, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(Rectangle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.descriptor.displayName)
                     .font(.harness(.caption, weight: .semibold))
@@ -75,7 +75,7 @@ struct VisualAttachmentStrip: View {
             .accessibilityIdentifier(HarnessAccessibilityID.commandImageRemove(item.id))
         }
         .padding(6)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 11))
+        .background(.quaternary.opacity(0.35), in: Rectangle())
     }
 
     private func inspectionLabel(_ text: String, color: Color) -> some View {

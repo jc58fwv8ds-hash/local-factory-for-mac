@@ -15,7 +15,7 @@ struct ComposerAutopilotButton: View {
                 Label("おまかせで作る", systemImage: "wand.and.stars")
                     .font(.harness(.caption, weight: .semibold))
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .controlSize(.small)
             .disabled(store.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .help("書いた内容から必要なファイルを考え、作って、ビルドとテストで確かめ、失敗したら直すまでを自動で進めます。")

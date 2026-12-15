@@ -16,26 +16,16 @@ struct ProjectSidebarRow: View {
         // pressed the bin).
         HStack(spacing: 0) {
             Button(action: action) {
-                HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.accentColor.opacity(isSelected ? 0.2 : 0.1))
-                        .overlay {
-                            Image(systemName: record.origin == .imported ? "folder.fill" : "hammer.fill")
-                                .font(.harness(.caption))
-                                .foregroundStyle(Color.accentColor)
-                        }
-                        .frame(width: 31, height: 31)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(record.project.name)
-                            .font(.harness(.subheadline, weight: isSelected ? .semibold : .medium))
-                            .lineLimit(1)
-                        Text(record.project.stage.rawValue)
-                            .font(.harness(.caption2))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(record.project.name)
+                        .font(.system(size: 13.5, weight: .light))
+                        .foregroundStyle(isSelected ? Color.black : Color(white: 0.85))
+                        .lineLimit(1)
+                    Text(record.project.stage.rawValue)
+                        .font(.system(size: 10.5, weight: .light))
+                        .foregroundStyle(isSelected ? Color(white: 0.33) : FactoryDesign.muted)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -48,12 +38,10 @@ struct ProjectSidebarRow: View {
                     .accessibilityLabel("「\(record.project.name)」を削除")
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
-        .background(
-            isSelected ? Color.accentColor.opacity(0.1) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 9)
-        )
+        .padding(.horizontal, 8)
+        .padding(.vertical, 11)
+        .background(isSelected || isHovering ? Color.white : Color.clear)
+        .overlay(alignment: .top) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
         .onHover { isHovering = $0 }
         .contextMenu {
             Button("削除", systemImage: "trash", role: .destructive) { isConfirming = true }

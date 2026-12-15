@@ -47,7 +47,7 @@ struct SpreadsheetChangeCard: View {
                 HStack(spacing: 8) {
                     if change.status == .ready {
                         Button("適用する(新しいファイルに書き出す)") { store.applySpreadsheetChange(change) }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.bordered)
                         Button("やめる") { store.discardSpreadsheetChange(change) }
                     } else if case .applied(let url) = change.status {
                         Button("Finder で表示") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
@@ -58,8 +58,8 @@ struct SpreadsheetChangeCard: View {
             }
         }
         .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .background(.background, in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 
     private var statusText: String {

@@ -53,7 +53,7 @@ struct VoiceCapsuleCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 188, alignment: .topLeading)
-        .background(.secondary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+        .background(.secondary.opacity(0.055), in: Rectangle())
         .confirmationDialog(
             "\(manifest.displayName)を削除しますか？",
             isPresented: $isConfirmingDeletion,

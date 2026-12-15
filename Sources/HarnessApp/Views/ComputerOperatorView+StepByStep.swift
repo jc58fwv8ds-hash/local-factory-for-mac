@@ -21,7 +21,7 @@ extension ComputerOperatorView {
                     Button("始める") {
                         if let model = store.project.selectedModel { use.start(model: model, provider: store.inferenceProvider) }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .disabled(use.goal.trimmingCharacters(in: .whitespaces).isEmpty || store.project.selectedModel == nil)
                 }
             }
@@ -34,12 +34,12 @@ extension ComputerOperatorView {
                     Text(approval.action).font(.harness(.body))
                     Text(approval.reason).font(.harness(.caption)).foregroundStyle(.secondary)
                     HStack {
-                        Button("する") { use.answer(true) }.buttonStyle(.borderedProminent)
+                        Button("する") { use.answer(true) }.buttonStyle(.bordered)
                         Button("しない(止める)") { use.answer(false) }
                     }
                 }
                 .padding(10)
-                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color.orange.opacity(0.12), in: Rectangle())
             }
             if let outcome = use.outcome { Text(outcome).font(.harness(.caption, weight: .semibold)) }
         }

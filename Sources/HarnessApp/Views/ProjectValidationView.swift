@@ -120,7 +120,7 @@ struct ProjectValidationView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.accentColor.opacity(0.06), in: Rectangle())
     }
 
     @ViewBuilder
@@ -235,7 +235,7 @@ struct ProjectValidationView: View {
                     startValidation()
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .tint(session.isRunning ? .orange : Color.accentColor)
             .disabled(!session.isRunning && !session.isSupported)
             .accessibilityIdentifier(HarnessAccessibilityID.projectValidationRun)
@@ -288,7 +288,7 @@ private struct ValidationCheckCard: View {
             .defaultScrollAnchor(.bottomLeading)
             .frame(minHeight: 90, maxHeight: 180)
             .padding(9)
-            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.black, in: Rectangle())
 
             if check.outputWasTruncated {
                 Text("長い出力の末尾40KBを表示しています。")
@@ -297,7 +297,7 @@ private struct ValidationCheckCard: View {
             }
         }
         .padding(12)
-        .background(.secondary.opacity(0.045), in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(.quaternary))
+        .background(.secondary.opacity(0.045), in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }

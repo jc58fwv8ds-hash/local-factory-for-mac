@@ -33,7 +33,7 @@ struct ProductionCardStatusBadge: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(tint, in: Capsule())
+            .background(tint, in: Rectangle())
     }
 
     private var label: String {
@@ -136,7 +136,7 @@ struct ProductionImageGenerationCardView: View {
                     Image(nsImage: nsImage)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .clipShape(Rectangle())
                 }
             }
         }

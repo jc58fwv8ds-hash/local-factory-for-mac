@@ -48,7 +48,7 @@ struct RunCoordinatorCard: View {
 
             HStack {
                 Button(primaryTitle, action: performPrimaryAction)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                     .accessibilityIdentifier(HarnessAccessibilityID.runCoordinatorPrimary)
 

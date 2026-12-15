@@ -31,7 +31,7 @@ struct RepairResumeNotice: View {
 
             HStack {
                 Button("再検証して再開", action: onResume)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                 Button("記録を破棄", action: onDiscard)
                     .buttonStyle(.plain)
@@ -40,7 +40,7 @@ struct RepairResumeNotice: View {
             }
         }
         .padding(9)
-        .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.accentColor.opacity(0.18)))
+        .background(Color.accentColor.opacity(0.06), in: Rectangle())
+        .overlay(Rectangle().stroke(Color.accentColor.opacity(0.18)))
     }
 }

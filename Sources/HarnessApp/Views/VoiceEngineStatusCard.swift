@@ -9,7 +9,7 @@ struct VoiceEngineStatusCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12)
+                    Rectangle()
                         .fill(statusColor.opacity(0.12))
                         .frame(width: 46, height: 46)
                     Image(systemName: statusSymbol)
@@ -25,7 +25,7 @@ struct VoiceEngineStatusCard: View {
                             .font(.harness(.caption2, weight: .semibold))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
-                            .background(statusColor.opacity(0.12), in: Capsule())
+                            .background(statusColor.opacity(0.12), in: Rectangle())
                             .foregroundStyle(statusColor)
                     }
                     Text(statusDetail)
@@ -64,7 +64,7 @@ struct VoiceEngineStatusCard: View {
             }
         }
         .padding(16)
-        .background(.secondary.opacity(0.065), in: RoundedRectangle(cornerRadius: 16))
+        .background(.secondary.opacity(0.065), in: Rectangle())
         .alert("Qwen3-TTSをこのMacへ導入", isPresented: $store.pendingInstallation) {
             Button("キャンセル", role: .cancel) {}
             Button("取得を開始") { store.confirmInstallation() }
@@ -101,7 +101,7 @@ struct VoiceEngineStatusCard: View {
                 Button("続きから再開", systemImage: "arrow.clockwise") {
                     store.resumeInstallation()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineResume)
                 Button("途中データを破棄", role: .destructive) {
                     store.pendingDiscard = true
@@ -114,7 +114,7 @@ struct VoiceEngineStatusCard: View {
             Button("導入する", systemImage: "arrow.down.circle") {
                 store.requestInstallation()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .disabled(store.preflight?.canInstall != true)
             .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineInstall)
         } else {

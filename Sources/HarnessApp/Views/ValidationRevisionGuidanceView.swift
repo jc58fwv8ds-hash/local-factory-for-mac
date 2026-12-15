@@ -25,13 +25,13 @@ struct ValidationRevisionGuidanceView: View {
                 } label: {
                     Label("ChatGPTレビューを準備", systemImage: "bubble.left.and.text.bubble.right")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.accentColor.opacity(0.18)))
+        .background(Color.accentColor.opacity(0.06), in: Rectangle())
+        .overlay(Rectangle().stroke(Color.accentColor.opacity(0.18)))
     }
 
     private func guidanceRow(title: String, content: String) -> some View {

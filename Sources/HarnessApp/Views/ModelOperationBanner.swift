@@ -23,7 +23,7 @@ struct ModelOperationBanner: View {
             .padding(14)
             .background(
                 Color.accentColor.opacity(0.08),
-                in: RoundedRectangle(cornerRadius: 13)
+                in: Rectangle()
             )
         } else if let error = manager.errorMessage {
             HStack(alignment: .top, spacing: 10) {
@@ -43,7 +43,7 @@ struct ModelOperationBanner: View {
             .padding(14)
             .background(
                 .orange.opacity(0.08),
-                in: RoundedRectangle(cornerRadius: 13)
+                in: Rectangle()
             )
         } else if let message = manager.operationMessage {
             Label(message, systemImage: "checkmark.circle.fill")

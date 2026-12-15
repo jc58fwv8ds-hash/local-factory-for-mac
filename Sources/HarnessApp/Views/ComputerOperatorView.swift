@@ -101,8 +101,8 @@ struct ComputerOperatorView: View {
         }
         .padding(11)
         .frame(maxWidth: .infinity)
-        .background(.background.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .background(.background.opacity(0.75), in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 
     private var safetyNotice: some View {
@@ -125,7 +125,7 @@ struct ComputerOperatorView: View {
             }
         }
         .padding(13)
-        .background(Color.green.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.green.opacity(0.07), in: Rectangle())
     }
 
     private var instructionComposer: some View {
@@ -140,8 +140,8 @@ struct ComputerOperatorView: View {
             .scrollContentBackground(.hidden)
             .padding(10)
             .frame(minHeight: 88, maxHeight: 130)
-            .background(.background, in: RoundedRectangle(cornerRadius: 11))
-            .overlay(RoundedRectangle(cornerRadius: 11).stroke(.quaternary))
+            .background(.background, in: Rectangle())
+            .overlay(Rectangle().stroke(.quaternary))
             .accessibilityIdentifier(HarnessAccessibilityID.computerOperatorInstruction)
             Text("例：『プロジェクトをテストして、Appleの設計資料を検索して』")
                 .font(.harness(.caption2))
@@ -162,7 +162,7 @@ struct ComputerOperatorView: View {
                     Button("この手順をもう一度行う") {
                         session.resolveUncertainStep(retry: true)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     Button("この手順は飛ばす") {
                         session.resolveUncertainStep(retry: false)
                     }
@@ -172,7 +172,7 @@ struct ComputerOperatorView: View {
         }
         .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .background(.orange.opacity(0.08), in: Rectangle())
     }
 
     private func planSection(_ plan: ComputerOperationPlan) -> some View {
@@ -208,8 +208,8 @@ struct ComputerOperatorView: View {
                     if index < plan.steps.count - 1 { Divider().padding(.leading, 47) }
                 }
             }
-            .background(.background.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+            .background(.background.opacity(0.7), in: Rectangle())
+            .overlay(Rectangle().stroke(.quaternary))
         }
     }
 
@@ -237,7 +237,7 @@ struct ComputerOperatorView: View {
                     )
                 }
                 .padding(11)
-                .background(.background.opacity(0.7), in: RoundedRectangle(cornerRadius: 10))
+                .background(.background.opacity(0.7), in: Rectangle())
             }
         }
     }
@@ -258,7 +258,7 @@ struct ComputerOperatorView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.accentColor.opacity(0.07), in: Rectangle())
     }
 
     private func errorBanner(_ message: String) -> some View {
@@ -267,7 +267,7 @@ struct ComputerOperatorView: View {
             .foregroundStyle(.orange)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            .background(.orange.opacity(0.08), in: Rectangle())
     }
 
     private var footer: some View {
@@ -289,7 +289,7 @@ struct ComputerOperatorView: View {
                 Button("安全な操作案を作る") {
                     store.makeComputerOperatorPlan()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .disabled(
                     !session.canPlan
                         || store.interactionBlocker(for: .prepareComputerOperation) != nil
@@ -297,7 +297,7 @@ struct ComputerOperatorView: View {
                 .accessibilityIdentifier(HarnessAccessibilityID.computerOperatorPlan)
             } else {
                 Button("この計画を実行") { showsExecutionConfirmation = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .disabled(
                         !session.canRun
                             || store.interactionBlocker(for: .executeComputerOperation) != nil

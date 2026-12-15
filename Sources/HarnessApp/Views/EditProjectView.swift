@@ -40,7 +40,7 @@ struct EditProjectView: View {
                     onSave(draft)
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!draft.isValid)
             }

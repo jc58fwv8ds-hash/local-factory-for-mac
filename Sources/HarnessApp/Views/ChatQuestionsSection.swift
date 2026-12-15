@@ -27,7 +27,7 @@ struct ChatQuestionsSection: View {
                 }
                 HStack {
                     Button("この答えで作る") { store.buildWithAnswers(change, answers: answers) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                         .accessibilityIdentifier(HarnessAccessibilityID.chatQuestionBuild)
                     Button("おまかせで作る") { store.buildWithAnswers(change, answers: []) }
                         .accessibilityIdentifier(HarnessAccessibilityID.chatQuestionSkip)

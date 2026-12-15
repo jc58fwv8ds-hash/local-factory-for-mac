@@ -34,11 +34,11 @@ struct WordChangeCard: View {
                     .font(.harness(.caption))
                     .padding(6)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                    .background(Color.primary.opacity(0.04), in: Rectangle())
                 }
                 HStack(spacing: 8) {
                     if change.status == .ready {
-                        Button("適用する(新しいファイルに書き出す)") { store.applyWordChange(change) }.buttonStyle(.borderedProminent)
+                        Button("適用する(新しいファイルに書き出す)") { store.applyWordChange(change) }.buttonStyle(.bordered)
                         Button("やめる") { store.discardWordChange(change) }
                     } else if case .applied(let url) = change.status {
                         Button("開く") { NSWorkspace.shared.open(url) }
@@ -50,7 +50,7 @@ struct WordChangeCard: View {
             }
         }
         .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .background(.background, in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }

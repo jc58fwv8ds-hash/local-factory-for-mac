@@ -149,7 +149,7 @@ struct AgentView: View {
                     if entry.source == .remote { Text("遠隔から").font(.harness(.caption)).foregroundStyle(.secondary) }
                 }
                 .padding(10)
-                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                .background(Color.accentColor.opacity(0.14), in: Rectangle())
             }
         case .step:
             Label {
@@ -166,7 +166,7 @@ struct AgentView: View {
             Text(entry.text).font(.harness(.body)).textSelection(.enabled)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .background(Color.secondary.opacity(0.1), in: Rectangle())
         }
     }
 
@@ -176,7 +176,7 @@ struct AgentView: View {
             Text(approval.action).font(.harness(.body))
             Text(approval.reason).font(.harness(.caption)).foregroundStyle(.secondary)
             HStack {
-                Button("する") { agent.handle(.approve(approval.id, true)) }.buttonStyle(.borderedProminent)
+                Button("する") { agent.handle(.approve(approval.id, true)) }.buttonStyle(.bordered)
                 Button("しない(止める)") { agent.handle(.approve(approval.id, false)) }
             }
         }
@@ -195,7 +195,7 @@ struct AgentView: View {
                 Button("止める") { agent.handle(.interrupt) }
             } else {
                 Button("送る") { agent.send() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .disabled(agent.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Menu {
                     Button("会話を消す", role: .destructive) { agent.clear() }
@@ -264,6 +264,6 @@ struct AgentView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color(.controlBackgroundColor), in: Rectangle())
     }
 }

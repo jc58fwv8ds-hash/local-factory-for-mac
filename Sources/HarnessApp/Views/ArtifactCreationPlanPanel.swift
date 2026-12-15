@@ -45,8 +45,8 @@ struct ArtifactCreationPlanPanel: View {
                     .foregroundStyle(.secondary)
             }
             .padding(9)
-            .background(Color.accentColor.opacity(0.055), in: RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.accentColor.opacity(0.16)))
+            .background(Color.accentColor.opacity(0.055), in: Rectangle())
+            .overlay(Rectangle().stroke(Color.accentColor.opacity(0.16)))
         }
     }
 

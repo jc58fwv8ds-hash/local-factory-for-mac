@@ -16,8 +16,8 @@ struct VoiceInputControl: View {
             .foregroundStyle(iconColor)
             .padding(.horizontal, 9)
             .frame(height: 28)
-            .background(backgroundColor, in: Capsule())
-            .contentShape(Capsule())
+            .background(backgroundColor, in: Rectangle())
+            .contentShape(Rectangle())
         }
         .buttonStyle(VoicePressButtonStyle { isPressed in
             if isPressed {
@@ -76,7 +76,7 @@ struct VoiceConversationControl: View {
             .padding(.horizontal, 9)
             .frame(height: 28)
             .background(session.isActive ? Color.accentColor : .secondary.opacity(0.12))
-            .clipShape(Capsule())
+            .clipShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!session.isActive && cannotStart)
@@ -173,7 +173,7 @@ struct VoiceConversationStatus: View {
                 .font(.harness(.caption2, weight: .bold))
                 .padding(.horizontal, session.isActive ? 7 : 2)
                 .frame(height: 24)
-                .background(.secondary.opacity(session.isActive ? 0.12 : 0), in: Capsule())
+                .background(.secondary.opacity(session.isActive ? 0.12 : 0), in: Rectangle())
             }
             .buttonStyle(.plain)
             .help(session.isActive ? "ボイスモードを終了" : "閉じる")

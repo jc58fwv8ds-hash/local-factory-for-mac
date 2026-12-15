@@ -78,7 +78,7 @@ struct ExternalReviewView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.orange.opacity(0.08), in: Rectangle())
     }
 
     @ViewBuilder
@@ -112,7 +112,7 @@ struct ExternalReviewView: View {
                 }
                 .frame(minHeight: 180, maxHeight: 260)
                 .padding(10)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
+                .background(Color.black, in: Rectangle())
 
                 HStack(spacing: 8) {
                     if packet.redactedLineCount > 0 {
@@ -145,8 +145,8 @@ struct ExternalReviewView: View {
                 .font(.harness(.body))
                 .frame(minHeight: 130)
                 .padding(7)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).stroke(.quaternary))
+                .background(Color.black, in: Rectangle())
+                .overlay(Rectangle().stroke(.quaternary))
                 .accessibilityIdentifier(HarnessAccessibilityID.externalReviewResponse)
         }
     }
@@ -172,7 +172,7 @@ struct ExternalReviewView: View {
                     onImport(session.importedResponse)
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .disabled(!session.canImport)
                 .accessibilityIdentifier(HarnessAccessibilityID.externalReviewImport)
             }

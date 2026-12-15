@@ -54,7 +54,7 @@ struct VoiceEngineBenchmarkCard: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(16)
-        .background(.secondary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+        .background(.secondary.opacity(0.055), in: Rectangle())
         .onAppear { resolveSelection() }
         .onChange(of: eligibleCapsules.map(\.id)) { _, _ in resolveSelection() }
         .onDisappear { engineStore.stopBenchmark() }
@@ -71,7 +71,7 @@ struct VoiceEngineBenchmarkCard: View {
                 guard let selectedCapsuleID else { return }
                 engineStore.startBenchmark(capsuleID: selectedCapsuleID)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .disabled(
                 !engineStore.readiness.canSynthesize
                     || engineStore.isRefreshing
@@ -135,7 +135,7 @@ struct VoiceEngineBenchmarkCard: View {
                 .foregroundStyle(.secondary)
         }
         .padding(12)
-        .background(assessmentColor(report.assessment).opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+        .background(assessmentColor(report.assessment).opacity(0.07), in: Rectangle())
     }
 
     private func metric(

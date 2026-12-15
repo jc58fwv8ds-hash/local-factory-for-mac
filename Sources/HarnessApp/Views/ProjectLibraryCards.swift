@@ -19,9 +19,9 @@ struct ActiveProjectCard: View {
             }
             .padding(17)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background.opacity(0.82), in: RoundedRectangle(cornerRadius: 17))
+            .background(.background.opacity(0.82), in: Rectangle())
             .overlay {
-                RoundedRectangle(cornerRadius: 17)
+                Rectangle()
                     .stroke(isSelected ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.16))
             }
         }
@@ -35,7 +35,7 @@ struct ActiveProjectCard: View {
                 .font(.harness(.title3))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 38, height: 38)
-                .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color.accentColor.opacity(0.1), in: Rectangle())
             if record.origin == .imported {
                 CompactSourceHealthBadge(inspection: record.sourceInspection)
             }
@@ -46,7 +46,7 @@ struct ActiveProjectCard: View {
                     .foregroundStyle(Color.accentColor)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
-                    .background(Color.accentColor.opacity(0.1), in: Capsule())
+                    .background(Color.accentColor.opacity(0.1), in: Rectangle())
             }
             Menu { projectMenu } label: {
                 Image(systemName: "ellipsis").frame(width: 28, height: 28)
@@ -96,7 +96,7 @@ private struct CompactSourceHealthBadge: View {
             .foregroundStyle(color)
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
-            .background(color.opacity(0.08), in: Capsule())
+            .background(color.opacity(0.08), in: Rectangle())
     }
 
     private var title: String {
@@ -140,7 +140,7 @@ struct LifecycleProjectRow: View {
             Image(systemName: record.lifecycle == .trashed ? "trash" : "archivebox")
                 .foregroundStyle(.secondary)
                 .frame(width: 38, height: 38)
-                .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
+                .background(.secondary.opacity(0.08), in: Rectangle())
             VStack(alignment: .leading, spacing: 3) {
                 Text(record.project.name).font(.harness(.subheadline, weight: .semibold))
                 Text(record.sourceLocation ?? record.project.summary)

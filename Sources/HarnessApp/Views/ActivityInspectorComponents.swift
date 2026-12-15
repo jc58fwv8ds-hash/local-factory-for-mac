@@ -26,9 +26,9 @@ extension View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                Color(nsColor: .controlBackgroundColor).opacity(0.78),
-                in: RoundedRectangle(cornerRadius: 14)
+                Color(white: 0.035).opacity(0.78),
+                in: Rectangle()
             )
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(.quaternary))
+            .overlay(Rectangle().stroke(.quaternary))
     }
 }

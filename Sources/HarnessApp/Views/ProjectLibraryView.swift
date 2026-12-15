@@ -71,7 +71,7 @@ struct ProjectLibraryView: View {
         }
         .background {
             LinearGradient(
-                colors: [Color(nsColor: .controlBackgroundColor), Color.accentColor.opacity(0.025)],
+                colors: [Color(white: 0.035), Color.accentColor.opacity(0.025)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -150,8 +150,8 @@ struct ProjectLibraryView: View {
                     }
                 }
             }
-            .background(.background.opacity(0.72), in: RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).stroke(.quaternary))
+            .background(.background.opacity(0.72), in: Rectangle())
+            .overlay(Rectangle().stroke(.quaternary))
         }
     }
 

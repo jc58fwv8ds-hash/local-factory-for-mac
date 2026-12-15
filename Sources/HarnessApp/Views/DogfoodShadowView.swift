@@ -31,7 +31,7 @@ struct DogfoodShadowView: View {
                     .lineLimit(3...6)
                     .textFieldStyle(.roundedBorder)
                 Button("Shadowで作業案を作る") { createPlan() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .disabled(isPlanning || selectedFolder == nil
                               || objective.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if isPlanning {

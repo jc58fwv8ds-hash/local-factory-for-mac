@@ -125,7 +125,7 @@ struct SourceInspectorCard: View {
         }
 
         Button("ファイルを安全に編集", action: onEdit)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .controlSize(.small)
             .disabled(isInspecting)
             .accessibilityIdentifier(HarnessAccessibilityID.sourceEdit)
@@ -199,7 +199,7 @@ struct SourceInspectorCard: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             Button("iPhoneアプリの土台を作る", action: onCreateIPhoneApp)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .controlSize(.small)
                 .accessibilityIdentifier(HarnessAccessibilityID.sourceCreateIPhoneApp)
         }
@@ -240,7 +240,7 @@ struct SourceInspectorCard: View {
                         .foregroundStyle(Color.accentColor)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 4)
-                        .background(Color.accentColor.opacity(0.08), in: Capsule())
+                        .background(Color.accentColor.opacity(0.08), in: Rectangle())
                 }
             }
         }
@@ -305,6 +305,6 @@ private struct SourceMetric: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(7)
-        .background(.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+        .background(.secondary.opacity(0.06), in: Rectangle())
     }
 }

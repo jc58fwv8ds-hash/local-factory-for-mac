@@ -21,8 +21,8 @@ struct ValidationFailureClassificationView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(color.opacity(0.07), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(color.opacity(0.2)))
+        .background(color.opacity(0.07), in: Rectangle())
+        .overlay(Rectangle().stroke(color.opacity(0.2)))
     }
 
     private var color: Color {

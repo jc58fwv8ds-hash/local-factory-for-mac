@@ -67,13 +67,13 @@ struct AppleAppTile: View {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.16)))
+                .clipShape(Rectangle())
+                .overlay(Rectangle().stroke(.white.opacity(0.16)))
                 .shadow(color: .black.opacity(0.14), radius: 9, y: 4)
                 .frame(width: 76, height: 76)
         } else {
             ZStack {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                Rectangle()
                     .fill(
                         LinearGradient(
                             colors: [Color.accentColor, Color.accentColor.opacity(0.58)],
@@ -99,8 +99,8 @@ struct AppleAppTile: View {
         .foregroundStyle(app.needsSigningSetup ? .orange : .green)
     }
 
-    private var tileShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 22, style: .continuous)
+    private var tileShape: Rectangle {
+        Rectangle()
     }
 }
 
@@ -116,6 +116,6 @@ private struct PlatformBadge: View {
         .foregroundStyle(Color.accentColor)
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(Color.accentColor.opacity(0.09), in: Capsule())
+        .background(Color.accentColor.opacity(0.09), in: Rectangle())
     }
 }

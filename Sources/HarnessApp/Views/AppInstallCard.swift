@@ -46,7 +46,7 @@ struct AppInstallCard: View {
                     }
                     .buttonStyle(.plain)
                     .padding(6)
-                    .background(Color.primary.opacity(change.selected == candidate.token ? 0.07 : 0.03), in: RoundedRectangle(cornerRadius: 6))
+                    .background(Color.primary.opacity(change.selected == candidate.token ? 0.07 : 0.03), in: Rectangle())
                 }
                 HStack(spacing: 8) {
                     if change.status == .installing {
@@ -54,7 +54,7 @@ struct AppInstallCard: View {
                         Text("インストールしています(Homebrew がダウンロードを確かめてから入れます)").font(.harness(.caption))
                     } else {
                         Button("インストールする") { Task { await store.installApp(change) } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.bordered)
                             .disabled(change.selected == nil)
                         Button("やめる") { store.discardAppInstall(change) }
                     }
@@ -74,7 +74,7 @@ struct AppInstallCard: View {
             }
         }
         .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .background(.background, in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }

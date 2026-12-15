@@ -29,7 +29,7 @@ struct InferenceResumeNotice: View {
 
             HStack {
                 Button("同じ指示を再実行", action: onResume)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(!canResume)
                 Button("記録を破棄", action: onDiscard)
@@ -39,8 +39,8 @@ struct InferenceResumeNotice: View {
             }
         }
         .padding(10)
-        .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.accentColor.opacity(0.18)))
+        .background(Color.accentColor.opacity(0.06), in: Rectangle())
+        .overlay(Rectangle().stroke(Color.accentColor.opacity(0.18)))
     }
 
     private var resumeDescription: String {

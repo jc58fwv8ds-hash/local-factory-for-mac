@@ -47,7 +47,7 @@ struct ArtifactPlanComposer: View {
                     } label: {
                         Label("計画からおまかせで作る", systemImage: "wand.and.stars")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .disabled(!planner.canGenerate)
                     .help("必要なファイルを考えて、1つずつ作り、ビルドとテストで確かめ、失敗したら直すまでを自動で進めます。")
                     .accessibilityIdentifier(HarnessAccessibilityID.artifactPlanAutopilot)
@@ -112,12 +112,12 @@ struct ArtifactPlanComposer: View {
                     .buttonStyle(.bordered)
                 if let onStartAutopilot {
                     Button("この計画をおまかせで作る") { onStartAutopilot(plan) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                 }
             }
         }
         .padding(12)
-        .background(Color.accentColor.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.accentColor.opacity(0.16)))
+        .background(Color.accentColor.opacity(0.055), in: Rectangle())
+        .overlay(Rectangle().stroke(Color.accentColor.opacity(0.16)))
     }
 }

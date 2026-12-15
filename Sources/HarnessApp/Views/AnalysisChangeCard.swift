@@ -43,7 +43,7 @@ struct AnalysisChangeCard: View {
             }
         }
         .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .background(.background, in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }

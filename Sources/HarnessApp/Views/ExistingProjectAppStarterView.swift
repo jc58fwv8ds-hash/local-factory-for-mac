@@ -54,7 +54,7 @@ struct ExistingProjectAppStarterView: View {
                         dismiss()
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .keyboardShortcut(.defaultAction)
                 .disabled(
                     productName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

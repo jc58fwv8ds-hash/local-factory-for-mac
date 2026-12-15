@@ -28,7 +28,7 @@ struct ValidationResumeNotice: View {
 
             HStack {
                 Button("再検証する", action: onResume)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                 Button("記録を破棄", action: onDiscard)
                     .buttonStyle(.plain)
@@ -37,7 +37,7 @@ struct ValidationResumeNotice: View {
             }
         }
         .padding(9)
-        .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.accentColor.opacity(0.18)))
+        .background(Color.accentColor.opacity(0.06), in: Rectangle())
+        .overlay(Rectangle().stroke(Color.accentColor.opacity(0.18)))
     }
 }

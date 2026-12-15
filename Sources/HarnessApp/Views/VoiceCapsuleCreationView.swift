@@ -81,7 +81,7 @@ struct VoiceCapsuleCreationView: View {
                         systemImage: "waveform.badge.plus"
                     )
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleChooseMP3)
                 if isWorking && inspection == nil {
                     ProgressView("音声を確認しています…")
@@ -151,7 +151,7 @@ struct VoiceCapsuleCreationView: View {
             Spacer()
             Button("キャンセル") { isPresented = false }
             Button(isWorking ? "作成中…" : "声モデルを作成") { create() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .disabled(!canCreate)
                 .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleCreate)
         }

@@ -66,7 +66,7 @@ struct NewProjectView: View {
                         dismiss()
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .keyboardShortcut(.defaultAction)
                 .disabled(
                     !draft.isValid

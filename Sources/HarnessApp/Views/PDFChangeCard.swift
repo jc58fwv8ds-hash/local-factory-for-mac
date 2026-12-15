@@ -34,12 +34,12 @@ struct PDFChangeCard: View {
                 HStack(spacing: 6) {
                     ForEach(Array(change.thumbnails.enumerated()), id: \.offset) { _, image in
                         Image(nsImage: image).resizable().scaledToFit().frame(height: 110)
-                            .overlay(RoundedRectangle(cornerRadius: 3).stroke(.quaternary))
+                            .overlay(Rectangle().stroke(.quaternary))
                     }
                 }
                 HStack(spacing: 8) {
                     if change.status == .ready {
-                        Button("適用する(新しいファイルに書き出す)") { store.applyPDFChange(change) }.buttonStyle(.borderedProminent)
+                        Button("適用する(新しいファイルに書き出す)") { store.applyPDFChange(change) }.buttonStyle(.bordered)
                         Button("やめる") { store.discardPDFChange(change) }
                     } else if case .applied(let url) = change.status {
                         Button("開く") { NSWorkspace.shared.open(url) }
@@ -51,7 +51,7 @@ struct PDFChangeCard: View {
             }
         }
         .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .background(.background, in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }

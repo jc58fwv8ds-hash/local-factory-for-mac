@@ -27,6 +27,6 @@ struct SourceChangeNotice: View {
         }
         .padding(9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .background(.orange.opacity(0.08), in: Rectangle())
     }
 }

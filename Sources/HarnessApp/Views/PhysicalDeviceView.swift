@@ -88,7 +88,7 @@ struct PhysicalDeviceView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.accentColor.opacity(0.06), in: Rectangle())
     }
 
     @ViewBuilder
@@ -203,7 +203,7 @@ struct PhysicalDeviceView: View {
         }
         .font(.harness(.caption))
         .padding(11)
-        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
+        .background(.orange.opacity(0.08), in: Rectangle())
     }
 
     @ViewBuilder
@@ -243,7 +243,7 @@ struct PhysicalDeviceView: View {
                 .disabled(session.isBusy)
                 .accessibilityIdentifier(HarnessAccessibilityID.physicalDeviceRefresh)
             Button("無料署名でiPhoneへ実行") { isConfirmingRun = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .disabled(session.isBusy || session.readiness?.canRun != true)
                 .accessibilityIdentifier(HarnessAccessibilityID.physicalDeviceRun)
         }
@@ -301,7 +301,7 @@ private struct PhysicalDeviceRow: View {
             .padding(9)
             .background(
                 Color.accentColor.opacity(isSelected ? 0.1 : 0.025),
-                in: RoundedRectangle(cornerRadius: 9)
+                in: Rectangle()
             )
         }
         .buttonStyle(.plain)

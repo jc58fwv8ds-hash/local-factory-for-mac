@@ -31,8 +31,8 @@ struct ImageChangeCard: View {
             }
         }
         .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .background(.background, in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }
 
@@ -83,10 +83,10 @@ struct GeneratedMediaView: View {
                 Text("ファイルが見つかりません: \(url.lastPathComponent)").font(.harness(.caption)).foregroundStyle(.secondary)
             } else {
                 if url.pathExtension == "mp4" {
-                    VideoPreview(url: url).frame(height: 360).clipShape(RoundedRectangle(cornerRadius: 8))
+                    VideoPreview(url: url).frame(height: 360).clipShape(Rectangle())
                 } else if let image = NSImage(contentsOf: url) {
                     Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 420)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .clipShape(Rectangle())
                 }
                 HStack(spacing: 8) {
                     Button("Finder で表示") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
@@ -119,7 +119,7 @@ private struct StepsRow: View {
                                 Image(nsImage: image).resizable().scaledToFit().frame(width: 140, height: 200)
                             }
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .clipShape(Rectangle())
                         .onTapGesture { NSWorkspace.shared.open(step) }
                         Text(step.deletingPathExtension().lastPathComponent).font(.harness(.caption)).foregroundStyle(.secondary)
                     }

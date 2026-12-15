@@ -68,7 +68,7 @@ struct CommandComposer: View {
                 }
                 StageLine(indicator: .shared)
                 TextField(
-                    store.workspaceMode == .chat ? "メッセージを入力" : "指示を入力",
+                    store.workspaceMode == .chat ? "メッセージを入力" : "作りたいもの、直したいことを書く",
                     text: $store.instruction,
                     axis: .vertical
                 )
@@ -185,7 +185,7 @@ struct CommandComposer: View {
                         .font(.harness(size: 13, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 30, height: 30)
-                        .background(actionColor, in: Circle())
+                        .background(actionColor, in: Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(!store.isGenerating && (instructionIsEmpty || store.visualAttachments.isImporting))
@@ -195,13 +195,13 @@ struct CommandComposer: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .background(.regularMaterial)
+        .background(Color.black)
         .overlay {
-            RoundedRectangle(cornerRadius: 15)
+            Rectangle()
                 .stroke(.quaternary)
         }
         .padding(16)
-        .background(.ultraThinMaterial)
+        .background(Color(white: 0.02))
         .fileImporter(
             isPresented: $isShowingImageImporter,
             allowedContentTypes: [.png, .jpeg, .webP, .heic, .heif],
@@ -263,7 +263,7 @@ struct CommandComposer: View {
                 .frame(minHeight: 54, maxHeight: 110)
                 .scrollContentBackground(.hidden)
                 .padding(4)
-                .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
+                .background(.quaternary.opacity(0.4), in: Rectangle())
                 .accessibilityIdentifier(HarnessAccessibilityID.composerVideoScript)
         }
         .padding(.horizontal, 16)
@@ -303,7 +303,7 @@ struct CommandComposer: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                    .background(Color.primary.opacity(0.05), in: Rectangle())
                 }
             }
             .padding(.horizontal, 16)

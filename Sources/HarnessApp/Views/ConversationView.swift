@@ -37,7 +37,7 @@ struct ConversationView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)
             } else {
-                LazyVStack(spacing: 10) {
+                LazyVStack(spacing: 0) {
                     ForEach(visibleMessages) { message in
                         ConversationBubble(message: message, store: store)
                         if let change = store.chatChanges[message.id] {
@@ -93,9 +93,11 @@ private struct ConversationBubble: View {
     let store: WorkspaceStore
 
     var body: some View {
-        HStack {
-            if message.role == .user { Spacer(minLength: 70) }
-
+        VStack(alignment: .leading, spacing: 10) {
+            Text(message.role == .user ? "YOU" : "FACTORY")
+                .font(.system(size: 11, weight: .light))
+                .tracking(3.5)
+                .foregroundStyle(FactoryDesign.muted)
             VStack(alignment: .leading, spacing: 5) {
                 if let messageTitle {
                     HStack(spacing: 6) {
@@ -124,14 +126,10 @@ private struct ConversationBubble: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(12)
-            .background(
-                messageBackground,
-                in: RoundedRectangle(cornerRadius: 13)
-            )
-
-            if message.role == .assistant { Spacer(minLength: 36) }
         }
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
     }
 
     private var messageSymbol: String {
@@ -182,8 +180,7 @@ private struct StreamingResponseBubble: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(12)
-        .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
-        .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color.accentColor.opacity(0.14)))
+        .padding(.vertical, 20)
+        .overlay(alignment: .bottom) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
     }
 }

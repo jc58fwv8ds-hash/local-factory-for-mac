@@ -29,7 +29,7 @@ struct AppleAppLibraryView: View {
         }
         .background {
             LinearGradient(
-                colors: [Color(nsColor: .controlBackgroundColor), Color.accentColor.opacity(0.025)],
+                colors: [Color(white: 0.035), Color.accentColor.opacity(0.025)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -76,11 +76,11 @@ struct AppleAppLibraryView: View {
                         Button("入れ直す") {
                             if let problem = session.reinstall(record) { session.errorMessage = problem }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                         .disabled(session.isBusy)
                     }
                     .padding(10)
-                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+                    .background(Color.primary.opacity(0.04), in: Rectangle())
                 }
             }
         }
@@ -127,7 +127,7 @@ struct AppleAppLibraryView: View {
                 .foregroundStyle(.red)
                 .padding(11)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.red.opacity(0.07), in: RoundedRectangle(cornerRadius: 11))
+                .background(.red.opacity(0.07), in: Rectangle())
         } else if let status = session.statusMessage, !session.apps.isEmpty {
             Label(status, systemImage: "checkmark.circle.fill")
                 .font(.harness(.caption))
@@ -175,7 +175,7 @@ struct AppleAppLibraryView: View {
                         } label: {
                             Label("つないでいる端末に入れる", systemImage: "arrow.down.app.fill").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                         .disabled(session.isBusy)
                     }
                 }
@@ -195,7 +195,7 @@ struct AppleAppLibraryView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button("プロジェクトを開く") { store.selectedSection = .projects }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity, minHeight: 360)
     }
@@ -224,7 +224,7 @@ private struct DeviceSummaryPill: View {
         .foregroundStyle(count == 0 ? Color.secondary : Color.green)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(.background.opacity(0.72), in: Capsule())
-        .overlay(Capsule().stroke(.quaternary))
+        .background(.background.opacity(0.72), in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }

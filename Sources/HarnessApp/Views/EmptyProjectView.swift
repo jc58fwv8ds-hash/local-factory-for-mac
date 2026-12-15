@@ -16,7 +16,7 @@ struct EmptyProjectView: View {
                     .font(.harness(.subheadline))
                     .foregroundStyle(.secondary)
                 Button("新しいチャット") { store.startNewChat() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
             } else {
                 Text("プロジェクトを始めましょう")
                     .font(.harness(.title2, weight: .bold))
@@ -31,7 +31,7 @@ struct EmptyProjectView: View {
                     Button("新規プロジェクト") {
                         store.isShowingNewProject = true
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                 }
             }
         }

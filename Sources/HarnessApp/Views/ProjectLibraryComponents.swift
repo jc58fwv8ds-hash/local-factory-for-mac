@@ -52,7 +52,7 @@ struct ProjectLibraryHeader: View {
             Button(action: onCreate) {
                 Label("新規プロジェクト", systemImage: "plus")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .accessibilityIdentifier(HarnessAccessibilityID.projectCreate)
         }
     }
@@ -69,7 +69,7 @@ private struct ProjectCountBadge: View {
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(color.opacity(0.09), in: Capsule())
+            .background(color.opacity(0.09), in: Rectangle())
     }
 }
 
@@ -99,8 +99,8 @@ struct ProjectLibraryControls: View {
             }
             .padding(.horizontal, 11)
             .frame(height: 34)
-            .background(.background.opacity(0.75), in: RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(.quaternary))
+            .background(.background.opacity(0.75), in: Rectangle())
+            .overlay(Rectangle().stroke(.quaternary))
             .frame(maxWidth: 330)
 
             Picker("表示", selection: $scope) {
@@ -127,8 +127,8 @@ struct ProjectLibraryControls: View {
             .fixedSize()
         }
         .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 13))
-        .overlay(RoundedRectangle(cornerRadius: 13).stroke(.quaternary))
+        .background(Color(white: 0.035), in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }
 
@@ -151,8 +151,8 @@ struct WorkspaceNoticeBanner: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 42)
-        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(color.opacity(0.18)))
+        .background(color.opacity(0.08), in: Rectangle())
+        .overlay(Rectangle().stroke(color.opacity(0.18)))
     }
 
     private var color: Color {
@@ -200,12 +200,12 @@ struct ProjectLibraryEmptyState: View {
                 .foregroundStyle(.secondary)
             if !hasSearch {
                 Button("新規プロジェクトを作成", action: onCreate)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 46)
-        .background(.background.opacity(0.7), in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(.quaternary))
+        .background(.background.opacity(0.7), in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }

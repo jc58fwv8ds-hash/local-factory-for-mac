@@ -33,7 +33,7 @@ struct AppleAppInstallPanel: View {
                 .padding(24)
             }
         }
-        .background(.ultraThinMaterial)
+        .background(Color(white: 0.02))
     }
 
     private func appSummary(_ app: InstallableAppleApp) -> some View {
@@ -56,10 +56,10 @@ struct AppleAppInstallPanel: View {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .clipShape(Rectangle())
                 .frame(width: 54, height: 54)
         } else {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
+            Rectangle()
                 .fill(Color.accentColor.gradient)
                 .overlay {
                     Image(systemName: "square.stack.3d.up.fill")
@@ -111,7 +111,7 @@ struct AppleAppInstallPanel: View {
                 .controlSize(.small)
         }
         .padding(12)
-        .background(.orange.opacity(0.075), in: RoundedRectangle(cornerRadius: 12))
+        .background(.orange.opacity(0.075), in: Rectangle())
     }
 
     @ViewBuilder
@@ -125,7 +125,7 @@ struct AppleAppInstallPanel: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.accentColor.opacity(0.065), in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.accentColor.opacity(0.065), in: Rectangle())
         } else if !session.reports.isEmpty {
             VStack(alignment: .leading, spacing: 7) {
                 ForEach(session.reports, id: \.platform) { report in
@@ -146,7 +146,7 @@ struct AppleAppInstallPanel: View {
                 Label(installButtonTitle, systemImage: "arrow.down.app.fill")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .controlSize(.large)
             .disabled(!session.canInstall)
             .accessibilityIdentifier(HarnessAccessibilityID.appLibraryInstall)
@@ -234,10 +234,10 @@ private struct InstallTargetRow: View {
         .padding(12)
         .background(
             Color.accentColor.opacity(isSelected ? 0.08 : 0.025),
-            in: RoundedRectangle(cornerRadius: 12)
+            in: Rectangle()
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 12)
+            Rectangle()
                 .stroke(
                     isSelected ? Color.accentColor.opacity(0.32) : Color.secondary.opacity(0.16)
                 )

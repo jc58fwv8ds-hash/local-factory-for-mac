@@ -215,8 +215,8 @@ struct ModelManagerView: View {
                         }
                     }
                 }
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(.quaternary))
+                .background(Color(white: 0.035), in: Rectangle())
+                .overlay(Rectangle().stroke(.quaternary))
             }
         }
     }

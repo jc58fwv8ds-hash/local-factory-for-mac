@@ -59,7 +59,7 @@ struct VoiceProfileCard: View {
                 Spacer()
                 if !isSelected {
                     Button("この声を使う") { store.selectVoiceModel(profile) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                 }
             }
         }
@@ -67,10 +67,10 @@ struct VoiceProfileCard: View {
         .frame(maxWidth: .infinity, minHeight: 188, alignment: .topLeading)
         .background(
             isSelected ? Color.accentColor.opacity(0.09) : .secondary.opacity(0.055),
-            in: RoundedRectangle(cornerRadius: 16)
+            in: Rectangle()
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 16)
+            Rectangle()
                 .stroke(isSelected ? Color.accentColor.opacity(0.55) : .clear, lineWidth: 1)
         }
         .accessibilityIdentifier(HarnessAccessibilityID.voiceProfile(profile.id))
@@ -152,7 +152,7 @@ struct AddSystemVoiceView: View {
                                 isPresented = false
                             }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                     }
                     .padding(.vertical, 5)
                 }

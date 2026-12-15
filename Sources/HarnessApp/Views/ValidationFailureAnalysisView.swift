@@ -32,8 +32,8 @@ struct ValidationFailureAnalysisView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.07), in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.orange.opacity(0.25)))
+        .background(Color.orange.opacity(0.07), in: Rectangle())
+        .overlay(Rectangle().stroke(Color.orange.opacity(0.25)))
     }
 
     private func targetButton(
@@ -61,7 +61,7 @@ struct ValidationFailureAnalysisView: View {
                     .font(.harness(.caption, weight: .semibold))
             }
             .padding(8)
-            .background(.background.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .background(.background.opacity(0.5), in: Rectangle())
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -109,7 +109,7 @@ struct FileChangeValidationPanel: View {
                     } label: {
                         Label("このエラーで続けて直す(\(first.relativePath))", systemImage: "wrench.and.screwdriver")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                     .accessibilityIdentifier(HarnessAccessibilityID.fileChangeContinueRepair)
                 }
@@ -211,8 +211,8 @@ struct FileChangeValidationPanel: View {
         content()
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(color.opacity(0.07), in: RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(color.opacity(0.18)))
+            .background(color.opacity(0.07), in: Rectangle())
+            .overlay(Rectangle().stroke(color.opacity(0.18)))
     }
 
     private func duration(_ value: TimeInterval) -> String {

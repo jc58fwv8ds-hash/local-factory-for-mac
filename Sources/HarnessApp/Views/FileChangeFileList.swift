@@ -98,7 +98,7 @@ struct FileChangeFileList: View {
                 !session.isCreatingNewFile && session.selectedPath == file.relativePath
                     ? Color.accentColor.opacity(0.1)
                     : Color.clear,
-                in: RoundedRectangle(cornerRadius: 8)
+                in: Rectangle()
             )
             .contentShape(Rectangle())
         }

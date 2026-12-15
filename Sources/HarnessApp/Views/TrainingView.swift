@@ -187,7 +187,7 @@ private struct MaterialTile: View {
                 Group {
                     if let image { Image(nsImage: image).resizable().scaledToFill() } else { Color.secondary.opacity(0.15) }
                 }
-                .frame(width: 120, height: 120).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
+                .frame(width: 120, height: 120).clipped().clipShape(Rectangle())
                 .overlay(alignment: .bottomLeading) {
                     if TrainingMaterials.videoTypes.contains(file.pathExtension.lowercased()) {
                         Image(systemName: "play.fill").padding(6).foregroundStyle(.white).shadow(radius: 2)

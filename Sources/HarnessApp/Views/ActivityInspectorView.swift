@@ -73,7 +73,7 @@ struct ActivityInspectorView: View {
             }
             .padding(16)
         }
-        .background(.ultraThinMaterial)
+        .background(Color(white: 0.02))
         .onChange(of: AutopilotRequests.shared.pending) { _, request in
             guard let request, let record = store.library.records.first(where: { $0.id == request.projectID }),
                   record.sourceLocation != nil else { return }
@@ -183,7 +183,7 @@ struct ActivityInspectorView: View {
             Button(store.project.selectedModel == nil ? "モデルを追加" : "モデルを管理") {
                 store.isShowingModelManager = true
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .controlSize(.small)
         }
         .inspectorCard()

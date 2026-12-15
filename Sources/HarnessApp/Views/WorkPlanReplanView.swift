@@ -76,8 +76,8 @@ struct WorkPlanReplanView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.accentColor.opacity(0.16)))
+        .background(Color.accentColor.opacity(0.055), in: Rectangle())
+        .overlay(Rectangle().stroke(Color.accentColor.opacity(0.16)))
         .onDisappear { session.stop() }
         .confirmationDialog(
             "この見直し案を制作計画へ反映しますか？",
@@ -140,7 +140,7 @@ struct WorkPlanReplanView: View {
                     .accessibilityIdentifier(HarnessAccessibilityID.workPlanReplanDiscard)
                 Spacer()
                 Button("この案を採用") { isConfirmingAdoption = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                     .accessibilityIdentifier(HarnessAccessibilityID.workPlanReplanAdopt)
             }

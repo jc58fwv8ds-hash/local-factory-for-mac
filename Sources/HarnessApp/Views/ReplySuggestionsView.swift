@@ -50,7 +50,7 @@ struct ReplySuggestionsView: View {
             }
         }
         .padding(12)
-        .background(Color.accentColor.opacity(0.04), in: RoundedRectangle(cornerRadius: 13))
+        .background(Color.accentColor.opacity(0.04), in: Rectangle())
         .confirmationDialog("入力中の文章を、この案に置き換える？", isPresented: Binding(
             get: { pendingReplacement != nil },
             set: { if !$0 { pendingReplacement = nil } }
@@ -95,9 +95,9 @@ struct ReplySuggestionsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
-            .background(.background, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(isInComposer ? Color.accentColor : Color.primary.opacity(0.1)))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .background(.background, in: Rectangle())
+            .overlay(Rectangle().stroke(isInComposer ? Color.accentColor : Color.primary.opacity(0.1)))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(HarnessAccessibilityID.replySuggestion(suggestion.id))

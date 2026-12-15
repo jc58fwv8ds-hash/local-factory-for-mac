@@ -86,7 +86,7 @@ struct AppearanceSettingsView: View {
                 .font(.harness(.headline))
 
             HStack(spacing: 14) {
-                RoundedRectangle(cornerRadius: 13)
+                Rectangle()
                     .fill(
                         LinearGradient(
                             colors: [appearance.theme.companionColor, appearance.theme.accentColor],
@@ -112,11 +112,11 @@ struct AppearanceSettingsView: View {
                 }
                 Spacer()
                 Button("アクション") {}
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
             }
             .padding(16)
-            .background(.background.opacity(0.8), in: RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).stroke(.quaternary))
+            .background(.background.opacity(0.8), in: Rectangle())
+            .overlay(Rectangle().stroke(.quaternary))
         }
     }
 
@@ -168,8 +168,8 @@ struct AppearanceSettingsView: View {
         }
         .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.secondary.opacity(0.045), in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(.quaternary))
+        .background(.secondary.opacity(0.045), in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }
 
@@ -207,10 +207,10 @@ private struct ThemeChoiceCard: View {
             .padding(12)
             .background(
                 isSelected ? Color.accentColor.opacity(0.1) : Color.secondary.opacity(0.045),
-                in: RoundedRectangle(cornerRadius: 13)
+                in: Rectangle()
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 13)
+                Rectangle()
                     .stroke(isSelected ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.12))
             }
             .contentShape(Rectangle())

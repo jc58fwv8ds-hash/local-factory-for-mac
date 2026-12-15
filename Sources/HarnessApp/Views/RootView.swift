@@ -17,7 +17,7 @@ struct RootView: View {
                     store: store,
                     onAppearance: { isShowingAppearanceSettings = true }
                 )
-                    .frame(width: 224)
+                    .frame(width: 252)
 
                 Divider().opacity(0.55)
             }
@@ -56,7 +56,8 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.black)
+        .foregroundStyle(FactoryDesign.text)
         .sheet(isPresented: $store.isShowingModelManager) {
             ModelManagerView(store: store)
         }
@@ -91,32 +92,44 @@ struct RootView: View {
 private struct SidebarView: View {
     @Bindable var store: WorkspaceStore
     let onAppearance: () -> Void
+    @State private var searchText = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 11) {
-                HarnessBrandIcon()
+            Text("LOCAL FACTORY")
+                .font(.system(size: 11, weight: .light))
+                .tracking(4.5)
+                .foregroundStyle(Color(white: 0.82))
+                .accessibilityIdentifier(HarnessAccessibilityID.root)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 20)
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Local Factory")
-                        .font(.harness(size: 16, weight: .semibold))
-                        .accessibilityIdentifier(HarnessAccessibilityID.root)
-                    Text("for Mac")
-                        .font(.harness(.caption))
-                        .foregroundStyle(.secondary)
+            TextField("検索 — プロジェクト・作品", text: $searchText)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12, weight: .light))
+                .padding(.horizontal, 22)
+                .padding(.bottom, 12)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(FactoryDesign.hairline).frame(height: 1)
+                        .padding(.horizontal, 22)
                 }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 18)
 
-            Picker("モード", selection: Binding(get: { store.workspaceMode }, set: { store.switchMode($0) })) {
+            HStack(spacing: 26) {
                 ForEach(WorkspaceMode.allCases) { mode in
-                    Label(mode.title, systemImage: mode.symbol).tag(mode)
+                    Button(mode.title.uppercased()) { store.switchMode(mode) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .light))
+                        .tracking(2.6)
+                        .foregroundStyle(store.workspaceMode == mode ? Color.white : FactoryDesign.muted)
+                        .overlay(alignment: .bottom) {
+                            if store.workspaceMode == mode {
+                                Rectangle().fill(FactoryDesign.live).frame(height: 1).offset(y: 5)
+                            }
+                        }
                 }
+                Spacer()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 22)
             .accessibilityIdentifier(HarnessAccessibilityID.sidebarMode)
 
             VStack(spacing: 5) {
@@ -194,12 +207,13 @@ private struct SidebarView: View {
                 }
 #endif
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 14)
 
             HStack {
-                Text(store.workspaceMode == .chat ? "チャット" : "制作中")
-                    .font(.harness(.caption, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                Text(store.workspaceMode == .chat ? "INDEX — CHATS" : "INDEX — PROJECTS")
+                    .font(.system(size: 11, weight: .light))
+                    .tracking(3.5)
+                    .foregroundStyle(FactoryDesign.muted)
                 Spacer()
                 Button {
                     if store.workspaceMode == .chat { store.startNewChat() } else { store.isShowingNewProject = true }
@@ -214,7 +228,9 @@ private struct SidebarView: View {
 
             ScrollView {
                 VStack(spacing: 5) {
-                    ForEach(store.modeRecords) { record in
+                    ForEach(store.modeRecords.filter {
+                        searchText.isEmpty || $0.project.name.localizedCaseInsensitiveContains(searchText)
+                    }) { record in
                         ProjectSidebarRow(
                             record: record,
                             isSelected: store.library.selectedProjectID == record.id
@@ -263,11 +279,11 @@ private struct SidebarView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier(HarnessAccessibilityID.sidebarModelManager)
             }
-            .padding(14)
-            .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 13))
-            .padding(12)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 14)
+            .overlay(alignment: .top) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
         }
-        .background(.ultraThinMaterial)
+        .background(Color.black)
     }
 }
 
@@ -288,18 +304,15 @@ private struct SidebarButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: systemImage)
-                    .frame(width: 20)
-                Text(title)
+                Text(title.uppercased())
+                    .tracking(2.4)
                 Spacer()
             }
-            .font(.harness(size: 14, weight: isSelected ? .semibold : .regular))
+            .font(.system(size: 12, weight: .light))
+            .foregroundStyle(isSelected ? Color.black : Color(white: 0.56))
             .padding(.horizontal, 11)
-            .padding(.vertical, 9)
-            .background(
-                isSelected ? Color.accentColor.opacity(0.12) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 9)
-            )
+            .padding(.vertical, 7)
+            .background(isSelected ? Color.white : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

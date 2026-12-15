@@ -34,9 +34,9 @@ struct FileDiffPreview: View {
             }
             .defaultScrollAnchor(.topLeading)
         }
-        .background(Color(nsColor: .textBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+        .background(Color.black)
+        .clipShape(Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }
 
@@ -103,6 +103,6 @@ private struct DiffCountBadge: View {
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(color.opacity(0.1), in: Capsule())
+            .background(color.opacity(0.1), in: Rectangle())
     }
 }

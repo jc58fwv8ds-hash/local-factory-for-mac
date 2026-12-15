@@ -64,7 +64,7 @@ struct VoiceCapsuleTranscriptView: View {
                 Spacer()
                 Button("キャンセル") { isPresented = false }
                 Button(isSaving ? "保存中…" : "文字起こしを追加") { save() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .disabled(!canSave)
                     .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleTranscriptAddSave)
             }

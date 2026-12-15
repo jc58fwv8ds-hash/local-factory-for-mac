@@ -47,8 +47,8 @@ struct ChatChangeCard: View {
             }
         }
         .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .background(.background, in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
         .sheet(isPresented: $isShowingDiff) { diffSheet }
     }
 
@@ -87,7 +87,7 @@ struct ChatChangeCard: View {
         .foregroundStyle(.orange)
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.orange.opacity(0.08), in: Rectangle())
     }
 
     /// "この動きで合っていますか": measured results in the user's words; 違う opens other readings as follow-up instructions.
@@ -135,7 +135,7 @@ struct ChatChangeCard: View {
                 }
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.primary.opacity(0.04), in: Rectangle())
             }
         }
     }
@@ -144,7 +144,7 @@ struct ChatChangeCard: View {
         HStack(spacing: 8) {
             if change.status == .ready {
                 Button("適用する") { run { await store.applyChatChange(change) } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                 Button("差分を見る") { isShowingDiff = true }
                 Button("やめる") { store.discardChatChange(change) }
             } else {

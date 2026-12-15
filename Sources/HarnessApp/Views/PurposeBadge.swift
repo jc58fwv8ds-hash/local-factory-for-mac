@@ -12,7 +12,7 @@ struct PurposeBadge: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(Color.orange, in: Capsule())
+            .background(Color.orange, in: Rectangle())
             .accessibilityLabel("注意: \(text)")
     }
 }

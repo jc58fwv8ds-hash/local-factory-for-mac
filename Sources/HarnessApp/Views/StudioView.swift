@@ -15,6 +15,7 @@ struct StudioView: View {
         VStack(spacing: 0) {
             topBar
             if store.workspaceMode != .chat {
+                projectHead
                 ProductionStatusBar(state: productionState)
             }
             Divider().opacity(0.55)
@@ -26,8 +27,8 @@ struct StudioView: View {
                     }
                     .frame(maxWidth: StudioLayout.chatWidth)
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 20)
+                    .padding(.horizontal, 30)
+                    .padding(.vertical, 10)
                 }
                 .defaultScrollAnchor(.bottom)
                 .onChange(of: store.project.conversation.count) { _, _ in
@@ -43,7 +44,7 @@ struct StudioView: View {
                 .frame(maxWidth: StudioLayout.chatWidth + 48)
                 .frame(maxWidth: .infinity)
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Color.black)
         .sheet(isPresented: $isShowingWorkPlanEditor) {
             WorkPlanEditorView(store: store)
         }
@@ -119,7 +120,56 @@ struct StudioView: View {
         .popupSurface(width: 420, maxHeight: 320)
     }
 
-    /// One slim bar instead of the large header: name, summary, stage, targets, and the panels that open on demand.
+
+    /// Mock v2 project head: eyebrow, large light title, one sub line, 4-cell loop.
+    private var projectHead: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("PROJECT — \(store.project.stage.rawValue.uppercased())")
+                .font(.system(size: 11, weight: .light)).tracking(3.2)
+                .foregroundStyle(FactoryDesign.muted)
+            Text(store.project.name)
+                .font(.system(size: 33, weight: .ultraLight)).tracking(1.5)
+                .foregroundStyle(Color(white: 0.95)).lineLimit(1)
+                .padding(.top, 10)
+            Text(((store.project.selectedModel?.displayName).map { "\($0) ／ " } ?? "") + store.project.summary)
+                .font(.system(size: 12.5, weight: .light))
+                .foregroundStyle(FactoryDesign.dim).lineLimit(1)
+                .padding(.top, 9)
+            HStack(spacing: 0) {
+                loopCell("01", "指示", state: 0)
+                loopCell("02", "制作", state: 1)
+                loopCell("03", "検証", state: 2)
+                loopCell("04", "完成", state: 3)
+            }
+            .overlay(alignment: .top) { Rectangle().fill(FactoryDesign.hairline).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(FactoryDesign.hairline).frame(height: 1) }
+            .padding(.top, 28)
+        }
+        .padding(.horizontal, 30)
+        .padding(.top, 26)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.black)
+    }
+
+    private func loopCell(_ number: String, _ title: String, state: Int) -> some View {
+        let current = productionState.phase == .working ? 1 : (store.project.progress >= 1 ? 3 : 0)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(number)
+                .font(.system(size: 11, weight: .light)).tracking(3)
+                .foregroundStyle(state == current ? FactoryDesign.live : FactoryDesign.muted)
+            Text(title)
+                .font(.system(size: 13, weight: .light)).tracking(1.8)
+                .foregroundStyle(state == current ? Color.white : Color(white: 0.55))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .leading) {
+            if state > 0 { Rectangle().fill(FactoryDesign.faint).frame(width: 1) }
+        }
+    }
+
+    /// Controls row: name, summary, stage, targets, and the panels that open on demand.
     private var topBar: some View {
         HStack(spacing: 10) {
             Button { isSidebarVisible.toggle() } label: { Image(systemName: "sidebar.left") }
@@ -130,16 +180,8 @@ struct StudioView: View {
                 FactoryLogoView(isWorking: isWorking, height: 34)
                     .help(isWorking ? "処理中" : "Local Factory")
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(store.project.name)
-                    .font(.harness(.headline))
-                    .lineLimit(1)
-                if store.workspaceMode != .chat {
-                Text(((store.project.selectedModel?.displayName).map { "\($0) · " } ?? "") + store.project.summary)
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                }
+            if store.workspaceMode == .chat {
+                Text(store.project.name).font(.system(size: 15, weight: .light)).lineLimit(1)
             }
             Spacer(minLength: 12)
             if store.workspaceMode != .chat {
@@ -147,7 +189,7 @@ struct StudioView: View {
                 .font(.harness(.caption, weight: .medium))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(.thinMaterial, in: Capsule())
+                .background(Color(white: 0.035), in: Rectangle())
             ForEach(store.project.targets) { target in
                 Image(systemName: symbol(for: target))
                     .foregroundStyle(.secondary)
@@ -221,8 +263,8 @@ struct StudioView: View {
                     }
                 }
             }
-            .background(.background.opacity(0.7), in: RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).stroke(.quaternary))
+            .background(.background.opacity(0.7), in: Rectangle())
+            .overlay(Rectangle().stroke(.quaternary))
         }
     }
 
@@ -251,6 +293,6 @@ extension View {
         frame(width: width)
             .frame(idealHeight: maxHeight, maxHeight: maxHeight)
             .fixedSize(horizontal: false, vertical: true)
-            .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
+            .background(Color.black.ignoresSafeArea())
     }
 }

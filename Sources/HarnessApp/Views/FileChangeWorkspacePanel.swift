@@ -128,7 +128,7 @@ struct FileChangeWorkspacePanel: View {
         .foregroundStyle(.secondary)
         .padding(9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.accentColor.opacity(0.06), in: Rectangle())
     }
 
     private var aiComposer: some View {
@@ -158,7 +158,7 @@ struct FileChangeWorkspacePanel: View {
                     } label: {
                         Label("おまかせで作る", systemImage: "wand.and.stars")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .disabled(!session.canAskAI)
                     .help("案を作り、保存し、ビルドとテストで確かめ、失敗したら直す(最大\(FileChangeAutopilot.maximumRepairRounds)回)までを自動で行います。保存のたびに戻せる地点を残します。")
                     .accessibilityIdentifier(HarnessAccessibilityID.fileChangeAutopilot)
@@ -210,8 +210,8 @@ struct FileChangeWorkspacePanel: View {
             .font(.system(size: 12, design: .monospaced))
             .scrollContentBackground(.hidden)
             .padding(7)
-            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+            .background(Color.black, in: Rectangle())
+            .overlay(Rectangle().stroke(.quaternary))
             .disabled(session.isBusy || session.isApplied)
         }
     }
@@ -252,7 +252,7 @@ struct FileChangeWorkspacePanel: View {
             Button(session.isCreatingNewFile ? "このファイルを作成" : "この変更を適用") {
                 isConfirmingApply = true
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .disabled(session.proposal == nil || session.isBusy || session.isApplied)
         }
     }

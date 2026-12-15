@@ -117,8 +117,8 @@ struct GitRestorePointsView: View {
             }
         }
         .padding(12)
-        .background(.secondary.opacity(0.045), in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(.quaternary))
+        .background(.secondary.opacity(0.045), in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 
     private func restore(_ checkpoint: GitFileCheckpoint) async {

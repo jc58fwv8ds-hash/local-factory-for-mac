@@ -33,8 +33,8 @@ struct WorkPlanEditorView: View {
                             }
                         }
                     }
-                    .background(.background.opacity(0.75), in: RoundedRectangle(cornerRadius: 15))
-                    .overlay(RoundedRectangle(cornerRadius: 15).stroke(.quaternary))
+                    .background(.background.opacity(0.75), in: Rectangle())
+                    .overlay(Rectangle().stroke(.quaternary))
                     .padding(20)
                 }
             }
@@ -78,7 +78,7 @@ struct WorkPlanEditorView: View {
             } label: {
                 Label("作業を追加", systemImage: "plus")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             Button("完了") { dismiss() }
                 .keyboardShortcut(.defaultAction)
         }
@@ -93,7 +93,7 @@ struct WorkPlanEditorView: View {
             Text("制作計画はまだありません")
                 .font(.harness(.headline))
             Button("最初の作業を追加") { editorTarget = .add }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -215,7 +215,7 @@ private struct WorkItemFormView: View {
                 Button("保存") {
                     if onSave(draft) { dismiss() }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .disabled(!draft.isValid)
                 .keyboardShortcut(.defaultAction)
             }

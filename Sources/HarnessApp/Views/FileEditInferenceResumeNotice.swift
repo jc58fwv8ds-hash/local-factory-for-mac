@@ -24,7 +24,7 @@ struct FileEditInferenceResumeNotice: View {
 
             HStack {
                 Button("編集画面を開く", action: onReopen)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                 Button("記録を破棄", action: onDiscard)
                     .buttonStyle(.plain)
@@ -33,7 +33,7 @@ struct FileEditInferenceResumeNotice: View {
             }
         }
         .padding(9)
-        .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.accentColor.opacity(0.18)))
+        .background(Color.accentColor.opacity(0.06), in: Rectangle())
+        .overlay(Rectangle().stroke(Color.accentColor.opacity(0.18)))
     }
 }

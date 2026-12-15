@@ -33,8 +33,8 @@ struct RenameChangeCard: View {
             }
         }
         .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+        .background(.background, in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 
     private var statusLabel: some View {
@@ -71,7 +71,7 @@ struct RenameChangeCard: View {
                 .foregroundStyle(.orange)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.orange.opacity(0.08), in: Rectangle())
             }
         }
     }
@@ -80,7 +80,7 @@ struct RenameChangeCard: View {
         HStack(spacing: 8) {
             if change.status == .ready {
                 Button("適用する") { store.applyRenameChange(change) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .disabled(change.plan?.canApply != true)
                 Button("やめる") { store.discardRenameChange(change) }
             } else {

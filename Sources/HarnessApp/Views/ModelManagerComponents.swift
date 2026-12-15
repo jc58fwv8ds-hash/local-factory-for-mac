@@ -11,7 +11,7 @@ struct CatalogCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                RoundedRectangle(cornerRadius: 10)
+                Rectangle()
                     .fill(Color.accentColor.opacity(0.1))
                     .overlay {
                         Image(systemName: entry.isRecommended ? "brain.fill" : "hare.fill")
@@ -24,7 +24,7 @@ struct CatalogCard: View {
                         .foregroundStyle(fitColor)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 4)
-                        .background(fitColor.opacity(0.1), in: Capsule())
+                        .background(fitColor.opacity(0.1), in: Rectangle())
             }
 
             Text(entry.displayName)
@@ -43,7 +43,7 @@ struct CatalogCard: View {
 
             if entry.isRecommended {
                 Button(isInstalled ? "インストール済み" : "インストール", action: install)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(isInstalled || isBusy)
             } else {
@@ -143,7 +143,7 @@ extension View {
         self
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(.quaternary))
+            .background(Color(white: 0.035), in: Rectangle())
+            .overlay(Rectangle().stroke(.quaternary))
     }
 }

@@ -46,8 +46,8 @@ struct HarnessApp: App {
                 }
                 .font(.harness(.body))
                 .environment(appearance)
-                .tint(appearance.theme.accentColor)
-                .preferredColorScheme(appearance.mode.colorScheme)
+                .tint(FactoryDesign.live)
+                .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1_380, height: 860)
         .windowStyle(.hiddenTitleBar)

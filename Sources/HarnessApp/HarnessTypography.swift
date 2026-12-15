@@ -38,20 +38,20 @@ enum HarnessFontWeight {
     var appKitWeight: NSFont.Weight {
         switch self {
         case .light: .light
-        case .regular: .regular
-        case .medium: .medium
-        case .semibold: .semibold
-        case .bold: .bold
+        case .regular: .light
+        case .medium: .regular
+        case .semibold: .medium
+        case .bold: .semibold
         }
     }
 
     var hiraginoName: String {
         switch self {
         case .light: "HiraginoSans-W2"
-        case .regular: "HiraginoSans-W3"
-        case .medium: "HiraginoSans-W4"
-        case .semibold: "HiraginoSans-W5"
-        case .bold: "HiraginoSans-W6"
+        case .regular: "HiraginoSans-W2"
+        case .medium: "HiraginoSans-W3"
+        case .semibold: "HiraginoSans-W4"
+        case .bold: "HiraginoSans-W5"
         }
     }
 
@@ -94,16 +94,9 @@ enum HarnessTypography {
         size: CGFloat,
         weight: HarnessFontWeight
     ) -> NSFont {
-        let latinDescriptor: NSFontDescriptor
-        if let appleGaramondName = appleGaramondName(for: weight) {
-            latinDescriptor = NSFontDescriptor(name: appleGaramondName, size: size)
-        } else {
-            let systemDescriptor = NSFont.systemFont(
-                ofSize: size,
-                weight: weight.appKitWeight
-            ).fontDescriptor
-            latinDescriptor = systemDescriptor.withDesign(.serif) ?? systemDescriptor
-        }
+        // Mock v2: Helvetica-like sans, light. No serif.
+        let latinDescriptor = NSFont.systemFont(
+            ofSize: size, weight: weight.appKitWeight).fontDescriptor
 
         let japaneseDescriptor = NSFontDescriptor(
             name: weight.hiraginoName,

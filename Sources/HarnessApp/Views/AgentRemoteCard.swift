@@ -32,7 +32,7 @@ struct AgentRemoteCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.secondary.opacity(0.06), in: Rectangle())
         .onAppear { addresses = AgentRemoteLink.addresses() }
         .onChange(of: link.isEnabled) { addresses = AgentRemoteLink.addresses() }
     }
@@ -47,12 +47,12 @@ struct AgentRemoteCard: View {
                 Text(pending.code).font(.system(size: 34, weight: .bold, design: .monospaced))
                 Text("iPhone に同じ 6 桁が出ているときだけ「つなぐ」を押してください。").font(.harness(.caption)).foregroundStyle(.secondary)
                 HStack {
-                    Button("つなぐ") { link.decidePairing(true) }.buttonStyle(.borderedProminent)
+                    Button("つなぐ") { link.decidePairing(true) }.buttonStyle(.bordered)
                     Button("断る") { link.decidePairing(false) }
                 }
             }
             .padding(10)
-            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            .background(Color.orange.opacity(0.12), in: Rectangle())
         } else if link.pairingOpenUntil != nil {
             HStack {
                 ProgressView().controlSize(.small)

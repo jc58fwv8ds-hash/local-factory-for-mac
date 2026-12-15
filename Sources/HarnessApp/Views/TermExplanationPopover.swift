@@ -31,7 +31,7 @@ struct TermExplanationPopover: View {
         }
         .padding(16)
         .frame(width: 320, alignment: .leading)
-        .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
+        .background(Color.black.ignoresSafeArea())
         .onHover(perform: onHover)
     }
 }

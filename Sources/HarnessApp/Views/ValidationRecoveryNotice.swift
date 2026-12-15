@@ -20,6 +20,6 @@ struct ValidationRecoveryNotice: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+        .background(.quaternary.opacity(0.35), in: Rectangle())
     }
 }

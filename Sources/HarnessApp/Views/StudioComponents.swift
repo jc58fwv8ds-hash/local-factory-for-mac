@@ -40,8 +40,8 @@ struct StageRail: View {
             }
         }
         .padding(15)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 15))
-        .overlay(RoundedRectangle(cornerRadius: 15).stroke(.quaternary))
+        .background(Color(white: 0.035), in: Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
     }
 }
 
@@ -73,7 +73,7 @@ struct WorkItemRow: View {
                     .foregroundStyle(.orange)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 4)
-                    .background(.orange.opacity(0.1), in: Capsule())
+                    .background(.orange.opacity(0.1), in: Rectangle())
             }
         }
         .padding(.horizontal, 14)

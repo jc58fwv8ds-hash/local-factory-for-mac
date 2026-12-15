@@ -22,7 +22,7 @@ struct ProductPreview: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 42)
-            .background(.ultraThinMaterial)
+            .background(Color(white: 0.02))
 
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -81,9 +81,9 @@ struct ProductPreview: View {
             }
             .frame(height: 298)
         }
-        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 17))
-        .clipShape(RoundedRectangle(cornerRadius: 17))
-        .overlay(RoundedRectangle(cornerRadius: 17).stroke(.quaternary))
+        .background(Color.black, in: Rectangle())
+        .clipShape(Rectangle())
+        .overlay(Rectangle().stroke(.quaternary))
         .shadow(color: .black.opacity(0.06), radius: 14, y: 7)
     }
 }
@@ -120,6 +120,6 @@ private struct PreviewTag: View {
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .background(color.opacity(0.1), in: Capsule())
+            .background(color.opacity(0.1), in: Rectangle())
     }
 }
