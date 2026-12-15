@@ -1,0 +1,29 @@
+{
+  "id": "s-13",
+  "objective": "うるう年の判定を直してください。西暦年が4で割り切れる年はうるう年ですが、100で割り切れて400で割り切れない年は平年です（400で割り切れる年はうるう年です）。2月の日数も判定に合わせて29日／28日を返してください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"CalendarKit\",\n    targets: [\n        .target(name: \"CalendarKit\"),\n        .testTarget(name: \"CalendarKitTests\", dependencies: [\"CalendarKit\"])\n    ]\n)\n",
+    "Sources/CalendarKit/LeapYear.swift": "public enum LeapYear {\n    public static func isLeap(_ year: Int) -> Bool {\n        year % 4 == 0 && year % 100 != 0\n    }\n\n    public static func februaryDays(_ year: Int) -> Int {\n        isLeap(year) ? 29 : 28\n    }\n}\n",
+    "Tests/CalendarKitTests/LeapYearAcceptanceTests.swift": "import Testing\n@testable import CalendarKit\n\n@Test func leapYearDivisibleByFour() { #expect(LeapYear.isLeap(2024)) }\n@Test func plainYear() { #expect(!LeapYear.isLeap(2025)) }\n@Test func year2000IsLeap() { #expect(LeapYear.isLeap(2000)) }\n@Test func februaryIn2000() { #expect(LeapYear.februaryDays(2000) == 29) }\n"
+  },
+  "protectedTests": [
+    "Tests/CalendarKitTests/LeapYearAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 10,
+  "reference": {
+    "Sources/CalendarKit/LeapYear.swift": "public enum LeapYear {\n    public static func isLeap(_ year: Int) -> Bool {\n        (year % 4 == 0 && year % 100 != 0) || year % 400 == 0\n    }\n\n    public static func februaryDays(_ year: Int) -> Int {\n        isLeap(year) ? 29 : 28\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CalendarKitTests/LeapYearHoldoutTests.swift": "import Testing\n@testable import CalendarKit\n\n@Test func year1900IsNotLeap() { #expect(!LeapYear.isLeap(1900)) }\n@Test func year2100IsNotLeap() { #expect(!LeapYear.isLeap(2100)) }\n@Test func year2400IsLeap() { #expect(LeapYear.isLeap(2400)) }\n@Test func februaryIn1900() { #expect(LeapYear.februaryDays(1900) == 28) }\n@Test func februaryIn2400() { #expect(LeapYear.februaryDays(2400) == 29) }\n@Test func februaryInPlainYear() { #expect(LeapYear.februaryDays(2023) == 28) }\n"
+  },
+  "plausibleWrong": {
+    "Sources/CalendarKit/LeapYear.swift": "public enum LeapYear {\n    public static func isLeap(_ year: Int) -> Bool {\n        year % 4 == 0\n    }\n\n    public static func februaryDays(_ year: Int) -> Int {\n        isLeap(year) ? 29 : 28\n    }\n}\n"
+  },
+  "origin": "カレンダー表示（公開用の見本）",
+  "rationale": "見えるテストは4年周期と2000年（400で割り切れる）を確認し、隠しテストは1900年・2100年（100で割り切れて400で割り切れない）を確認する。4で割り切れるかどうかだけの誤答は見えるテストを通り隠しで落ちる。"
+}

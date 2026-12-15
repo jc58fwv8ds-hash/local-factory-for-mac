@@ -13,8 +13,11 @@
     "tasks/s-10.json": "2a18910be7282c913370e04cd7b5a4dd003926239af24630c560cbc57ec6f95f",
     "tasks/s-11.json": "fe7964da38dff1815a6e99aab26d2bc8600e9ea6bdaa42b84fbb64b8c27b2d0a",
     "tasks/s-12.json": "ebe0fcdf5404feb066e773ce3b4107f5098aeb194be7548663699ddbd4f6dbcf",
+    "tasks/s-13.json": "7787af5d539219bb5e63d3568d3dde75ecd3e7efde3df4df439b0d7380da551f",
+    "tasks/s-14.json": "8351d9d0ba5eaee4fdf9801b53eef3c11948a8ac7da4f45d6c77cb37a1586393",
+    "tasks/s-15.json": "6c2d6a5aa06dd8f0811bc647cf81b0a42ef405a6915f83fe4e167142712abaed",
     "validate_suite.py": "2b26c128b5117c4b178f5fe70902849c01ce73b3a300c9b57b9d15e12c3cc9a3"
   },
-  "frozenAt": "2026-12-15T15:39:25+09:00",
-  "taskCount": 12
+  "frozenAt": "2026-12-15T17:34:09+09:00",
+  "taskCount": 15
 }

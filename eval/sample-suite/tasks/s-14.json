@@ -1,0 +1,32 @@
+{
+  "id": "s-14",
+  "objective": "図書の貸出の延滞を直してください。返却期限の当日までは延滞ではなく、期限を過ぎた日数だけが延滞日数です。延滞料は1日100円で、1件あたり上限1,000円です。返却済みの本は返却日まで、未返却の本は今日までで数えてください。要約行は「貸出 2 件・延滞 1 件・延滞料合計 300 円」のように、貸出件数・延滞件数・延滞料の合計を出してください。",
+  "size": "small",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"LibraryLoan\",\n    targets: [\n        .target(name: \"LibraryLoan\"),\n        .testTarget(name: \"LibraryLoanTests\", dependencies: [\"LibraryLoan\"])\n    ]\n)\n",
+    "Sources/LibraryLoan/Loan.swift": "public struct Loan: Sendable, Equatable {\n    public let title: String\n    /// 返却期限（通算日数で表す）。\n    public let dueDay: Int\n    /// 返却した日。未返却なら nil。\n    public let returnedDay: Int?\n\n    public init(title: String, dueDay: Int, returnedDay: Int? = nil) {\n        self.title = title\n        self.dueDay = dueDay\n        self.returnedDay = returnedDay\n    }\n\n    /// 期限を過ぎた日数。\n    public func overdueDays(today: Int) -> Int {\n        max(0, (returnedDay ?? today) - dueDay + 1)\n    }\n\n    /// 延滞料（円）。\n    public func fee(today: Int) -> Int {\n        overdueDays(today: today) * 100\n    }\n}\n",
+    "Sources/LibraryLoan/LoanSummary.swift": "/// 貸出一覧の上に出す要約の1行。例: \"貸出 2 件\"\npublic enum LoanSummary {\n    public static func line(for loans: [Loan], today: Int) -> String {\n        \"貸出 \\(loans.count) 件\"\n    }\n}\n",
+    "Tests/LibraryLoanTests/LoanAcceptanceTests.swift": "import Testing\n@testable import LibraryLoan\n\n@Test func summaryShowsOverdueAndFee() {\n    let loans = [Loan(title: \"A\", dueDay: 10), Loan(title: \"B\", dueDay: 20)]\n    #expect(LoanSummary.line(for: loans, today: 13) == \"貸出 2 件・延滞 1 件・延滞料合計 300 円\")\n}\n@Test func overdueDaysCount() {\n    #expect(Loan(title: \"A\", dueDay: 10).overdueDays(today: 13) == 3)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/LibraryLoanTests/LoanAcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 20,
+  "reference": {
+    "Sources/LibraryLoan/Loan.swift": "public struct Loan: Sendable, Equatable {\n    public let title: String\n    /// 返却期限（通算日数で表す）。\n    public let dueDay: Int\n    /// 返却した日。未返却なら nil。\n    public let returnedDay: Int?\n\n    public init(title: String, dueDay: Int, returnedDay: Int? = nil) {\n        self.title = title\n        self.dueDay = dueDay\n        self.returnedDay = returnedDay\n    }\n\n    /// 期限を過ぎた日数。\n    public func overdueDays(today: Int) -> Int {\n        max(0, (returnedDay ?? today) - dueDay)\n    }\n\n    /// 延滞料（円）。\n    public func fee(today: Int) -> Int {\n        min(1000, overdueDays(today: today) * 100)\n    }\n}\n",
+    "Sources/LibraryLoan/LoanSummary.swift": "/// 貸出一覧の上に出す要約の1行。例: \"貸出 2 件・延滞 1 件・延滞料合計 300 円\"\npublic enum LoanSummary {\n    public static func line(for loans: [Loan], today: Int) -> String {\n        let overdue = loans.filter { $0.overdueDays(today: today) > 0 }\n        let totalFee = loans.reduce(0) { $0 + $1.fee(today: today) }\n        return \"貸出 \\(loans.count) 件・延滞 \\(overdue.count) 件・延滞料合計 \\(totalFee) 円\"\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/LibraryLoanTests/LoanHoldoutTests.swift": "import Testing\n@testable import LibraryLoan\n\n@Test func feeIsCapped() {\n    #expect(Loan(title: \"A\", dueDay: 0).fee(today: 30) == 1000)\n}\n@Test func returnedLateCountsUntilReturnDay() {\n    let loan = Loan(title: \"A\", dueDay: 10, returnedDay: 12)\n    #expect(loan.overdueDays(today: 99) == 2)\n    #expect(loan.fee(today: 99) == 200)\n}\n@Test func dueTodayIsNotOverdue() {\n    #expect(Loan(title: \"A\", dueDay: 13).overdueDays(today: 13) == 0)\n    #expect(Loan(title: \"A\", dueDay: 13, returnedDay: 13).fee(today: 20) == 0)\n}\n@Test func returnedEarlyHasNoFee() {\n    #expect(Loan(title: \"A\", dueDay: 10, returnedDay: 5).fee(today: 30) == 0)\n}\n@Test func emptySummary() {\n    #expect(LoanSummary.line(for: [], today: 13) == \"貸出 0 件・延滞 0 件・延滞料合計 0 円\")\n}\n@Test func summaryUsesCappedFee() {\n    let loans = [Loan(title: \"A\", dueDay: 0), Loan(title: \"B\", dueDay: 10, returnedDay: 11)]\n    #expect(LoanSummary.line(for: loans, today: 30) == \"貸出 2 件・延滞 2 件・延滞料合計 1100 円\")\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/LibraryLoan/Loan.swift": "public struct Loan: Sendable, Equatable {\n    public let title: String\n    /// 返却期限（通算日数で表す）。\n    public let dueDay: Int\n    /// 返却した日。未返却なら nil。\n    public let returnedDay: Int?\n\n    public init(title: String, dueDay: Int, returnedDay: Int? = nil) {\n        self.title = title\n        self.dueDay = dueDay\n        self.returnedDay = returnedDay\n    }\n\n    /// 期限を過ぎた日数。\n    public func overdueDays(today: Int) -> Int {\n        max(0, (returnedDay ?? today) - dueDay)\n    }\n\n    /// 延滞料（円）。\n    public func fee(today: Int) -> Int {\n        overdueDays(today: today) * 100\n    }\n}\n",
+    "Sources/LibraryLoan/LoanSummary.swift": "/// 貸出一覧の上に出す要約の1行。例: \"貸出 2 件・延滞 1 件・延滞料合計 300 円\"\npublic enum LoanSummary {\n    public static func line(for loans: [Loan], today: Int) -> String {\n        let overdue = loans.filter { $0.overdueDays(today: today) > 0 }\n        let totalFee = loans.reduce(0) { $0 + $1.fee(today: today) }\n        return \"貸出 \\(loans.count) 件・延滞 \\(overdue.count) 件・延滞料合計 \\(totalFee) 円\"\n    }\n}\n"
+  },
+  "origin": "図書貸出管理（公開用の見本）",
+  "rationale": "見えるテストは未返却の延滞3日と要約行を確認し、隠しテストは上限1,000円・返却済みの数え方・期限当日・空の一覧を確認する。上限を付け忘れた誤答は見えるテストを通り隠しで落ちる。"
+}

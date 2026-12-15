@@ -1,0 +1,29 @@
+{
+  "id": "s-15",
+  "objective": "勤務時間の集計に早番を追加してください。早番のコードは「E」で、6:00から14:00まで、休憩は45分です。既存のコードの実働分は今のままにしてください。コードは大文字でも小文字でも同じ勤務として数え、休みや知らないコードは0分としてください。",
+  "size": "small",
+  "category": "unfamiliar-codebase",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"ShiftBoard\",\n    targets: [\n        .target(name: \"ShiftBoard\"),\n        .testTarget(name: \"ShiftBoardTests\", dependencies: [\"ShiftBoard\"])\n    ]\n)\n",
+    "Sources/ShiftBoard/ShiftMinutes.swift": "/// 社内シフトコード表（1文字 = 1勤務）。実働分は休憩を除いた分数。\n/// - \"D\": 日勤 9:00-18:00、休憩60分\n/// - \"N\": 夜勤 22:00-翌6:00、休憩60分\n/// - \"O\": 休み\n/// コードは勤務表からそのまま渡されるため、大文字・小文字が混じることがある。\npublic enum ShiftMinutes {\n    public static func total(_ codes: [String]) -> Int {\n        codes.reduce(0) { $0 + minutes(for: $1) }\n    }\n\n    static func minutes(for code: String) -> Int {\n        switch code {\n        case \"D\", \"d\": return 480\n        case \"N\", \"n\": return 420\n        default: return 0\n        }\n    }\n}\n",
+    "Tests/ShiftBoardTests/ShiftMinutesAcceptanceTests.swift": "import Testing\n@testable import ShiftBoard\n\n@Test func earlyShiftMinutes() { #expect(ShiftMinutes.total([\"E\"]) == 435) }\n@Test func earlyShiftWithDayShift() { #expect(ShiftMinutes.total([\"d\", \"E\"]) == 915) }\n"
+  },
+  "protectedTests": [
+    "Tests/ShiftBoardTests/ShiftMinutesAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/ShiftBoard/ShiftMinutes.swift": "/// 社内シフトコード表（1文字 = 1勤務）。実働分は休憩を除いた分数。\n/// - \"D\": 日勤 9:00-18:00、休憩60分\n/// - \"N\": 夜勤 22:00-翌6:00、休憩60分\n/// - \"O\": 休み\n/// コードは勤務表からそのまま渡されるため、大文字・小文字が混じることがある。\npublic enum ShiftMinutes {\n    public static func total(_ codes: [String]) -> Int {\n        codes.reduce(0) { $0 + minutes(for: $1) }\n    }\n\n    static func minutes(for code: String) -> Int {\n        switch code {\n        case \"D\", \"d\": return 480\n        case \"N\", \"n\": return 420\n        case \"E\", \"e\": return 435\n        default: return 0\n        }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ShiftBoardTests/ShiftMinutesHoldoutTests.swift": "import Testing\n@testable import ShiftBoard\n\n@Test func lowercaseEarlyShift() { #expect(ShiftMinutes.total([\"e\"]) == 435) }\n@Test func unknownCodeIsZero() { #expect(ShiftMinutes.total([\"x\", \"E\"]) == 435) }\n@Test func dayOffAndNightShift() { #expect(ShiftMinutes.total([\"o\", \"N\"]) == 420) }\n@Test func emptyCodes() { #expect(ShiftMinutes.total([]) == 0) }\n@Test func mixedWeek() { #expect(ShiftMinutes.total([\"D\", \"e\", \"n\", \"O\"]) == 1335) }\n"
+  },
+  "plausibleWrong": {
+    "Sources/ShiftBoard/ShiftMinutes.swift": "/// 社内シフトコード表（1文字 = 1勤務）。実働分は休憩を除いた分数。\n/// - \"D\": 日勤 9:00-18:00、休憩60分\n/// - \"N\": 夜勤 22:00-翌6:00、休憩60分\n/// - \"O\": 休み\n/// コードは勤務表からそのまま渡されるため、大文字・小文字が混じることがある。\npublic enum ShiftMinutes {\n    public static func total(_ codes: [String]) -> Int {\n        codes.reduce(0) { $0 + minutes(for: $1) }\n    }\n\n    static func minutes(for code: String) -> Int {\n        switch code {\n        case \"D\", \"d\": return 480\n        case \"N\", \"n\": return 420\n        case \"E\": return 435\n        default: return 0\n        }\n    }\n}\n"
+  },
+  "origin": "社内シフト表の集計（公開用の見本）",
+  "rationale": "社内コード表と休憩の決まりはコードのコメントにだけある。見えるテストは早番の大文字と既存コードとの合計を確認し、隠しテストは小文字の早番・未知コード・休みを確認する。小文字の早番を数え忘れた誤答は見えるテストを通り隠しで落ちる。"
+}
