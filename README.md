@@ -118,3 +118,11 @@ swift build --product HarnessKernelPilot   # 隔離環境での実行に使う�
 ## ライセンス
 
 MIT License(`LICENSE` を参照)。
+
+## Related repositories
+
+- [local-factory-for-mac](https://github.com/jc58fwv8ds-hash/local-factory-for-mac) — local AI development tool
+- [rem5-serve](https://github.com/jc58fwv8ds-hash/rem5-serve) — inference server for Qwen4-35B-A3B on Apple M5
+- [m5-isa-tools](https://github.com/jc58fwv8ds-hash/m5-isa-tools) — M5 GPU instruction-set analysis tools
+- [factory-reports](https://github.com/jc58fwv8ds-hash/factory-reports) — development reports, including failures
+- [llama.cpp fork (rem5 branch)](https://github.com/jc58fwv8ds-hash/llama.cpp/tree/rem5) — M5-optimized inference engine source
