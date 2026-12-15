@@ -6,6 +6,13 @@ public struct BoundedCommandResult: Codable, Sendable {
     public let outputWasTruncated: Bool
     public let duration: TimeInterval
 
+    public init(exitCode: Int32, output: String, outputWasTruncated: Bool, duration: TimeInterval) {
+        self.exitCode = exitCode
+        self.output = output
+        self.outputWasTruncated = outputWasTruncated
+        self.duration = duration
+    }
+
     /// The same result with terminal color codes removed from the output. Swift Build colors its diagnostics even when told
     /// not to (2026-10-11), and every parser here expects plain "file:line:col: error:" lines.
     public func withoutColorCodes() -> BoundedCommandResult {
