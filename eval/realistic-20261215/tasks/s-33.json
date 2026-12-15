@@ -1,0 +1,30 @@
+{
+  "id": "s-33",
+  "objective": "会員登録の検証を直してください。名前は前後の空白を取り除いて空でなければ可、メールは「@」を1つだけ含み、その前後が空でなく、ドメインに「.」を含む場合だけ可、年齢は0〜150の範囲だけ可です。エラーは名前・メール・年齢の順に、該当する項目名（\"name\"/\"email\"/\"age\"）だけを返してください。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"FormKit\", targets: [.target(name: \"FormKit\"), .testTarget(name: \"FormKitTests\", dependencies: [\"FormKit\"])])\n",
+    "Sources/FormKit/Form.swift": "public struct Form{public let name:String;public let email:String;public let age:Int;public init(_ n:String,_ e:String,_ a:Int){name=n;email=e;age=a}}\n",
+    "Sources/FormKit/Validate.swift": "import Foundation\npublic enum Validate{public static func errors(_ f:Form)->[String]{var r:[String]=[];if f.name.isEmpty{r.append(\"name\")};if !f.email.contains(\"@\"){r.append(\"email\")};if f.age < 0{r.append(\"age\")};return r}}\n",
+    "Tests/FormKitTests/AcceptanceTests.swift": "import Testing\n@testable import FormKit\n@Test func visa(){#expect(Validate.errors(Form(\"a\",\"a@b.co\",20))==[])}\n@Test func visb(){#expect(Validate.errors(Form(\" \",\"bad\",200))==[\"name\",\"email\",\"age\"])}\n"
+  },
+  "protectedTests": [
+    "Tests/FormKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/FormKit/Validate.swift": "import Foundation\npublic enum Validate{public static func errors(_ f:Form)->[String]{var r:[String]=[];if f.name.trimmingCharacters(in:.whitespaces).isEmpty{r.append(\"name\")};let p=f.email.split(separator:\"@\",omittingEmptySubsequences:false);let bad=p.count != 2 || p[0].isEmpty || (p.count == 2 && (p[1].isEmpty || p[1].contains(\".\") == false));if bad{r.append(\"email\")};if f.age < 0 || f.age > 150{r.append(\"age\")};return r}}\n"
+  },
+  "holdoutTests": {
+    "Tests/FormKitTests/HoldoutTests.swift": "import Testing\n@testable import FormKit\n@Test func holda(){#expect(Validate.errors(Form(\"a\",\"a@@b.co\",20))==[\"email\"])}\n@Test func holdb(){#expect(Validate.errors(Form(\"a\",\"@b.co\",20))==[\"email\"])}\n@Test func holdc(){#expect(Validate.errors(Form(\"a\",\"a@bco\",20))==[\"email\"])}\n@Test func holdd(){#expect(Validate.errors(Form(\"a\",\"a@b.co\",150))==[])}\n@Test func holde(){#expect(Validate.errors(Form(\"a\",\"a@b.co\",151))==[\"age\"])}\n"
+  },
+  "plausibleWrong": {
+    "Sources/FormKit/Validate.swift": "import Foundation\npublic enum Validate{public static func errors(_ f:Form)->[String]{var r:[String]=[];if f.name.trimmingCharacters(in:.whitespaces).isEmpty{r.append(\"name\")};if f.email.contains(\"@\") == false || f.email.contains(\".\") == false{r.append(\"email\")};if f.age < 0 || f.age > 150{r.append(\"age\")};return r}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

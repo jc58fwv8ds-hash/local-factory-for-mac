@@ -1,0 +1,29 @@
+{
+  "id": "s-32",
+  "objective": "検索結果の並びを直してください。タイトルに検索語を含むものを本文だけに含むものより前にし、同じグループ内は入力順を保ってください。検索語が空なら入力をそのまま返し、どちらにも含まれないものは除外してください。大文字小文字は区別しません。",
+  "size": "medium",
+  "category": "behaviour-change",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SearchKit\", targets: [.target(name: \"SearchKit\"), .testTarget(name: \"SearchKitTests\", dependencies: [\"SearchKit\"])])\n",
+    "Sources/SearchKit/Search.swift": "import Foundation\npublic struct Doc{public let title:String;public let body:String;public init(_ t:String,_ b:String){title=t;body=b}}\npublic enum Search{public static func run(_ docs:[Doc],query:String)->[Doc]{docs.filter{$0.title.contains(query) || $0.body.contains(query)}}}\n",
+    "Tests/SearchKitTests/AcceptanceTests.swift": "import Testing\n@testable import SearchKit\n@Test func visa(){let d=[Doc(\"a\",\"swift\"),Doc(\"swift\",\"x\")];#expect(Search.run(d,query:\"swift\").map(\\.title)==[\"swift\",\"a\"])}\n@Test func visb(){#expect(Search.run([Doc(\"a\",\"b\")],query:\"z\").isEmpty)}\n"
+  },
+  "protectedTests": [
+    "Tests/SearchKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/SearchKit/Search.swift": "import Foundation\npublic struct Doc{public let title:String;public let body:String;public init(_ t:String,_ b:String){title=t;body=b}}\npublic enum Search{public static func run(_ docs:[Doc],query:String)->[Doc]{guard query.isEmpty == false else{return docs};let q=query.lowercased();let t=docs.filter{$0.title.lowercased().contains(q)};let b=docs.filter{$0.title.lowercased().contains(q) == false && $0.body.lowercased().contains(q)};return t+b}}\n"
+  },
+  "holdoutTests": {
+    "Tests/SearchKitTests/HoldoutTests.swift": "import Testing\n@testable import SearchKit\n@Test func holda(){let d=[Doc(\"a\",\"b\")];#expect(Search.run(d,query:\"\").map(\\.title)==[\"a\"])}\n@Test func holdb(){let d=[Doc(\"Swift\",\"\"),Doc(\"x\",\"SWIFT\")];#expect(Search.run(d,query:\"swift\").map(\\.title)==[\"Swift\",\"x\"])}\n@Test func holdc(){let d=[Doc(\"t1 swift\",\"\"),Doc(\"t2 swift\",\"\")];#expect(Search.run(d,query:\"swift\").map(\\.title)==[\"t1 swift\",\"t2 swift\"])}\n"
+  },
+  "plausibleWrong": {
+    "Sources/SearchKit/Search.swift": "import Foundation\npublic struct Doc{public let title:String;public let body:String;public init(_ t:String,_ b:String){title=t;body=b}}\npublic enum Search{public static func run(_ docs:[Doc],query:String)->[Doc]{let t=docs.filter{$0.title.contains(query)};let b=docs.filter{$0.title.contains(query) == false && $0.body.contains(query)};return t+b}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

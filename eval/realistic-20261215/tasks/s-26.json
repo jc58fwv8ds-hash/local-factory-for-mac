@@ -1,0 +1,29 @@
+{
+  "id": "s-26",
+  "objective": "一覧のページングを直してください。1ページ目は先頭から、ページ番号は1始まりです。pageが1未満なら1ページ目、最終ページを超えたら空配列を返してください。perPageが0以下なら空配列です。総ページ数は切り上げで、要素0件なら0ページです。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PageKit\", targets: [.target(name: \"PageKit\"), .testTarget(name: \"PageKitTests\", dependencies: [\"PageKit\"])])\n",
+    "Sources/PageKit/Pager.swift": "public enum Pager{public static func page<T>(_ a:[T],page:Int,perPage:Int)->[T]{let s=page*perPage;guard s<a.count else{return[]};return Array(a[s..<min(a.count,s+perPage)])};public static func totalPages(count:Int,perPage:Int)->Int{perPage<=0 ? 0 : count/perPage}}\n",
+    "Tests/PageKitTests/AcceptanceTests.swift": "import Testing\n@testable import PageKit\n@Test func visa(){#expect(Pager.page([1,2,3,4,5],page:1,perPage:2)==[1,2])}\n@Test func visb(){#expect(Pager.totalPages(count:5,perPage:2)==3)}\n"
+  },
+  "protectedTests": [
+    "Tests/PageKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/PageKit/Pager.swift": "public enum Pager{public static func page<T>(_ a:[T],page:Int,perPage:Int)->[T]{guard perPage>0 else{return[]};let s=(max(1,page)-1)*perPage;guard s<a.count else{return[]};return Array(a[s..<min(a.count,s+perPage)])};public static func totalPages(count:Int,perPage:Int)->Int{perPage<=0 || count<=0 ? 0 : (count+perPage-1)/perPage}}\n"
+  },
+  "holdoutTests": {
+    "Tests/PageKitTests/HoldoutTests.swift": "import Testing\n@testable import PageKit\n@Test func holda(){#expect(Pager.page([1,2,3],page:0,perPage:2)==[1,2])}\n@Test func holdb(){#expect(Pager.page([1,2,3],page:9,perPage:2)==[])}\n@Test func holdc(){#expect(Pager.page([1,2,3],page:1,perPage:0)==[])}\n@Test func holdd(){#expect(Pager.totalPages(count:0,perPage:2)==0)}\n@Test func holde(){#expect(Pager.page([1,2,3,4,5],page:3,perPage:2)==[5])}\n"
+  },
+  "plausibleWrong": {
+    "Sources/PageKit/Pager.swift": "public enum Pager{public static func page<T>(_ a:[T],page:Int,perPage:Int)->[T]{guard perPage>0 else{return[]};let s=(max(1,page)-1)*perPage;guard s<a.count else{return[]};return Array(a[s..<min(a.count,s+perPage)])};public static func totalPages(count:Int,perPage:Int)->Int{perPage<=0 ? 0 : count/perPage+1}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-35",
+  "objective": "ログの伏字化を直してください。「password=値」「token=値」の値は、次の空白までを「***」に置き換えてください。キー名の大文字小文字は区別せず、元のキー名の表記は保ってください。該当がなければそのまま返してください。",
+  "size": "medium",
+  "category": "behaviour-change",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"LogKit\", targets: [.target(name: \"LogKit\"), .testTarget(name: \"LogKitTests\", dependencies: [\"LogKit\"])])\n",
+    "Sources/LogKit/Log.swift": "import Foundation\npublic enum Log{public static func redact(_ s:String)->String{s}}\n",
+    "Tests/LogKitTests/AcceptanceTests.swift": "import Testing\n@testable import LogKit\n@Test func visa(){#expect(Log.redact(\"user=a password=secret ok\")==\"user=a password=*** ok\")}\n@Test func visb(){#expect(Log.redact(\"hello\")==\"hello\")}\n"
+  },
+  "protectedTests": [
+    "Tests/LogKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/LogKit/Log.swift": "import Foundation\npublic enum Log{public static func redact(_ s:String)->String{let re=try! NSRegularExpression(pattern:\"(?i)(?<![A-Za-z_])(password|token)=[^ ]*\");return re.stringByReplacingMatches(in:s,range:NSRange(s.startIndex...,in:s),withTemplate:\"$1=***\")}}\n"
+  },
+  "holdoutTests": {
+    "Tests/LogKitTests/HoldoutTests.swift": "import Testing\n@testable import LogKit\n@Test func holda(){#expect(Log.redact(\"Token=abc\")==\"Token=***\")}\n@Test func holdb(){#expect(Log.redact(\"password=a token=b\")==\"password=*** token=***\")}\n@Test func holdc(){#expect(Log.redact(\"password=\")==\"password=***\")}\n@Test func holdd(){#expect(Log.redact(\"passwords=abc\")==\"passwords=abc\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/LogKit/Log.swift": "import Foundation\npublic enum Log{public static func redact(_ s:String)->String{let re=try! NSRegularExpression(pattern:\"(password|token)=[^ ]+\");return re.stringByReplacingMatches(in:s,range:NSRange(s.startIndex...,in:s),withTemplate:\"$1=***\")}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

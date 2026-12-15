@@ -1,0 +1,29 @@
+{
+  "id": "s-28",
+  "objective": "リトライ間隔を直してください。初回は1秒、失敗ごとに2倍にし、上限は30秒です。attemptは1始まり（1回目の失敗後は1秒）で、attemptが1未満なら1として扱ってください。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RetryKit\", targets: [.target(name: \"RetryKit\"), .testTarget(name: \"RetryKitTests\", dependencies: [\"RetryKit\"])])\n",
+    "Sources/RetryKit/Retry.swift": "public enum Retry{public static func delay(attempt:Int)->Int{attempt}}\n",
+    "Tests/RetryKitTests/AcceptanceTests.swift": "import Testing\n@testable import RetryKit\n@Test func visa(){#expect(Retry.delay(attempt:1)==1)}\n@Test func visb(){#expect(Retry.delay(attempt:3)==4)}\n"
+  },
+  "protectedTests": [
+    "Tests/RetryKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/RetryKit/Retry.swift": "public enum Retry{public static func delay(attempt:Int)->Int{var d=1;for _ in 1..<max(1,attempt){d=min(30,d*2)};return d}}\n"
+  },
+  "holdoutTests": {
+    "Tests/RetryKitTests/HoldoutTests.swift": "import Testing\n@testable import RetryKit\n@Test func holda(){#expect(Retry.delay(attempt:6)==30)}\n@Test func holdb(){#expect(Retry.delay(attempt:100)==30)}\n@Test func holdc(){#expect(Retry.delay(attempt:0)==1)}\n@Test func holdd(){#expect(Retry.delay(attempt:5)==16)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/RetryKit/Retry.swift": "public enum Retry{public static func delay(attempt:Int)->Int{1<<(max(1,attempt)-1)}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

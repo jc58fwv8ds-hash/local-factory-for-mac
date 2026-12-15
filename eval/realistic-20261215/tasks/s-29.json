@@ -1,0 +1,29 @@
+{
+  "id": "s-29",
+  "objective": "キャッシュの期限切れを直してください。保存時刻からTTL秒の間は有効で、ちょうどTTL秒経過した時点では期限切れです。存在しないキーはnil、期限切れのキーもnilを返してください。時刻は引数で渡されます。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CacheKit\", targets: [.target(name: \"CacheKit\"), .testTarget(name: \"CacheKitTests\", dependencies: [\"CacheKit\"])])\n",
+    "Sources/CacheKit/Cache.swift": "public struct Cache{var store:[String:(String,Int)]=[:];public init(){};public mutating func set(_ k:String,_ v:String,at:Int){store[k]=(v,at)};public func get(_ k:String,at:Int,ttl:Int)->String?{store[k]?.0}}\n",
+    "Tests/CacheKitTests/AcceptanceTests.swift": "import Testing\n@testable import CacheKit\n@Test func visa(){var c=Cache();c.set(\"a\",\"1\",at:100);#expect(c.get(\"a\",at:109,ttl:10)==\"1\")}\n@Test func visb(){var c=Cache();c.set(\"a\",\"1\",at:100);#expect(c.get(\"a\",at:110,ttl:10)==nil)}\n"
+  },
+  "protectedTests": [
+    "Tests/CacheKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/CacheKit/Cache.swift": "public struct Cache{var store:[String:(String,Int)]=[:];public init(){};public mutating func set(_ k:String,_ v:String,at:Int){store[k]=(v,at)};public func get(_ k:String,at:Int,ttl:Int)->String?{guard let e=store[k],at-e.1<ttl else{return nil};return e.0}}\n"
+  },
+  "holdoutTests": {
+    "Tests/CacheKitTests/HoldoutTests.swift": "import Testing\n@testable import CacheKit\n@Test func holda(){#expect(Cache().get(\"x\",at:0,ttl:10)==nil)}\n@Test func holdb(){var c=Cache();c.set(\"a\",\"1\",at:100);c.set(\"a\",\"2\",at:105);#expect(c.get(\"a\",at:114,ttl:10)==\"2\")}\n@Test func holdc(){var c=Cache();c.set(\"a\",\"1\",at:100);#expect(c.get(\"a\",at:100,ttl:0)==nil)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CacheKit/Cache.swift": "public struct Cache{var store:[String:(String,Int)]=[:];public init(){};public mutating func set(_ k:String,_ v:String,at:Int){if store[k]==nil{store[k]=(v,at)}};public func get(_ k:String,at:Int,ttl:Int)->String?{guard let e=store[k],at-e.1<ttl else{return nil};return e.0}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

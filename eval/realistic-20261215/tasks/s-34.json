@@ -1,0 +1,29 @@
+{
+  "id": "s-34",
+  "objective": "在庫の引き当てを直してください。注文数量が在庫以下なら引き当て成功で在庫を減らし、足りなければ失敗して在庫は変えません。数量が0以下なら失敗して在庫は変えません。ちょうど在庫と同数なら成功して在庫0になります。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"StockKit2\", targets: [.target(name: \"StockKit2\"), .testTarget(name: \"StockKit2Tests\", dependencies: [\"StockKit2\"])])\n",
+    "Sources/StockKit2/Stock.swift": "public struct Stock{public private(set) var qty:Int;public init(_ q:Int){qty=q};public mutating func reserve(_ n:Int)->Bool{qty-=n;return true}}\n",
+    "Tests/StockKit2Tests/AcceptanceTests.swift": "import Testing\n@testable import StockKit2\n@Test func visa(){var s=Stock(5);let r=s.reserve(3);#expect(r);#expect(s.qty == 2)}\n@Test func visb(){var s=Stock(5);let r=s.reserve(6);#expect(!r);#expect(s.qty==5)}\n"
+  },
+  "protectedTests": [
+    "Tests/StockKit2Tests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/StockKit2/Stock.swift": "public struct Stock{public private(set) var qty:Int;public init(_ q:Int){qty=q};public mutating func reserve(_ n:Int)->Bool{guard n>0,n<=qty else{return false};qty-=n;return true}}\n"
+  },
+  "holdoutTests": {
+    "Tests/StockKit2Tests/HoldoutTests.swift": "import Testing\n@testable import StockKit2\n@Test func holda(){var s=Stock(5);let r=s.reserve(5);#expect(r);#expect(s.qty==0)}\n@Test func holdb(){var s=Stock(5);let r=s.reserve(0);#expect(!r);#expect(s.qty==5)}\n@Test func holdc(){var s=Stock(5);let r=s.reserve(-1);#expect(!r);#expect(s.qty==5)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/StockKit2/Stock.swift": "public struct Stock{public private(set) var qty:Int;public init(_ q:Int){qty=q};public mutating func reserve(_ n:Int)->Bool{guard n<qty else{return false};qty-=n;return true}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-27",
+  "objective": "CSV出力のエスケープを直してください。値にカンマ・ダブルクォート・改行のいずれかが含まれる場合だけ全体をダブルクォートで囲み、中のダブルクォートは2つ重ねてください。含まれない値はそのままです。行はカンマでつないでください。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CsvKit\", targets: [.target(name: \"CsvKit\"), .testTarget(name: \"CsvKitTests\", dependencies: [\"CsvKit\"])])\n",
+    "Sources/CsvKit/Csv.swift": "import Foundation\npublic enum Csv{public static func field(_ s:String)->String{s};public static func row(_ a:[String])->String{a.map(field).joined(separator:\",\")}}\n",
+    "Tests/CsvKitTests/AcceptanceTests.swift": "import Testing\n@testable import CsvKit\n@Test func visa(){#expect(Csv.row([\"a\",\"b,c\"])==\"a,\\\"b,c\\\"\")}\n@Test func visb(){#expect(Csv.field(\"plain\")==\"plain\")}\n"
+  },
+  "protectedTests": [
+    "Tests/CsvKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/CsvKit/Csv.swift": "import Foundation\npublic enum Csv{public static func field(_ s:String)->String{guard s.contains(\",\") || s.contains(\"\\\"\") || s.contains(\"\\n\") else{return s};return \"\\\"\"+s.replacingOccurrences(of:\"\\\"\",with:\"\\\"\\\"\")+\"\\\"\"};public static func row(_ a:[String])->String{a.map(field).joined(separator:\",\")}}\n"
+  },
+  "holdoutTests": {
+    "Tests/CsvKitTests/HoldoutTests.swift": "import Testing\n@testable import CsvKit\n@Test func holda(){#expect(Csv.field(\"say \\\"hi\\\"\")==\"\\\"say \\\"\\\"hi\\\"\\\"\\\"\")}\n@Test func holdb(){#expect(Csv.field(\"a\\nb\")==\"\\\"a\\nb\\\"\")}\n@Test func holdc(){#expect(Csv.row([])==\"\")}\n@Test func holdd(){#expect(Csv.field(\"\")==\"\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CsvKit/Csv.swift": "import Foundation\npublic enum Csv{public static func field(_ s:String)->String{guard s.contains(\",\") else{return s};return \"\\\"\"+s+\"\\\"\"};public static func row(_ a:[String])->String{a.map(field).joined(separator:\",\")}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "s-30",
+  "objective": "注文合計にクーポンを適用してください。クーポンは10%引きで、割引額は1円未満切り捨て、割引後の合計が3,000円以上なら送料無料、それ未満は送料550円です。商品が空なら合計0円・送料0円です。クーポンなしの場合は従来どおり、割引前合計3,000円以上で送料無料です。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"OrderKit\", targets: [.target(name: \"OrderKit\"), .testTarget(name: \"OrderKitTests\", dependencies: [\"OrderKit\"])])\n",
+    "Sources/OrderKit/Order.swift": "public struct Order{public let subtotal:Int;public let hasCoupon:Bool;public init(_ s:Int,_ c:Bool){subtotal=s;hasCoupon=c}}\n",
+    "Sources/OrderKit/Total.swift": "public enum Total{public static func amount(_ o:Order)->Int{o.subtotal+(o.subtotal>=3000 ? 0 : 550)}}\n",
+    "Tests/OrderKitTests/AcceptanceTests.swift": "import Testing\n@testable import OrderKit\n@Test func visa(){#expect(Total.amount(Order(4000,true))==3600)}\n@Test func visb(){#expect(Total.amount(Order(3000,false))==3000)}\n"
+  },
+  "protectedTests": [
+    "Tests/OrderKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/OrderKit/Total.swift": "public enum Total{public static func amount(_ o:Order)->Int{guard o.subtotal>0 else{return 0};let d=o.hasCoupon ? o.subtotal-o.subtotal/10 : o.subtotal;return d+(d>=3000 ? 0 : 550)}}\n"
+  },
+  "holdoutTests": {
+    "Tests/OrderKitTests/HoldoutTests.swift": "import Testing\n@testable import OrderKit\n@Test func holda(){#expect(Total.amount(Order(0,true))==0)}\n@Test func holdb(){#expect(Total.amount(Order(3332,true)) == 2999+550)}\n@Test func holdc(){#expect(Total.amount(Order(2999,false)) == 2999+550)}\n@Test func holdd(){#expect(Total.amount(Order(1000,true))==900+550)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/OrderKit/Total.swift": "public enum Total{public static func amount(_ o:Order)->Int{let d=o.hasCoupon ? o.subtotal-o.subtotal/10 : o.subtotal;return d+(o.subtotal>=3000 ? 0 : 550)}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

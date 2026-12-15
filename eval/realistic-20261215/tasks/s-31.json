@@ -1,0 +1,29 @@
+{
+  "id": "s-31",
+  "objective": "予約の重なり判定を直してください。期間は開始日を含み終了日を含みません（[開始, 終了)）。終了日と次の開始日が同じ場合は重なりません。開始が終了以降の空の期間は、どの期間とも重なりません。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"BookKit\", targets: [.target(name: \"BookKit\"), .testTarget(name: \"BookKitTests\", dependencies: [\"BookKit\"])])\n",
+    "Sources/BookKit/Range.swift": "public struct DayRange{public let start:Int;public let end:Int;public init(_ s:Int,_ e:Int){start=s;end=e};public func overlaps(_ o:DayRange)->Bool{start<=o.end && o.start<=end}}\n",
+    "Tests/BookKitTests/AcceptanceTests.swift": "import Testing\n@testable import BookKit\n@Test func visa(){#expect(DayRange(1,3).overlaps(DayRange(2,4)))}\n@Test func visb(){#expect(!DayRange(1,3).overlaps(DayRange(3,5)))}\n"
+  },
+  "protectedTests": [
+    "Tests/BookKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/BookKit/Range.swift": "public struct DayRange{public let start:Int;public let end:Int;public init(_ s:Int,_ e:Int){start=s;end=e};public func overlaps(_ o:DayRange)->Bool{guard start<end,o.start<o.end else{return false};return start<o.end && o.start<end}}\n"
+  },
+  "holdoutTests": {
+    "Tests/BookKitTests/HoldoutTests.swift": "import Testing\n@testable import BookKit\n@Test func holda(){#expect(!DayRange(3,3).overlaps(DayRange(1,5)))}\n@Test func holdb(){#expect(!DayRange(5,2).overlaps(DayRange(1,9)))}\n@Test func holdc(){#expect(DayRange(1,10).overlaps(DayRange(3,4)))}\n@Test func holdd(){#expect(!DayRange(1,2).overlaps(DayRange(3,4)))}\n"
+  },
+  "plausibleWrong": {
+    "Sources/BookKit/Range.swift": "public struct DayRange{public let start:Int;public let end:Int;public init(_ s:Int,_ e:Int){start=s;end=e};public func overlaps(_ o:DayRange)->Bool{start<o.end && o.start<end}}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}
