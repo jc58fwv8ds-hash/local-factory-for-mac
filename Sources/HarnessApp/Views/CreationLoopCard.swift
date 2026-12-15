@@ -9,9 +9,8 @@ struct CreationLoopCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            Label("制作ループ", systemImage: "arrow.triangle.2.circlepath")
-                .font(.harness(.subheadline, weight: .semibold))
+        VStack(alignment: .leading, spacing: 10) {
+            InspectorLabel(title: "LOOP")
 
             Picker(
                 "方式",
@@ -32,18 +31,21 @@ struct CreationLoopCard: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.project.creationLoop.phase.displayName)
-                        .font(.harness(.caption, weight: .semibold))
-                    Text("制作サイクル \(store.project.creationLoop.iteration)回")
-                        .font(.harness(.caption2).monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .font(.harness(size: 12.5, weight: .light))
+                        .foregroundStyle(FactoryDesign.text)
+                    Text("サイクル \(store.project.creationLoop.iteration)")
+                        .font(.harness(size: 11, weight: .light).monospacedDigit())
+                        .foregroundStyle(FactoryDesign.muted)
                 }
                 Spacer()
                 if CreationCompletionPolicy.canOfferCompletion(
                     for: store.project.creationLoop.phase
                 ) {
                     Button("完成として終了") { store.completeCreationLoop() }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.plain)
+                        .font(.harness(size: 11.5, weight: .light)).tracking(1.4)
+                        .foregroundStyle(readiness.isReady ? Color.white : FactoryDesign.muted)
+                        .hoverGrainShake()
                         .disabled(!readiness.isReady)
                         .accessibilityIdentifier(HarnessAccessibilityID.creationLoopComplete)
                 }

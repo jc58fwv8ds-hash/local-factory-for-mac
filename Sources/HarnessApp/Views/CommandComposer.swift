@@ -5,24 +5,22 @@ import UniformTypeIdentifiers
 
 struct CommandComposer: View {
     @Bindable var store: WorkspaceStore
-    @State private var isShowingImageImporter = false
-    @State private var isShowingDocumentImporter = false
-    @State private var isShowingFolderImporter = false
-    @State private var isShowingVoiceImporter = false
-    @State private var isShowingPhotoLibrary = false
-    @State private var photoItems: [PhotosPickerItem] = []
+    @State var isShowingImageImporter = false
+    @State var isShowingDocumentImporter = false
+    @State var isShowingFolderImporter = false
+    @State var isShowingVoiceImporter = false
+    @State var isShowingPhotoLibrary = false
+    @State var photoItems: [PhotosPickerItem] = []
     @FocusState private var fieldIsFocused: Bool
-    @AppStorage(VideoLength.settingKey) private var videoSeconds = VideoLength.defaultSeconds
-    @AppStorage(VideoSpeech.settingKey) private var videoSpeech = VideoSpeech.auto
+    /// Code mode's mode row: a plain conversation, or autopilot (the old
+    /// 「おまかせで作る」 button, now the mock's Autopilot mode + 作る →).
+    @State var autopilotSelected = false
+    @AppStorage(VideoLength.settingKey) var videoSeconds = VideoLength.defaultSeconds
+    @AppStorage(VideoSpeech.settingKey) var videoSpeech = VideoSpeech.auto
     @AppStorage(VideoSpeech.scriptKey) private var videoScript = ""
 
-    private var instructionIsEmpty: Bool {
+    var instructionIsEmpty: Bool {
         store.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private var actionColor: Color {
-        if store.isGenerating { return .orange }
-        return instructionIsEmpty ? .secondary.opacity(0.3) : .accentColor
     }
 
     var body: some View {
@@ -44,7 +42,7 @@ struct CommandComposer: View {
                         .buttonStyle(.borderless)
                         .help("フォルダの添付をやめる")
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 30)
                 .padding(.top, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -55,9 +53,11 @@ struct CommandComposer: View {
                 VoiceTranscriptStatus(store: store)
             }
 
-            // The field has the whole width above the controls (2026-11-04: squeezed beside them it was a small part of the
-            // card, and clicks on the rest of the card did nothing, which looked like input not working).
-            VStack(alignment: .leading, spacing: 3) {
+            // Mock Screen 01 composer: mode row, hairline input with a boxed
+            // 作る →, attachment links underneath. No card, no chip row.
+            VStack(alignment: .leading, spacing: 0) {
+                modesRow
+                    .padding(.bottom, 14)
                 if store.isGenerating {
                     HStack(spacing: 8) {
                         Text(store.generationStatusMessage)
@@ -65,143 +65,35 @@ struct CommandComposer: View {
                             .foregroundStyle(.secondary)
                         if let start = store.generationStartedAt { RemainingTimeLabel(kind: store.generationJobKind, startedAt: start) }
                     }
+                    .padding(.bottom, 6)
                 }
                 StageLine(indicator: .shared)
-                TextField(
-                    store.workspaceMode == .chat ? "メッセージを入力" : "作りたいもの、直したいことを書く",
-                    text: $store.instruction,
-                    axis: .vertical
-                )
-                .textFieldStyle(.plain)
-                .focused($fieldIsFocused)
-                .accessibilityIdentifier(HarnessAccessibilityID.commandField)
-                .lineLimit(1...6)
-                .disabled(store.isGenerating)
-                .onSubmit { store.submitInstruction() }
+                HStack(alignment: .center, spacing: 18) {
+                    TextField(
+                        store.workspaceMode == .chat ? "メッセージを入力" : "作りたいもの、直したいことを書く",
+                        text: $store.instruction,
+                        axis: .vertical
+                    )
+                    .textFieldStyle(.plain)
+                    .font(.harness(size: 13.5, weight: .light))
+                    .focused($fieldIsFocused)
+                    .accessibilityIdentifier(HarnessAccessibilityID.commandField)
+                    .lineLimit(1...6)
+                    .disabled(store.isGenerating)
+                    .onSubmit { submit() }
+                    submitButton
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { fieldIsFocused = true }
+                attachRow
+                    .padding(.top, 12)
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
-            .contentShape(Rectangle())
-            .onTapGesture { fieldIsFocused = true }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-
-            HStack(alignment: .center, spacing: 12) {
-                Menu {
-                    Button("写真ライブラリから選ぶ", systemImage: "photo.on.rectangle") {
-                        isShowingPhotoLibrary = true
-                    }
-                    Button("画像ファイルを選ぶ", systemImage: "photo") {
-                        isShowingImageImporter = true
-                    }
-                    Button("クリップボードから貼る", systemImage: "doc.on.clipboard") {
-                        store.pasteVisualAttachment()
-                    }
-                    Divider()
-                    Button("文書を選ぶ(PDF・Word・Excel・CSV)", systemImage: "doc.text") {
-                        isShowingDocumentImporter = true
-                    }
-                    Button("フォルダを選ぶ(名前の一括変更など)", systemImage: "folder") {
-                        isShowingFolderImporter = true
-                    }
-                    Button("セリフの音声ファイルを選ぶ(動画の口を合わせる)", systemImage: "waveform") {
-                        isShowingVoiceImporter = true
-                    }
-                } label: {
-                    Image(systemName: "paperclip")
-                        .font(.harness(size: 16, weight: .semibold))
-                        .frame(width: 28, height: 28)
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .disabled(store.isGenerating || store.visualAttachments.isImporting)
-                .help("画像・文書・セリフの音声ファイルを添付")
-                .accessibilityIdentifier(HarnessAccessibilityID.commandImageAdd)
-                .photosPicker(isPresented: $isShowingPhotoLibrary, selection: $photoItems, maxSelectionCount: 4, matching: .images)
-                .onChange(of: photoItems) { _, items in importPhotos(items) }
-
-                // Purposes exist in chat mode only; code mode is always a conversation that may become a code change.
-                if store.workspaceMode == .chat {
-                    Menu {
-                        ForEach(store.availablePurposes) { purpose in
-                            Button(purpose.title, systemImage: purpose.symbol) { store.composerPurpose = purpose }
-                        }
-                    } label: {
-                        Label(store.composerPurpose.title, systemImage: store.composerPurpose.symbol)
-                            .font(.harness(.caption, weight: .medium))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-                    .help("次のメッセージの用途。文章・画像・動画は「AIモデル」の「用途ごとのモデル」で選んだモデルを使います")
-                    PurposeModelChip(purpose: store.composerPurpose, settings: store.purposeSettings)
-                    if store.composerPurpose == .video {
-                        Picker("長さ", selection: $videoSeconds) {
-                            ForEach(VideoLength.choices, id: \.self) { Text("\($0) 秒").tag($0) }
-                        }
-                        .fixedSize()
-                        .font(.harness(.caption))
-                        .help("動画の長さ。指示に「10秒」と書いても指定できます。画像を添付すると、その画像の人物から始まる動画を作ります(対応するモデル)")
-                        // What the video says and whether a voice file goes with it, in sight (2026-11-10, the user: 「音声を
-                        // 添付の有無とセリフ設定の有無を選べると良いね」).
-                        Picker("セリフ", selection: $videoSpeech) {
-                            ForEach(VideoSpeech.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                        .font(.harness(.caption))
-                        .disabled(store.attachedVoice != nil)
-                        .help("おまかせ: 指示にセリフや声があれば作ります。セリフなし: 動画の音だけ。セリフを入力: 書いたセリフを話す人ごとに別の声で読みます。音声ファイルを添付したときはそれを使います")
-                        .accessibilityIdentifier(HarnessAccessibilityID.composerVideoSpeech)
-                        Button { isShowingVoiceImporter = true } label: {
-                            Label(store.attachedVoice == nil ? "音声を添付" : "音声あり", systemImage: "waveform")
-                                .font(.harness(.caption))
-                        }
-                        .buttonStyle(.borderless)
-                        .disabled(store.isGenerating)
-                        .help("セリフの音声ファイルを添付します。動画の口をその声に合わせます")
-                    }
-                }
-
-                ContinuityCameraButton { data, name in
-                    store.importVisualImageData(data, displayName: name, source: .continuityCamera)
-                }
-                .frame(width: 28, height: 28)
-                .disabled(store.isGenerating || store.visualAttachments.isImporting)
-
-                VoiceConversationControl(store: store)
-                VoiceInputControl(store: store)
-
-                Spacer(minLength: 0)
-
-                ComposerAutopilotButton(store: store)
-
-                Button {
-                    if store.isGenerating {
-                        store.stopGeneration()
-                    } else {
-                        store.submitInstruction()
-                    }
-                } label: {
-                    Image(systemName: store.isGenerating ? "stop.fill" : "arrow.up")
-                        .font(.harness(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
-                        .background(actionColor, in: Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!store.isGenerating && (instructionIsEmpty || store.visualAttachments.isImporting))
-                .help(store.isGenerating ? "生成を停止" : "AIへ送信")
-                .accessibilityIdentifier(HarnessAccessibilityID.commandSubmit)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 30)
+            .padding(.top, 18)
+            .padding(.bottom, 22)
         }
         .background(Color.black)
-        .overlay {
-            Rectangle()
-                .stroke(.quaternary)
-        }
-        .padding(16)
-        .background(Color(white: 0.02))
+        .overlay(alignment: .top) { Rectangle().fill(FactoryDesign.hairline).frame(height: 1) }
         .fileImporter(
             isPresented: $isShowingImageImporter,
             allowedContentTypes: [.png, .jpeg, .webP, .heic, .heif],
@@ -246,6 +138,7 @@ struct CommandComposer: View {
         }
     }
 
+
     /// The lines for the next video, one per row as 「名前: セリフ」; each name gets a voice of their own.
     private var scriptEditor: some View {
         let lines = VideoScript.parse(videoScript)
@@ -266,7 +159,7 @@ struct CommandComposer: View {
                 .background(.quaternary.opacity(0.4), in: Rectangle())
                 .accessibilityIdentifier(HarnessAccessibilityID.composerVideoScript)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 30)
         .padding(.top, 8)
     }
 
@@ -281,7 +174,7 @@ struct CommandComposer: View {
                 .buttonStyle(.borderless)
                 .help("音声ファイルの添付をやめる")
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 30)
         .padding(.top, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -306,13 +199,13 @@ struct CommandComposer: View {
                     .background(Color.primary.opacity(0.05), in: Rectangle())
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 30)
             .padding(.top, 10)
         }
     }
 
     /// Photos library picks arrive as transferable items; each is read as image data and attached like a pasted image.
-    private func importPhotos(_ items: [PhotosPickerItem]) {
+    func importPhotos(_ items: [PhotosPickerItem]) {
         guard !items.isEmpty else { return }
         photoItems = []
         Task {

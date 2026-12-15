@@ -48,7 +48,7 @@ struct RootView: View {
                     Divider().opacity(0.55)
 
                     ActivityInspectorView(store: store)
-                        .frame(width: 306)
+                        .frame(width: 272)
                         .transition(.move(edge: .trailing))
                 }
             } else {
@@ -97,7 +97,7 @@ private struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("LOCAL FACTORY")
-                .font(.system(size: 11, weight: .light))
+                .font(.harness(size: 11, weight: .light))
                 .tracking(4.5)
                 .foregroundStyle(Color(white: 0.82))
                 .accessibilityIdentifier(HarnessAccessibilityID.root)
@@ -106,7 +106,7 @@ private struct SidebarView: View {
 
             TextField("検索 — プロジェクト・作品", text: $searchText)
                 .textFieldStyle(.plain)
-                .font(.system(size: 12, weight: .light))
+                .font(.harness(size: 12, weight: .light))
                 .padding(.horizontal, 22)
                 .padding(.bottom, 12)
                 .overlay(alignment: .bottom) {
@@ -118,7 +118,7 @@ private struct SidebarView: View {
                 ForEach(WorkspaceMode.allCases) { mode in
                     Button(mode.title.uppercased()) { store.switchMode(mode) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .light))
+                        .font(.harness(size: 11, weight: .light))
                         .tracking(2.6)
                         .foregroundStyle(store.workspaceMode == mode ? Color.white : FactoryDesign.muted)
                         .overlay(alignment: .bottom) {
@@ -211,7 +211,7 @@ private struct SidebarView: View {
 
             HStack {
                 Text(store.workspaceMode == .chat ? "INDEX — CHATS" : "INDEX — PROJECTS")
-                    .font(.system(size: 11, weight: .light))
+                    .font(.harness(size: 11, weight: .light))
                     .tracking(3.5)
                     .foregroundStyle(FactoryDesign.muted)
                 Spacer()
@@ -308,7 +308,7 @@ private struct SidebarButton: View {
                     .tracking(2.4)
                 Spacer()
             }
-            .font(.system(size: 12, weight: .light))
+            .font(.harness(size: 12, weight: .light))
             .foregroundStyle(isSelected ? Color.black : Color(white: 0.56))
             .padding(.horizontal, 11)
             .padding(.vertical, 7)

@@ -15,28 +15,29 @@ struct RunCoordinatorCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("連続制作", systemImage: "point.3.connected.trianglepath.dotted")
-                    .font(.harness(.subheadline, weight: .semibold))
+                InspectorLabel(title: "RUN")
                 Spacer()
                 Text("\(state.approvedCycleCount)項目")
-                    .font(.harness(.caption2).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .font(.harness(size: 11, weight: .light).monospacedDigit())
+                    .foregroundStyle(FactoryDesign.muted)
             }
 
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(state.phase.displayName)
-                    .font(.harness(.caption, weight: .semibold))
+                    .font(.harness(size: 12.5, weight: .light))
+                    .foregroundStyle(FactoryDesign.text)
                 if let currentItem {
                     Text(currentItem.title)
-                        .font(.harness(.subheadline, weight: .medium))
+                        .font(.harness(size: 12.5, weight: .light))
+                        .foregroundStyle(FactoryDesign.dim)
                         .lineLimit(2)
                 }
-                Text("連続サイクル \(state.cycleCountSinceConfirmation) / \(state.maximumCycles)")
-                    .font(.harness(.caption2).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                Text("サイクル \(state.cycleCountSinceConfirmation) / \(state.maximumCycles)")
+                    .font(.harness(size: 11, weight: .light).monospacedDigit())
+                    .foregroundStyle(FactoryDesign.muted)
             }
 
             if let guidance {
@@ -50,14 +51,18 @@ struct RunCoordinatorCard: View {
 
             HStack {
                 Button(primaryTitle, action: performPrimaryAction)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
+                    .font(.harness(size: 11.5, weight: .light)).tracking(1.4)
+                    .foregroundStyle(Color.white)
+                    .hoverGrainShake()
                     .accessibilityIdentifier(HarnessAccessibilityID.runCoordinatorPrimary)
 
                 if canPause {
                     Button("一時停止") { store.pauseRunCoordinator() }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.plain)
+                        .font(.harness(size: 11.5, weight: .light)).tracking(1.4)
+                        .foregroundStyle(FactoryDesign.dim)
+                        .hoverGrainShake()
                         .accessibilityIdentifier(HarnessAccessibilityID.runCoordinatorPause)
                 }
             }

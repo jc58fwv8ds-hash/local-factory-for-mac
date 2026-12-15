@@ -25,10 +25,9 @@ struct SourceInspectorCard: View {
     var onAddFramework: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("ソース", systemImage: "folder.fill")
-                    .font(.harness(.subheadline, weight: .semibold))
+                InspectorLabel(title: "SOURCE")
                 Spacer()
                 if record.sourceLocation == nil {
                     Text("未接続")
@@ -52,28 +51,24 @@ struct SourceInspectorCard: View {
     private func connectedContent(sourceLocation: String) -> some View {
         Text(sourceLocation)
             .font(.harness(.caption2).monospaced())
-            .foregroundStyle(.secondary)
-            .lineLimit(2)
+            .foregroundStyle(FactoryDesign.muted)
+            .lineLimit(1)
             .truncationMode(.middle)
-
-        Label(sourceContextLimitLabel, systemImage: "lock.doc")
-            .font(.harness(.caption2, weight: .medium))
-            .foregroundStyle(.green)
+            .help(sourceContextLimitLabel)
 
         if isInspecting {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("読み取り専用で確認中…")
+                Text("確認中…")
                     .font(.harness(.caption))
                     .foregroundStyle(.secondary)
             }
         } else if let inspection = record.sourceInspection {
             inspectionContent(inspection)
         } else {
-            Text("まだ診断していません。ファイル内容は変更せず、構成だけを確認します。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text("未診断")
+                .font(.harness(size: 12, weight: .light))
+                .foregroundStyle(FactoryDesign.muted)
         }
 
         if let sourceChange {
@@ -124,83 +119,66 @@ struct SourceInspectorCard: View {
             )
         }
 
-        Button("ファイルを安全に編集", action: onEdit)
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .disabled(isInspecting)
-            .accessibilityIdentifier(HarnessAccessibilityID.sourceEdit)
-
-        if canValidate {
-            Button("プロジェクトを検証", action: onValidate)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(isInspecting)
-                .accessibilityIdentifier(HarnessAccessibilityID.sourceValidate)
-        }
-
-        if canUseSimulator {
-            Button("Simulatorを確認", action: onSimulator)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(isInspecting)
-
-            Button("実機iPhoneで確認", action: onPhysicalDevice)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(isInspecting)
-                .accessibilityIdentifier(HarnessAccessibilityID.physicalDeviceOpen)
-
-            if let onSetIcon {
-                Button("アイコンを設定…", action: onSetIcon)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(isInspecting)
-                    .accessibilityIdentifier(HarnessAccessibilityID.sourceSetIcon)
-            }
-            if let onAddFramework {
-                Button("部品(xcframework)を加える…", action: onAddFramework)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(isInspecting)
-                    .accessibilityIdentifier(HarnessAccessibilityID.sourceAddFramework)
-            }
-        }
-
-        if !record.project.fileCheckpoints.isEmpty {
-            Button(action: onShowCheckpoints) {
-                Label(
-                    "Git復元ポイント \(record.project.fileCheckpoints.count)",
-                    systemImage: "clock.arrow.circlepath"
-                )
-            }
-            .buttonStyle(.plain)
-            .font(.harness(.caption, weight: .medium))
-            .foregroundStyle(Color.accentColor)
-        }
-
-        HStack {
-            Button(record.sourceInspection == nil ? "ソースを診断" : "再診断", action: onInspect)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(isInspecting)
-            Button("接続解除", action: onDisconnect)
+        HStack(spacing: 20) {
+            Button("ファイルを編集", action: onEdit)
                 .buttonStyle(.plain)
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
+                .font(.harness(size: 11.5, weight: .light)).tracking(1.4)
+                .foregroundStyle(Color.white)
+                .hoverGrainShake()
+                .disabled(isInspecting)
+                .accessibilityIdentifier(HarnessAccessibilityID.sourceEdit)
+            if canValidate {
+                Button("検証", action: onValidate)
+                    .buttonStyle(.plain)
+                    .font(.harness(size: 11.5, weight: .light)).tracking(1.4)
+                    .foregroundStyle(FactoryDesign.dim)
+                    .hoverGrainShake()
+                    .disabled(isInspecting)
+                    .accessibilityIdentifier(HarnessAccessibilityID.sourceValidate)
+            }
+            Spacer()
+            Menu("その他") {
+                if canUseSimulator {
+                    Button("Simulatorを確認", action: onSimulator)
+                    Button("実機iPhoneで確認", action: onPhysicalDevice)
+                        .accessibilityIdentifier(HarnessAccessibilityID.physicalDeviceOpen)
+                    if let onSetIcon {
+                        Button("アイコンを設定…", action: onSetIcon)
+                            .accessibilityIdentifier(HarnessAccessibilityID.sourceSetIcon)
+                    }
+                    if let onAddFramework {
+                        Button("部品(xcframework)を加える…", action: onAddFramework)
+                            .accessibilityIdentifier(HarnessAccessibilityID.sourceAddFramework)
+                    }
+                }
+                if !record.project.fileCheckpoints.isEmpty {
+                    Button("Git復元ポイント \(record.project.fileCheckpoints.count)", action: onShowCheckpoints)
+                }
+                Button(record.sourceInspection == nil ? "ソースを診断" : "再診断", action: onInspect)
+                Divider()
+                Button("接続解除", role: .destructive, action: onDisconnect)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .font(.harness(size: 11.5, weight: .light))
+            .foregroundStyle(FactoryDesign.dim)
+            .disabled(isInspecting)
         }
     }
 
     private var disconnectedContent: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Label("ファイルは変更しません", systemImage: "eye")
-                .font(.harness(.caption2, weight: .medium))
-                .foregroundStyle(.green)
             Button("フォルダを接続", action: onConnect)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.plain)
+                .font(.harness(size: 11.5, weight: .light)).tracking(1.4)
+                .foregroundStyle(Color.white)
+                .hoverGrainShake()
             Button("iPhoneアプリの土台を作る", action: onCreateIPhoneApp)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.plain)
+                .font(.harness(size: 11.5, weight: .light)).tracking(1.4)
+                .foregroundStyle(FactoryDesign.dim)
+                .hoverGrainShake()
                 .accessibilityIdentifier(HarnessAccessibilityID.sourceCreateIPhoneApp)
         }
     }
@@ -226,28 +204,10 @@ struct SourceInspectorCard: View {
 
     @ViewBuilder
     private func inspectionContent(_ inspection: SourceInspection) -> some View {
-        HStack(spacing: 8) {
-            SourceMetric(value: "\(inspection.fileCount)", label: "ファイル")
-            SourceMetric(value: inspection.sizeLabel, label: "容量")
-            SourceMetric(value: inspection.hasGitRepository ? "あり" : "なし", label: "Git")
-        }
-
-        if !inspection.technologies.isEmpty {
-            HStack(spacing: 5) {
-                ForEach(Array(inspection.technologies.prefix(3))) { technology in
-                    Text(technology.displayName)
-                        .font(.harness(.caption2, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(Color.accentColor.opacity(0.08), in: Rectangle())
-                }
-            }
-        }
-
-        Text("最終確認: \(inspection.scannedAt, style: .relative)")
-            .font(.harness(.caption2))
-            .foregroundStyle(.tertiary)
+        Text("\(inspection.fileCount)ファイル ／ \(inspection.sizeLabel)\(inspection.hasGitRepository ? " ／ Git" : "")")
+            .font(.harness(size: 11.5, weight: .light).monospacedDigit())
+            .foregroundStyle(FactoryDesign.muted)
+            .help("最終確認: \(inspection.scannedAt.formatted())")
     }
 }
 
@@ -287,24 +247,5 @@ private struct SourceHealthLabel: View {
         case .missing, .unreadable: .red
         case nil: .secondary
         }
-    }
-}
-
-private struct SourceMetric: View {
-    let value: String
-    let label: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value)
-                .font(.harness(.caption, weight: .semibold))
-                .lineLimit(1)
-            Text(label)
-                .font(.harness(.caption2))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(7)
-        .background(.secondary.opacity(0.06), in: Rectangle())
     }
 }

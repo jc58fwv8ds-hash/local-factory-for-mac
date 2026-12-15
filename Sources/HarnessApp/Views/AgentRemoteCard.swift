@@ -18,19 +18,26 @@ struct AgentRemoteCard: View {
     var onInstallApp: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("iPhone リモート", isOn: Binding(get: { link.isEnabled }, set: { link.setEnabled($0) }))
-                .toggleStyle(.switch)
-            Button("iPhone アプリを入れる…") { onInstallApp() }
-                .buttonStyle(.link)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                InspectorLabel(title: "IPHONE")
+                Spacer()
+                Toggle("", isOn: Binding(get: { link.isEnabled }, set: { link.setEnabled($0) }))
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .controlSize(.small)
+            }
+            Button("アプリを入れる") { onInstallApp() }
+                .buttonStyle(.plain)
+                .font(.harness(size: 11.5, weight: .light)).tracking(1.6)
+                .foregroundStyle(FactoryDesign.dim)
+                .hoverGrainShake()
                 .help("「アプリ」欄に移ります。iPhone を USB か同じ Wi-Fi でつなぎ、「Local Factory Remote(iPhone)」を選んで入れてください")
             if link.isEnabled {
                 connectionSection
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.secondary.opacity(0.06), in: Rectangle())
+        .inspectorCard()
         .onAppear { addresses = AgentRemoteLink.addresses() }
         .onChange(of: link.isEnabled) { addresses = AgentRemoteLink.addresses() }
     }
@@ -60,7 +67,7 @@ struct AgentRemoteCard: View {
         } else if link.connectedCount > 0 {
             HStack(spacing: 6) {
                 Circle().fill(.green).frame(width: 8, height: 8)
-                Text("\(link.connectedCount) 台つながっています").font(.harness(.caption))
+                Text("\(link.connectedCount) 台 接続済み").font(.harness(size: 12, weight: .light)).foregroundStyle(FactoryDesign.live)
             }
         } else {
             Button("iPhone をつなぐ…") { link.openPairing() }
@@ -72,13 +79,19 @@ struct AgentRemoteCard: View {
                 Button("外す") { link.remove(device) }.buttonStyle(.borderless)
             }
         }
-        ForEach(addresses) { address in
-            Text("\(address.isTailscale ? "外から(Tailscale)" : "家の中"): \(address.ip)")
-                .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+        DisclosureGroup("接続先") {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(addresses) { address in
+                    Text("\(address.isTailscale ? "外から(Tailscale)" : "家の中"): \(address.ip)")
+                        .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                }
+                if !addresses.contains(where: \.isTailscale) {
+                    Text("Tailscale 未接続").font(.harness(.caption)).foregroundStyle(.secondary)
+                }
+            }
         }
-        if !addresses.contains(where: \.isTailscale) {
-            Text("Tailscale 未接続").font(.harness(.caption)).foregroundStyle(.secondary)
-        }
+        .font(.harness(size: 11.5, weight: .light))
+        .foregroundStyle(FactoryDesign.dim)
         if !link.message.isEmpty { Text(link.message).font(.harness(.caption)) }
     }
 }

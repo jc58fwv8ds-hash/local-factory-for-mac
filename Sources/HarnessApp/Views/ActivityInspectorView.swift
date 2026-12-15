@@ -16,7 +16,7 @@ struct ActivityInspectorView: View {
     @State private var isShowingAppStarter = false
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 0) {
                 statusCard
                 CreationLoopCard(store: store)
                 RunCoordinatorCard(
@@ -71,9 +71,9 @@ struct ActivityInspectorView: View {
                     showsDetails: $store.showsDetails
                 )
             }
-            .padding(16)
+            .padding(.horizontal, 20)
         }
-        .background(Color(white: 0.02))
+        .background(Color.black)
         .onChange(of: AutopilotRequests.shared.pending) { _, request in
             guard let request, let record = store.library.records.first(where: { $0.id == request.projectID }),
                   record.sourceLocation != nil else { return }
@@ -108,83 +108,63 @@ struct ActivityInspectorView: View {
     }
 
     private var statusCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("NOW").tracking(2.6)
-                    .font(.harness(.caption, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Circle()
-                    .fill(.orange)
-                    .frame(width: 8, height: 8)
-            }
-
-            Text(store.project.currentActivity)
-                .font(.harness(.headline))
-
-            ProgressView(value: store.project.progress)
-                .tint(Color.accentColor)
-
-            HStack {
-                Text(store.project.stage.rawValue)
+                InspectorLabel(title: "NOW")
                 Spacer()
                 Text("\(Int(store.project.progress * 100))%")
-                    .monospacedDigit()
+                    .font(.harness(size: 11, weight: .light).monospacedDigit())
+                    .foregroundStyle(FactoryDesign.muted)
             }
-            .font(.harness(.caption))
-            .foregroundStyle(.secondary)
-
+            Text(store.project.currentActivity)
+                .font(.harness(size: 13.5, weight: .light))
+                .foregroundStyle(FactoryDesign.text)
+                .lineLimit(2)
+            ProgressView(value: store.project.progress)
+                .tint(FactoryDesign.live)
+                .controlSize(.small)
             if store.project.creationLoop.phase == .awaitingHarnessReview
                 || store.project.creationLoop.phase == .awaitingExternalReview,
                let record = store.library.selectedRecord {
                 Button("検証結果を確認する") { beginValidation(record) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
+                    .font(.harness(size: 11.5, weight: .light)).tracking(1.6)
+                    .foregroundStyle(Color.white)
+                    .hoverGrainShake()
             }
         }
         .inspectorCard()
     }
 
     private var modelCard: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("MODEL").tracking(2.6)
-                    .font(.harness(.subheadline, weight: .semibold))
+                InspectorLabel(title: "MODEL")
                 Spacer()
                 Text(store.project.selectedModel != nil ? "接続済み" : store.hasConfiguredModel ? "自動" : "未接続")
-                    .font(.harness(.caption, weight: .semibold))
-                    .foregroundStyle(store.hasConfiguredModel ? .green : .orange)
+                    .font(.harness(size: 11, weight: .light))
+                    .foregroundStyle(store.hasConfiguredModel ? FactoryDesign.live : .orange)
             }
-
             if let model = store.effectiveModel {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(model.displayName)
-                        .font(.harness(.subheadline, weight: .medium))
-                    Text(model.runtime.rawValue)
-                        .font(.harness(.caption))
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Text("未接続")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(model.displayName)
+                    .font(.harness(size: 13, weight: .light))
+                    .foregroundStyle(FactoryDesign.text)
+                    .lineLimit(2)
             }
-
             if let checkpoint = store.modelManager.acquisitionCheckpoint {
-                Label(
-                    store.modelManager.isInstalling ? "\(checkpoint.request.displayName)を取得中です" : "\(checkpoint.request.displayName)の取得を再開できます",
-                    systemImage: "arrow.down.circle"
-                )
-                .font(.harness(.caption, weight: .medium))
-                .foregroundStyle(Color.accentColor)
+                Text(store.modelManager.isInstalling
+                     ? "\(checkpoint.request.displayName)を取得中"
+                     : "\(checkpoint.request.displayName)の取得を再開できます")
+                    .font(.harness(size: 11.5, weight: .light))
+                    .foregroundStyle(FactoryDesign.live)
             }
-
             Button(store.project.selectedModel == nil ? "モデルを追加" : "モデルを管理") {
                 store.isShowingModelManager = true
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.plain)
+            .font(.harness(size: 11.5, weight: .light)).tracking(1.6)
+            .foregroundStyle(FactoryDesign.dim)
+            .hoverGrainShake()
         }
         .inspectorCard()
     }

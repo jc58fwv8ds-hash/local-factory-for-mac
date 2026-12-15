@@ -3,11 +3,42 @@ import SwiftUI
 
 struct ConversationView: View {
     @Bindable var store: WorkspaceStore
+    var onEditPlan: () -> Void = {}
 
     /// Chat is the center of the project screen (2026-10-08): the whole history is shown; the enclosing ScrollView keeps
     /// the newest message in view.
     private var visibleMessages: ArraySlice<ConversationMessage> {
         store.project.conversation[...]
+    }
+
+    private var lastUserMessageID: UUID? {
+        visibleMessages.last { $0.role == .user }?.id
+    }
+
+    /// Mock Screen 01 entry kinds: You / Factory — Plan / Working / Validation.
+    /// A message carrying a change card takes the card's state; otherwise the
+    /// wording decides (fixing → Working, verification outcome → Validation).
+    private func entryKind(for message: ConversationMessage) -> String {
+        if message.role == .user {
+            return message.origin == .remoteUser ? "YOU — IPHONE" : "YOU"
+        }
+        if message.origin == .externalReview { return "FACTORY — REVIEW" }
+        if let change = store.chatChanges[message.id] {
+            switch change.status {
+            case .asking: return "FACTORY — PLAN"
+            case .running: return "FACTORY — WORKING"
+            case .ready, .applied, .failed: return "FACTORY — VALIDATION"
+            case .discarded: return "FACTORY"
+            }
+        }
+        let text = message.content
+        if text.contains("通りません") || text.contains("検証") && (text.contains("合格") || text.contains("失敗")) {
+            return "FACTORY — VALIDATION"
+        }
+        if text.contains("直しています") || text.contains("直しました") || text.contains("取りかかります") {
+            return "FACTORY — WORKING"
+        }
+        return "FACTORY"
     }
 
     var body: some View {
@@ -39,7 +70,11 @@ struct ConversationView: View {
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach(visibleMessages) { message in
-                        ConversationBubble(message: message, store: store)
+                        ConversationBubble(message: message, store: store, kind: entryKind(for: message))
+                        if message.id == lastUserMessageID, store.workspaceMode != .chat,
+                           !store.project.workItems.isEmpty {
+                            PlanEntry(store: store, onEdit: onEditPlan)
+                        }
                         if let change = store.chatChanges[message.id] {
                             ChatChangeCard(change: change, store: store)
                         }
@@ -91,22 +126,15 @@ struct ConversationView: View {
 private struct ConversationBubble: View {
     let message: ConversationMessage
     let store: WorkspaceStore
+    let kind: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(message.role == .user ? "YOU" : "FACTORY")
-                .font(.system(size: 11, weight: .light))
+            Text(kind)
+                .font(.harness(size: 11, weight: .light))
                 .tracking(3.5)
                 .foregroundStyle(FactoryDesign.muted)
             VStack(alignment: .leading, spacing: 5) {
-                if let messageTitle {
-                    HStack(spacing: 6) {
-                        Image(systemName: messageSymbol)
-                        Text(messageTitle)
-                    }
-                    .font(.harness(.caption, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                }
 
                 if let media = GeneratedMedia.file(inNote: message.content) {
                     GeneratedMediaView(url: media)
@@ -118,12 +146,13 @@ private struct ConversationBubble: View {
                         isSuspended: store.isGenerating || store.computerOperator.isBusy || store.replySuggestions.isLoading
                     )
                     .id(store.project.id)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: 640, alignment: .leading)
                 } else {
                     Text(message.content)
-                        .font(.harness(.subheadline))
+                        .font(.harness(size: 14, weight: .light))
+                        .lineSpacing(7)
                         .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: 640, alignment: .leading)
                 }
             }
         }
@@ -132,36 +161,6 @@ private struct ConversationBubble: View {
         .overlay(alignment: .bottom) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
     }
 
-    private var messageSymbol: String {
-        if message.origin == .externalReview {
-            return "doc.text.magnifyingglass"
-        }
-        if message.origin == .remoteUser {
-            return "iphone"
-        }
-        return message.role == .user ? "person.fill" : "sparkles"
-    }
-
-    /// Who said it, only where color and place do not already show it.
-    private var messageTitle: String? {
-        if message.origin == .externalReview {
-            return "外部レビュー（参考資料）"
-        }
-        if message.origin == .remoteUser {
-            return "iPhoneからの指示"
-        }
-        if message.role == .user || GeneratedMedia.isNote(message.content) { return nil }
-        return message.modelName?.components(separatedBy: "(").first
-    }
-
-    private var messageBackground: Color {
-        if message.origin == .externalReview {
-            return Color.orange.opacity(0.08)
-        }
-        return message.role == .user
-            ? Color.accentColor.opacity(0.12)
-            : Color.primary.opacity(0.045)
-    }
 }
 
 private struct StreamingResponseBubble: View {
@@ -169,18 +168,83 @@ private struct StreamingResponseBubble: View {
     let placeholder: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            ProgressView()
-                .controlSize(.small)
-                .padding(.top, 2)
-
+        VStack(alignment: .leading, spacing: 10) {
+            Text("FACTORY — WORKING")
+                .font(.harness(size: 11, weight: .light))
+                .tracking(3.5)
+                .foregroundStyle(FactoryDesign.muted)
             Text(content.isEmpty ? placeholder : content)
-                .font(.harness(.subheadline))
-                .foregroundStyle(content.isEmpty ? .secondary : .primary)
+                .font(.harness(size: 14, weight: .light))
+                .lineSpacing(7)
+                .foregroundStyle(content.isEmpty ? FactoryDesign.dim : FactoryDesign.text)
                 .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: 640, alignment: .leading)
         }
         .padding(.vertical, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
+    }
+}
+
+/// The work plan as a thread entry (mock .idx table): numbered rows, hairlines,
+/// Done dimmed, Working in production blue. Editing opens the existing editor.
+private struct PlanEntry: View {
+    @Bindable var store: WorkspaceStore
+    let onEdit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("FACTORY — PLAN")
+                    .font(.harness(size: 11, weight: .light))
+                    .tracking(3.5)
+                    .foregroundStyle(FactoryDesign.muted)
+                Spacer()
+                Text("\(Int(store.project.progress * 100))%")
+                    .font(.harness(size: 11, weight: .light).monospacedDigit())
+                    .foregroundStyle(FactoryDesign.muted)
+                Button("編集", action: onEdit)
+                    .buttonStyle(.plain)
+                    .font(.harness(size: 11, weight: .light)).tracking(2.2)
+                    .foregroundStyle(FactoryDesign.dim)
+                    .hoverGrainShake()
+                    .disabled(store.isGeneratingSelectedProject)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(store.project.workItems.enumerated()), id: \.element.id) { index, item in
+                    HStack(alignment: .top, spacing: 0) {
+                        Text(String(format: "%02d", index + 1))
+                            .font(.harness(size: 10, weight: .light)).tracking(2)
+                            .foregroundStyle(Color(white: 0.44))
+                            .frame(width: 44, alignment: .leading)
+                            .padding(.top, 3)
+                        Text(item.title)
+                            .font(.harness(size: 13, weight: .light))
+                            .foregroundStyle(item.status == .completed ? Color(white: 0.44) : Color(white: 0.84))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(statusWord(item.status))
+                            .font(.harness(size: 10, weight: .light)).tracking(2.6)
+                            .foregroundStyle(item.status == .active ? FactoryDesign.live : FactoryDesign.muted)
+                            .frame(width: 92, alignment: .trailing)
+                            .padding(.top, 3)
+                    }
+                    .padding(.vertical, 8.5)
+                    .overlay(alignment: .bottom) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
+                    .hoverGrainShake()
+                }
+            }
+        }
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
+    }
+
+    private func statusWord(_ status: WorkStatus) -> String {
+        switch status {
+        case .completed: "DONE"
+        case .active: "WORKING"
+        case .needsAttention: "WAITING"
+        case .pending: "—"
+        }
     }
 }
