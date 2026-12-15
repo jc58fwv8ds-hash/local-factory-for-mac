@@ -28,7 +28,6 @@ final class WorkspaceStore {
     var pdfChanges: [UUID: PDFChange] = [:]
     var wordChanges: [UUID: WordChange] = [:]
     var appInstallChanges: [UUID: AppInstallChange] = [:]
-    var lastLightJobRoute: String?   // where the last light job ran (HelperNode): 補助の Mac / この Mac
     var fileOperationHooks: [any FileOperationHook] = [OriginalProtectionHook()]   // checks / records per file operation (#42)
     /// Chat or code (WorkspaceStore+Mode), what the next message is for, image / video cards, a request awaiting consent.
     var workspaceMode: WorkspaceMode = .saved
@@ -320,5 +319,13 @@ final class WorkspaceStore {
             )
         }
         persist()
+    }
+}
+
+extension WorkspaceStore {
+    /// A fixed-format light job (Word and Excel edit instructions, aggregation SQL, PDF operations, rename rules):
+    /// run on this Mac's model through the usual inference provider.
+    func lightJobEvents(_ request: InferenceRequest) async -> AsyncThrowingStream<String, Error> {
+        await inferenceProvider.events(for: request)
     }
 }

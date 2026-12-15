@@ -22,7 +22,6 @@ struct ModelManagerView: View {
                     PurposeModelSection()
                     Divider()
                     ContentGuardSection()
-                    HelperNodeSection()
                     customSection
                     runtimeSection
                 }
