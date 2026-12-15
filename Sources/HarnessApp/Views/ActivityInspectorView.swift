@@ -110,7 +110,7 @@ struct ActivityInspectorView: View {
     private var statusCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("現在", systemImage: "bolt.fill")
+                Text("NOW").tracking(2.6)
                     .font(.harness(.caption, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -148,7 +148,7 @@ struct ActivityInspectorView: View {
     private var modelCard: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                Label("AIモデル", systemImage: "brain.head.profile")
+                Text("MODEL").tracking(2.6)
                     .font(.harness(.subheadline, weight: .semibold))
                 Spacer()
                 Text(store.project.selectedModel != nil ? "接続済み" : store.hasConfiguredModel ? "自動" : "未接続")
@@ -165,7 +165,7 @@ struct ActivityInspectorView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Text("モデルを選んでインストールすると、指示の理解と制作ループを開始できます。")
+                Text("未接続")
                     .font(.harness(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

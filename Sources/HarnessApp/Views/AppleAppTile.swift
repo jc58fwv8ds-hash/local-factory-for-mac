@@ -59,6 +59,8 @@ struct AppleAppTile: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(app.displayName)、\(app.supportedPlatforms.map(\.displayName).joined(separator: "、"))対応")
         .accessibilityIdentifier(HarnessAccessibilityID.appTile(app.id))
+        .hoverGrainShake()
+        .sandCrumble()
     }
 
     @ViewBuilder

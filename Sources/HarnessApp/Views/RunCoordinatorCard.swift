@@ -20,7 +20,7 @@ struct RunCoordinatorCard: View {
                 Label("連続制作", systemImage: "point.3.connected.trianglepath.dotted")
                     .font(.harness(.subheadline, weight: .semibold))
                 Spacer()
-                Text("\(state.approvedCycleCount)項目を確認済み")
+                Text("\(state.approvedCycleCount)項目")
                     .font(.harness(.caption2).monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -40,10 +40,12 @@ struct RunCoordinatorCard: View {
             }
 
             if let guidance {
-                Label(guidance, systemImage: guidanceSymbol)
-                    .font(.harness(.caption))
-                    .foregroundStyle(guidanceColor)
-                    .fixedSize(horizontal: false, vertical: true)
+                DisclosureGroup("詳細") {
+                    Label(guidance, systemImage: guidanceSymbol)
+                        .font(.harness(.caption)).foregroundStyle(guidanceColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.harness(.caption))
             }
 
             HStack {

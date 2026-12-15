@@ -28,10 +28,6 @@ struct CreationLoopCard: View {
             .pickerStyle(.menu)
             .accessibilityIdentifier(HarnessAccessibilityID.creationLoopMode)
 
-            Text(store.project.creationLoop.reviewMode.detail)
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
 
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -56,10 +52,11 @@ struct CreationLoopCard: View {
             if CreationCompletionPolicy.canOfferCompletion(
                 for: store.project.creationLoop.phase
             ), let guidance = readiness.guidance {
-                Label(guidance, systemImage: "checklist")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
+                DisclosureGroup("詳細") {
+                    Text(guidance).font(.harness(.caption)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.harness(.caption))
             }
         }
         .inspectorCard()

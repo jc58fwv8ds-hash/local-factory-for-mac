@@ -42,6 +42,8 @@ struct ProjectSidebarRow: View {
         .padding(.vertical, 11)
         .background(isSelected || isHovering ? Color.white : Color.clear)
         .overlay(alignment: .top) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
+        .hoverGrainShake()
+        .sandCrumble()
         .onHover { isHovering = $0 }
         .contextMenu {
             Button("削除", systemImage: "trash", role: .destructive) { isConfirming = true }

@@ -317,5 +317,7 @@ private struct SidebarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(accessibilityID)
+        .hoverGrainShake()
+        .sandCrumble()
     }
 }

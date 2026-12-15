@@ -26,6 +26,8 @@ struct ActiveProjectCard: View {
             }
         }
         .buttonStyle(.plain)
+        .hoverGrainShake()
+        .sandCrumble()
         .contextMenu { projectMenu }
     }
 

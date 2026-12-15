@@ -19,13 +19,11 @@ struct AgentRemoteCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("iPhone から頼めるようにする", isOn: Binding(get: { link.isEnabled }, set: { link.setEnabled($0) }))
+            Toggle("iPhone リモート", isOn: Binding(get: { link.isEnabled }, set: { link.setEnabled($0) }))
                 .toggleStyle(.switch)
-            Button("iPhone にアプリ(Local Factory Remote)を入れる…") { onInstallApp() }
+            Button("iPhone アプリを入れる…") { onInstallApp() }
                 .buttonStyle(.link)
                 .help("「アプリ」欄に移ります。iPhone を USB か同じ Wi-Fi でつなぎ、「Local Factory Remote(iPhone)」を選んで入れてください")
-            Text("中継サーバーは使わず、つないだ iPhone とだけ直接、暗号化してやり取りします。家の外からは Tailscale を通ります。")
-                .font(.harness(.caption)).foregroundStyle(.secondary)
             if link.isEnabled {
                 connectionSection
             }
@@ -79,8 +77,7 @@ struct AgentRemoteCard: View {
                 .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
         }
         if !addresses.contains(where: \.isTailscale) {
-            Text("家の外から使うには、Mac と iPhone の両方で Tailscale に接続してください。")
-                .font(.harness(.caption)).foregroundStyle(.secondary)
+            Text("Tailscale 未接続").font(.harness(.caption)).foregroundStyle(.secondary)
         }
         if !link.message.isEmpty { Text(link.message).font(.harness(.caption)) }
     }

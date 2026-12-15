@@ -45,6 +45,7 @@ struct StudioView: View {
                 .frame(maxWidth: .infinity)
         }
         .background(Color.black)
+        .orbitingLight(active: isWorking)
         .sheet(isPresented: $isShowingWorkPlanEditor) {
             WorkPlanEditorView(store: store)
         }
