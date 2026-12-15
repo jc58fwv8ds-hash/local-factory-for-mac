@@ -196,4 +196,52 @@ struct RequirementCoverageTests {
                      budget.consume(.replanCompilerRepair), budget.consume(.compilerRepair)]
         #expect(steps == [true, true, false, true, false, false])
     }
+
+    // Plan self-consistency (2026-12-15, sample-suite s-03): words vs the plan's own expression.
+    func planItem(_ req: String, rationale: String = "because", clauses: [String] = []) -> Item {
+        .init(requirement: req, source_clause_ids: clauses, relevant_symbols: ["message"],
+              editable_targets: ["Sources/Trip/Itinerary.swift"], read_only_evidence: [],
+              rationale: rationale, coverage: "complete", no_change_reason: "")
+    }
+
+    @Test func planWhoseExpressionShiftsAndDropsBoundsContradictsItself() {
+        // The recorded s-03 failure: prose says 5 to before 11, expression says hour < 12.
+        let plan = RequirementCoveragePlan(requirements: [
+            planItem("朝の5時から11時の手前までは「おはようございます」(hour < 12)")])
+        let found = RequirementCoverage.planContradictions(plan)
+        #expect(found.count == 1)
+        #expect(found.first?.proseNumbers == ["5", "11"])
+        #expect(found.first?.expressionNumbers == ["12"])
+        #expect(found.first?.unexplainedExpressionNumbers == ["12"])
+        #expect(found.first?.droppedProseNumbers == ["5", "11"])
+        let feedback = RequirementCoverage.planContradictionFeedback(found)
+        #expect(feedback.contains("5時から11時") && feedback.contains("12"))
+    }
+
+    @Test func planWhoseExpressionMatchesItsWordsIsConsistent() {
+        let plan = RequirementCoveragePlan(requirements: [
+            planItem("朝の5時から11時の手前までは「おはようございます」",
+                     rationale: "5 <= hour && hour < 11 のとき朝のあいさつにする"),
+            planItem("11時から17時の手前までは「こんにちは」(11..<17)"),
+            planItem("合計が5,000円以上で送料0円", rationale: "total >= 5000 で送料を0にする")])
+        #expect(RequirementCoverage.planContradictions(plan).isEmpty)
+    }
+
+    @Test func droppedLowerBoundAloneIsDetected() {
+        let plan = RequirementCoveragePlan(requirements: [
+            planItem("5時から11時の手前までは朝", rationale: "hour < 11 で判定する")])
+        let found = RequirementCoverage.planContradictions(plan)
+        #expect(found.count == 1 && found.first?.droppedProseNumbers == ["5"]
+                && found.first?.unexplainedExpressionNumbers == [])
+    }
+
+    @Test func noExpressionOrClauseBackedNumbersDoNotContradict() {
+        let clause = ObjectiveClause(clauseID: "c1", exactSourceText: "朝の5時から11時の手前まで",
+                                     sourceRange: [0, 12], clauseType: .numericConstraint,
+                                     features: [], mandatoryCandidate: true)
+        let plan = RequirementCoveragePlan(requirements: [
+            planItem("朝の時間帯は「おはようございます」にする", clauses: ["c1"]),
+            planItem("朝の時間帯に変える", rationale: "5 <= hour && hour < 11", clauses: ["c1"])])
+        #expect(RequirementCoverage.planContradictions(plan, clauses: [clause]).isEmpty)
+    }
 }

@@ -218,6 +218,9 @@ public enum RequirementCoverage {
         no file must change.
         Every clause marked mandatory must be cited by at least one requirement. Parenthetical and conditional
         clauses are requirements too, not optional remarks.
+        If a requirement states numeric bounds in words, any comparison expression you write for it must use
+        exactly those numbers — every bound the words mention, and no bound they do not (words "from 3 to
+        before 9" become 3 <= x && x < 9, never x < 9 alone or x < 10).
         \(feedback.map { "Harness feedback: \($0)\n" } ?? "")Objective: \(objective)
         Objective clauses: \(try clauseJSON(clauses))
         EDITABLE: \(try json(editable))

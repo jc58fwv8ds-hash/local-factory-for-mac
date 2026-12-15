@@ -131,7 +131,30 @@ enum BatchCoverageStage {
                 record["requirementCount"] = plan.requirements.count
                 record["finalClauseCoverage"] = "\(coverage.covered.count)/\(coverage.mandatory.count)"
                 try record.save()
-                if coverage.complete { return plan }
+                if coverage.complete {
+                    // Plan self-consistency: the words and the expression the plan wrote for
+                    // itself must agree on the numbers (s-03: "5時から11時の手前" vs hour < 12).
+                    // Observation only — one bounded replan hands the mismatch to the model to
+                    // reconcile or explain; if the budget is spent the plan proceeds as-is and
+                    // the usual verification still gates the result.
+                    let contradictions = RequirementCoverage.planContradictions(plan, clauses: clauses)
+                    if !contradictions.isEmpty {
+                        record.append("planContradictions", contradictions.map {
+                            ["requirement": $0.requirement, "proseNumbers": $0.proseNumbers,
+                             "expressionNumbers": $0.expressionNumbers,
+                             "unexplainedExpressionNumbers": $0.unexplainedExpressionNumbers,
+                             "droppedProseNumbers": $0.droppedProseNumbers] as [String: Any]
+                        })
+                        try record.save()
+                        if index < 3, budget.consume(.clauseReplan) {
+                            record.append("recoveryActions", "clauseReplan(planSelfContradiction)")
+                            record.increment("clauseReplanCount")
+                            note = RequirementCoverage.planContradictionFeedback(contradictions)
+                            continue
+                        }
+                    }
+                    return plan
+                }
                 guard budget.consume(.clauseReplan) else {
                     record["extractionFailure"] = true
                     throw Stop.objectiveClauseUncovered(coverage.uncovered)
