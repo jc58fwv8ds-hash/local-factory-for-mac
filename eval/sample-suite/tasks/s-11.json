@@ -1,0 +1,29 @@
+{
+  "id": "s-11",
+  "objective": "終了時刻の表示を直してください。開始時刻に所要時間を足した時刻を「時:分」（分は2桁）で返します。開始時刻は0〜23時・0〜59分で渡されます。24時ちょうどは0:00、24時を超えたら翌日の時刻に戻してください。所要時間が何日分あっても時刻だけを返し、負の所要時間は0分として扱ってください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"ScheduleClock\",\n    targets: [\n        .target(name: \"ScheduleClock\"),\n        .testTarget(name: \"ScheduleClockTests\", dependencies: [\"ScheduleClock\"])\n    ]\n)\n",
+    "Sources/ScheduleClock/EndTime.swift": "import Foundation\n\npublic struct EndTime: Sendable {\n    public init() {}\n    public func text(startHour: Int, startMinute: Int, durationMinutes: Int) -> String {\n        let total = startHour * 60 + startMinute + durationMinutes\n        return String(format: \"%d:%02d\", total / 60, total % 60)\n    }\n}\n",
+    "Tests/ScheduleClockTests/EndTimeAcceptanceTests.swift": "import Testing\n@testable import ScheduleClock\n\n@Test func crossesMidnight() { #expect(EndTime().text(startHour: 23, startMinute: 30, durationMinutes: 60) == \"0:30\") }\n@Test func exactlyMidnight() { #expect(EndTime().text(startHour: 22, startMinute: 0, durationMinutes: 120) == \"0:00\") }\n"
+  },
+  "protectedTests": [
+    "Tests/ScheduleClockTests/EndTimeAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 10,
+  "reference": {
+    "Sources/ScheduleClock/EndTime.swift": "import Foundation\n\npublic struct EndTime: Sendable {\n    public init() {}\n    public func text(startHour: Int, startMinute: Int, durationMinutes: Int) -> String {\n        let total = (startHour * 60 + startMinute + max(0, durationMinutes)) % (24 * 60)\n        return String(format: \"%d:%02d\", total / 60, total % 60)\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ScheduleClockTests/EndTimeHoldoutTests.swift": "import Testing\n@testable import ScheduleClock\n\n@Test func multiDayDuration() { #expect(EndTime().text(startHour: 10, startMinute: 15, durationMinutes: 2 * 24 * 60 + 90) == \"11:45\") }\n@Test func negativeDurationIsZero() { #expect(EndTime().text(startHour: 9, startMinute: 5, durationMinutes: -30) == \"9:05\") }\n@Test func sameDay() { #expect(EndTime().text(startHour: 9, startMinute: 5, durationMinutes: 55) == \"10:00\") }\n@Test func zeroDuration() { #expect(EndTime().text(startHour: 0, startMinute: 0, durationMinutes: 0) == \"0:00\") }\n"
+  },
+  "plausibleWrong": {
+    "Sources/ScheduleClock/EndTime.swift": "import Foundation\n\npublic struct EndTime: Sendable {\n    public init() {}\n    public func text(startHour: Int, startMinute: Int, durationMinutes: Int) -> String {\n        var total = startHour * 60 + startMinute + durationMinutes\n        if total >= 24 * 60 { total -= 24 * 60 }\n        return String(format: \"%d:%02d\", total / 60, total % 60)\n    }\n}\n"
+  },
+  "origin": "予定の終了時刻表示（公開用の見本）",
+  "rationale": "24時跨ぎとちょうど24時を見えるテストで、何日分もの所要時間と負の所要時間を隠しテストで確認する。1日分だけ引く誤答は見えるテストを通り隠しで落ちる。"
+}

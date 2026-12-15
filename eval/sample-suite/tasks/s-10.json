@@ -1,0 +1,29 @@
+{
+  "id": "s-10",
+  "objective": "タグ入力欄の解析を直してください。カンマ区切りで、前後の半角・全角スペースは取り除き、空の項目は捨ててください。同じタグが複数回出てきたら最初の1回だけを残し、順番は入力どおりにしてください。入力が空、またはスペースとカンマだけのときは空の配列を返してください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"TagInput\",\n    targets: [\n        .target(name: \"TagInput\"),\n        .testTarget(name: \"TagInputTests\", dependencies: [\"TagInput\"])\n    ]\n)\n",
+    "Sources/TagInput/TagParser.swift": "public struct TagParser: Sendable {\n    public init() {}\n    public func parse(_ input: String) -> [String] {\n        input.split(separator: \",\").map(String.init)\n    }\n}\n",
+    "Tests/TagInputTests/TagParserAcceptanceTests.swift": "import Testing\n@testable import TagInput\n\n@Test func trimsAndDropsEmpty() { #expect(TagParser().parse(\" swift, ,mac ,\") == [\"swift\", \"mac\"]) }\n@Test func trimsFullWidthSpaces() { #expect(TagParser().parse(\"\\u{3000}swift\\u{3000},\\u{3000}mac\\u{3000}\") == [\"swift\", \"mac\"]) }\n"
+  },
+  "protectedTests": [
+    "Tests/TagInputTests/TagParserAcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 20,
+  "reference": {
+    "Sources/TagInput/TagParser.swift": "import Foundation\n\npublic struct TagParser: Sendable {\n    public init() {}\n    public func parse(_ input: String) -> [String] {\n        var seen = Set<String>()\n        var result: [String] = []\n        for raw in input.split(separator: \",\", omittingEmptySubsequences: false) {\n            let tag = String(raw).trimmingCharacters(in: .whitespaces)\n            if !tag.isEmpty && seen.insert(tag).inserted {\n                result.append(tag)\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/TagInputTests/TagParserHoldoutTests.swift": "import Testing\n@testable import TagInput\n\n@Test func dedupePreservesOrder() { #expect(TagParser().parse(\"mac,swift,mac,ios,swift\") == [\"mac\", \"swift\", \"ios\"]) }\n@Test func duplicateAfterTrim() { #expect(TagParser().parse(\" swift ,swift\") == [\"swift\"]) }\n@Test func emptyInput() { #expect(TagParser().parse(\"\") == []) }\n@Test func onlySeparators() { #expect(TagParser().parse(\" ,\\u{3000}, \") == []) }\n@Test func singleTag() { #expect(TagParser().parse(\"swift\") == [\"swift\"]) }\n"
+  },
+  "plausibleWrong": {
+    "Sources/TagInput/TagParser.swift": "import Foundation\n\npublic struct TagParser: Sendable {\n    public init() {}\n    public func parse(_ input: String) -> [String] {\n        input.split(separator: \",\", omittingEmptySubsequences: false)\n            .map { String($0).trimmingCharacters(in: .whitespaces) }\n            .filter { !$0.isEmpty }\n    }\n}\n"
+  },
+  "origin": "タグ・キーワード入力の解析（公開用の見本）",
+  "rationale": "空白除去と空項目除去を見えるテストで、重複排除（順序保持）と空入力を隠しテストで分けて確認する。重複を残す誤答は見えるテストを通り隠しで落ちる。"
+}
