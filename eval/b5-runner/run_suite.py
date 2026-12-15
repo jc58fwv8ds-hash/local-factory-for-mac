@@ -21,6 +21,16 @@ import provenance
 
 BACKBURNER = "openai:qwen3.8-27b-iq4xs"
 
+# 2026-12-15: the pilot (and the sandboxed `swift build`/`swift test` it runs) inherits this script's full
+# environment; an unrelated AI coding assistant active on the same machine (its own CLI env vars: CLAUDECODE,
+# CLAUDE_CODE_*, AI_AGENT, ...) was observed to make concurrent sandboxed builds intermittently fail with an
+# unrelated file-permission error (a measurement artifact, not a real compile failure - confirmed by reproducing
+# the same edit outside the harness). Scrub that class of var so a measurement run is not contaminated by
+# whatever coding tool happens to be running it.
+def _measurement_environment():
+    return {k: v for k, v in os.environ.items()
+            if not k.startswith(("CLAUDE", "AI_AGENT", "CODEX", "GEMINI_CLI", "CURSOR_"))}
+
 def require_openai_endpoint(models):
     """Fail before the first task (not 22 times) when an OpenAI-compatible model is selected but its server is down."""
     if not any(m and m.startswith("openai:") for m in models): return None
@@ -84,7 +94,7 @@ def main():
                                + (["examples=on"] if a.examples else []) + (["gated=on"] if a.gated else [])
                                + ([f"clarify={a.clarify}"] if a.clarify else []),
                                capture_output=True, text=True, timeout=a.timeout,
-                               env={**os.environ, "DEVELOPER_DIR": "/Applications/Xcode.app/Contents/Developer",
+                               env={**_measurement_environment(), "DEVELOPER_DIR": "/Applications/Xcode.app/Contents/Developer",
                                     **({"HARNESS_OPENAI_COMPATIBLE_URL": endpoint} if endpoint else {})})
             start_json = p.stdout.rfind("{\n  \"")
             kpi = json.loads(p.stdout[start_json:]) if start_json >= 0 else {"id": tid, "runnerError": (p.stdout + p.stderr)[-2000:]}

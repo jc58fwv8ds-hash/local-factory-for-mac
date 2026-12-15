@@ -129,7 +129,7 @@ package enum TaskOrchestrator {
         let protected = Set(task.protectedFiles)
         // This path never invokes the unrestricted trusted-project validator.
         let isolated = IsolatedPackageExecution(candidate: candidate, root: root, taskID: key,
-            protectedPaths: task.protectedFiles, stable: candidate.deletingLastPathComponent().deletingLastPathComponent())
+            protectedPaths: task.protectedFiles, stable: candidate) // candidate is the repo itself; its grandparent is $HOME, whose whole tree must never be snapshotted (2026-12-15 false failed:compile)
         let isolation = output.appendingPathComponent("isolation")
         let route = KernelRoutingPolicy.decide(work: .deterministic, localCompatible: false,
             subscriptionDispatchVerified: false, solAvailable: false, astraAvailable: false)

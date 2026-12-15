@@ -25,8 +25,18 @@ public enum ExecutionSupervisor {
         let request = Request(owner: try .current(), arguments: arguments, workspace: workspace, environment: environment)
         try save(request, to: directory.appendingPathComponent("request.json"))
         let waiter = Task.detached {
-            try await BoundedCommandRunner(timeout: .seconds(110)).run(executableURL: helper,
-                arguments: ["--execution-supervisor", directory.path], inheritEnvironment: false)
+            // 2026-12-15: launched with inheritEnvironment: false (deliberate - this process must not see the
+            // caller's full ambient environment) but previously with no explicit environment either, so it ran
+            // with *zero* environment variables (not even HOME/PATH/USER). That pathological, never-happens-in-a-
+            // normally-launched-process state was observed to make this process's own Foundation runtime (not the
+            // sandboxed swift build it supervises, which already gets its own explicit HOME override below) throw
+            // an unrelated file-permission error from deep in a FileProvider/iCloud coordination path, which then
+            // surfaced as a false "failed:compile" for an otherwise-correct model edit. A minimal, safe, explicit
+            // environment avoids the zero-env edge case without reintroducing the ambient-environment leak.
+            let minimal = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+                           "USER": NSUserName(), "TMPDIR": NSTemporaryDirectory()]
+            _ = try await BoundedCommandRunner(timeout: .seconds(110)).run(executableURL: helper,
+                arguments: ["--execution-supervisor", directory.path], environment: minimal, inheritEnvironment: false)
         }
         // Cancelling this wait does not make an unfinished execution successful.
         // A request file asks the surviving supervisor to stop its own process tree.

@@ -37,7 +37,8 @@ public struct IsolatedPackageExecution: Sendable {
     public func execute(_ operation: Operation, evidence: URL) async throws -> BoundedCommandResult {
         let fm = FileManager.default
         let scratch = root.appendingPathComponent(".harness-execution")
-        guard candidate == candidate.standardizedFileURL.resolvingSymlinksInPath(),
+        guard stable != URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL.resolvingSymlinksInPath(),
+              candidate == candidate.standardizedFileURL.resolvingSymlinksInPath(),
               root == root.standardizedFileURL.resolvingSymlinksInPath(),
               root.path.hasPrefix(candidate.path + "/work/"),
               scratch == scratch.resolvingSymlinksInPath(),
