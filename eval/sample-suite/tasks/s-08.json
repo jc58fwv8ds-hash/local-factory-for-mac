@@ -1,0 +1,32 @@
+{
+  "id": "s-08",
+  "objective": "在庫の要約行に、発注が必要な品目も出したいです。残り5個以下になった品目があれば、要約の末尾に「・要発注: 品目名、品目名」のように名前を並べてください。ちょうど5個の品目も発注対象です。該当がなければ今の要約のままにしてください。",
+  "size": "small",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Inventory\",\n    targets: [\n        .target(name: \"Inventory\"),\n        .testTarget(name: \"InventoryTests\", dependencies: [\"Inventory\"])\n    ]\n)\n",
+    "Sources/Inventory/Inventory.swift": "/// 在庫の1品目。\npublic struct StockItem: Sendable {\n    public let name: String\n    public let quantity: Int\n    public init(name: String, quantity: Int) { self.name = name; self.quantity = quantity }\n}\n\n/// 在庫全体。\npublic struct Inventory: Sendable {\n    public let items: [StockItem]\n    public init(items: [StockItem]) { self.items = items }\n    public var totalQuantity: Int { items.reduce(0) { $0 + $1.quantity } }\n}\n",
+    "Sources/Inventory/InventoryReport.swift": "/// 在庫の要約行を作る。\npublic enum InventoryReport {\n    public static func summary(_ inventory: Inventory) -> String {\n        \"全 \\(inventory.items.count) 品目・合計 \\(inventory.totalQuantity) 個\"\n    }\n}\n",
+    "Tests/InventoryTests/InventoryAcceptanceTests.swift": "import Testing\n@testable import Inventory\n\n@Test func summaryListsLowStock() {\n    let inv = Inventory(items: [StockItem(name: \"ねじ\", quantity: 2), StockItem(name: \"板\", quantity: 20)])\n    #expect(InventoryReport.summary(inv) == \"全 2 品目・合計 22 個・要発注: ねじ\")\n}\n\n@Test func summaryWithoutLowStockUnchanged() {\n    let inv = Inventory(items: [StockItem(name: \"板\", quantity: 20)])\n    #expect(InventoryReport.summary(inv) == \"全 1 品目・合計 20 個\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/InventoryTests/InventoryAcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 20,
+  "reference": {
+    "Sources/Inventory/Inventory.swift": "/// 在庫の1品目。\npublic struct StockItem: Sendable {\n    public let name: String\n    public let quantity: Int\n    public init(name: String, quantity: Int) { self.name = name; self.quantity = quantity }\n}\n\n/// 在庫全体。\npublic struct Inventory: Sendable {\n    public let items: [StockItem]\n    public init(items: [StockItem]) { self.items = items }\n    public var totalQuantity: Int { items.reduce(0) { $0 + $1.quantity } }\n    /// 発注の目安: 残り `threshold` 個以下になった品目(ちょうど `threshold` 個も含む)。\n    public func lowStock(threshold: Int) -> [StockItem] { items.filter { $0.quantity <= threshold } }\n}\n",
+    "Sources/Inventory/InventoryReport.swift": "/// 在庫の要約行を作る。\npublic enum InventoryReport {\n    /// 残り5個以下の品目があれば、要約の末尾に「・要発注: 名前、名前」と付ける。\n    public static func summary(_ inventory: Inventory) -> String {\n        let base = \"全 \\(inventory.items.count) 品目・合計 \\(inventory.totalQuantity) 個\"\n        let low = inventory.lowStock(threshold: 5)\n        if low.isEmpty { return base }\n        return base + \"・要発注: \" + low.map(\\.name).joined(separator: \"、\")\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/InventoryTests/InventoryHoldoutTests.swift": "import Testing\n@testable import Inventory\n\n/// 境目: ちょうど5個も要発注。\n@Test func exactlyFiveIsLowStock() {\n    let inv = Inventory(items: [StockItem(name: \"釘\", quantity: 5), StockItem(name: \"板\", quantity: 6)])\n    #expect(InventoryReport.summary(inv) == \"全 2 品目・合計 11 個・要発注: 釘\")\n}\n\n/// 複数該当は在庫の並び順のまま。\n@Test func multipleLowStockKeepOrder() {\n    let inv = Inventory(items: [StockItem(name: \"釘\", quantity: 1), StockItem(name: \"板\", quantity: 30), StockItem(name: \"ねじ\", quantity: 3)])\n    #expect(InventoryReport.summary(inv) == \"全 3 品目・合計 34 個・要発注: 釘、ねじ\")\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/Inventory/Inventory.swift": "/// 在庫の1品目。\npublic struct StockItem: Sendable {\n    public let name: String\n    public let quantity: Int\n    public init(name: String, quantity: Int) { self.name = name; self.quantity = quantity }\n}\n\n/// 在庫全体。\npublic struct Inventory: Sendable {\n    public let items: [StockItem]\n    public init(items: [StockItem]) { self.items = items }\n    public var totalQuantity: Int { items.reduce(0) { $0 + $1.quantity } }\n    /// 発注の目安: 残り `threshold` 個以下になった品目(ちょうど `threshold` 個も含む)。\n    public func lowStock(threshold: Int) -> [StockItem] { items.filter { $0.quantity < threshold } }\n}\n",
+    "Sources/Inventory/InventoryReport.swift": "/// 在庫の要約行を作る。\npublic enum InventoryReport {\n    /// 残り5個以下の品目があれば、要約の末尾に「・要発注: 名前、名前」と付ける。\n    public static func summary(_ inventory: Inventory) -> String {\n        let base = \"全 \\(inventory.items.count) 品目・合計 \\(inventory.totalQuantity) 個\"\n        let low = inventory.lowStock(threshold: 5)\n        if low.isEmpty { return base }\n        return base + \"・要発注: \" + low.map(\\.name).joined(separator: \"、\")\n    }\n}\n"
+  },
+  "origin": "在庫要約への発注警告(公開用の見本)",
+  "rationale": "見えるテストは明らかな不足と該当なしを確かめ、隠しテストはちょうど5個の境目と複数該当の並びで、未満と以下の取り違えを見分ける。"
+}

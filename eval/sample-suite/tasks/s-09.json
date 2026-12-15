@@ -1,0 +1,29 @@
+{
+  "id": "s-09",
+  "objective": "ポイントの有効期限を短くしてください。今は付与日から365日間有効ですが、180日間に変更します。数え方は今と同じで、付与日を1日目として180日目まで使えるようにしてください。",
+  "size": "small",
+  "category": "behaviour-change",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Points\",\n    targets: [\n        .target(name: \"Points\"),\n        .testTarget(name: \"PointsTests\", dependencies: [\"Points\"])\n    ]\n)\n",
+    "Sources/Points/Points.swift": "/// ポイントの有効期限。日付は通算日数(整数)で表す。\npublic enum Points {\n    /// 付与日から365日間有効(付与日を1日目とする)。\n    public static func isValid(grantedDay: Int, currentDay: Int) -> Bool {\n        currentDay - grantedDay < 365\n    }\n}\n",
+    "Tests/PointsTests/PointsAcceptanceTests.swift": "import Testing\n@testable import Points\n\n@Test func withinHalfYearValid() {\n    #expect(Points.isValid(grantedDay: 100, currentDay: 200))\n}\n\n@Test func afterHalfYearExpired() {\n    #expect(!Points.isValid(grantedDay: 100, currentDay: 300))\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PointsTests/PointsAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 8,
+  "reference": {
+    "Sources/Points/Points.swift": "/// ポイントの有効期限。日付は通算日数(整数)で表す。\npublic enum Points {\n    /// 付与日から180日間有効(付与日を1日目とする)。\n    public static func isValid(grantedDay: Int, currentDay: Int) -> Bool {\n        currentDay - grantedDay < 180\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/PointsTests/PointsHoldoutTests.swift": "import Testing\n@testable import Points\n\n/// 境目: 付与日を1日目として180日目(付与日+179)は有効、翌日は失効。\n@Test func expiryBoundary() {\n    #expect(Points.isValid(grantedDay: 100, currentDay: 279))\n    #expect(!Points.isValid(grantedDay: 100, currentDay: 280))\n}\n\n@Test func grantDayItselfValid() {\n    #expect(Points.isValid(grantedDay: 100, currentDay: 100))\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/Points/Points.swift": "/// ポイントの有効期限。日付は通算日数(整数)で表す。\npublic enum Points {\n    /// 付与日から180日間有効(付与日を1日目とする)。\n    public static func isValid(grantedDay: Int, currentDay: Int) -> Bool {\n        currentDay - grantedDay <= 180\n    }\n}\n"
+  },
+  "origin": "ポイント有効期限の変更(公開用の見本)",
+  "rationale": "見えるテストは期間の内側と外側だけを確かめ、隠しテストは180日目の境目で、以下と未満の取り違えを見分ける。"
+}
