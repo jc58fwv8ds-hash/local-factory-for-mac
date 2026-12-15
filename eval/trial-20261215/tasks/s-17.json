@@ -1,0 +1,29 @@
+{
+  "id": "s-17",
+  "objective": "氏名からイニシャルを作ってください。空白で区切られた各語の先頭1文字を大文字にし、ドットでつないで末尾にもドットを付けます。連続空白や前後の空白は無視し、空文字は空文字を返します。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"NameKit\", targets: [.target(name: \"NameKit\"), .testTarget(name: \"NameKitTests\", dependencies: [\"NameKit\"])])\n",
+    "Sources/NameKit/Initials.swift": "public enum Initials{public static func make(_ s:String)->String{s.split(separator:\" \").map{String($0.prefix(1))}.joined(separator:\".\")}}\n",
+    "Tests/NameKitTests/AcceptanceTests.swift": "import Testing\n@testable import NameKit\n@Test func visa(){#expect(Initials.make(\"yuta sato\")==\"Y.S.\")}\n@Test func visb(){#expect(Initials.make(\"Alice\")==\"A.\")}\n"
+  },
+  "protectedTests": [
+    "Tests/NameKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/NameKit/Initials.swift": "public enum Initials{public static func make(_ s:String)->String{let w=s.split(separator:\" \");return w.isEmpty ? \"\" : w.map{String($0.prefix(1)).uppercased()}.joined(separator:\".\")+\".\"}}\n"
+  },
+  "holdoutTests": {
+    "Tests/NameKitTests/HoldoutTests.swift": "import Testing\n@testable import NameKit\n@Test func holda(){#expect(Initials.make(\"\")==\"\")}\n@Test func holdb(){#expect(Initials.make(\"  bob   lee \")==\"B.L.\")}\n@Test func holdc(){#expect(Initials.make(\"   \")==\"\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/NameKit/Initials.swift": "public enum Initials{public static func make(_ s:String)->String{s.split(separator:\" \").map{String($0.prefix(1)).uppercased()}.joined(separator:\".\")+\".\"}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}

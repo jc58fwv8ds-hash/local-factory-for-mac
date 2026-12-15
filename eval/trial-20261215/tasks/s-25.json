@@ -1,0 +1,29 @@
+{
+  "id": "s-25",
+  "objective": "月の日数を直してください。2月はうるう年なら29日、それ以外28日。4・6・9・11月は30日、他は31日。月が1〜12の範囲外なら0を返します。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CalKit\", targets: [.target(name: \"CalKit\"), .testTarget(name: \"CalKitTests\", dependencies: [\"CalKit\"])])\n",
+    "Sources/CalKit/MonthDays.swift": "public enum MonthDays{public static func days(month:Int,year:Int)->Int{month==2 ? 28 : 31}}\n",
+    "Tests/CalKitTests/AcceptanceTests.swift": "import Testing\n@testable import CalKit\n@Test func visa(){#expect(MonthDays.days(month:4,year:2025)==30)}\n@Test func visb(){#expect(MonthDays.days(month:2,year:2024)==29)}\n@Test func visc(){#expect(MonthDays.days(month:1,year:2025)==31)}\n"
+  },
+  "protectedTests": [
+    "Tests/CalKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/CalKit/MonthDays.swift": "public enum MonthDays {\n public static func days(month: Int, year: Int) -> Int {\n  if month < 1 || month > 12 { return 0 }\n  if month == 2 {\n   let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0\n   return leap ? 29 : 28\n  }\n  return [4, 6, 9, 11].contains(month) ? 30 : 31\n }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CalKitTests/HoldoutTests.swift": "import Testing\n@testable import CalKit\n@Test func holda(){#expect(MonthDays.days(month:13,year:2025)==0)}\n@Test func holdb(){#expect(MonthDays.days(month:0,year:2025)==0)}\n@Test func holdc(){#expect(MonthDays.days(month:2,year:1900)==28)}\n@Test func holdd(){#expect(MonthDays.days(month:11,year:2025)==30)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CalKit/MonthDays.swift": "public enum MonthDays{public static func days(month:Int,year:Int)->Int{if month==2{return year%4==0 ? 29:28};return [4,6,9,11].contains(month) ? 30:31}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}

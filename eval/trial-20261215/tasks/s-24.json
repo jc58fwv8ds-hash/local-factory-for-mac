@@ -1,0 +1,30 @@
+{
+  "id": "s-24",
+  "objective": "在庫要約に、欠品（在庫0）の件数を「欠品 N件」として追加してください。既存の合計表示は変えないでください。",
+  "size": "small",
+  "category": "behaviour-change",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"StockKit\", targets: [.target(name: \"StockKit\"), .testTarget(name: \"StockKitTests\", dependencies: [\"StockKit\"])])\n",
+    "Sources/StockKit/Stock.swift": "public struct Item{public let name:String;public let qty:Int;public init(_ n:String,_ q:Int){name=n;qty=q}}\n",
+    "Tests/StockKitTests/AcceptanceTests.swift": "import Testing\n@testable import StockKit\n@Test func visa(){#expect(Summary.text([Item(\"a\",0),Item(\"b\",3)])==\"合計 3個 / 欠品 1件\")}\n@Test func visb(){#expect(Summary.text([])==\"合計 0個 / 欠品 0件\")}\n",
+    "Sources/StockKit/Summary.swift": "public enum Summary{public static func text(_ a:[Item])->String{\"合計 \\(a.reduce(0){$0+$1.qty})個\"}}\n"
+  },
+  "protectedTests": [
+    "Tests/StockKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/StockKit/Summary.swift": "public enum Summary{public static func text(_ a:[Item])->String{\"合計 \\(a.reduce(0){$0+$1.qty})個 / 欠品 \\(a.filter{$0.qty==0}.count)件\"}}\n"
+  },
+  "holdoutTests": {
+    "Tests/StockKitTests/HoldoutTests.swift": "import Testing\n@testable import StockKit\n@Test func holda(){#expect(Summary.text([Item(\"a\",0),Item(\"b\",0),Item(\"c\",2)])==\"合計 2個 / 欠品 2件\")}\n@Test func holdb(){#expect(Summary.text([Item(\"a\",5)])==\"合計 5個 / 欠品 0件\")}\n@Test func holdc(){#expect(Summary.text([Item(\"a\",1)])==\"合計 1個 / 欠品 0件\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/StockKit/Summary.swift": "public enum Summary{public static func text(_ a:[Item])->String{\"合計 \\(a.reduce(0){$0+$1.qty})個 / 欠品 \\(a.filter{$0.qty<=1}.count)件\"}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}

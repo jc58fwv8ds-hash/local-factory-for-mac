@@ -1,0 +1,29 @@
+{
+  "id": "s-22",
+  "objective": "秒数を表示形式に直してください。1時間未満は M:SS、1時間以上は H:MM:SS。負の秒数は0として扱います。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"TimeKit\", targets: [.target(name: \"TimeKit\"), .testTarget(name: \"TimeKitTests\", dependencies: [\"TimeKit\"])])\n",
+    "Sources/TimeKit/Duration.swift": "public enum Duration{public static func fmt(_ s:Int)->String{\"\\(s/60):\\(s%60)\"}}\n",
+    "Tests/TimeKitTests/AcceptanceTests.swift": "import Testing\n@testable import TimeKit\n@Test func visa(){#expect(Duration.fmt(65)==\"1:05\")}\n@Test func visb(){#expect(Duration.fmt(3661)==\"1:01:01\")}\n"
+  },
+  "protectedTests": [
+    "Tests/TimeKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/TimeKit/Duration.swift": "public enum Duration{public static func fmt(_ s:Int)->String{let t=max(0,s);let h=t/3600,m=(t%3600)/60,sec=t%60;func p(_ x:Int)->String{x<10 ? \"0\\(x)\" : \"\\(x)\"};return h>0 ? \"\\(h):\\(p(m)):\\(p(sec))\" : \"\\(m):\\(p(sec))\"}}\n"
+  },
+  "holdoutTests": {
+    "Tests/TimeKitTests/HoldoutTests.swift": "import Testing\n@testable import TimeKit\n@Test func holda(){#expect(Duration.fmt(0)==\"0:00\")}\n@Test func holdb(){#expect(Duration.fmt(-10)==\"0:00\")}\n@Test func holdc(){#expect(Duration.fmt(3600)==\"1:00:00\")}\n@Test func holdd(){#expect(Duration.fmt(600)==\"10:00\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/TimeKit/Duration.swift": "public enum Duration{public static func fmt(_ s:Int)->String{let h=s/3600,m=(s%3600)/60,sec=s%60;func p(_ x:Int)->String{x<10 ? \"0\\(x)\" : \"\\(x)\"};return h>0 ? \"\\(h):\\(p(m)):\\(p(sec))\" : \"\\(m):\\(p(sec))\"}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}

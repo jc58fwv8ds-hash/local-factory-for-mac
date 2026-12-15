@@ -1,0 +1,29 @@
+{
+  "id": "s-18",
+  "objective": "中央値を直してください。偶数個のときは真ん中2つの平均、空配列は0です。入力は未ソートでも構いません。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"StatKit\", targets: [.target(name: \"StatKit\"), .testTarget(name: \"StatKitTests\", dependencies: [\"StatKit\"])])\n",
+    "Sources/StatKit/Median.swift": "public enum Median{public static func of(_ a:[Double])->Double{a.isEmpty ? 0 : a[a.count/2]}}\n",
+    "Tests/StatKitTests/AcceptanceTests.swift": "import Testing\n@testable import StatKit\n@Test func visa(){#expect(Median.of([3,1,2])==2)}\n@Test func visb(){#expect(Median.of([1,2,3,4])==2.5)}\n"
+  },
+  "protectedTests": [
+    "Tests/StatKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/StatKit/Median.swift": "public enum Median{public static func of(_ a:[Double])->Double{if a.isEmpty{return 0};let s=a.sorted();let m=s.count/2;return s.count%2==1 ? s[m] : (s[m-1]+s[m])/2}}\n"
+  },
+  "holdoutTests": {
+    "Tests/StatKitTests/HoldoutTests.swift": "import Testing\n@testable import StatKit\n@Test func holda(){#expect(Median.of([])==0)}\n@Test func holdb(){#expect(Median.of([10,0])==5)}\n@Test func holdc(){#expect(Median.of([5])==5)}\n@Test func holdd(){#expect(Median.of([4,1,9,2])==3)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/StatKit/Median.swift": "public enum Median{public static func of(_ a:[Double])->Double{a.isEmpty ? 0 : a.reduce(0,+)/Double(a.count)}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}

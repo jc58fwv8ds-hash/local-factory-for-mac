@@ -1,0 +1,29 @@
+{
+  "id": "s-21",
+  "objective": "重複除去を直してください。大文字小文字を区別せず、最初に現れた表記と順序を保ちます。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ListKit\", targets: [.target(name: \"ListKit\"), .testTarget(name: \"ListKitTests\", dependencies: [\"ListKit\"])])\n",
+    "Sources/ListKit/Unique.swift": "public enum Unique{public static func of(_ a:[String])->[String]{Array(Set(a))}}\n",
+    "Tests/ListKitTests/AcceptanceTests.swift": "import Testing\n@testable import ListKit\n@Test func visa(){#expect(Unique.of([\"Apple\",\"Apple\",\"Banana\"])==[\"Apple\",\"Banana\"])}\n"
+  },
+  "protectedTests": [
+    "Tests/ListKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/ListKit/Unique.swift": "public enum Unique{public static func of(_ a:[String])->[String]{var seen=Set<String>();return a.filter{seen.insert($0.lowercased()).inserted}}}\n"
+  },
+  "holdoutTests": {
+    "Tests/ListKitTests/HoldoutTests.swift": "import Testing\n@testable import ListKit\n@Test func holda(){#expect(Unique.of([])==[])}\n@Test func holdb(){#expect(Unique.of([\"b\",\"A\",\"a\",\"B\",\"c\"])==[\"b\",\"A\",\"c\"])}\n"
+  },
+  "plausibleWrong": {
+    "Sources/ListKit/Unique.swift": "public enum Unique{public static func of(_ a:[String])->[String]{var seen=Set<String>();return a.filter{seen.insert($0).inserted}}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}

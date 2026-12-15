@@ -1,0 +1,29 @@
+{
+  "id": "s-16",
+  "objective": "税込価格を直してください。税率10%で、小数点以下は切り捨てです。負の価格は0を返してください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PriceKit\", targets: [.target(name: \"PriceKit\"), .testTarget(name: \"PriceKitTests\", dependencies: [\"PriceKit\"])])\n",
+    "Sources/PriceKit/Tax.swift": "public enum Tax{public static func incl(_ p:Int)->Int{Int(Double(p)*1.1)+1}}\n",
+    "Tests/PriceKitTests/AcceptanceTests.swift": "import Testing\n@testable import PriceKit\n@Test func visa(){#expect(Tax.incl(1000)==1100)}\n@Test func visb(){#expect(Tax.incl(90)==99)}\n"
+  },
+  "protectedTests": [
+    "Tests/PriceKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/PriceKit/Tax.swift": "public enum Tax{public static func incl(_ p:Int)->Int{p<0 ? 0 : p*11/10}}\n"
+  },
+  "holdoutTests": {
+    "Tests/PriceKitTests/HoldoutTests.swift": "import Testing\n@testable import PriceKit\n@Test func holda(){#expect(Tax.incl(0)==0)}\n@Test func holdb(){#expect(Tax.incl(-500)==0)}\n@Test func holdc(){#expect(Tax.incl(1)==1)}\n@Test func holdd(){#expect(Tax.incl(199)==218)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/PriceKit/Tax.swift": "public enum Tax{public static func incl(_ p:Int)->Int{Int((Double(p)*1.1).rounded())}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}

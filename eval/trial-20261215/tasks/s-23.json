@@ -1,0 +1,29 @@
+{
+  "id": "s-23",
+  "objective": "パスワード強度を直してください。8文字以上で1点、英字と数字の両方を含めば1点、記号（英数字以外）を含めば1点。合計0〜3を返します。",
+  "size": "small",
+  "category": "behaviour-change",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PassKit\", targets: [.target(name: \"PassKit\"), .testTarget(name: \"PassKitTests\", dependencies: [\"PassKit\"])])\n",
+    "Sources/PassKit/Strength.swift": "public enum Strength{public static func score(_ s:String)->Int{s.count>=8 ? 1 : 0}}\n",
+    "Tests/PassKitTests/AcceptanceTests.swift": "import Testing\n@testable import PassKit\n@Test func visa(){#expect(Strength.score(\"abcdefgh\")==1)}\n@Test func visb(){#expect(Strength.score(\"abcd1234\")==2)}\n@Test func visc(){#expect(Strength.score(\"abcd123!\")==3)}\n"
+  },
+  "protectedTests": [
+    "Tests/PassKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/PassKit/Strength.swift": "public enum Strength{public static func score(_ s:String)->Int{var n=s.count>=8 ? 1:0;let l=s.contains{ $0.isLetter},d=s.contains{ $0.isNumber},y=s.contains{ !$0.isLetter && !$0.isNumber};if l&&d{n+=1};if y{n+=1};return n}}\n"
+  },
+  "holdoutTests": {
+    "Tests/PassKitTests/HoldoutTests.swift": "import Testing\n@testable import PassKit\n@Test func holda(){#expect(Strength.score(\"\")==0)}\n@Test func holdb(){#expect(Strength.score(\"abc123!\")==2)}\n@Test func holdc(){#expect(Strength.score(\"12345678\")==1)}\n@Test func holdd(){#expect(Strength.score(\"!!!!!!!!\")==2)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/PassKit/Strength.swift": "public enum Strength{public static func score(_ s:String)->Int{var n=s.count>=8 ? 1:0;let l=s.contains{$0.isLetter},g=s.contains{$0.isNumber},y=s.contains{!$0.isLetter && !$0.isNumber};if l&&g{n+=1};if y&&g{n+=1};return n}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}

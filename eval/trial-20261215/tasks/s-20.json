@@ -1,0 +1,29 @@
+{
+  "id": "s-20",
+  "objective": "達成率を直してください。分子÷分母×100を整数で返し、小数点以下切り捨て。分母が0以下なら0、結果は100を超えません。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RateKit\", targets: [.target(name: \"RateKit\"), .testTarget(name: \"RateKitTests\", dependencies: [\"RateKit\"])])\n",
+    "Sources/RateKit/Rate.swift": "public enum Rate{public static func pct(_ n:Int,_ d:Int)->Int{n*100/d}}\n",
+    "Tests/RateKitTests/AcceptanceTests.swift": "import Testing\n@testable import RateKit\n@Test func visa(){#expect(Rate.pct(1,4)==25)}\n@Test func visb(){#expect(Rate.pct(2,3)==66)}\n@Test func visc(){#expect(Rate.pct(150,100)==100)}\n"
+  },
+  "protectedTests": [
+    "Tests/RateKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/RateKit/Rate.swift": "public enum Rate{public static func pct(_ n:Int,_ d:Int)->Int{d<=0 ? 0 : min(100,max(0,n*100/d))}}\n"
+  },
+  "holdoutTests": {
+    "Tests/RateKitTests/HoldoutTests.swift": "import Testing\n@testable import RateKit\n@Test func holda(){#expect(Rate.pct(5,0)==0)}\n@Test func holdb(){#expect(Rate.pct(150,100)==100)}\n@Test func holdc(){#expect(Rate.pct(1,-2)==0)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/RateKit/Rate.swift": "public enum Rate{public static func pct(_ n:Int,_ d:Int)->Int{d==0 ? 0 : min(100,n*100/d)}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}

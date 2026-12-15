@@ -1,0 +1,29 @@
+{
+  "id": "s-19",
+  "objective": "カウンタを直してください。増減しても0から99の範囲に収め、範囲を超える分は切り捨てます。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": true,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CountKit\", targets: [.target(name: \"CountKit\"), .testTarget(name: \"CountKitTests\", dependencies: [\"CountKit\"])])\n",
+    "Sources/CountKit/Counter.swift": "public struct Counter{public private(set) var v:Int;public init(_ v:Int=0){self.v=v};public mutating func add(_ d:Int){v+=d}}\n",
+    "Tests/CountKitTests/AcceptanceTests.swift": "import Testing\n@testable import CountKit\n@Test func visa(){var c=Counter(98);c.add(5);#expect(c.v==99)}\n@Test func visb(){var c=Counter(10);c.add(3);#expect(c.v==13)}\n"
+  },
+  "protectedTests": [
+    "Tests/CountKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/CountKit/Counter.swift": "public struct Counter{public private(set) var v:Int;public init(_ v:Int=0){self.v=min(99,max(0,v))};public mutating func add(_ d:Int){v=min(99,max(0,v+d))}}\n"
+  },
+  "holdoutTests": {
+    "Tests/CountKitTests/HoldoutTests.swift": "import Testing\n@testable import CountKit\n@Test func holda(){var c=Counter(2);c.add(-5);#expect(c.v==0)}\n@Test func holdb(){#expect(Counter(150).v==99)}\n@Test func holdc(){#expect(Counter(-3).v==0)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CountKit/Counter.swift": "public struct Counter{public private(set) var v:Int;public init(_ v:Int=0){self.v=v};public mutating func add(_ d:Int){v=min(99,v+d)}}\n"
+  },
+  "origin": "trial unseen 20261215",
+  "rationale": "unseen variant"
+}
