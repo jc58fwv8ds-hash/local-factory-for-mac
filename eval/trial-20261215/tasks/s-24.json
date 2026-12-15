@@ -1,6 +1,6 @@
 {
   "id": "s-24",
-  "objective": "在庫要約に、欠品（在庫0）の件数を「欠品 N件」として追加してください。既存の合計表示は変えないでください。",
+  "objective": "在庫要約に、欠品（在庫0）の件数を追加してください。表示形式は「合計 N個 / 欠品 M件」で、区切りは半角スペース・スラッシュ・半角スペース（「 / 」）です。欠品が0件でも「欠品 0件」と出し、既存の合計表示は変えないでください。",
   "size": "small",
   "category": "behaviour-change",
   "multiFile": false,
@@ -26,5 +26,5 @@
     "Sources/StockKit/Summary.swift": "public enum Summary{public static func text(_ a:[Item])->String{\"合計 \\(a.reduce(0){$0+$1.qty})個 / 欠品 \\(a.filter{$0.qty<=1}.count)件\"}}\n"
   },
   "origin": "trial unseen 20261215",
-  "rationale": "unseen variant"
+  "rationale": "unseen variant; objective states every format/boundary the holdout tests require (2026-12-15 authoring rule)"
 }

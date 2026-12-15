@@ -1,6 +1,6 @@
 {
   "id": "s-25",
-  "objective": "月の日数を直してください。2月はうるう年なら29日、それ以外28日。4・6・9・11月は30日、他は31日。月が1〜12の範囲外なら0を返します。",
+  "objective": "月の日数を直してください。2月はうるう年なら29日、それ以外28日です。うるう年は西暦年が4で割り切れる年ですが、100で割り切れて400で割り切れない年は平年です。4・6・9・11月は30日、他は31日。月が1〜12の範囲外なら0を返します。",
   "size": "small",
   "category": "bugfix",
   "multiFile": false,
@@ -25,5 +25,5 @@
     "Sources/CalKit/MonthDays.swift": "public enum MonthDays{public static func days(month:Int,year:Int)->Int{if month==2{return year%4==0 ? 29:28};return [4,6,9,11].contains(month) ? 30:31}}\n"
   },
   "origin": "trial unseen 20261215",
-  "rationale": "unseen variant"
+  "rationale": "unseen variant; objective states every format/boundary the holdout tests require (2026-12-15 authoring rule)"
 }

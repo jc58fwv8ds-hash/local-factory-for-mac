@@ -1,6 +1,6 @@
 {
   "id": "s-19",
-  "objective": "カウンタを直してください。増減しても0から99の範囲に収め、範囲を超える分は切り捨てます。",
+  "objective": "カウンタを直してください。初期値も含め、値は常に0から99の範囲に収めてください。初期値が範囲外なら近い方の端（99超は99、0未満は0）に寄せ、増減で範囲を超える分も切り捨てます。",
   "size": "small",
   "category": "bugfix",
   "multiFile": false,
@@ -25,5 +25,5 @@
     "Sources/CountKit/Counter.swift": "public struct Counter{public private(set) var v:Int;public init(_ v:Int=0){self.v=v};public mutating func add(_ d:Int){v=min(99,v+d)}}\n"
   },
   "origin": "trial unseen 20261215",
-  "rationale": "unseen variant"
+  "rationale": "unseen variant; objective states every format/boundary the holdout tests require (2026-12-15 authoring rule)"
 }
