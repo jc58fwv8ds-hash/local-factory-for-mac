@@ -56,7 +56,7 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Color.black)
+        .background(FactoryDesign.black)
         .foregroundStyle(FactoryDesign.text)
         .sheet(isPresented: $store.isShowingModelManager) {
             ModelManagerView(store: store)
@@ -283,7 +283,7 @@ private struct SidebarView: View {
             .padding(.vertical, 14)
             .overlay(alignment: .top) { Rectangle().fill(FactoryDesign.faint).frame(height: 1) }
         }
-        .background(Color.black)
+        .background(FactoryDesign.black)
     }
 }
 

@@ -73,7 +73,7 @@ struct ActivityInspectorView: View {
             }
             .padding(.horizontal, 20)
         }
-        .background(Color.black)
+        .background(FactoryDesign.black)
         .onChange(of: AutopilotRequests.shared.pending) { _, request in
             guard let request, let record = store.library.records.first(where: { $0.id == request.projectID }),
                   record.sourceLocation != nil else { return }

@@ -61,7 +61,7 @@ extension StudioView {
         .padding(.top, 26)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.black)
+        .background(Color.clear)
     }
 
     private var eyebrow: String {

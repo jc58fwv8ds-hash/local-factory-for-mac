@@ -92,7 +92,7 @@ struct CommandComposer: View {
             .padding(.top, 18)
             .padding(.bottom, 22)
         }
-        .background(Color.black)
+        .background(Color.clear)
         .overlay(alignment: .top) { Rectangle().fill(FactoryDesign.hairline).frame(height: 1) }
         .fileImporter(
             isPresented: $isShowingImageImporter,
