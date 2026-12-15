@@ -127,14 +127,16 @@ struct ImageGenerationService: ImageGenerating {
     /// Frees GPU memory for the image model: unloads every model Ollama holds (Backburner is stopped by the coordinator's
     /// "no model" lease the caller holds).
     static func releaseLanguageModels() async {
+        // Local-only session (OpenSky boundary, 2026-12-15): no redirect may carry this off the Mac.
+        let session = LocalInferenceSessionPolicy.session()
         guard let ps = URL(string: "http://127.0.0.1:11434/api/ps"),
-              let (data, _) = try? await URLSession.shared.data(from: ps),
+              let (data, _) = try? await session.data(from: ps),
               let models = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["models"] as? [[String: Any]] else { return }
         for name in models.compactMap({ $0["name"] as? String }) {
             var request = URLRequest(url: URL(string: "http://127.0.0.1:11434/api/generate")!)
             request.httpMethod = "POST"
             request.httpBody = try? JSONSerialization.data(withJSONObject: ["model": name, "keep_alive": 0])
-            _ = try? await URLSession.shared.data(for: request)
+            _ = try? await session.data(for: request)
         }
     }
 

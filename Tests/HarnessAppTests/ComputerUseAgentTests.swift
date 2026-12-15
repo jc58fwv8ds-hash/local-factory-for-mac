@@ -41,7 +41,8 @@ struct ComputerUseAgentTests {
     @Test func picturesArePointedAtSafely() {
         let picture = ComputerUseObservation(application: "ゲーム", window: "設定", elements: [], screenshot: Data([0]))
         #expect(ComputerUseAgentPrompt.parse(#"{"action":"click","x":0.5,"y":0.25,"target":"音量"}"#) == .click(0.5, 0.25, "音量"))
-        #expect(ComputerUseRisk.assess(.click(0.5, 0.25, "音量"), in: picture) == .safe)
+        // A point guessed from the picture is never auto-clicked (OpenSky boundary, 2026-12-15).
+        if case .needsApproval = ComputerUseRisk.assess(.click(0.5, 0.25, "音量"), in: picture) {} else { Issue.record("guessed click needs approval") }
         if case .needsApproval = ComputerUseRisk.assess(.click(0.5, 0.9, "データを削除"), in: picture) {} else { Issue.record("delete") }
         if case .forbidden = ComputerUseRisk.assess(.click(1.4, 0.2, "外"), in: picture) {} else { Issue.record("outside") }
         if case .forbidden = ComputerUseRisk.assess(.click(0.5, 0.2, "x"), in: screen) {} else { Issue.record("no picture") }

@@ -83,6 +83,8 @@ public enum InferenceError: LocalizedError, Equatable, Sendable {
     case unchangedRephrase
     case responseSentenceCount(expected: Int, actual: Int)
     case invalidVisualAttachments
+    /// A model endpoint outside this Mac (OpenSky boundary, 2026-12-15): refused before anything is sent.
+    case nonLocalEndpoint(String)
 
     public var errorDescription: String? {
         switch self {
@@ -104,6 +106,8 @@ public enum InferenceError: LocalizedError, Equatable, Sendable {
             "AIが指定の\(expected)文にまとめられず、\(actual)文のままだったため、この返答は保存していません。もう一度頼んでね。"
         case .invalidVisualAttachments:
             "画像の数・容量・形式を確認できないため、AIへ送りませんでした。"
+        case .nonLocalEndpoint(let endpoint):
+            "モデル接続先「\(endpoint)」はこのMacの中ではないため、送信しませんでした。接続先は 127.0.0.1 / localhost / ::1 だけに固定されています。"
         }
     }
 }

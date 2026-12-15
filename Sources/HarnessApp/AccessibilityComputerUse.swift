@@ -135,7 +135,15 @@ final class AccessibilityComputerUse: ComputerUseControlling, @unchecked Sendabl
             return "押した"
         case .click(let x, let y, _):
             guard let frame = lock.withLock({ windowFrame }) else { throw Failure.action("ウィンドウの位置が分かりません") }
-            ComputerUseScreenshot.click(at: CGPoint(x: frame.minX + x * frame.width, y: frame.minY + y * frame.height))
+            let point = CGPoint(x: frame.minX + x * frame.width, y: frame.minY + y * frame.height)
+            // Ground the guessed point first (OpenSky boundary, 2026-12-15): when accessibility knows a pressable
+            // element exactly there, press that verified element instead of clicking raw coordinates. The raw
+            // click remains only for places accessibility cannot see, and only after the user's approval.
+            if let element = pressableElement(at: point) {
+                AXUIElementPerformAction(element, kAXPressAction as CFString)
+                return "押した"
+            }
+            ComputerUseScreenshot.click(at: point)
             return "押した"
         case .write(let text):
             typeCharacters(text)
@@ -194,6 +202,28 @@ final class AccessibilityComputerUse: ComputerUseControlling, @unchecked Sendabl
             }
         }
         return names
+    }
+
+    /// The pressable accessibility element at a screen point, walking up from the hit element to its nearest
+    /// pressable ancestor in the target app. Nil when accessibility sees nothing pressable there (a canvas, a
+    /// game), when the hit belongs to another app, or when it is a secure field.
+    private func pressableElement(at point: CGPoint) -> AXUIElement? {
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
+              var element = hit else { return nil }
+        let targetPID = lock.withLock { target?.processIdentifier }
+        for _ in 0..<6 {
+            var owner: pid_t = 0
+            AXUIElementGetPid(element, &owner)
+            if let targetPID, owner != targetPID { return nil }
+            if string(element, kAXRoleAttribute) == "AXSecureTextField" { return nil }
+            var actions: CFArray?
+            if AXUIElementCopyActionNames(element, &actions) == .success,
+               let names = actions as? [String], names.contains(kAXPressAction as String) { return element }
+            guard let parent = attribute(element, kAXParentAttribute) else { return nil }
+            element = parent
+        }
+        return nil
     }
 
     private func element(_ id: Int) throws -> AXUIElement {

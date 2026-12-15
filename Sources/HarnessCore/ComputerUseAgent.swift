@@ -148,7 +148,9 @@ public enum ComputerUseRisk: Equatable, Sendable {
                 return .forbidden("画面の画像の外は押しません")
             }
             if let word = irreversible(target) { return .needsApproval("「\(target)」は取り消せない操作(\(word))の可能性があります") }
-            return .safe
+            // OpenSky boundary (2026-12-15): a point read off a picture is a guess, not a verified element, so it
+            // is never clicked on the model's say-so — the user approves each one, with the target and position.
+            return .needsApproval("画面の画像から推測した位置「\(target)」(\(Int(x * 100))%, \(Int(y * 100))%)を押します。部品として確認できていないため、押す前に確認してください")
         case .write:
             // Where the focus is cannot be checked on a picture; only a brand-new document is sure to hold nothing to lose.
             let newDocument = ["名称未設定", "Untitled"].contains { observation?.window.contains($0) == true }

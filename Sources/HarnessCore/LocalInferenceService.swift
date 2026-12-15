@@ -84,22 +84,25 @@ public actor LocalInferenceService: ModelInferenceProvider {
     public static let rem5Prefix = "rem5:"
 
     private static func makeURLRequest(for request: InferenceRequest) throws -> URLRequest {
-        let url: URL
+        let resolved: URL
         let body = try InferencePayloadEncoder.body(for: request)
 
         switch request.runtime {
         case .ollama:
-            url = URL(string: "http://127.0.0.1:11434/api/chat")!
+            resolved = URL(string: "http://127.0.0.1:11434/api/chat")!
         case .lmStudio:
             // LM Studio by default; another local OpenAI-compatible server (e.g. llama-server) via the environment.
-            url = ProcessInfo.processInfo.environment["HARNESS_OPENAI_COMPATIBLE_URL"].flatMap(URL.init(string:))
+            resolved = ProcessInfo.processInfo.environment["HARNESS_OPENAI_COMPATIBLE_URL"].flatMap(URL.init(string:))
                 ?? URL(string: "http://127.0.0.1:1234/v1/chat/completions")!
         case .backburner:
-            url = URL(string: request.modelIdentifier.hasPrefix("helper:") ? Self.helperChatURL
+            resolved = URL(string: request.modelIdentifier.hasPrefix("helper:") ? Self.helperChatURL
                 : request.modelIdentifier.hasPrefix(Self.rem5Prefix) ? Self.rem5ChatURL : Self.backburnerChatURL)!
         case .harness:
             throw InferenceError.unsupportedRuntime(.harness)
         }
+        // OpenSky boundary (2026-12-15): whichever route picked the endpoint — the environment override included —
+        // it must stay on this Mac, or nothing is sent.
+        let url = try LocalModelEndpoint.validated(resolved)
 
         var urlRequest = URLRequest(
             url: url,
