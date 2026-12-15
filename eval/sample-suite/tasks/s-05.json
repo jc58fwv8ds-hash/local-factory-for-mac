@@ -1,0 +1,29 @@
+{
+  "id": "s-05",
+  "objective": "音量の上限を100から80に下げてください。下限0はそのままです。",
+  "size": "small",
+  "category": "behaviour-change",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Audio\",\n    targets: [\n        .target(name: \"Audio\"),\n        .testTarget(name: \"AudioTests\", dependencies: [\"Audio\"])\n    ]\n)\n",
+    "Sources/Audio/Volume.swift": "public struct Volume: Sendable {\n    public init() {}\n    public func clamp(_ v: Int) -> Int { min(max(v, 0), 100) }\n}\n",
+    "Tests/AudioTests/VolumeAcceptanceTests.swift": "import Testing\n@testable import Audio\n\n@Test func capsAt80() { #expect(Volume().clamp(100) == 80) }\n@Test func keepsMid() { #expect(Volume().clamp(50) == 50) }\n"
+  },
+  "protectedTests": [
+    "Tests/AudioTests/VolumeAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 10,
+  "reference": {
+    "Sources/Audio/Volume.swift": "public struct Volume: Sendable {\n    public init() {}\n    public func clamp(_ v: Int) -> Int { min(max(v, 0), 80) }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/AudioTests/VolumeHoldoutTests.swift": "import Testing\n@testable import Audio\n\n@Test func floorStays() { #expect(Volume().clamp(-5) == 0) }\n@Test func at80() { #expect(Volume().clamp(80) == 80) }\n@Test func justAbove() { #expect(Volume().clamp(81) == 80) }\n"
+  },
+  "plausibleWrong": {
+    "Sources/Audio/Volume.swift": "public struct Volume: Sendable {\n    public init() {}\n    public func clamp(_ v: Int) -> Int { v >= 100 ? 80 : max(v, 0) }\n}\n"
+  },
+  "origin": "音量上限（公開用の見本）",
+  "rationale": "上限変更と下限維持を分けて確認。"
+}

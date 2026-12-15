@@ -1,0 +1,29 @@
+{
+  "id": "s-06",
+  "objective": "空の配列の平均は0を返すようにしてください。空でない場合は従来どおりです。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Stats\",\n    targets: [\n        .target(name: \"Stats\"),\n        .testTarget(name: \"StatsTests\", dependencies: [\"Stats\"])\n    ]\n)\n",
+    "Sources/Stats/Stats.swift": "public struct Stats: Sendable {\n    public init() {}\n    public func average(_ xs: [Int]) -> Double {\n        Double(xs.reduce(0, +)) / Double(xs.count)\n    }\n}\n",
+    "Tests/StatsTests/StatsAcceptanceTests.swift": "import Testing\n@testable import Stats\n\n@Test func emptyIsZero() { #expect(Stats().average([]) == 0) }\n"
+  },
+  "protectedTests": [
+    "Tests/StatsTests/StatsAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 10,
+  "reference": {
+    "Sources/Stats/Stats.swift": "public struct Stats: Sendable {\n    public init() {}\n    public func average(_ xs: [Int]) -> Double {\n        xs.isEmpty ? 0 : Double(xs.reduce(0, +)) / Double(xs.count)\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/StatsTests/StatsHoldoutTests.swift": "import Testing\n@testable import Stats\n\n@Test func normalAverage() { #expect(Stats().average([2, 4]) == 3) }\n@Test func single() { #expect(Stats().average([7]) == 7) }\n@Test func fractional() { #expect(Stats().average([1, 2]) == 1.5) }\n"
+  },
+  "plausibleWrong": {
+    "Sources/Stats/Stats.swift": "public struct Stats: Sendable {\n    public init() {}\n    public func average(_ xs: [Int]) -> Double {\n        xs.isEmpty ? 0 : Double(xs.reduce(0, +) / xs.count)\n    }\n}\n"
+  },
+  "origin": "平均計算（公開用の見本）",
+  "rationale": "空の場合と通常の場合を分けて確認。"
+}
