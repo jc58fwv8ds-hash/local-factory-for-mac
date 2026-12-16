@@ -1,0 +1,32 @@
+{
+  "id": "s-53",
+  "objective": "ファイル名が既存と重なるときの新しい名前を直してください。重ならなければそのまま返してください。重なれば拡張子の前に「 (1)」を付け、それも重なれば「 (2)」「 (3)」と増やし、空いている最小の番号を使ってください（例：「report.pdf」があれば「report (1).pdf」）。拡張子は最後の「.」以降で、先頭の「.」と末尾の「.」は区切りにしません（「.gitignore」が重なれば「.gitignore (1)」、「archive.tar.gz」が重なれば「archive.tar (1).gz」、「memo」が重なれば「memo (1)」です）。大文字小文字は区別します。既に「 (1)」が付いた名前が重なった場合は、その名前全体を土台にしてください（「report (1).pdf」が重なれば「report (1) (1).pdf」です）。空文字はそのまま返してください。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"FileKit\", targets: [.target(name: \"FileKit\"), .testTarget(name: \"FileKitTests\", dependencies: [\"FileKit\"])])\n",
+    "Sources/FileKit/NameParts.swift": "public enum NameParts {\n    public static func split(_ name: String) -> (base: String, ext: String) {\n        if let dot = name.firstIndex(of: \".\") {\n            return (String(name[..<dot]), String(name[dot...]))\n        }\n        return (name, \"\")\n    }\n}\n",
+    "Sources/FileKit/UniqueName.swift": "public enum UniqueName {\n    public static func make(desired: String, existing: [String]) -> String {\n        if !existing.contains(desired) { return desired }\n        let parts = NameParts.split(desired)\n        return \"\\(parts.base) (1)\\(parts.ext)\"\n    }\n}\n",
+    "Tests/FileKitTests/AcceptanceTests.swift": "import Testing\n@testable import FileKit\n@Test func visa(){#expect(UniqueName.make(desired: \"archive.tar.gz\", existing: [\"archive.tar.gz\"]) == \"archive.tar (1).gz\")}\n@Test func visb(){#expect(UniqueName.make(desired: \"report.pdf\", existing: [\"other.pdf\"]) == \"report.pdf\")}\n"
+  },
+  "protectedTests": [
+    "Tests/FileKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 5,
+  "maxLines": 12,
+  "reference": {
+    "Sources/FileKit/NameParts.swift": "public enum NameParts {\n    public static func split(_ name: String) -> (base: String, ext: String) {\n        guard let dot = name.lastIndex(of: \".\"),\n              dot != name.startIndex,\n              name.index(after: dot) != name.endIndex else {\n            return (name, \"\")\n        }\n        return (String(name[..<dot]), String(name[dot...]))\n    }\n}\n",
+    "Sources/FileKit/UniqueName.swift": "public enum UniqueName {\n    public static func make(desired: String, existing: [String]) -> String {\n        if desired.isEmpty || !existing.contains(desired) { return desired }\n        let parts = NameParts.split(desired)\n        var n = 1\n        while existing.contains(\"\\(parts.base) (\\(n))\\(parts.ext)\") { n += 1 }\n        return \"\\(parts.base) (\\(n))\\(parts.ext)\"\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/FileKitTests/HoldoutTests.swift": "import Testing\n@testable import FileKit\n@Test func holda(){#expect(UniqueName.make(desired: \"report.pdf\", existing: [\"report.pdf\", \"report (1).pdf\"]) == \"report (2).pdf\")}\n@Test func holdb(){#expect(UniqueName.make(desired: \"report.pdf\", existing: [\"report.pdf\", \"report (2).pdf\"]) == \"report (1).pdf\")}\n@Test func holdc(){#expect(UniqueName.make(desired: \".gitignore\", existing: [\".gitignore\"]) == \".gitignore (1)\")}\n@Test func holdd(){#expect(UniqueName.make(desired: \"memo\", existing: [\"memo\"]) == \"memo (1)\")}\n@Test func holde(){#expect(UniqueName.make(desired: \"memo.\", existing: [\"memo.\"]) == \"memo. (1)\")}\n@Test func holdf(){#expect(UniqueName.make(desired: \"Report.pdf\", existing: [\"report.pdf\"]) == \"Report.pdf\")}\n@Test func holdg(){#expect(UniqueName.make(desired: \"report (1).pdf\", existing: [\"report (1).pdf\"]) == \"report (1) (1).pdf\")}\n@Test func holdh(){#expect(UniqueName.make(desired: \"\", existing: [\"\"]) == \"\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/FileKit/NameParts.swift": "public enum NameParts {\n    public static func split(_ name: String) -> (base: String, ext: String) {\n        guard let dot = name.lastIndex(of: \".\"),\n              dot != name.startIndex,\n              name.index(after: dot) != name.endIndex else {\n            return (name, \"\")\n        }\n        return (String(name[..<dot]), String(name[dot...]))\n    }\n}\n",
+    "Sources/FileKit/UniqueName.swift": "public enum UniqueName {\n    public static func make(desired: String, existing: [String]) -> String {\n        if !existing.contains(desired) { return desired }\n        let parts = NameParts.split(desired)\n        return \"\\(parts.base) (1)\\(parts.ext)\"\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

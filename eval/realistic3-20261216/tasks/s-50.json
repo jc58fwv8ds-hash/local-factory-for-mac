@@ -1,0 +1,32 @@
+{
+  "id": "s-50",
+  "objective": "色コードの変換を直してください。parseは「#FF8000」「FF8000」「#F80」「F80」の形を受け付け、3桁の場合は各桁を2つ重ねてください（「#F80」はr=255、g=136、b=0です）。大文字小文字は区別せず、前後の空白は取り除いてください。それ以外（桁数が3でも6でもない、16進でない文字を含む、空文字）はnilを返してください。hexは「#FF8000」のように「#」＋大文字16進2桁×3の形で返し、各成分は0未満なら0、255超なら255としてください（例：hex(r: 300, g: -5, b: 16)は「#FF0010」です）。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ColorKit\", targets: [.target(name: \"ColorKit\"), .testTarget(name: \"ColorKitTests\", dependencies: [\"ColorKit\"])])\n",
+    "Sources/ColorKit/ColorParse.swift": "import Foundation\npublic struct RGB: Equatable {\n    public let r: Int\n    public let g: Int\n    public let b: Int\n}\npublic enum ColorCode {\n    public static func parse(_ s: String) -> RGB? {\n        guard s.hasPrefix(\"#\"), s.count == 7 else { return nil }\n        let hex = String(s.dropFirst())\n        guard let v = Int(hex, radix: 16) else { return nil }\n        return RGB(r: (v >> 16) & 0xFF, g: (v >> 8) & 0xFF, b: v & 0xFF)\n    }\n}\n",
+    "Sources/ColorKit/ColorFormat.swift": "import Foundation\nextension ColorCode {\n    public static func hex(r: Int, g: Int, b: Int) -> String {\n        String(format: \"#%02X%02X%02X\", r, g, b)\n    }\n}\n",
+    "Tests/ColorKitTests/AcceptanceTests.swift": "import Testing\n@testable import ColorKit\n@Test func visa(){#expect(ColorCode.parse(\"#F80\") == RGB(r: 255, g: 136, b: 0))}\n@Test func visb(){#expect(ColorCode.hex(r: 1, g: 2, b: 3) == \"#010203\")}\n"
+  },
+  "protectedTests": [
+    "Tests/ColorKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 11,
+  "reference": {
+    "Sources/ColorKit/ColorParse.swift": "import Foundation\npublic struct RGB: Equatable {\n    public let r: Int\n    public let g: Int\n    public let b: Int\n}\npublic enum ColorCode {\n    public static func parse(_ s: String) -> RGB? {\n        var t = s.trimmingCharacters(in: .whitespaces)\n        if t.hasPrefix(\"#\") { t.removeFirst() }\n        let hexChars = Set(\"0123456789abcdefABCDEF\")\n        guard t.count == 3 || t.count == 6, t.allSatisfy({ hexChars.contains($0) }) else { return nil }\n        let full = t.count == 3 ? t.map { \"\\($0)\\($0)\" }.joined() : t\n        guard let v = Int(full, radix: 16) else { return nil }\n        return RGB(r: (v >> 16) & 0xFF, g: (v >> 8) & 0xFF, b: v & 0xFF)\n    }\n}\n",
+    "Sources/ColorKit/ColorFormat.swift": "import Foundation\nextension ColorCode {\n    public static func hex(r: Int, g: Int, b: Int) -> String {\n        func clamp(_ v: Int) -> Int { min(255, max(0, v)) }\n        return String(format: \"#%02X%02X%02X\", clamp(r), clamp(g), clamp(b))\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ColorKitTests/HoldoutTests.swift": "import Testing\n@testable import ColorKit\n@Test func holda(){#expect(ColorCode.parse(\"FF8000\") == RGB(r: 255, g: 128, b: 0))}\n@Test func holdb(){#expect(ColorCode.parse(\" #ff8000 \") == RGB(r: 255, g: 128, b: 0))}\n@Test func holdc(){#expect(ColorCode.parse(\"f80\") == RGB(r: 255, g: 136, b: 0))}\n@Test func holdd(){#expect(ColorCode.parse(\"#FF80\") == nil && ColorCode.parse(\"#FF80000\") == nil)}\n@Test func holde(){#expect(ColorCode.parse(\"#GGGGGG\") == nil && ColorCode.parse(\"\") == nil && ColorCode.parse(\"#\") == nil)}\n@Test func holdf(){#expect(ColorCode.hex(r: 300, g: -5, b: 16) == \"#FF0010\")}\n@Test func holdg(){#expect(ColorCode.hex(r: 255, g: 128, b: 0) == \"#FF8000\")}\n@Test func holdh(){#expect(ColorCode.parse(\"#000\") == RGB(r: 0, g: 0, b: 0))}\n"
+  },
+  "plausibleWrong": {
+    "Sources/ColorKit/ColorParse.swift": "import Foundation\npublic struct RGB: Equatable {\n    public let r: Int\n    public let g: Int\n    public let b: Int\n}\npublic enum ColorCode {\n    public static func parse(_ s: String) -> RGB? {\n        var t = s.trimmingCharacters(in: .whitespaces)\n        if t.hasPrefix(\"#\") { t.removeFirst() }\n        let hexChars = Set(\"0123456789abcdefABCDEF\")\n        guard t.count == 3 || t.count == 6, t.allSatisfy({ hexChars.contains($0) }) else { return nil }\n        let full = t.count == 3 ? t.map { \"\\($0)\\($0)\" }.joined() : t\n        guard let v = Int(full, radix: 16) else { return nil }\n        return RGB(r: (v >> 16) & 0xFF, g: (v >> 8) & 0xFF, b: v & 0xFF)\n    }\n}\n",
+    "Sources/ColorKit/ColorFormat.swift": "import Foundation\nextension ColorCode {\n    public static func hex(r: Int, g: Int, b: Int) -> String {\n        String(format: \"#%02X%02X%02X\", r, g, b)\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

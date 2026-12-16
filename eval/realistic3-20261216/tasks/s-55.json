@@ -1,0 +1,29 @@
+{
+  "id": "s-55",
+  "objective": "リングバッファを直してください。capacity件まで保持し、満杯のときにpushしたら最古のものを捨てて新しいものを入れてください。valuesは最古から最新の順で、countは保持している件数です（例：capacity3に1、2、3、4とpushするとvaluesは[2, 3, 4]、countは3です）。capacityが0以下なら何も保持せず、pushしてもvaluesは空、countは0です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RingKit\", targets: [.target(name: \"RingKit\"), .testTarget(name: \"RingKitTests\", dependencies: [\"RingKit\"])])\n",
+    "Sources/RingKit/RingBuffer.swift": "public struct RingBuffer {\n    let capacity: Int\n    public private(set) var values: [Int] = []\n    public init(capacity: Int) { self.capacity = capacity }\n    public var count: Int { values.count }\n    public mutating func push(_ value: Int) { values.append(value) }\n}\n",
+    "Tests/RingKitTests/AcceptanceTests.swift": "import Testing\n@testable import RingKit\n@Test func visa(){var b = RingBuffer(capacity: 3); b.push(1); b.push(2); b.push(3); b.push(4); #expect(b.values == [2, 3, 4])}\n@Test func visb(){var b = RingBuffer(capacity: 3); b.push(1); b.push(2); #expect(b.values == [1, 2] && b.count == 2)}\n"
+  },
+  "protectedTests": [
+    "Tests/RingKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 8,
+  "reference": {
+    "Sources/RingKit/RingBuffer.swift": "public struct RingBuffer {\n    let capacity: Int\n    public private(set) var values: [Int] = []\n    public init(capacity: Int) { self.capacity = capacity }\n    public var count: Int { values.count }\n    public mutating func push(_ value: Int) {\n        if capacity <= 0 { return }\n        values.append(value)\n        while values.count > capacity { values.removeFirst() }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/RingKitTests/HoldoutTests.swift": "import Testing\n@testable import RingKit\n@Test func holda(){var b = RingBuffer(capacity: 3); b.push(1); b.push(2); b.push(3); b.push(4); #expect(b.count == 3)}\n@Test func holdb(){var b = RingBuffer(capacity: 3); for v in 1...7 { b.push(v) }; #expect(b.values == [5, 6, 7] && b.count == 3)}\n@Test func holdc(){var b = RingBuffer(capacity: 1); b.push(1); b.push(2); #expect(b.values == [2] && b.count == 1)}\n@Test func holdd(){var b = RingBuffer(capacity: 0); b.push(1); #expect(b.values == [] && b.count == 0)}\n@Test func holde(){var b = RingBuffer(capacity: -3); b.push(1); #expect(b.values == [] && b.count == 0)}\n@Test func holdf(){let b = RingBuffer(capacity: 3); #expect(b.values == [] && b.count == 0)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/RingKit/RingBuffer.swift": "public struct RingBuffer {\n    let capacity: Int\n    public private(set) var values: [Int] = []\n    var pushes = 0\n    public init(capacity: Int) { self.capacity = capacity }\n    public var count: Int { pushes }\n    public mutating func push(_ value: Int) {\n        if capacity <= 0 { return }\n        pushes += 1\n        values.append(value)\n        while values.count > capacity { values.removeFirst() }\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

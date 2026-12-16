@@ -1,0 +1,29 @@
+{
+  "id": "s-46",
+  "objective": "クエリ文字列の解析を直してください。先頭の「?」はあってもなくてもよく、取り除いてください。「a=1&b=2」のように「&」で分け、最初の「=」でキーと値に分けてください（値の中の「=」は値の一部です。例：「a=b=c」はa→「b=c」）。「=」がない項目は値が空文字です（「flag」はflag→「」）。空の項目（「a=1&&b=2」の真ん中や末尾の「&」）と、キーが空の項目（「=x」）は無視してください。同じキーが複数あれば最後の値を採用してください。キーと値の「+」は半角スペースに、「%20」のような「%」＋16進2桁はそのバイトとしてUTF-8で復号してください（例：「q=a+b%26c」はq→「a b&c」）。「%」の後が16進2桁でない場合は「%」をそのまま残してください（例：「q=100%zz」はq→「100%zz」）。空文字と「?」だけの入力は空の辞書です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"QueryKit\", targets: [.target(name: \"QueryKit\"), .testTarget(name: \"QueryKitTests\", dependencies: [\"QueryKit\"])])\n",
+    "Sources/QueryKit/Query.swift": "public enum Query {\n    public static func parse(_ s: String) -> [String: String] {\n        var body = s\n        if body.hasPrefix(\"?\") { body.removeFirst() }\n        var r: [String: String] = [:]\n        for part in body.split(separator: \"&\") {\n            let kv = part.split(separator: \"=\")\n            if kv.count == 2 { r[String(kv[0])] = String(kv[1]) }\n        }\n        return r\n    }\n}\n",
+    "Tests/QueryKitTests/AcceptanceTests.swift": "import Testing\n@testable import QueryKit\n@Test func visa(){#expect(Query.parse(\"q=a+b%26c\") == [\"q\": \"a b&c\"])}\n@Test func visb(){#expect(Query.parse(\"?a=1&b=2\") == [\"a\": \"1\", \"b\": \"2\"])}\n"
+  },
+  "protectedTests": [
+    "Tests/QueryKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 41,
+  "reference": {
+    "Sources/QueryKit/Query.swift": "public enum Query {\n    static func decode(_ s: Substring) -> String {\n        let chars = Array(s)\n        var bytes: [UInt8] = []\n        var i = 0\n        func hexVal(_ c: Character) -> UInt8? {\n            guard let v = c.hexDigitValue, v < 16 else { return nil }\n            return UInt8(v)\n        }\n        while i < chars.count {\n            let c = chars[i]\n            if c == \"+\" {\n                bytes.append(0x20); i += 1\n            } else if c == \"%\", i + 2 < chars.count,\n                      let hi = hexVal(chars[i + 1]), let lo = hexVal(chars[i + 2]) {\n                bytes.append(hi * 16 + lo); i += 3\n            } else {\n                bytes.append(contentsOf: String(c).utf8); i += 1\n            }\n        }\n        return String(decoding: bytes, as: UTF8.self)\n    }\n    public static func parse(_ s: String) -> [String: String] {\n        var body = s\n        if body.hasPrefix(\"?\") { body.removeFirst() }\n        var r: [String: String] = [:]\n        for part in body.split(separator: \"&\", omittingEmptySubsequences: true) {\n            let key: Substring\n            let value: Substring\n            if let eq = part.firstIndex(of: \"=\") {\n                key = part[..<eq]; value = part[part.index(after: eq)...]\n            } else {\n                key = part; value = \"\"\n            }\n            if key.isEmpty { continue }\n            r[decode(key)] = decode(value)\n        }\n        return r\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/QueryKitTests/HoldoutTests.swift": "import Testing\n@testable import QueryKit\n@Test func holda(){#expect(Query.parse(\"flag\") == [\"flag\": \"\"])}\n@Test func holdb(){#expect(Query.parse(\"a=b=c\") == [\"a\": \"b=c\"])}\n@Test func holdc(){#expect(Query.parse(\"a=1&&b=2&\") == [\"a\": \"1\", \"b\": \"2\"])}\n@Test func holdd(){#expect(Query.parse(\"=x&a=1\") == [\"a\": \"1\"])}\n@Test func holde(){#expect(Query.parse(\"a=1&a=2\") == [\"a\": \"2\"])}\n@Test func holdf(){#expect(Query.parse(\"a+b=1\") == [\"a b\": \"1\"])}\n@Test func holdg(){#expect(Query.parse(\"q=a%2Bb\") == [\"q\": \"a+b\"])}\n@Test func holdh(){#expect(Query.parse(\"q=100%zz\") == [\"q\": \"100%zz\"])}\n@Test func holdi(){#expect(Query.parse(\"\") == [:] && Query.parse(\"?\") == [:])}\n@Test func holdj(){#expect(Query.parse(\"q=%E3%81%82\") == [\"q\": \"あ\"])}\n"
+  },
+  "plausibleWrong": {
+    "Sources/QueryKit/Query.swift": "public enum Query {\n    static func decode(_ s: Substring) -> String {\n        let chars = Array(s)\n        var bytes: [UInt8] = []\n        var i = 0\n        func hexVal(_ c: Character) -> UInt8? {\n            guard let v = c.hexDigitValue, v < 16 else { return nil }\n            return UInt8(v)\n        }\n        while i < chars.count {\n            let c = chars[i]\n            if c == \"+\" {\n                bytes.append(0x20); i += 1\n            } else if c == \"%\", i + 2 < chars.count,\n                      let hi = hexVal(chars[i + 1]), let lo = hexVal(chars[i + 2]) {\n                bytes.append(hi * 16 + lo); i += 3\n            } else {\n                bytes.append(contentsOf: String(c).utf8); i += 1\n            }\n        }\n        return String(decoding: bytes, as: UTF8.self)\n    }\n    public static func parse(_ s: String) -> [String: String] {\n        var body = s\n        if body.hasPrefix(\"?\") { body.removeFirst() }\n        var r: [String: String] = [:]\n        for part in body.split(separator: \"&\", omittingEmptySubsequences: true) {\n            let key: Substring\n            let value: Substring\n            if let eq = part.firstIndex(of: \"=\") {\n                key = part[..<eq]; value = part[part.index(after: eq)...]\n            } else {\n                key = part; value = \"\"\n            }\n            if key.isEmpty { continue }\n            if r[decode(key)] == nil { r[decode(key)] = decode(value) }\n        }\n        return r\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

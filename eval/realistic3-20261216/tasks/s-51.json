@@ -1,0 +1,29 @@
+{
+  "id": "s-51",
+  "objective": "テンプレートの差し込みを直してください。「{{name}}」の形を対応する値に置き換えてください。キーの前後の半角スペース・タブは無視してください（「{{ name }}」も同じです）。値が用意されていないキーと、空のキー（「{{}}」「{{ }}」）は、元の表記のまま残してください（例：「{{ unknown }}」はそのまま）。閉じていない「{{name」はそのまま残してください。差し込んだ値の中に「{{x}}」があっても再び置き換えないでください。同じキーが複数回出てきたら全て置き換え、隣り合った差し込みも両方置き換えてください。単独の「{name}」や「}}」はそのままです。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"TemplateKit\", targets: [.target(name: \"TemplateKit\"), .testTarget(name: \"TemplateKitTests\", dependencies: [\"TemplateKit\"])])\n",
+    "Sources/TemplateKit/Template.swift": "import Foundation\npublic enum Template {\n    public static func render(_ template: String, values: [String: String]) -> String {\n        var r = template\n        for (k, v) in values {\n            r = r.replacingOccurrences(of: \"{{\\(k)}}\", with: v)\n        }\n        return r\n    }\n}\n",
+    "Tests/TemplateKitTests/AcceptanceTests.swift": "import Testing\n@testable import TemplateKit\n@Test func visa(){#expect(Template.render(\"こんにちは、{{name}}さん\", values: [\"name\": \"佐藤\"]) == \"こんにちは、佐藤さん\")}\n@Test func visb(){#expect(Template.render(\"{{ name }}様\", values: [\"name\": \"佐藤\"]) == \"佐藤様\")}\n"
+  },
+  "protectedTests": [
+    "Tests/TemplateKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 25,
+  "reference": {
+    "Sources/TemplateKit/Template.swift": "import Foundation\npublic enum Template {\n    public static func render(_ template: String, values: [String: String]) -> String {\n        var result = \"\"\n        var rest = Substring(template)\n        while let open = rest.range(of: \"{{\") {\n            result += rest[..<open.lowerBound]\n            let afterOpen = rest[open.upperBound...]\n            guard let close = afterOpen.range(of: \"}}\") else {\n                result += rest[open.lowerBound...]\n                return result\n            }\n            let rawKey = afterOpen[..<close.lowerBound]\n            let key = rawKey.trimmingCharacters(in: CharacterSet(charactersIn: \" \\t\"))\n            if let value = values[key], !key.isEmpty {\n                result += value\n            } else {\n                result += \"{{\" + rawKey + \"}}\"\n            }\n            rest = afterOpen[close.upperBound...]\n        }\n        result += rest\n        return result\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/TemplateKitTests/HoldoutTests.swift": "import Testing\n@testable import TemplateKit\n@Test func holda(){#expect(Template.render(\"{{ unknown }}\", values: [:]) == \"{{ unknown }}\")}\n@Test func holdb(){#expect(Template.render(\"{{}}と{{ }}\", values: [:]) == \"{{}}と{{ }}\")}\n@Test func holdc(){#expect(Template.render(\"{{name\", values: [\"name\": \"佐藤\"]) == \"{{name\")}\n@Test func holdd(){#expect(Template.render(\"{{a}}\", values: [\"a\": \"{{b}}\", \"b\": \"x\"]) == \"{{b}}\")}\n@Test func holde(){#expect(Template.render(\"{{a}}-{{a}}{{b}}\", values: [\"a\": \"1\", \"b\": \"2\"]) == \"1-12\")}\n@Test func holdf(){#expect(Template.render(\"{name} }}\", values: [\"name\": \"佐藤\"]) == \"{name} }}\")}\n@Test func holdg(){#expect(Template.render(\"\", values: [\"a\": \"1\"]) == \"\")}\n@Test func holdh(){#expect(Template.render(\"{{\\tname\\t}}\", values: [\"name\": \"佐藤\"]) == \"佐藤\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/TemplateKit/Template.swift": "import Foundation\npublic enum Template {\n    public static func render(_ template: String, values: [String: String]) -> String {\n        var result = \"\"\n        var rest = Substring(template)\n        while let open = rest.range(of: \"{{\") {\n            result += rest[..<open.lowerBound]\n            let afterOpen = rest[open.upperBound...]\n            guard let close = afterOpen.range(of: \"}}\") else {\n                result += rest[open.lowerBound...]\n                return result\n            }\n            let rawKey = afterOpen[..<close.lowerBound]\n            let key = rawKey.trimmingCharacters(in: CharacterSet(charactersIn: \" \\t\"))\n            if let value = values[key], !key.isEmpty {\n                result += value\n            } else {\n                result += \"\"\n            }\n            rest = afterOpen[close.upperBound...]\n        }\n        result += rest\n        return result\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

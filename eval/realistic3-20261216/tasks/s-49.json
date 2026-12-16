@@ -1,0 +1,29 @@
+{
+  "id": "s-49",
+  "objective": "カード番号のチェックディジット判定を直してください。判定は次の規則です。右端の桁はそのまま、右から2番目から1つおきの桁は2倍し、2倍した結果が10以上ならその各桁の和に置き換えます（例：7は14→5）。全桁の合計が10の倍数なら可です。例：「4242 4242 4242 4242」は可で、末尾を1に変えたものは不可です。半角スペースとハイフンは無視してください。それ以外の文字（英字・全角数字など）が含まれていたら不可です。数字が2桁未満は不可で、空文字や区切りだけの入力も不可です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CardKit\", targets: [.target(name: \"CardKit\"), .testTarget(name: \"CardKitTests\", dependencies: [\"CardKit\"])])\n",
+    "Sources/CardKit/CardNumber.swift": "public enum CardNumber {\n    public static func isValid(_ s: String) -> Bool {\n        let digits = s.filter { $0 != \" \" && $0 != \"-\" }\n        return digits.count >= 12 && digits.allSatisfy { $0 >= \"0\" && $0 <= \"9\" }\n    }\n}\n",
+    "Tests/CardKitTests/AcceptanceTests.swift": "import Testing\n@testable import CardKit\n@Test func visa(){#expect(CardNumber.isValid(\"6011111111111117\"))}\n@Test func visb(){#expect(!CardNumber.isValid(\"6011111111111118\"))}\n"
+  },
+  "protectedTests": [
+    "Tests/CardKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 22,
+  "reference": {
+    "Sources/CardKit/CardNumber.swift": "public enum CardNumber {\n    public static func isValid(_ s: String) -> Bool {\n        var digits: [Int] = []\n        for ch in s {\n            if ch == \" \" || ch == \"-\" { continue }\n            guard ch >= \"0\" && ch <= \"9\", let d = ch.wholeNumberValue else { return false }\n            digits.append(d)\n        }\n        if digits.count < 2 { return false }\n        var sum = 0\n        for (i, d) in digits.reversed().enumerated() {\n            if i % 2 == 1 {\n                let doubled = d * 2\n                sum += doubled >= 10 ? doubled - 9 : doubled\n            } else {\n                sum += d\n            }\n        }\n        return sum % 10 == 0\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CardKitTests/HoldoutTests.swift": "import Testing\n@testable import CardKit\n@Test func holda(){#expect(CardNumber.isValid(\"4242 4242 4242 4242\"))}\n@Test func holdb(){#expect(CardNumber.isValid(\"4242-4242-4242-4242\"))}\n@Test func holdc(){#expect(!CardNumber.isValid(\"4242 4242 4242 4241\"))}\n@Test func holdd(){#expect(!CardNumber.isValid(\"4242a42424242424\"))}\n@Test func holde(){#expect(!CardNumber.isValid(\"\") && !CardNumber.isValid(\" - - \"))}\n@Test func holdf(){#expect(!CardNumber.isValid(\"0\"))}\n@Test func holdg(){#expect(CardNumber.isValid(\"378282246310005\"))}\n@Test func holdh(){#expect(CardNumber.isValid(\"18\"))}\n@Test func holdi(){#expect(!CardNumber.isValid(\"４２４２４２４２４２４２４２４２\"))}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CardKit/CardNumber.swift": "public enum CardNumber {\n    public static func isValid(_ s: String) -> Bool {\n        var digits: [Int] = []\n        for ch in s {\n            if ch == \" \" || ch == \"-\" { continue }\n            guard ch >= \"0\" && ch <= \"9\", let d = ch.wholeNumberValue else { return false }\n            digits.append(d)\n        }\n        if digits.count < 2 { return false }\n        var sum = 0\n        for (i, d) in digits.reversed().enumerated() {\n            if i % 2 == 0 {\n                let doubled = d * 2\n                sum += doubled >= 10 ? doubled - 9 : doubled\n            } else {\n                sum += d\n            }\n        }\n        return sum % 10 == 0\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

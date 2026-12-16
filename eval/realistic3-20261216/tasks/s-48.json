@@ -1,0 +1,29 @@
+{
+  "id": "s-48",
+  "objective": "編集履歴のUndo/Redoを実装してください。pushで値を積み、currentが現在の値です（何も積んでいなければnil）。undoで1つ前の値に戻り、redoで戻した先へ進み、どちらも移動後のcurrentを返してください。戻れないとき（最古の値にいる場合・空の場合）はcurrentをそのまま返し、空ならnilです。進めないとき（最新の値にいる場合）もcurrentをそのまま返してください。undoした後に新しい値をpushしたら、redo先は破棄してください。現在の値と同じ値をpushしたときは何も変えないでください（redo先も残ります）。保持する上限limitはcurrentを含めた件数で、超えたら最古のものから捨ててください。limitが1未満なら1として扱ってください。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"HistoryKit\", targets: [.target(name: \"HistoryKit\"), .testTarget(name: \"HistoryKitTests\", dependencies: [\"HistoryKit\"])])\n",
+    "Sources/HistoryKit/History.swift": "public struct History {\n    public private(set) var current: String?\n    let limit: Int\n    public init(limit: Int) { self.limit = limit }\n    public mutating func push(_ value: String) { current = value }\n    public mutating func undo() -> String? { current }\n    public mutating func redo() -> String? { current }\n}\n",
+    "Tests/HistoryKitTests/AcceptanceTests.swift": "import Testing\n@testable import HistoryKit\n@Test func visa(){var h = History(limit: 10); h.push(\"a\"); h.push(\"b\"); #expect(h.undo() == \"a\" && h.current == \"a\")}\n@Test func visb(){var h = History(limit: 10); h.push(\"a\"); h.push(\"b\"); _ = h.undo(); #expect(h.redo() == \"b\")}\n"
+  },
+  "protectedTests": [
+    "Tests/HistoryKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 29,
+  "reference": {
+    "Sources/HistoryKit/History.swift": "public struct History {\n    public private(set) var current: String?\n    let limit: Int\n    var past: [String] = []\n    var future: [String] = []\n    public init(limit: Int) { self.limit = max(1, limit) }\n    public mutating func push(_ value: String) {\n        if value == current { return }\n        if let c = current { past.append(c) }\n        current = value\n        future = []\n        while past.count + 1 > limit { past.removeFirst() }\n    }\n    public mutating func undo() -> String? {\n        guard let prev = past.popLast() else { return current }\n        if let c = current { future.append(c) }\n        current = prev\n        return current\n    }\n    public mutating func redo() -> String? {\n        guard let next = future.popLast() else { return current }\n        if let c = current { past.append(c) }\n        current = next\n        return current\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/HistoryKitTests/HoldoutTests.swift": "import Testing\n@testable import HistoryKit\n@Test func holda(){var h = History(limit: 10); h.push(\"a\"); h.push(\"b\"); _ = h.undo(); h.push(\"c\"); #expect(h.redo() == \"c\" && h.undo() == \"a\")}\n@Test func holdb(){var h = History(limit: 10); #expect(h.current == nil && h.undo() == nil && h.redo() == nil)}\n@Test func holdc(){var h = History(limit: 10); h.push(\"a\"); #expect(h.undo() == \"a\" && h.redo() == \"a\")}\n@Test func holdd(){var h = History(limit: 3); h.push(\"a\"); h.push(\"b\"); h.push(\"c\"); h.push(\"d\"); #expect(h.undo() == \"c\" && h.undo() == \"b\" && h.undo() == \"b\")}\n@Test func holde(){var h = History(limit: 0); h.push(\"a\"); h.push(\"b\"); #expect(h.current == \"b\" && h.undo() == \"b\")}\n@Test func holdf(){var h = History(limit: 10); h.push(\"a\"); h.push(\"a\"); #expect(h.current == \"a\" && h.undo() == \"a\")}\n@Test func holdg(){var h = History(limit: 10); h.push(\"a\"); h.push(\"b\"); _ = h.undo(); h.push(\"a\"); #expect(h.redo() == \"b\")}\n@Test func holdh(){var h = History(limit: 10); h.push(\"a\"); h.push(\"b\"); h.push(\"c\"); #expect(h.undo() == \"b\" && h.undo() == \"a\" && h.redo() == \"b\" && h.redo() == \"c\" && h.redo() == \"c\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/HistoryKit/History.swift": "public struct History {\n    public private(set) var current: String?\n    let limit: Int\n    var past: [String] = []\n    var future: [String] = []\n    public init(limit: Int) { self.limit = max(1, limit) }\n    public mutating func push(_ value: String) {\n        if value == current { return }\n        if let c = current { past.append(c) }\n        current = value\n        // redo先はそのまま\n        while past.count + 1 > limit { past.removeFirst() }\n    }\n    public mutating func undo() -> String? {\n        guard let prev = past.popLast() else { return current }\n        if let c = current { future.append(c) }\n        current = prev\n        return current\n    }\n    public mutating func redo() -> String? {\n        guard let next = future.popLast() else { return current }\n        if let c = current { past.append(c) }\n        current = next\n        return current\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-54",
+  "objective": "割勘を直してください。合計total円をpeople人でできるだけ均等に分け、割り切れない分は1円ずつ先頭の人から順に足してください（例：1000円を3人なら[334, 333, 333]、1001円なら[334, 334, 333]です）。合計は必ずtotal円に一致させてください。peopleが0以下、またはtotalが負なら空配列、totalが0なら全員0円です。人数が合計より多い場合も同じ規則です（例：2円を4人なら[1, 1, 0, 0]です）。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SplitKit\", targets: [.target(name: \"SplitKit\"), .testTarget(name: \"SplitKitTests\", dependencies: [\"SplitKit\"])])\n",
+    "Sources/SplitKit/SplitBill.swift": "public enum SplitBill {\n    public static func split(total: Int, people: Int) -> [Int] {\n        if people <= 0 { return [] }\n        return Array(repeating: total / people, count: people)\n    }\n}\n",
+    "Tests/SplitKitTests/AcceptanceTests.swift": "import Testing\n@testable import SplitKit\n@Test func visa(){#expect(SplitBill.split(total: 1000, people: 3) == [334, 333, 333])}\n@Test func visb(){#expect(SplitBill.split(total: 900, people: 3) == [300, 300, 300])}\n"
+  },
+  "protectedTests": [
+    "Tests/SplitKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 7,
+  "reference": {
+    "Sources/SplitKit/SplitBill.swift": "public enum SplitBill {\n    public static func split(total: Int, people: Int) -> [Int] {\n        if people <= 0 || total < 0 { return [] }\n        let base = total / people\n        let rest = total % people\n        return (0..<people).map { base + ($0 < rest ? 1 : 0) }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SplitKitTests/HoldoutTests.swift": "import Testing\n@testable import SplitKit\n@Test func holda(){#expect(SplitBill.split(total: 1001, people: 3) == [334, 334, 333])}\n@Test func holdb(){#expect(SplitBill.split(total: 1000, people: 0) == [] && SplitBill.split(total: 1000, people: -2) == [])}\n@Test func holdc(){#expect(SplitBill.split(total: 0, people: 3) == [0, 0, 0])}\n@Test func holdd(){#expect(SplitBill.split(total: -100, people: 2) == [])}\n@Test func holde(){#expect(SplitBill.split(total: 2, people: 4) == [1, 1, 0, 0])}\n@Test func holdf(){#expect(SplitBill.split(total: 500, people: 1) == [500])}\n@Test func holdg(){#expect(SplitBill.split(total: 10, people: 3) == [4, 3, 3])}\n"
+  },
+  "plausibleWrong": {
+    "Sources/SplitKit/SplitBill.swift": "public enum SplitBill {\n    public static func split(total: Int, people: Int) -> [Int] {\n        if people <= 0 || total < 0 { return [] }\n        let base = total / people\n        var r = Array(repeating: base, count: people)\n        r[0] += total - base * people\n        return r\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-52",
+  "objective": "地図の島の数を直してください。「#」が陸、それ以外の文字は水です。上下左右につながった陸は1つの島で、斜めだけ接している陸は別の島です。行の長さがばらばらな場合、足りない部分は水として扱ってください。空の地図や陸がない地図は0です。例：[\"#.#\", \"...\", \"#.#\"]は4、[\"##\", \"#.\"]は1です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"MapKit\", targets: [.target(name: \"MapKit\"), .testTarget(name: \"MapKitTests\", dependencies: [\"MapKit\"])])\n",
+    "Sources/MapKit/IslandMap.swift": "public enum IslandMap {\n    public static func countIslands(_ grid: [String]) -> Int {\n        grid.reduce(0) { $0 + $1.filter { $0 == \"#\" }.count }\n    }\n}\n",
+    "Tests/MapKitTests/AcceptanceTests.swift": "import Testing\n@testable import MapKit\n@Test func visa(){#expect(IslandMap.countIslands([\"##\", \"..\"]) == 1)}\n@Test func visb(){#expect(IslandMap.countIslands([\"#.#\"]) == 2)}\n"
+  },
+  "protectedTests": [
+    "Tests/MapKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 33,
+  "reference": {
+    "Sources/MapKit/IslandMap.swift": "public enum IslandMap {\n    public static func countIslands(_ grid: [String]) -> Int {\n        let rows = grid.map { Array($0) }\n        let height = rows.count\n        let width = rows.map(\\.count).max() ?? 0\n        func isLand(_ r: Int, _ c: Int) -> Bool {\n            r >= 0 && r < height && c >= 0 && c < rows[r].count && rows[r][c] == \"#\"\n        }\n        var visited = Set<String>()\n        var count = 0\n        for r in 0..<height {\n            for c in 0..<width where isLand(r, c) && !visited.contains(\"\\(r),\\(c)\") {\n                count += 1\n                var stack = [(r, c)]\n                visited.insert(\"\\(r),\\(c)\")\n                while let (cr, cc) = stack.popLast() {\n                    for (dr, dc) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {\n                        let nr = cr + dr, nc = cc + dc\n                        if isLand(nr, nc) && !visited.contains(\"\\(nr),\\(nc)\") {\n                            visited.insert(\"\\(nr),\\(nc)\")\n                            stack.append((nr, nc))\n                        }\n                    }\n                }\n            }\n        }\n        return count\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/MapKitTests/HoldoutTests.swift": "import Testing\n@testable import MapKit\n@Test func holda(){#expect(IslandMap.countIslands([\"#.\", \".#\"]) == 2)}\n@Test func holdb(){#expect(IslandMap.countIslands([\"##\", \"#\"]) == 1)}\n@Test func holdc(){#expect(IslandMap.countIslands([\"###\", \"#.#\", \"###\"]) == 1)}\n@Test func holdd(){#expect(IslandMap.countIslands([]) == 0 && IslandMap.countIslands([\"...\", \"..\"]) == 0)}\n@Test func holde(){#expect(IslandMap.countIslands([\"#x#\"]) == 2)}\n@Test func holdf(){#expect(IslandMap.countIslands([\"#.#\", \"...\", \"#.#\"]) == 4)}\n@Test func holdg(){#expect(IslandMap.countIslands([\"#..#\", \"#..#\", \"####\"]) == 1)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/MapKit/IslandMap.swift": "public enum IslandMap {\n    public static func countIslands(_ grid: [String]) -> Int {\n        let rows = grid.map { Array($0) }\n        let height = rows.count\n        let width = rows.map(\\.count).max() ?? 0\n        func isLand(_ r: Int, _ c: Int) -> Bool {\n            r >= 0 && r < height && c >= 0 && c < rows[r].count && rows[r][c] == \"#\"\n        }\n        var visited = Set<String>()\n        var count = 0\n        for r in 0..<height {\n            for c in 0..<width where isLand(r, c) && !visited.contains(\"\\(r),\\(c)\") {\n                count += 1\n                var stack = [(r, c)]\n                visited.insert(\"\\(r),\\(c)\")\n                while let (cr, cc) = stack.popLast() {\n                    for (dr, dc) in [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)] {\n                        let nr = cr + dr, nc = cc + dc\n                        if isLand(nr, nc) && !visited.contains(\"\\(nr),\\(nc)\") {\n                            visited.insert(\"\\(nr),\\(nc)\")\n                            stack.append((nr, nc))\n                        }\n                    }\n                }\n            }\n        }\n        return count\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

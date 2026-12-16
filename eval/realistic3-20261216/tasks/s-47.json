@@ -1,0 +1,29 @@
+{
+  "id": "s-47",
+  "objective": "進捗の割合表示を直してください。「33.3%」のように小数第1位まで必ず付け、四捨五入してください（例：1/2は「50.0%」、2/3は「66.7%」、1/16は「6.3%」）。totalが0以下なら「0.0%」、partが0以下なら「0.0%」、partがtotal以上なら「100.0%」です。",
+  "size": "medium",
+  "category": "behaviour-change",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ProgressKit\", targets: [.target(name: \"ProgressKit\"), .testTarget(name: \"ProgressKitTests\", dependencies: [\"ProgressKit\"])])\n",
+    "Sources/ProgressKit/Progress.swift": "public enum Progress {\n    public static func percent(part: Int, total: Int) -> String {\n        if total <= 0 { return \"0%\" }\n        return \"\\(part * 100 / total)%\"\n    }\n}\n",
+    "Tests/ProgressKitTests/AcceptanceTests.swift": "import Testing\n@testable import ProgressKit\n@Test func visa(){#expect(Progress.percent(part: 2, total: 3) == \"66.7%\")}\n@Test func visb(){#expect(Progress.percent(part: 1, total: 2) == \"50.0%\")}\n"
+  },
+  "protectedTests": [
+    "Tests/ProgressKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 8,
+  "reference": {
+    "Sources/ProgressKit/Progress.swift": "public enum Progress {\n    public static func percent(part: Int, total: Int) -> String {\n        if total <= 0 || part <= 0 { return \"0.0%\" }\n        if part >= total { return \"100.0%\" }\n        let hundredths = part * 10000 / total\n        let tenths = (hundredths + 5) / 10\n        return \"\\(tenths / 10).\\(tenths % 10)%\"\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ProgressKitTests/HoldoutTests.swift": "import Testing\n@testable import ProgressKit\n@Test func holda(){#expect(Progress.percent(part: 1, total: 16) == \"6.3%\")}\n@Test func holdb(){#expect(Progress.percent(part: 5, total: 16) == \"31.3%\")}\n@Test func holdc(){#expect(Progress.percent(part: 1, total: 0) == \"0.0%\")}\n@Test func holdd(){#expect(Progress.percent(part: 1, total: -3) == \"0.0%\")}\n@Test func holde(){#expect(Progress.percent(part: 0, total: 5) == \"0.0%\")}\n@Test func holdf(){#expect(Progress.percent(part: -2, total: 5) == \"0.0%\")}\n@Test func holdg(){#expect(Progress.percent(part: 7, total: 5) == \"100.0%\")}\n@Test func holdh(){#expect(Progress.percent(part: 1, total: 3) == \"33.3%\")}\n@Test func holdi(){#expect(Progress.percent(part: 999, total: 1000) == \"99.9%\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/ProgressKit/Progress.swift": "import Foundation\npublic enum Progress {\n    public static func percent(part: Int, total: Int) -> String {\n        if total <= 0 || part <= 0 { return \"0.0%\" }\n        if part >= total { return \"100.0%\" }\n        return String(format: \"%.1f%%\", Double(part) * 100.0 / Double(total))\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}
