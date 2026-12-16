@@ -269,4 +269,47 @@ struct RequirementCoverageTests {
             planItem("朝の時間帯に変える", rationale: "5 <= hour && hour < 11", clauses: ["c1"])])
         #expect(RequirementCoverage.planContradictions(plan, clauses: [clause]).isEmpty)
     }
+
+    @Test func planContractFlagsMissingBoundaryExampleAndUnknownClause() {
+        // 2026-12-17 integrated order: boundary enumeration + typed re-ask. A plan
+        // whose example never exercises the stated bound, or that cites a clause
+        // that does not exist, gets deterministic gaps for one bounded re-ask.
+        let clause = ObjectiveClause(clauseID: "c1", exactSourceText: "合計5000円以上で送料0円",
+                                     sourceRange: [0, 14], clauseType: .numericConstraint,
+                                     features: [], mandatoryCandidate: true)
+        let weak = RequirementCoveragePlan(requirements: [
+            Item(requirement: "送料無料", source_clause_ids: ["c9"], relevant_symbols: ["shipping"],
+                 editable_targets: ["Sources/Trip/Itinerary.swift"], read_only_evidence: [],
+                 rationale: "because", coverage: "complete", no_change_reason: "",
+                 example: "大きい注文 → 送料0円")])
+        let gaps = RequirementCoverage.planContractGaps(weak, clauses: [clause])
+        #expect(gaps.contains { $0.contains("unknown clause c9") })
+        #expect(gaps.contains { $0.contains("bound 5000") })
+        let strong = RequirementCoveragePlan(requirements: [
+            Item(requirement: "送料無料", source_clause_ids: ["c1"], relevant_symbols: ["shipping"],
+                 editable_targets: ["Sources/Trip/Itinerary.swift"], read_only_evidence: [],
+                 rationale: "because", coverage: "complete", no_change_reason: "",
+                 example: "4999円 → 送料500円 / 5000円 → 送料0円 / 5001円 → 送料0円")])
+        // 500 is not a stated bound, so only the stated 5000 must be exercised.
+        #expect(RequirementCoverage.planContractGaps(strong, clauses: [clause]).isEmpty)
+        let noResult = RequirementCoveragePlan(requirements: [
+            Item(requirement: "送料無料", source_clause_ids: ["c1"], relevant_symbols: ["shipping"],
+                 editable_targets: ["Sources/Trip/Itinerary.swift"], read_only_evidence: [],
+                 rationale: "because", coverage: "complete", no_change_reason: "",
+                 example: "5000円の注文")])
+        #expect(RequirementCoverage.planContractGaps(noResult, clauses: [clause])
+            .contains { $0.contains("no expected result") })
+    }
+
+    @Test func followUpRecoveriesAreSingleUseAndOutsideTheTaskCap() {
+        var budget = RequirementCoverage.Budget()
+        let first = budget.consume(.compilerRepair)
+        let second = budget.consume(.requirementReplan) // task cap of 2 reached
+        let proposalFollowUp = budget.consume(.proposalRepairFollowUp)
+        let proposalRepeat = budget.consume(.proposalRepairFollowUp)
+        let verificationFollowUp = budget.consume(.verificationFollowUp)
+        let verificationRepeat = budget.consume(.verificationFollowUp)
+        #expect(first && second && proposalFollowUp && !proposalRepeat)
+        #expect(verificationFollowUp && !verificationRepeat)
+    }
 }

@@ -155,6 +155,18 @@ public enum RequirementCoverage {
         /// handed back as an observation and the model must re-derive instead of resubmitting. Recorded
         /// 2026-12-15 (s-12). Outside the cap; the attempt count (3, reachable only this way) bounds it.
         case repeatedReplan
+        /// One further re-proposal when the repaired edit list is rejected for a *different*
+        /// deterministic reason than the first rejection (progress, like clauseReplanFollowUp).
+        /// Recorded 2026-12-17 diagnosis: proposal-rejected failures s-33/s-37 were solvable
+        /// by the raw model in one shot, so a second, differently-diagnosed refusal must be
+        /// shown to the model instead of ending the task. Outside the cap; the proposal
+        /// queue still bounds it.
+        case proposalRepairFollowUp
+        /// One further requirement replan when the second attempt also fails verification:
+        /// the boundary-enumeration feedback is new information the model has not seen.
+        /// Recorded 2026-12-17 diagnosis: verification failures s-30/s-80 were solvable raw.
+        /// Outside the cap; the attempt count (3) bounds it.
+        case verificationFollowUp
     }
 
     /// Clause Coverage Gate: every mandatory clause must be cited by a requirement that
@@ -260,7 +272,7 @@ public enum RequirementCoverage {
     /// later compiler, runtime or requirement repair.
     public struct Budget: Sendable, Equatable {
         public static let taskLimit = 2
-        static let uncapped: Set<Recovery> = [.anchorRepair, .compilerFollowUp1, .compilerFollowUp2, .replanCompilerRepair, .leftoverRepair, .examinerRepair, .formatRepair, .callerRepair, .pitfallRepair, .proposalRepair, .clauseReplanFollowUp, .repeatedReplan]
+        static let uncapped: Set<Recovery> = [.anchorRepair, .compilerFollowUp1, .compilerFollowUp2, .replanCompilerRepair, .leftoverRepair, .examinerRepair, .formatRepair, .callerRepair, .pitfallRepair, .proposalRepair, .clauseReplanFollowUp, .repeatedReplan, .proposalRepairFollowUp, .verificationFollowUp]
         public private(set) var used: [Recovery] = []
         public init() {}
         public func allows(_ kind: Recovery) -> Bool {
@@ -272,6 +284,49 @@ public enum RequirementCoverage {
         }
     }
 
+    /// Plan output contract (2026-12-17, integrated order: boundary enumeration +
+    /// typed re-ask + plan output contract). Deterministic, model-independent checks
+    /// of the plan's *form*: every requirement carries a concrete example with an
+    /// expected result, clause citations name real clauses, and every numeric bound
+    /// a mandatory clause states is exercised by at least one example (the boundary
+    /// itself, not only values safely inside it). Gaps are observations for one
+    /// bounded re-ask; they never terminate the task by themselves — execution
+    /// evidence (build, tests, requirement gate) decides the result.
+    public static func planContractGaps(_ plan: RequirementCoveragePlan, clauses: [ObjectiveClause]) -> [String] {
+        var gaps: [String] = []
+        let ids = Set(clauses.map(\.clauseID))
+        for item in plan.requirements {
+            let example = (item.example ?? "").trimmingCharacters(in: .whitespaces)
+            if example.isEmpty {
+                gaps.append("requirement \"\(item.requirement)\" has no example")
+            } else if !example.contains("→") && !example.contains("->") {
+                gaps.append("example for \"\(item.requirement)\" states no expected result (use \"input → result\")")
+            }
+            for id in item.source_clause_ids where !ids.isEmpty && !ids.contains(id) {
+                gaps.append("requirement \"\(item.requirement)\" cites unknown clause \(id)")
+            }
+        }
+        let examples = plan.requirements.compactMap(\.example).joined(separator: " ")
+        let numberPattern = try? NSRegularExpression(pattern: "[0-9]+(\\.[0-9]+)?")
+        let bounds = Set(clauses.filter(\.mandatoryCandidate).flatMap { clause -> [String] in
+            let text = clause.exactSourceText
+            return numberPattern?.matches(in: text, range: NSRange(text.startIndex..., in: text))
+                .compactMap { Range($0.range, in: text).map { String(text[$0]) } } ?? []
+        })
+        for bound in bounds.sorted() where !examples.contains(bound) {
+            gaps.append("no example exercises the stated bound \(bound) itself (just below / at / just above)")
+        }
+        return Array(gaps.prefix(6))
+    }
+
+    public static func planContractFeedback(_ gaps: [String]) -> String {
+        "Your plan does not meet the output contract: " + gaps.joined(separator: "; ")
+            + ". Re-plan with the same requirements and targets, fixing only these: every example "
+            + "enumerates its boundary cases (just below, exactly at, and just above each stated bound; "
+            + "empty/nil where the objective allows it) as \"input → expected result\", and every "
+            + "source_clause_ids entry is an ID from the objective clauses shown."
+    }
+
     public static func planPrompt(objective: String, editable: [String: String], readOnly: [String: String],
                                   feedback: String? = nil, clauses: [ObjectiveClause] = []) throws -> String {
         func json(_ files: [String: String]) throws -> String {
@@ -281,8 +336,9 @@ public enum RequirementCoverage {
         Plan before editing. Split the objective into at most 6 small requirements; keep every field to one short sentence. For each give:
         requirement; source_clause_ids (IDs of the objective clauses below that this requirement comes from); relevant_symbols (identifiers involved); editable_targets (files you will change for it);
         read_only_evidence (files you only read for it); rationale (why these targets satisfy it);
-        example (one concrete case of this requirement with every input value and the expected result, in the objective's
-        language, e.g. "合計がちょうど5000円の注文 → 送料0円"; a boundary or an exception the objective states when it has one);
+        example (concrete cases of this requirement with every input value and the expected result, in the objective's
+        language, e.g. "合計がちょうど5000円の注文 → 送料0円"; enumerate the boundary cases the objective states —
+        just below, exactly at, and just above each bound, plus empty/nil where allowed — separated by " / ");
         coverage: complete | incomplete | uncertain; no_change_reason when no file needs to change.
         coverage describes this plan, not the current code: write "complete" when the requirement is fully
         specified by its editable_targets (or by its no_change_reason) — the plan says exactly which files

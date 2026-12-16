@@ -314,6 +314,14 @@ package enum TaskOrchestrator {
                     let current = try await RepairAcceptanceContract.capture(root: root, paths: task.protectedFiles)
                     guard current.protectedFiles == contract.protectedFiles else { throw RepairAcceptanceError.protectedFilesChanged }
                     try await ledger.end("test"); try await ledger.begin("requirementGate")
+                    // Execution evidence gate, explicit (2026-12-17 integrated order): the
+                    // result rests on these measured facts — isolated build, isolated
+                    // tests, protected files unchanged — plus any recorded gate
+                    // relaxations, never on the plan's self-report alone.
+                    record["executionEvidence"] = ["build": "PASS", "tests": "PASS",
+                        "protectedFilesUnchanged": true, "attempt": attempt,
+                        "gateRelaxations": record["gateRelaxations"] ?? [Any](),
+                        "recoveryActions": record["recoveryActions"] ?? [Any]()] as [String: Any]
                     attemptRecord["verification"] = "PASS"; record.append("attempts", attemptRecord)
                     label(attempt, repaired: repaired, pass: true)
                     // Any recovery action means the result was recovered, never a first-pass success.
@@ -340,13 +348,27 @@ package enum TaskOrchestrator {
                         record.append("recoveryActions", "runtimeRepair"); try record.save()
                         continue attempts
                     }
-                    guard verdict.kind == .assertion, attempt == 1, budget.consume(.requirementReplan) else {
+                    if verdict.kind == .assertion, attempt == 1, budget.consume(.requirementReplan) {
+                        record.append("recoveryActions", "requirementReplan"); try record.save()
+                        feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
+                        previousDiff = RuntimeRepair.fingerprint(proposals)
+                        continue attempts
+                    }
+                    // Second verification failure earns one further attempt with boundary
+                    // enumeration as new information (2026-12-17 diagnosis: s-30/s-80 were
+                    // solvable raw; stopping at attempt 2 was the gate, not the model).
+                    // Still abstract: no test names, assertions or expected values.
+                    guard verdict.kind == .assertion, attempt == 2, budget.consume(.verificationFollowUp) else {
                         record["failureClass"] = "Verification (requirements not met)"
                         try fail("verification", Failure.scope, rollback: rolled); break attempts
                     }
-                    record.append("recoveryActions", "requirementReplan"); try record.save()
+                    record.append("recoveryActions", "verificationFollowUp"); try record.save()
                     feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
+                        + " Before editing, enumerate for every requirement the boundary cases the objective "
+                        + "states (just below, exactly at, and just above each bound; empty/nil where allowed), "
+                        + "walk each case through your planned change, and fix every case whose result would differ."
                     previousDiff = RuntimeRepair.fingerprint(proposals)
+                    runtimeFeedback = nil; runtimePlan = nil
                     continue attempts
                 }
             } catch {

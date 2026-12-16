@@ -44,6 +44,7 @@ enum BatchProposalStage {
                         feedback: String? = nil) async throws -> [FileChangeProposal] {
         let planJSON = String(decoding: try JSONEncoder().encode(plan), as: UTF8.self)
         var queue = ["proposal"], anchorFeedback: String?, formatFeedback: String?, rejectionFeedback: String?, tokens = outputTokens
+        var rejectionObservations: [String] = []
         while !queue.isEmpty {
             let name = queue.removeFirst()
             let dir = directory.appendingPathComponent(name)
@@ -92,12 +93,19 @@ enum BatchProposalStage {
                 // through escalation below, so it is not intercepted here.
                 let request = batch.flatMap { $0.context_request ?? ContextEscalation.implicitRequest(
                     fromEditsIn: $0, editable: Set(editableNow), sources: sources) }
-                if rejectionFeedback == nil, request == nil, let batch,
+                // A second, *different* rejection after the repair is progress (the first
+                // defect was fixed and a new one measured): show it once more instead of
+                // ending the task (2026-12-17 diagnosis, s-33/s-37 solvable raw). The same
+                // observation twice still stops.
+                if request == nil, let batch,
                    let observation = Self.rejectionFeedback(error, batch: batch, editable: Set(editableNow),
                        protected: protected, appendOnly: Set(appendOnly), maxEdits: maxEdits, maxLines: maxLines),
-                   budget.consume(.proposalRepair) {
+                   !rejectionObservations.contains(observation),
+                   budget.consume(rejectionObservations.isEmpty ? .proposalRepair : .proposalRepairFollowUp) {
+                    rejectionObservations.append(observation)
                     rejectionFeedback = observation
-                    record.append("recoveryActions", "proposalRepair"); record["proposalRejection"] = observation
+                    record.append("recoveryActions", rejectionObservations.count == 1 ? "proposalRepair" : "proposalRepairFollowUp")
+                    record["proposalRejection"] = observation
                     try record.save()
                     queue.append(name + "-repair"); continue
                 }

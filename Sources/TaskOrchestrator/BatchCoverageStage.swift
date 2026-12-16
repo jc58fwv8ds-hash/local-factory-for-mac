@@ -15,6 +15,21 @@ enum BatchCoverageStage {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var note = feedback
         var previousReady: RequirementCoveragePlan?
+        var lastPlan: RequirementCoveragePlan?
+        // Gate relaxation (2026-12-17 diagnosis): 6 of the 10 harness failures were
+        // solvable by the raw model in one shot — the plan/clause/proposal gates, not
+        // the model, stopped them. When the bounded replans are spent but editable
+        // scope exists, the best plan proceeds as advisory and execution evidence
+        // (scope-checked proposal, isolated build/test, requirement gate) decides.
+        // The relaxation is recorded, never silent; with no editable file the gate
+        // still stops, because no proposal could change anything.
+        func relaxed(_ plan: RequirementCoveragePlan, reason: String) throws -> RequirementCoveragePlan {
+            record.append("gateRelaxations", ["stage": "coverage", "reason": reason,
+                "requirementCount": plan.requirements.count, "editable": scope.editable] as [String: Any])
+            record.append("recoveryActions", "gateRelaxed(coverage:\(reason))")
+            try record.save()
+            return plan
+        }
         // Recovery observations accumulate instead of replacing each other, and a replan that fails
         // for a different reason than the one before it earns one further round with the new failure
         // shown to the model; the same reason twice still stops (2026-12-15 s-03).
@@ -126,6 +141,7 @@ enum BatchCoverageStage {
                 "relatedEvidence": assessment.relatedEvidence, "invalidTargets": assessment.invalidTargets,
                 "planRequestedPromotions": promotions, "editable": scope.editable, "readOnly": scope.readOnly] as [String: Any])
             record["permittedFiles"] = scope.editable; record["readOnlyEvidence"] = scope.readOnly; try record.save()
+            lastPlan = plan
             switch assessment.status {
             case .ready:
                 // Clause Coverage Gate: deterministic objective clauses, not the model's self-report.
@@ -174,9 +190,24 @@ enum BatchCoverageStage {
                             continue
                         }
                     }
+                    // Plan output contract: boundary enumeration + typed form. One bounded
+                    // re-ask with the deterministic gaps; if the budget is spent the plan
+                    // proceeds and execution evidence decides (never a terminal gate).
+                    let contractGaps = RequirementCoverage.planContractGaps(plan, clauses: clauses)
+                    if !contractGaps.isEmpty {
+                        record.append("planContractGaps", contractGaps)
+                        try record.save()
+                        if index < 3, consumeReplan(reason: "planContract", budget: &budget) {
+                            record.append("recoveryActions", "clauseReplan(planContract)")
+                            record.increment("clauseReplanCount")
+                            accumulate(RequirementCoverage.planContractFeedback(contractGaps))
+                            continue
+                        }
+                    }
                     return plan
                 }
                 guard index < 3, consumeReplan(reason: "objectiveClauseUncovered", budget: &budget) else {
+                    if !scope.editable.isEmpty { return try relaxed(plan, reason: "objectiveClauseUncovered:\(coverage.uncovered.joined(separator: ","))") }
                     record["extractionFailure"] = true
                     throw Stop.objectiveClauseUncovered(coverage.uncovered)
                 }
@@ -187,6 +218,7 @@ enum BatchCoverageStage {
                 // The requested files could not be promoted; show that refusal and let the model
                 // re-plan inside EDITABLE instead of ending on it.
                 guard index < 3, consumeReplan(reason: "promotionRejected", budget: &budget) else {
+                    if !scope.editable.isEmpty { return try relaxed(plan, reason: "promotionRejected") }
                     throw Stop.promotionRejected
                 }
                 record.append("recoveryActions", "clauseReplan(promotionRejected)")
@@ -198,6 +230,7 @@ enum BatchCoverageStage {
                 // One bounded replan when there is something editable to target; with an empty
                 // EditableTargets set a replan cannot help (context failure) and is not attempted.
                 guard !scope.editable.isEmpty, index < 3, consumeReplan(reason: "requirementWithoutTargetOrReason", budget: &budget) else {
+                    if !scope.editable.isEmpty { return try relaxed(plan, reason: "coverageIncomplete") }
                     throw Stop.coverageIncomplete("no editable target or no-change reason, no related evidence")
                 }
                 record.append("recoveryActions", "clauseReplan(requirementWithoutTargetOrReason)")
@@ -205,7 +238,8 @@ enum BatchCoverageStage {
                 accumulate(RequirementCoverage.incompleteFeedback(assessment, editable: scope.editable))
             case .needsContextReplan:
                 // Harness-driven under-escalation replan, once per task (shared with context_request).
-                guard budget.consume(.contextReplan) else {
+                guard index < 3, budget.consume(.contextReplan) else {
+                    if !scope.editable.isEmpty { return try relaxed(plan, reason: "underEscalationUnresolved") }
                     throw Stop.coverageIncomplete("under-escalation unresolved")
                 }
                 record.append("recoveryActions", "contextReplan(harnessDetectedUnderEscalation)")
@@ -213,6 +247,7 @@ enum BatchCoverageStage {
                 accumulate(RequirementCoverage.contextReplanFeedback(assessment))
             }
         }
+        if let lastPlan, !scope.editable.isEmpty { return try relaxed(lastPlan, reason: "replanBudgetExhausted") }
         throw Stop.coverageIncomplete("replan budget exhausted")
     }
 }
