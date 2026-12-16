@@ -1,0 +1,29 @@
+{
+  "id": "s-103",
+  "objective": "最大部分列和 maxSubarray を直してください。連続した部分列の和が最大になるものを [和, 開始位置, 終了位置]（位置は0始まりで両端含む）で返します。例：[-2, 1, -3, 4, -1, 2, 1, -5, 4] は [6, 3, 6] です。空配列は nil です。全て負でも最大の1要素を返します。例：[-5, -2, -9] は [-2, 1, 1] です。同点の場合は開始位置が最も小さいもの、それでも同点なら終了位置が最も小さいものを返します。例：[1, -1, 1] は [1, 0, 0]、[0, 0] は [0, 0, 0] です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SubarrayKit\", targets: [.target(name: \"SubarrayKit\"), .testTarget(name: \"SubarrayKitTests\", dependencies: [\"SubarrayKit\"])])\n",
+    "Sources/SubarrayKit/Subarray.swift": "import Foundation\n\npublic func maxSubarray(_ values: [Int]) -> [Int]? {\n    guard !values.isEmpty else { return nil }\n    return [values.reduce(0, +), 0, values.count - 1]\n}\n",
+    "Tests/SubarrayKitTests/AcceptanceTests.swift": "import Testing\n@testable import SubarrayKit\n@Test func subarrayBasic() {\n    #expect(maxSubarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == [6, 3, 6])\n    #expect(maxSubarray([]) == nil)\n    #expect(maxSubarray([-5, -2, -9]) == [-2, 1, 1])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SubarrayKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 22,
+  "reference": {
+    "Sources/SubarrayKit/Subarray.swift": "import Foundation\n\npublic func maxSubarray(_ values: [Int]) -> [Int]? {\n    guard !values.isEmpty else { return nil }\n    var best = [values[0], 0, 0]\n    for start in values.indices {\n        var sum = 0\n        for end in start..<values.count {\n            sum += values[end]\n            if sum > best[0] {\n                best = [sum, start, end]\n            }\n        }\n    }\n    return best\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SubarrayKitTests/HoldoutTests.swift": "import Testing\n@testable import SubarrayKit\n@Test func subarrayHoldTie() {\n    #expect(maxSubarray([1, -1, 1]) == [1, 0, 0])\n    #expect(maxSubarray([0, 0]) == [0, 0, 0])\n    #expect(maxSubarray([2, -1, 2, -5, 3]) == [3, 0, 2])\n    #expect(maxSubarray([5]) == [5, 0, 0])\n    #expect(maxSubarray([-1, 0, -2]) == [0, 1, 1])\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/SubarrayKit/Subarray.swift": "import Foundation\n\npublic func maxSubarray(_ values: [Int]) -> [Int]? {\n    guard !values.isEmpty else { return nil }\n    var best = [values[0], 0, 0]\n    var cur = values[0], curStart = 0\n    for i in 1..<values.count {\n        if cur <= 0 {\n            cur = values[i]; curStart = i\n        } else {\n            cur += values[i]\n        }\n        if cur >= best[0] {\n            best = [cur, curStart, i]\n        }\n    }\n    return best\n}\n"
+  }
+}

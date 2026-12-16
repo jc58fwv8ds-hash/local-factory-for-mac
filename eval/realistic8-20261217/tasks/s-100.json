@@ -1,0 +1,29 @@
+{
+  "id": "s-100",
+  "objective": "RGBからHSLへの変換 rgbToHsl を直してください。r・g・b は0〜255に収めて（範囲外は端に丸めて）から変換し、[色相, 彩度, 明度] を整数で返します。色相は0〜359度、彩度と明度は0〜100%で、いずれも四捨五入（ちょうど中間は上）します。例：(255, 0, 0) は [0, 100, 50]、(0, 255, 0) は [120, 100, 50]、(0, 0, 255) は [240, 100, 50]、(255, 255, 255) は [0, 0, 100]、(0, 0, 0) は [0, 0, 0] です。灰色など彩度が0のとき色相は0です。四捨五入で色相が360になったら0にします。例：(300, -5, 0) は (255, 0, 0) と同じ [0, 100, 50] です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ColorHslKit\", targets: [.target(name: \"ColorHslKit\"), .testTarget(name: \"ColorHslKitTests\", dependencies: [\"ColorHslKit\"])])\n",
+    "Sources/ColorHslKit/Hsl.swift": "import Foundation\n\npublic func rgbToHsl(r: Int, g: Int, b: Int) -> [Int] {\n    return [0, 0, (r + g + b) / 3 * 100 / 255]\n}\n",
+    "Tests/ColorHslKitTests/AcceptanceTests.swift": "import Testing\n@testable import ColorHslKit\n@Test func hslBasic() {\n    #expect(rgbToHsl(r: 255, g: 0, b: 0) == [0, 100, 50])\n    #expect(rgbToHsl(r: 0, g: 255, b: 0) == [120, 100, 50])\n    #expect(rgbToHsl(r: 255, g: 255, b: 255) == [0, 0, 100])\n    #expect(rgbToHsl(r: 0, g: 0, b: 0) == [0, 0, 0])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ColorHslKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 42,
+  "reference": {
+    "Sources/ColorHslKit/Hsl.swift": "import Foundation\n\npublic func rgbToHsl(r: Int, g: Int, b: Int) -> [Int] {\n    let rr = Double(min(255, max(0, r))) / 255.0\n    let gg = Double(min(255, max(0, g))) / 255.0\n    let bb = Double(min(255, max(0, b))) / 255.0\n    let mx = max(rr, gg, bb), mn = min(rr, gg, bb)\n    let l = (mx + mn) / 2.0\n    var h = 0.0, s = 0.0\n    if mx != mn {\n        let d = mx - mn\n        s = l > 0.5 ? d / (2.0 - mx - mn) : d / (mx + mn)\n        if mx == rr {\n            h = (gg - bb) / d + (gg < bb ? 6.0 : 0.0)\n        } else if mx == gg {\n            h = (bb - rr) / d + 2.0\n        } else {\n            h = (rr - gg) / d + 4.0\n        }\n        h *= 60.0\n    }\n    var hi = Int(h.rounded())\n    if hi == 360 { hi = 0 }\n    return [hi, Int((s * 100.0).rounded()), Int((l * 100.0).rounded())]\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ColorHslKitTests/HoldoutTests.swift": "import Testing\n@testable import ColorHslKit\n@Test func hslHold() {\n    #expect(rgbToHsl(r: 0, g: 0, b: 255) == [240, 100, 50])\n    #expect(rgbToHsl(r: 128, g: 128, b: 128) == [0, 0, 50])\n    #expect(rgbToHsl(r: 300, g: -5, b: 0) == [0, 100, 50])\n    #expect(rgbToHsl(r: 255, g: 128, b: 0) == [30, 100, 50])\n    #expect(rgbToHsl(r: 64, g: 128, b: 192) == [210, 50, 50])\n    #expect(rgbToHsl(r: 255, g: 0, b: 10) == [358, 100, 50])\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/ColorHslKit/Hsl.swift": "import Foundation\n\npublic func rgbToHsl(r: Int, g: Int, b: Int) -> [Int] {\n    let rr = Double(min(255, max(0, r))) / 255.0\n    let gg = Double(min(255, max(0, g))) / 255.0\n    let bb = Double(min(255, max(0, b))) / 255.0\n    let mx = max(rr, gg, bb), mn = min(rr, gg, bb)\n    let l = (mx + mn) / 2.0\n    var h = 0.0, s = 0.0\n    if mx != mn {\n        let d = mx - mn\n        s = l > 0.5 ? d / (2.0 - mx - mn) : d / (mx + mn)\n        if mx == rr { h = (gg - bb) / d + (gg < bb ? 6.0 : 0.0) }\n        else if mx == gg { h = (bb - rr) / d + 2.0 }\n        else { h = (rr - gg) / d + 4.0 }\n        h *= 60.0\n    }\n    return [Int(h), Int(s * 100.0), Int(l * 100.0)]\n}\n"
+  }
+}

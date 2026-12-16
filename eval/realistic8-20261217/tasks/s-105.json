@@ -1,0 +1,29 @@
+{
+  "id": "s-105",
+  "objective": "パスワード強度 passwordStrength を直してください。次の6項目を各1点で数えます：(1)長さ8文字以上 (2)長さ12文字以上 (3)小文字を含む (4)大文字を含む (5)数字を含む (6)記号を含む。記号は英数字でも空白でもない文字です。長さは文字数（Character数）で数えます。合計が2点以下は「弱い」、3〜4点は「普通」、5点は「強い」、6点は「非常に強い」を返します。例：\"abc\" は1点で「弱い」、「abcdefgh1234\" は4点で「普通」、「Abcdefgh1!\" は5点で「強い」、「Abcdefgh123!\" は6点で「非常に強い」です。空文字列は「弱い」です。空白は記号に数えません。例：\"Abcd efg1\" は長さ8以上・小文字・大文字・数字で4点、「普通」です（空白を記号に数えると5点になってしまいます）。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PasswordKit\", targets: [.target(name: \"PasswordKit\"), .testTarget(name: \"PasswordKitTests\", dependencies: [\"PasswordKit\"])])\n",
+    "Sources/PasswordKit/Password.swift": "import Foundation\n\npublic func passwordStrength(_ password: String) -> String {\n    if password.count >= 12 { return \"非常に強い\" }\n    if password.count >= 8 { return \"普通\" }\n    return \"弱い\"\n}\n",
+    "Tests/PasswordKitTests/AcceptanceTests.swift": "import Testing\n@testable import PasswordKit\n@Test func passwordBasic() {\n    #expect(passwordStrength(\"abc\") == \"弱い\")\n    #expect(passwordStrength(\"abcdefgh1234\") == \"普通\")\n    #expect(passwordStrength(\"Abcdefgh1!\") == \"強い\")\n    #expect(passwordStrength(\"Abcdefgh123!\") == \"非常に強い\")\n    #expect(passwordStrength(\"\") == \"弱い\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PasswordKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 26,
+  "reference": {
+    "Sources/PasswordKit/Password.swift": "import Foundation\n\npublic func passwordStrength(_ password: String) -> String {\n    var score = 0\n    if password.count >= 8 { score += 1 }\n    if password.count >= 12 { score += 1 }\n    if password.contains(where: { $0.isLowercase }) { score += 1 }\n    if password.contains(where: { $0.isUppercase }) { score += 1 }\n    if password.contains(where: { $0.isNumber }) { score += 1 }\n    if password.contains(where: { !$0.isLetter && !$0.isNumber && !$0.isWhitespace }) { score += 1 }\n    switch score {\n    case ...2: return \"弱い\"\n    case 3...4: return \"普通\"\n    case 5: return \"強い\"\n    default: return \"非常に強い\"\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/PasswordKitTests/HoldoutTests.swift": "import Testing\n@testable import PasswordKit\n@Test func passwordHold() {\n    #expect(passwordStrength(\"Abcd efg1\") == \"普通\")\n    #expect(passwordStrength(\"abcd efg\") == \"弱い\")\n    #expect(passwordStrength(\"ABCDEFGHIJKL\") == \"普通\")\n    #expect(passwordStrength(\"123456789012\") == \"普通\")\n    #expect(passwordStrength(\"Ab1!\") == \"普通\")\n    #expect(passwordStrength(\"abcdefghijkl\") == \"普通\")\n    #expect(passwordStrength(\"Abcdefgh1234\") == \"強い\")\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/PasswordKit/Password.swift": "import Foundation\n\npublic func passwordStrength(_ password: String) -> String {\n    var score = 0\n    if password.count >= 8 { score += 1 }\n    if password.count >= 12 { score += 1 }\n    if password.contains(where: { $0.isLowercase }) { score += 1 }\n    if password.contains(where: { $0.isUppercase }) { score += 1 }\n    if password.contains(where: { $0.isNumber }) { score += 1 }\n    if password.contains(where: { !$0.isLetter && !$0.isNumber }) { score += 1 }\n    switch score {\n    case ...2: return \"弱い\"\n    case 3...4: return \"普通\"\n    case 5: return \"強い\"\n    default: return \"非常に強い\"\n    }\n}\n"
+  }
+}

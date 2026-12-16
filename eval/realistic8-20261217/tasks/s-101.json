@@ -1,0 +1,29 @@
+{
+  "id": "s-101",
+  "objective": "2地点間の距離 distanceMeters を直してください。緯度・経度（度）からハバーサイン公式で地球表面の距離を求め、地球半径6371000mとして、メートル単位で四捨五入（ちょうど中間は上）した整数を返します。例：同じ地点は0、赤道上で経度0度から1度は111195です。緯度は-90〜90、経度は-180〜180の範囲外なら nil です。境界ちょうど（緯度90、経度180など）は有効です。NaNや無限大も nil です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"GeoKit\", targets: [.target(name: \"GeoKit\"), .testTarget(name: \"GeoKitTests\", dependencies: [\"GeoKit\"])])\n",
+    "Sources/GeoKit/Geo.swift": "import Foundation\n\npublic func distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double) -> Int? {\n    let dLat = abs(lat2 - lat1), dLon = abs(lon2 - lon1)\n    return Int((dLat + dLon) * 111000.0)\n}\n",
+    "Tests/GeoKitTests/AcceptanceTests.swift": "import Testing\n@testable import GeoKit\n@Test func geoBasic() {\n    #expect(distanceMeters(lat1: 35, lon1: 139, lat2: 35, lon2: 139) == 0)\n    #expect(distanceMeters(lat1: 0, lon1: 0, lat2: 0, lon2: 1) == 111195)\n    #expect(distanceMeters(lat1: 91, lon1: 0, lat2: 0, lon2: 0) == nil)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/GeoKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 20,
+  "reference": {
+    "Sources/GeoKit/Geo.swift": "import Foundation\n\npublic func distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double) -> Int? {\n    for v in [lat1, lon1, lat2, lon2] where !v.isFinite { return nil }\n    guard (-90.0...90.0).contains(lat1), (-90.0...90.0).contains(lat2),\n          (-180.0...180.0).contains(lon1), (-180.0...180.0).contains(lon2) else { return nil }\n    let rad = Double.pi / 180.0\n    let dLat = (lat2 - lat1) * rad\n    let dLon = (lon2 - lon1) * rad\n    let a = sin(dLat / 2) * sin(dLat / 2)\n        + cos(lat1 * rad) * cos(lat2 * rad) * sin(dLon / 2) * sin(dLon / 2)\n    let c = 2.0 * asin(min(1.0, sqrt(a)))\n    return Int((6371000.0 * c).rounded())\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/GeoKitTests/HoldoutTests.swift": "import Testing\n@testable import GeoKit\n@Test func geoHold() {\n    #expect(distanceMeters(lat1: 0, lon1: 0, lat2: 1, lon2: 0) == 111195)\n    #expect(distanceMeters(lat1: 0, lon1: 0, lat2: 0, lon2: 180) == 20015087)\n    #expect(distanceMeters(lat1: 90, lon1: 0, lat2: 90, lon2: 180) == 0)\n    #expect(distanceMeters(lat1: 0, lon1: 181, lat2: 0, lon2: 0) == nil)\n    #expect(distanceMeters(lat1: Double.nan, lon1: 0, lat2: 0, lon2: 0) == nil)\n    #expect(distanceMeters(lat1: 60, lon1: 0, lat2: 60, lon2: 1) == 55597)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/GeoKit/Geo.swift": "import Foundation\n\npublic func distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double) -> Int? {\n    for v in [lat1, lon1, lat2, lon2] where !v.isFinite { return nil }\n    guard (-90.0...90.0).contains(lat1), (-90.0...90.0).contains(lat2),\n          (-180.0...180.0).contains(lon1), (-180.0...180.0).contains(lon2) else { return nil }\n    let rad = Double.pi / 180.0\n    let dLat = (lat2 - lat1) * rad\n    let dLon = (lon2 - lon1) * rad\n    let a = sin(dLat / 2) * sin(dLat / 2)\n        + sin(dLon / 2) * sin(dLon / 2)\n    let c = 2.0 * asin(min(1.0, sqrt(a)))\n    return Int((6371000.0 * c).rounded())\n}\n"
+  }
+}

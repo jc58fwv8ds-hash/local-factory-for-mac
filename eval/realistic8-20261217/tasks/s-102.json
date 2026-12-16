@@ -1,0 +1,29 @@
+{
+  "id": "s-102",
+  "objective": "スライディングウィンドウ最大値 slidingMax を直してください。配列 values を幅 window の窓で1つずつずらしながら、各窓の最大値を順に返します。例：values [1, 3, -1, -3, 5, 3, 6, 7]、window 3 は [3, 3, 5, 5, 6, 7] です。window が1なら元の配列そのまま、window が要素数と等しければ全体の最大値1つです。window が0以下、要素数より大きい、または values が空なら空配列です。負の数だけの窓では、その中の最大（0に寄せない）を返します。例：values [-5, -2, -9]、window 2 は [-2, -2] です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"WindowKit\", targets: [.target(name: \"WindowKit\"), .testTarget(name: \"WindowKitTests\", dependencies: [\"WindowKit\"])])\n",
+    "Sources/WindowKit/Window.swift": "import Foundation\n\npublic func slidingMax(_ values: [Int], window: Int) -> [Int] {\n    guard window > 0, window <= values.count else { return [] }\n    return (0...(values.count - window)).map { values[$0] }\n}\n",
+    "Tests/WindowKitTests/AcceptanceTests.swift": "import Testing\n@testable import WindowKit\n@Test func windowBasic() {\n    #expect(slidingMax([1, 3, -1, -3, 5, 3, 6, 7], window: 3) == [3, 3, 5, 5, 6, 7])\n    #expect(slidingMax([4, 2], window: 1) == [4, 2])\n    #expect(slidingMax([4, 2], window: 3) == [])\n    #expect(slidingMax([], window: 1) == [])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/WindowKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 20,
+  "reference": {
+    "Sources/WindowKit/Window.swift": "import Foundation\n\npublic func slidingMax(_ values: [Int], window: Int) -> [Int] {\n    guard window > 0, window <= values.count else { return [] }\n    return (0...(values.count - window)).map { i in\n        values[i..<(i + window)].max()!\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/WindowKitTests/HoldoutTests.swift": "import Testing\n@testable import WindowKit\n@Test func windowHold() {\n    #expect(slidingMax([-5, -2, -9], window: 2) == [-2, -2])\n    #expect(slidingMax([3, 1, 4], window: 3) == [4])\n    #expect(slidingMax([3, 1, 4], window: 0) == [])\n    #expect(slidingMax([3, 1, 4], window: -1) == [])\n    #expect(slidingMax([2, 2, 2], window: 2) == [2, 2])\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/WindowKit/Window.swift": "import Foundation\n\npublic func slidingMax(_ values: [Int], window: Int) -> [Int] {\n    guard window > 0, window <= values.count else { return [] }\n    return (0...(values.count - window)).map { i in\n        max(0, values[i..<(i + window)].max()!)\n    }\n}\n"
+  }
+}

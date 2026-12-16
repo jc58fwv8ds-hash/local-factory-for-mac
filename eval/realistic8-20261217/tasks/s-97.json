@@ -1,0 +1,29 @@
+{
+  "id": "s-97",
+  "objective": "ナップサック最大価値 maxValue を直してください。容量 capacity の袋に、各品物を最大1回だけ入れて、重さの合計が capacity 以下で価値の合計が最大になる値を返します。items は [重さ, 価値] の組の配列です。例：capacity 5、items [[2, 3], [3, 4], [4, 5]] は7（重さ2と3）です。capacity が0以下なら0です。重さが0以下、または価値が0以下の品物は無視します。例：capacity 3、items [[0, 100], [3, 5], [2, -1]] は5です。品物が空なら0です。容量ちょうどまで入れて構いません。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"KnapsackKit\", targets: [.target(name: \"KnapsackKit\"), .testTarget(name: \"KnapsackKitTests\", dependencies: [\"KnapsackKit\"])])\n",
+    "Sources/KnapsackKit/Knapsack.swift": "import Foundation\n\npublic func maxValue(capacity: Int, items: [[Int]]) -> Int {\n    guard capacity > 0 else { return 0 }\n    var rest = capacity\n    var total = 0\n    for item in items where item.count == 2 && item[0] > 0 && item[0] <= rest {\n        rest -= item[0]\n        total += item[1]\n    }\n    return total\n}\n",
+    "Tests/KnapsackKitTests/AcceptanceTests.swift": "import Testing\n@testable import KnapsackKit\n@Test func knapBasic() {\n    #expect(maxValue(capacity: 5, items: [[4, 5], [2, 3], [3, 4]]) == 7)\n    #expect(maxValue(capacity: 0, items: [[1, 10]]) == 0)\n    #expect(maxValue(capacity: 3, items: []) == 0)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/KnapsackKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 20,
+  "reference": {
+    "Sources/KnapsackKit/Knapsack.swift": "import Foundation\n\npublic func maxValue(capacity: Int, items: [[Int]]) -> Int {\n    guard capacity > 0 else { return 0 }\n    let usable = items.filter { $0.count == 2 && $0[0] > 0 && $0[1] > 0 }\n    var dp = [Int](repeating: 0, count: capacity + 1)\n    for item in usable {\n        let w = item[0], v = item[1]\n        if w > capacity { continue }\n        for c in stride(from: capacity, through: w, by: -1) {\n            dp[c] = max(dp[c], dp[c - w] + v)\n        }\n    }\n    return dp[capacity]\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/KnapsackKitTests/HoldoutTests.swift": "import Testing\n@testable import KnapsackKit\n@Test func knapHold() {\n    #expect(maxValue(capacity: 3, items: [[0, 100], [3, 5], [2, -1]]) == 5)\n    #expect(maxValue(capacity: 10, items: [[6, 30], [5, 24], [5, 24]]) == 48)\n    #expect(maxValue(capacity: -2, items: [[1, 10]]) == 0)\n    #expect(maxValue(capacity: 4, items: [[4, 9], [2, 4], [2, 4]]) == 9)\n    #expect(maxValue(capacity: 7, items: [[3, 4], [4, 5], [2, 3]]) == 9)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/KnapsackKit/Knapsack.swift": "import Foundation\n\npublic func maxValue(capacity: Int, items: [[Int]]) -> Int {\n    guard capacity > 0 else { return 0 }\n    let usable = items.filter { $0.count == 2 && $0[0] > 0 && $0[1] > 0 }\n        .sorted { Double($0[1]) / Double($0[0]) > Double($1[1]) / Double($1[0]) }\n    var rest = capacity\n    var total = 0\n    for item in usable where item[0] <= rest {\n        rest -= item[0]\n        total += item[1]\n    }\n    return total\n}\n"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "s-99",
+  "objective": "モールス符号の復号 decodeMorse を直してください。符号は空白で区切られた文字単位で、英大文字A〜Zと数字0〜9に対応します。表は既存の morseTable を正として使ってください（表自体に誤りがあれば直してください）。「/」は単語の区切りで、結果では半角空白1つになります。例：「... --- ...」は「SOS」、「.... . .-.. .-.. --- / .-- --- .-. .-.. -..」は「HELLO WORLD」です。連続する空白やタブ、前後の空白は区切りとして扱い、結果の先頭・末尾・単語間に余分な空白を入れません。先頭・末尾や連続した「/」も余分な空白を作りません。空文字列や空白だけなら空文字列です。表に無い符号があれば nil です。例：「... ..-..- ...」は nil です。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"MorseKit\", targets: [.target(name: \"MorseKit\"), .testTarget(name: \"MorseKitTests\", dependencies: [\"MorseKit\"])])\n",
+    "Sources/MorseKit/Table.swift": "import Foundation\n\nlet morseTable: [String: Character] = [\n    \".-\": \"A\", \"-...\": \"B\", \"-.-.\": \"C\", \"-..\": \"D\", \".\": \"E\", \"..-.\": \"F\",\n    \"--.\": \"G\", \"....\": \"H\", \"..\": \"I\", \".---\": \"J\", \"-.-\": \"K\", \".-..\": \"L\",\n    \"--\": \"M\", \"-.\": \"N\", \"---\": \"0\", \".--.\": \"P\", \"--.-\": \"Q\", \".-.\": \"R\",\n    \"...\": \"5\", \"-\": \"T\", \"..-\": \"U\", \"...-\": \"V\", \".--\": \"W\", \"-..-\": \"X\",\n    \"-.--\": \"Y\", \"--..\": \"Z\",\n    \"-----\": \"0\", \".----\": \"1\", \"..---\": \"2\", \"...--\": \"3\", \"....-\": \"4\",\n    \".....\": \"5\", \"-....\": \"6\", \"--...\": \"7\", \"---..\": \"8\", \"----.\": \"9\",\n]\n",
+    "Sources/MorseKit/Morse.swift": "import Foundation\n\npublic func decodeMorse(_ code: String) -> String? {\n    var result = \"\"\n    for token in code.split(separator: \" \") {\n        if token == \"/\" { result += \" \" }\n        else if let ch = morseTable[String(token)] { result.append(ch) }\n        else { return nil }\n    }\n    return result\n}\n",
+    "Tests/MorseKitTests/AcceptanceTests.swift": "import Testing\n@testable import MorseKit\n@Test func morseBasic() {\n    #expect(decodeMorse(\"... --- ...\") == \"SOS\")\n    #expect(decodeMorse(\".... . .-.. .-.. --- / .-- --- .-. .-.. -..\" ) == \"HELLO WORLD\")\n    #expect(decodeMorse(\"\") == \"\")\n    #expect(decodeMorse(\"..-..-\") == nil)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/MorseKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 34,
+  "reference": {
+    "Sources/MorseKit/Table.swift": "import Foundation\n\nlet morseTable: [String: Character] = [\n    \".-\": \"A\", \"-...\": \"B\", \"-.-.\": \"C\", \"-..\": \"D\", \".\": \"E\", \"..-.\": \"F\",\n    \"--.\": \"G\", \"....\": \"H\", \"..\": \"I\", \".---\": \"J\", \"-.-\": \"K\", \".-..\": \"L\",\n    \"--\": \"M\", \"-.\": \"N\", \"---\": \"O\", \".--.\": \"P\", \"--.-\": \"Q\", \".-.\": \"R\",\n    \"...\": \"S\", \"-\": \"T\", \"..-\": \"U\", \"...-\": \"V\", \".--\": \"W\", \"-..-\": \"X\",\n    \"-.--\": \"Y\", \"--..\": \"Z\",\n    \"-----\": \"0\", \".----\": \"1\", \"..---\": \"2\", \"...--\": \"3\", \"....-\": \"4\",\n    \".....\": \"5\", \"-....\": \"6\", \"--...\": \"7\", \"---..\": \"8\", \"----.\": \"9\",\n]\n",
+    "Sources/MorseKit/Morse.swift": "import Foundation\n\npublic func decodeMorse(_ code: String) -> String? {\n    let tokens = code.split(whereSeparator: { $0 == \" \" || $0 == \"\\t\" }).map(String.init)\n    if tokens.isEmpty { return \"\" }\n    var words: [[String]] = [[]]\n    for token in tokens {\n        if token == \"/\" {\n            words.append([])\n        } else if morseTable[token] != nil {\n            words[words.count - 1].append(token)\n        } else {\n            return nil\n        }\n    }\n    let decodedWords = words.filter { !$0.isEmpty }.map { word in\n        String(word.map { morseTable[$0]! })\n    }\n    return decodedWords.joined(separator: \" \")\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/MorseKitTests/HoldoutTests.swift": "import Testing\n@testable import MorseKit\n@Test func morseHoldSpacing() {\n    #expect(decodeMorse(\"  ...   ---\\t...  \") == \"SOS\")\n    #expect(decodeMorse(\"/ ... / / --- /\") == \"S O\")\n    #expect(decodeMorse(\"   \") == \"\")\n    #expect(decodeMorse(\".---- ..--- ...--\") == \"123\")\n    #expect(decodeMorse(\"... ..-..- ...\") == nil)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/MorseKit/Table.swift": "import Foundation\n\nlet morseTable: [String: Character] = [\n    \".-\": \"A\", \"-...\": \"B\", \"-.-.\": \"C\", \"-..\": \"D\", \".\": \"E\", \"..-.\": \"F\",\n    \"--.\": \"G\", \"....\": \"H\", \"..\": \"I\", \".---\": \"J\", \"-.-\": \"K\", \".-..\": \"L\",\n    \"--\": \"M\", \"-.\": \"N\", \"---\": \"O\", \".--.\": \"P\", \"--.-\": \"Q\", \".-.\": \"R\",\n    \"...\": \"S\", \"-\": \"T\", \"..-\": \"U\", \"...-\": \"V\", \".--\": \"W\", \"-..-\": \"X\",\n    \"-.--\": \"Y\", \"--..\": \"Z\",\n    \"-----\": \"0\", \".----\": \"1\", \"..---\": \"2\", \"...--\": \"3\", \"....-\": \"4\",\n    \".....\": \"5\", \"-....\": \"6\", \"--...\": \"7\", \"---..\": \"8\", \"----.\": \"9\",\n]\n",
+    "Sources/MorseKit/Morse.swift": "import Foundation\n\npublic func decodeMorse(_ code: String) -> String? {\n    var result = \"\"\n    for token in code.split(separator: \" \") {\n        if token == \"/\" { result += \" \" }\n        else if let ch = morseTable[String(token)] { result.append(ch) }\n        else { return nil }\n    }\n    return result\n}\n"
+  }
+}
