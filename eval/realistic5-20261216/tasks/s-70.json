@@ -1,0 +1,29 @@
+{
+  "id": "s-70",
+  "objective": "ライフゲームの次世代 nextGeneration を直してください。盤面は文字列の配列で、「#」が生存セル、「.」が死セルです。それ以外の文字は死セルとして扱い、出力では「.」になります。行ごとに長さが違ってもよく、不足分は死セルとして扱います。出力の行数は入力と同じで、各行の長さも入力のその行と同じです。規則：生存セルは周囲8マス（斜め含む）の生存数が2か3なら生存し続け、それ以外は死にます。死セルは周囲の生存数がちょうど3なら誕生します。盤面の外は常に死セルで、端で反対側へ折り返しません。例：[\".#.\", \".#.\", \".#.\"] の次世代は [\"...\", \"###\", \"...\"] です。空の配列は空の配列を返します。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"LifeKit\", targets: [.target(name: \"LifeKit\"), .testTarget(name: \"LifeKitTests\", dependencies: [\"LifeKit\"])])\n",
+    "Sources/LifeKit/Life.swift": "import Foundation\n\npublic func nextGeneration(_ grid: [String]) -> [String] {\n    let rows = grid.map { Array($0) }\n    return rows.indices.map { r in\n        String(rows[r].indices.map { c -> Character in\n            var neighbors = 0\n            for (dr, dc) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {\n                let nr = r + dr\n                let nc = c + dc\n                if rows.indices.contains(nr) && rows[nr].indices.contains(nc)\n                    && rows[nr][nc] != \".\" {\n                    neighbors += 1\n                }\n            }\n            let alive = rows[r][c] != \".\"\n            if alive {\n                return (neighbors == 2 || neighbors == 3) ? \"#\" : \".\"\n            }\n            return neighbors == 3 ? \"#\" : \".\"\n        })\n    }\n}\n",
+    "Tests/LifeKitTests/AcceptanceTests.swift": "import Testing\n@testable import LifeKit\n@Test func lifeBlinker() {\n    let grid = [\".....\", \"..#..\", \"..#..\", \"..#..\", \".....\"]\n    #expect(nextGeneration(grid) == [\".....\", \".....\", \".###.\", \".....\", \".....\"])\n    #expect(nextGeneration(nextGeneration(grid)) == grid)\n}\n@Test func lifeEmptyRegression() {\n    #expect(nextGeneration([]) == [])\n    #expect(nextGeneration([\"...\", \"...\"]) == [\"...\", \"...\"])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/LifeKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 14,
+  "reference": {
+    "Sources/LifeKit/Life.swift": "import Foundation\n\npublic func nextGeneration(_ grid: [String]) -> [String] {\n    let rows = grid.map { Array($0) }\n    return rows.indices.map { r in\n        String(rows[r].indices.map { c -> Character in\n            var neighbors = 0\n            for dr in -1...1 {\n                for dc in -1...1 where !(dr == 0 && dc == 0) {\n                    let nr = r + dr\n                    let nc = c + dc\n                    if rows.indices.contains(nr) && rows[nr].indices.contains(nc)\n                        && rows[nr][nc] == \"#\" {\n                        neighbors += 1\n                    }\n                }\n            }\n            let alive = rows[r][c] == \"#\"\n            if alive {\n                return (neighbors == 2 || neighbors == 3) ? \"#\" : \".\"\n            }\n            return neighbors == 3 ? \"#\" : \".\"\n        })\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/LifeKitTests/HoldoutTests.swift": "import Testing\n@testable import LifeKit\n@Test func lifeHoldBlockAndEdges() {\n    #expect(nextGeneration([\"##\", \"##\"]) == [\"##\", \"##\"])\n    #expect(nextGeneration([\"###\"]) == [\".#.\"])\n    #expect(nextGeneration([\"#..#\", \"....\", \"....\", \"#..#\"]) == [\"....\", \"....\", \"....\", \"....\"])\n}\n@Test func lifeHoldGliderStep() {\n    let grid = [\".#...\", \"..#..\", \"###..\", \".....\", \".....\"]\n    #expect(nextGeneration(grid) == [\".....\", \"#.#..\", \".##..\", \".#...\", \".....\"])\n}\n@Test func lifeHoldRaggedAndOtherChars() {\n    #expect(nextGeneration([\"##\", \"#\"]) == [\"##\", \"#\"])\n    #expect(nextGeneration([\"#x#\", \"###\"]) == [\"#.#\", \"#.#\"])\n    #expect(nextGeneration([\"\"]) == [\"\"])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/LifeKit/Life.swift": "import Foundation\n\npublic func nextGeneration(_ grid: [String]) -> [String] {\n    let rows = grid.map { Array($0) }\n    guard !rows.isEmpty else { return [] }\n    return rows.indices.map { r in\n        String(rows[r].indices.map { c -> Character in\n            var neighbors = 0\n            for dr in -1...1 {\n                for dc in -1...1 where !(dr == 0 && dc == 0) {\n                    let nr = (r + dr + rows.count) % rows.count\n                    let width = rows[nr].count\n                    if width == 0 { continue }\n                    let nc = (c + dc + width) % width\n                    if rows[nr][nc] == \"#\" {\n                        neighbors += 1\n                    }\n                }\n            }\n            let alive = rows[r][c] == \"#\"\n            if alive {\n                return (neighbors == 2 || neighbors == 3) ? \"#\" : \".\"\n            }\n            return neighbors == 3 ? \"#\" : \".\"\n        })\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

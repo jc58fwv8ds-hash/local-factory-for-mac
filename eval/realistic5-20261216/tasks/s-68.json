@@ -1,0 +1,29 @@
+{
+  "id": "s-68",
+  "objective": "空き時間の検索 earliestFreeSlot を直してください。時刻は分で表し、勤務時間 [dayStart, dayEnd) の中で、予定 busy（各区間 [start, end)）と重ならない duration 分の連続した空きのうち、最も早い開始時刻を返します。ちょうど duration 分の空きは使えます。例：dayStart 540（9時）、dayEnd 1080（18時）、busy [(600, 660)]、duration 60 なら、540〜600 がちょうど60分空いているので 540 です。空きの終わりが dayEnd ちょうどでも構いません（busy [(540, 1020)]、duration 60 なら 1020）。busy は順不同で、互いに重なったり一方が他方を含んだりしてもよく、勤務時間の外にはみ出していても構いません（はみ出し分は無視します）。終了が開始以前の busy 区間は無視します。空きがなければ nil、duration が0以下なら nil、dayEnd が dayStart 以下なら nil です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ScheduleKit\", targets: [.target(name: \"ScheduleKit\"), .testTarget(name: \"ScheduleKitTests\", dependencies: [\"ScheduleKit\"])])\n",
+    "Sources/ScheduleKit/FreeSlot.swift": "import Foundation\n\npublic func earliestFreeSlot(\n    busy: [(start: Int, end: Int)], dayStart: Int, dayEnd: Int, duration: Int\n) -> Int? {\n    guard duration > 0, dayEnd > dayStart else { return nil }\n    let sorted = busy.sorted { $0.start < $1.start }\n    var cursor = dayStart\n    for interval in sorted {\n        if interval.start - cursor > duration {\n            return cursor\n        }\n        cursor = max(cursor, interval.end)\n    }\n    if dayEnd - cursor >= duration {\n        return cursor\n    }\n    return nil\n}\n",
+    "Tests/ScheduleKitTests/AcceptanceTests.swift": "import Testing\n@testable import ScheduleKit\n@Test func slotExactFitBeforeBusy() {\n    #expect(earliestFreeSlot(busy: [(600, 660)], dayStart: 540, dayEnd: 1080, duration: 60) == 540)\n    #expect(earliestFreeSlot(busy: [(540, 600), (660, 720)], dayStart: 540, dayEnd: 1080, duration: 60) == 600)\n}\n@Test func slotEmptyBusyIgnored() {\n    #expect(earliestFreeSlot(busy: [(600, 600)], dayStart: 540, dayEnd: 1080, duration: 120) == 540)\n    #expect(earliestFreeSlot(busy: [(700, 650)], dayStart: 540, dayEnd: 1080, duration: 120) == 540)\n}\n@Test func slotNoBusyRegression() {\n    #expect(earliestFreeSlot(busy: [], dayStart: 540, dayEnd: 1080, duration: 60) == 540)\n    #expect(earliestFreeSlot(busy: [(540, 1080)], dayStart: 540, dayEnd: 1080, duration: 1) == nil)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ScheduleKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 5,
+  "maxLines": 17,
+  "reference": {
+    "Sources/ScheduleKit/FreeSlot.swift": "import Foundation\n\npublic func earliestFreeSlot(\n    busy: [(start: Int, end: Int)], dayStart: Int, dayEnd: Int, duration: Int\n) -> Int? {\n    guard duration > 0, dayEnd > dayStart else { return nil }\n    let clipped = busy\n        .filter { $0.end > $0.start }\n        .map { (start: max($0.start, dayStart), end: min($0.end, dayEnd)) }\n        .filter { $0.end > $0.start }\n        .sorted { $0.start < $1.start }\n    var cursor = dayStart\n    for interval in clipped {\n        if interval.start - cursor >= duration {\n            return cursor\n        }\n        cursor = max(cursor, interval.end)\n    }\n    return dayEnd - cursor >= duration ? cursor : nil\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ScheduleKitTests/HoldoutTests.swift": "import Testing\n@testable import ScheduleKit\n@Test func slotHoldContainedBusy() {\n    #expect(earliestFreeSlot(busy: [(540, 900), (600, 660)], dayStart: 540, dayEnd: 1080, duration: 60) == 900)\n    #expect(earliestFreeSlot(busy: [(600, 660), (540, 900)], dayStart: 540, dayEnd: 1080, duration: 60) == 900)\n}\n@Test func slotHoldOutsideDayBounds() {\n    #expect(earliestFreeSlot(busy: [(480, 570)], dayStart: 540, dayEnd: 1080, duration: 60) == 570)\n    #expect(earliestFreeSlot(busy: [(1200, 1260)], dayStart: 540, dayEnd: 1080, duration: 600) == nil)\n    #expect(earliestFreeSlot(busy: [(0, 540)], dayStart: 540, dayEnd: 1080, duration: 540) == 540)\n}\n@Test func slotHoldEndsExactlyAtDayEnd() {\n    #expect(earliestFreeSlot(busy: [(540, 1020)], dayStart: 540, dayEnd: 1080, duration: 60) == 1020)\n    #expect(earliestFreeSlot(busy: [(540, 1021)], dayStart: 540, dayEnd: 1080, duration: 60) == nil)\n}\n@Test func slotHoldInvalidInputs() {\n    #expect(earliestFreeSlot(busy: [], dayStart: 540, dayEnd: 1080, duration: 0) == nil)\n    #expect(earliestFreeSlot(busy: [], dayStart: 540, dayEnd: 1080, duration: -5) == nil)\n    #expect(earliestFreeSlot(busy: [], dayStart: 540, dayEnd: 540, duration: 60) == nil)\n    #expect(earliestFreeSlot(busy: [], dayStart: 1080, dayEnd: 540, duration: 60) == nil)\n    #expect(earliestFreeSlot(busy: [(540, 700), (650, 800)], dayStart: 540, dayEnd: 1080, duration: 60) == 800)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/ScheduleKit/FreeSlot.swift": "import Foundation\n\npublic func earliestFreeSlot(\n    busy: [(start: Int, end: Int)], dayStart: Int, dayEnd: Int, duration: Int\n) -> Int? {\n    guard duration > 0, dayEnd > dayStart else { return nil }\n    let clipped = busy\n        .filter { $0.end > $0.start }\n        .map { (start: max($0.start, dayStart), end: min($0.end, dayEnd)) }\n        .filter { $0.end > $0.start }\n        .sorted { $0.start < $1.start }\n    var cursor = dayStart\n    for interval in clipped {\n        if interval.start - cursor >= duration {\n            return cursor\n        }\n        cursor = interval.end\n    }\n    return dayEnd - cursor >= duration ? cursor : nil\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

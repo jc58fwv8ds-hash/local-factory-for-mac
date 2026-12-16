@@ -1,0 +1,29 @@
+{
+  "id": "s-72",
+  "objective": "整数を漢数字に変換する kanjiNumber を直してください。対応範囲は0から999999999（9億9999万9999）までで、負数と1000000000以上は nil です。0は「零」です。数字は一二三四五六七八九、位は十・百・千、4桁ごとの単位は万・億を使います。千・百・十の前の「一」は付けません（10は「十」、100は「百」、1000は「千」、1100は「千百」）が、万・億の前の「一」は付けます（10000は「一万」、100000000は「一億」）。途中のゼロの位は何も出しません（101は「百一」、1001は「千一」）。下位4桁が全部ゼロならその単位も出しません（100000は「十万」、100000001は「一億一」）。例：12345678は「千二百三十四万五千六百七十八」、11000は「一万千」、100010001は「一億一万一」です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"KanjiKit\", targets: [.target(name: \"KanjiKit\"), .testTarget(name: \"KanjiKitTests\", dependencies: [\"KanjiKit\"])])\n",
+    "Sources/KanjiKit/KanjiNumber.swift": "import Foundation\n\npublic func kanjiNumber(_ n: Int) -> String? {\n    guard n >= 0 && n <= 999_999_999 else { return nil }\n    if n == 0 { return \"零\" }\n    let digits = [\"\", \"一\", \"二\", \"三\", \"四\", \"五\", \"六\", \"七\", \"八\", \"九\"]\n    let smallUnits = [\"\", \"十\", \"百\", \"千\"]\n    let groupUnits = [\"\", \"万\", \"億\"]\n    var groups: [String] = []\n    var rest = n\n    var groupIndex = 0\n    while rest > 0 {\n        var group = rest % 10000\n        var text = \"\"\n        var place = 0\n        while group > 0 {\n            let d = group % 10\n            if d > 0 {\n                text = digits[d] + smallUnits[place] + text\n            } else if place > 0 && !text.isEmpty {\n                text = \"零\" + text\n            }\n            group /= 10\n            place += 1\n        }\n        if !text.isEmpty {\n            groups.append(text + groupUnits[groupIndex])\n        }\n        rest /= 10000\n        groupIndex += 1\n    }\n    return groups.reversed().joined()\n}\n",
+    "Tests/KanjiKitTests/AcceptanceTests.swift": "import Testing\n@testable import KanjiKit\n@Test func kanjiBasicForms() {\n    #expect(kanjiNumber(0) == \"零\")\n    #expect(kanjiNumber(10) == \"十\")\n    #expect(kanjiNumber(101) == \"百一\")\n    #expect(kanjiNumber(1000) == \"千\")\n    #expect(kanjiNumber(10000) == \"一万\")\n}\n@Test func kanjiCompoundForms() {\n    #expect(kanjiNumber(23) == \"二十三\")\n    #expect(kanjiNumber(12345678) == \"千二百三十四万五千六百七十八\")\n    #expect(kanjiNumber(100000000) == \"一億\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/KanjiKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 7,
+  "reference": {
+    "Sources/KanjiKit/KanjiNumber.swift": "import Foundation\n\npublic func kanjiNumber(_ n: Int) -> String? {\n    guard n >= 0 && n <= 999_999_999 else { return nil }\n    if n == 0 { return \"零\" }\n    let digits = [\"\", \"一\", \"二\", \"三\", \"四\", \"五\", \"六\", \"七\", \"八\", \"九\"]\n    let smallUnits = [\"\", \"十\", \"百\", \"千\"]\n    let groupUnits = [\"\", \"万\", \"億\"]\n    var groups: [String] = []\n    var rest = n\n    var groupIndex = 0\n    while rest > 0 {\n        var group = rest % 10000\n        var text = \"\"\n        var place = 0\n        while group > 0 {\n            let d = group % 10\n            if d > 0 {\n                let digitText = (d == 1 && place > 0) ? \"\" : digits[d]\n                text = digitText + smallUnits[place] + text\n            }\n            group /= 10\n            place += 1\n        }\n        if !text.isEmpty {\n            groups.append(text + groupUnits[groupIndex])\n        }\n        rest /= 10000\n        groupIndex += 1\n    }\n    return groups.reversed().joined()\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/KanjiKitTests/HoldoutTests.swift": "import Testing\n@testable import KanjiKit\n@Test func kanjiHoldBoundaries() {\n    #expect(kanjiNumber(999999999) == \"九億九千九百九十九万九千九百九十九\")\n    #expect(kanjiNumber(1000000000) == nil)\n    #expect(kanjiNumber(-1) == nil)\n    #expect(kanjiNumber(1) == \"一\")\n}\n@Test func kanjiHoldZeroGroups() {\n    #expect(kanjiNumber(100000001) == \"一億一\")\n    #expect(kanjiNumber(100010001) == \"一億一万一\")\n    #expect(kanjiNumber(100001000) == \"一億千\")\n    #expect(kanjiNumber(100100) == \"十万百\")\n}\n@Test func kanjiHoldManGroupOnes() {\n    #expect(kanjiNumber(100000) == \"十万\")\n    #expect(kanjiNumber(1000000) == \"百万\")\n    #expect(kanjiNumber(10000000) == \"千万\")\n    #expect(kanjiNumber(11000) == \"一万千\")\n    #expect(kanjiNumber(10010) == \"一万十\")\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/KanjiKit/KanjiNumber.swift": "import Foundation\n\npublic func kanjiNumber(_ n: Int) -> String? {\n    guard n >= 0 && n <= 999_999_999 else { return nil }\n    if n == 0 { return \"零\" }\n    let digits = [\"\", \"一\", \"二\", \"三\", \"四\", \"五\", \"六\", \"七\", \"八\", \"九\"]\n    let smallUnits = [\"\", \"十\", \"百\", \"千\"]\n    let groupUnits = [\"\", \"万\", \"億\"]\n    var groups: [String] = []\n    var rest = n\n    var groupIndex = 0\n    while rest > 0 {\n        var group = rest % 10000\n        var text = \"\"\n        var place = 0\n        while group > 0 {\n            let d = group % 10\n            if d > 0 {\n                let digitText = (d == 1 && place > 0) ? \"\" : digits[d]\n                text = digitText + smallUnits[place] + text\n            }\n            group /= 10\n            place += 1\n        }\n        if !text.isEmpty {\n            groups.append(text + groupUnits[groupIndex])\n        } else if groupIndex == 1 && n >= 100_000_000 && n % 10000 > 0 {\n            groups.append(\"万\")\n        }\n        rest /= 10000\n        groupIndex += 1\n    }\n    return groups.reversed().joined()\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

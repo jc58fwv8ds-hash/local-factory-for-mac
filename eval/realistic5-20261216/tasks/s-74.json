@@ -1,0 +1,29 @@
+{
+  "id": "s-74",
+  "objective": "タスクの実行順序 buildOrder を直してください。dependencies[タスク] は、そのタスクより前に完了すべきタスクの一覧です。結果は全タスクを依存が先になる順に並べたもので、同時に実行可能になった候補が複数あるときは tasks の入力順で早いものを先に選びます。例：tasks が [\"b\", \"a\", \"c\"]、dependencies が [\"c\": [\"a\"]] なら、最初は b と a のどちらも実行可能で入力順の早い b が先になり、結果は [\"b\", \"a\", \"c\"] です。循環依存がある場合は nil です（自分自身への依存も循環です）。dependencies に tasks にないキーがあっても無視し、依存先が tasks にない場合は外部で完了済みとして無視します。tasks 内の重複は最初の出現だけを残し、依存リスト内の重複も無視します。tasks が空なら空配列です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"DepKit\", targets: [.target(name: \"DepKit\"), .testTarget(name: \"DepKitTests\", dependencies: [\"DepKit\"])])\n",
+    "Sources/DepKit/BuildOrder.swift": "import Foundation\n\npublic func buildOrder(tasks: [String], dependencies: [String: [String]]) -> [String]? {\n    var remaining = tasks\n    var done: [String] = []\n    while !remaining.isEmpty {\n        let ready = remaining.filter { task in\n            (dependencies[task] ?? []).allSatisfy { done.contains($0) }\n        }\n        guard let next = ready.sorted().first else {\n            return done\n        }\n        done.append(next)\n        remaining.removeAll { $0 == next }\n    }\n    return done\n}\n",
+    "Tests/DepKitTests/AcceptanceTests.swift": "import Testing\n@testable import DepKit\n@Test func depStableInputOrder() {\n    #expect(buildOrder(tasks: [\"b\", \"a\", \"c\"], dependencies: [\"c\": [\"a\"]]) == [\"b\", \"a\", \"c\"])\n    #expect(buildOrder(tasks: [\"build\", \"test\", \"deploy\"],\n                       dependencies: [\"test\": [\"build\"], \"deploy\": [\"test\"]])\n            == [\"build\", \"test\", \"deploy\"])\n}\n@Test func depCycleIsNil() {\n    #expect(buildOrder(tasks: [\"a\", \"b\"], dependencies: [\"a\": [\"b\"], \"b\": [\"a\"]]) == nil)\n}\n@Test func depEmptyRegression() {\n    #expect(buildOrder(tasks: [], dependencies: [:]) == [])\n    #expect(buildOrder(tasks: [\"only\"], dependencies: [:]) == [\"only\"])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/DepKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 17,
+  "reference": {
+    "Sources/DepKit/BuildOrder.swift": "import Foundation\n\npublic func buildOrder(tasks: [String], dependencies: [String: [String]]) -> [String]? {\n    var unique: [String] = []\n    for task in tasks where !unique.contains(task) {\n        unique.append(task)\n    }\n    var remaining = unique\n    var done: [String] = []\n    while !remaining.isEmpty {\n        guard let next = remaining.first(where: { task in\n            (dependencies[task] ?? []).allSatisfy { dep in\n                !unique.contains(dep) || done.contains(dep)\n            }\n        }) else { return nil }\n        done.append(next)\n        remaining.removeAll { $0 == next }\n    }\n    return done\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/DepKitTests/HoldoutTests.swift": "import Testing\n@testable import DepKit\n@Test func depHoldUnknownIgnored() {\n    #expect(buildOrder(tasks: [\"a\", \"b\"],\n                       dependencies: [\"b\": [\"a\", \"external\"], \"ghost\": [\"a\"]]) == [\"a\", \"b\"])\n}\n@Test func depHoldSelfAndDuplicates() {\n    #expect(buildOrder(tasks: [\"a\"], dependencies: [\"a\": [\"a\"]]) == nil)\n    #expect(buildOrder(tasks: [\"a\", \"b\", \"a\"], dependencies: [\"b\": [\"a\", \"a\"]]) == [\"a\", \"b\"])\n}\n@Test func depHoldDiamond() {\n    #expect(buildOrder(tasks: [\"d\", \"b\", \"c\", \"a\"],\n                       dependencies: [\"d\": [\"b\", \"c\"], \"b\": [\"a\"], \"c\": [\"a\"]])\n            == [\"a\", \"b\", \"c\", \"d\"])\n    #expect(buildOrder(tasks: [\"x\", \"y\", \"z\"], dependencies: [\"z\": [\"x\"]]) == [\"x\", \"y\", \"z\"])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/DepKit/BuildOrder.swift": "import Foundation\n\npublic func buildOrder(tasks: [String], dependencies: [String: [String]]) -> [String]? {\n    var unique: [String] = []\n    for task in tasks where !unique.contains(task) {\n        unique.append(task)\n    }\n    var remaining = unique\n    var done: [String] = []\n    while !remaining.isEmpty {\n        guard let next = remaining.first(where: { task in\n            (dependencies[task] ?? []).allSatisfy { dep in\n                done.contains(dep)\n            }\n        }) else { return nil }\n        done.append(next)\n        remaining.removeAll { $0 == next }\n    }\n    return done\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}
