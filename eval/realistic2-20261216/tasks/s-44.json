@@ -1,0 +1,29 @@
+{
+  "id": "s-44",
+  "objective": "バージョン比較を直してください。「1.10.0」と「1.9.9」のように、ドットで区切った各部分を数値として比べ、左が大きければ1、小さければ-1、等しければ0を返してください。部分が足りない場合は0として扱います（「1.2」と「1.2.0」は等しい）。先頭のゼロは無視します（「01.02」と「1.2」は等しい）。ハイフン以降の接尾辞は無視します（「1.2.3-beta」と「1.2.3」は等しい）。空文字は「0」として扱います。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"VersionKit\", targets: [.target(name: \"VersionKit\"), .testTarget(name: \"VersionKitTests\", dependencies: [\"VersionKit\"])])\n",
+    "Sources/VersionKit/Version.swift": "public enum Version {\n    public static func compare(_ a: String, _ b: String) -> Int {\n        if a < b { return -1 }\n        if a > b { return 1 }\n        return 0\n    }\n}\n",
+    "Tests/VersionKitTests/AcceptanceTests.swift": "import Testing\n@testable import VersionKit\n@Test func visa(){#expect(Version.compare(\"1.10.0\", \"1.9.9\") == 1)}\n@Test func visb(){#expect(Version.compare(\"1.2\", \"1.2.0\") == 0)}\n"
+  },
+  "protectedTests": [
+    "Tests/VersionKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 17,
+  "reference": {
+    "Sources/VersionKit/Version.swift": "public enum Version {\n    public static func compare(_ a: String, _ b: String) -> Int {\n        let x = parts(a), y = parts(b)\n        for i in 0..<max(x.count, y.count) {\n            let u = i < x.count ? x[i] : 0\n            let v = i < y.count ? y[i] : 0\n            if u != v { return u < v ? -1 : 1 }\n        }\n        return 0\n    }\n    static func parts(_ s: String) -> [Int] {\n        let core = s.split(separator: \"-\", maxSplits: 1).first.map(String.init) ?? \"\"\n        if core.isEmpty { return [0] }\n        return core.split(separator: \".\").map { Int($0) ?? 0 }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/VersionKitTests/HoldoutTests.swift": "import Testing\n@testable import VersionKit\n@Test func holda(){#expect(Version.compare(\"01.02\", \"1.2\") == 0)}\n@Test func holdb(){#expect(Version.compare(\"1.2.3-beta\", \"1.2.3\") == 0)}\n@Test func holdc(){#expect(Version.compare(\"\", \"0.0\") == 0)}\n@Test func holdd(){#expect(Version.compare(\"2.0\", \"10.0\") == -1)}\n@Test func holde(){#expect(Version.compare(\"1.0.1\", \"1.0\") == 1)}\n"
+  },
+  "plausibleWrong": {
+    "Sources/VersionKit/Version.swift": "public enum Version {\n    public static func compare(_ a: String, _ b: String) -> Int {\n        let x = parts(a), y = parts(b)\n        for i in 0..<max(x.count, y.count) {\n            let u = i < x.count ? x[i] : 0\n            let v = i < y.count ? y[i] : 0\n            if u != v { return u < v ? -1 : 1 }\n        }\n        return 0\n    }\n    static func parts(_ s: String) -> [Int] {\n        if s.isEmpty { return [0] }\n        return s.split(separator: \".\").map { Int($0) ?? 0 }\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

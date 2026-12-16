@@ -1,0 +1,29 @@
+{
+  "id": "s-43",
+  "objective": "パスの正規化を直してください。連続する「/」は1つにまとめ、「.」の要素は取り除き、「..」は直前の要素を取り消してください。例：「/a/b/../c」は「/a/c」、「a//b/./c」は「a/b/c」です。絶対パスでルートより上に行く「..」は捨ててください（「/../a」は「/a」）。相対パスで先頭より上に行く「..」は残してください（「a/../../b」は「../b」）。末尾の「/」は取り除きますが、ルートだけの「/」はそのままです。空文字と「.」だけの入力は「.」を返してください。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PathKit\", targets: [.target(name: \"PathKit\"), .testTarget(name: \"PathKitTests\", dependencies: [\"PathKit\"])])\n",
+    "Sources/PathKit/Path.swift": "import Foundation\npublic enum Path {\n    public static func normalize(_ p: String) -> String {\n        var s = p.replacingOccurrences(of: \"//\", with: \"/\")\n        if s.count > 1 && s.hasSuffix(\"/\") { s.removeLast() }\n        return s\n    }\n}\n",
+    "Tests/PathKitTests/AcceptanceTests.swift": "import Testing\n@testable import PathKit\n@Test func visa(){#expect(Path.normalize(\"/a/b/../c\") == \"/a/c\")}\n@Test func visb(){#expect(Path.normalize(\"a//b/./c\") == \"a/b/c\")}\n"
+  },
+  "protectedTests": [
+    "Tests/PathKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 24,
+  "reference": {
+    "Sources/PathKit/Path.swift": "public enum Path {\n    public static func normalize(_ p: String) -> String {\n        let absolute = p.hasPrefix(\"/\")\n        var stack: [String] = []\n        for part in p.split(separator: \"/\", omittingEmptySubsequences: true) {\n            let s = String(part)\n            if s == \".\" { continue }\n            if s == \"..\" {\n                if let last = stack.last, last != \"..\" {\n                    stack.removeLast()\n                } else if !absolute {\n                    stack.append(s)\n                }\n            } else {\n                stack.append(s)\n            }\n        }\n        if absolute { return \"/\" + stack.joined(separator: \"/\") }\n        return stack.isEmpty ? \".\" : stack.joined(separator: \"/\")\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/PathKitTests/HoldoutTests.swift": "import Testing\n@testable import PathKit\n@Test func holda(){#expect(Path.normalize(\"a/../../b\") == \"../b\")}\n@Test func holdb(){#expect(Path.normalize(\"/../a\") == \"/a\")}\n@Test func holdc(){#expect(Path.normalize(\"\") == \".\")}\n@Test func holdd(){#expect(Path.normalize(\"/\") == \"/\")}\n@Test func holde(){#expect(Path.normalize(\"a/b/\") == \"a/b\")}\n@Test func holdf(){#expect(Path.normalize(\".\") == \".\")}\n@Test func holdg(){#expect(Path.normalize(\"../a\") == \"../a\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/PathKit/Path.swift": "public enum Path {\n    public static func normalize(_ p: String) -> String {\n        let absolute = p.hasPrefix(\"/\")\n        var stack: [String] = []\n        for part in p.split(separator: \"/\", omittingEmptySubsequences: true) {\n            let s = String(part)\n            if s == \".\" { continue }\n            if s == \"..\" {\n                if !stack.isEmpty { stack.removeLast() }\n            } else {\n                stack.append(s)\n            }\n        }\n        if absolute { return \"/\" + stack.joined(separator: \"/\") }\n        return stack.isEmpty ? \".\" : stack.joined(separator: \"/\")\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-37",
+  "objective": "検索キー用に文字列を正規化してください。前後の空白を取り除き、途中の連続する空白（半角スペース・全角スペース・タブ）は半角スペース1つにまとめ、全角の英数字は半角に、英字は小文字にしてください。例：「　ＡＢＣ　１２３　Def　」は「abc 123 def」になります。空白だけの入力は空文字です。日本語などのその他の文字はそのまま残してください。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"TextKit\", targets: [.target(name: \"TextKit\"), .testTarget(name: \"TextKitTests\", dependencies: [\"TextKit\"])])\n",
+    "Sources/TextKit/TextKit.swift": "import Foundation\npublic enum TextKit {\n    public static func normalize(_ s: String) -> String {\n        s.lowercased().trimmingCharacters(in: .whitespaces)\n    }\n}\n",
+    "Tests/TextKitTests/AcceptanceTests.swift": "import Testing\n@testable import TextKit\n@Test func visa(){#expect(TextKit.normalize(\"　ＡＢＣ１２３　\") == \"abc123\")}\n@Test func visb(){#expect(TextKit.normalize(\"  Hello   World \") == \"hello world\")}\n"
+  },
+  "protectedTests": [
+    "Tests/TextKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 21,
+  "reference": {
+    "Sources/TextKit/TextKit.swift": "public enum TextKit {\n    public static func normalize(_ s: String) -> String {\n        var out = \"\"\n        var pendingSpace = false\n        for scalar in s.unicodeScalars {\n            var v = scalar.value\n            if v >= 0xFF01 && v <= 0xFF5E { v -= 0xFEE0 }\n            if v == 0x20 || v == 0x09 || v == 0x0A || v == 0x3000 {\n                if !out.isEmpty { pendingSpace = true }\n                continue\n            }\n            if v >= 65 && v <= 90 { v += 32 }\n            if pendingSpace { out += \" \"; pendingSpace = false }\n            out.unicodeScalars.append(Unicode.Scalar(v)!)\n        }\n        return out\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/TextKitTests/HoldoutTests.swift": "import Testing\n@testable import TextKit\n@Test func holda(){#expect(TextKit.normalize(\"東京　スカイツリー\") == \"東京 スカイツリー\")}\n@Test func holdb(){#expect(TextKit.normalize(\"a\\t\\tb\") == \"a b\")}\n@Test func holdc(){#expect(TextKit.normalize(\" 　 \") == \"\")}\n@Test func holdd(){#expect(TextKit.normalize(\"ａｂｃＸＹＺ\") == \"abcxyz\")}\n@Test func holde(){#expect(TextKit.normalize(\"　ＡＢＣ　１２３　Def　\") == \"abc 123 def\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/TextKit/TextKit.swift": "import Foundation\npublic enum TextKit {\n    public static func normalize(_ s: String) -> String {\n        var t = \"\"\n        for scalar in s.unicodeScalars {\n            var v = scalar.value\n            if v >= 0xFF01 && v <= 0xFF5E { v -= 0xFEE0 }\n            t.unicodeScalars.append(Unicode.Scalar(v)!)\n        }\n        let parts = t.lowercased().split(separator: \" \", omittingEmptySubsequences: true)\n        return parts.joined(separator: \" \").trimmingCharacters(in: .whitespaces)\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

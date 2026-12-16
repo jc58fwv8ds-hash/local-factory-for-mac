@@ -1,0 +1,29 @@
+{
+  "id": "s-39",
+  "objective": "レート制限を直してください。窓は時刻0から区切る固定窓で、例えば60秒窓なら0〜59秒、60〜119秒がそれぞれ1つの窓です（最初のリクエストが50秒でも、次の窓は60秒から始まります）。各窓でlimit回まで許可し、limit回目は許可、次は拒否、次の窓で数え直してください。limitが0以下、または窓の秒数が0以下なら常に拒否です。時刻は0以上の秒で、単調に増える順に渡されます。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RateKit\", targets: [.target(name: \"RateKit\"), .testTarget(name: \"RateKitTests\", dependencies: [\"RateKit\"])])\n",
+    "Sources/RateKit/Rate.swift": "public final class RateLimiter {\n    let limit: Int\n    let window: Int\n    var count = 0\n    public init(limit: Int, window: Int) { self.limit = limit; self.window = window }\n    public func allow(at t: Int) -> Bool {\n        if count <= limit { count += 1; return true }\n        return false\n    }\n}\n",
+    "Tests/RateKitTests/AcceptanceTests.swift": "import Testing\n@testable import RateKit\n@Test func visa(){let r=RateLimiter(limit:2,window:60);#expect(r.allow(at:0));#expect(r.allow(at:10));#expect(!r.allow(at:20));#expect(r.allow(at:60))}\n@Test func visb(){let r=RateLimiter(limit:1,window:60);#expect(r.allow(at:0));#expect(!r.allow(at:59));#expect(r.allow(at:60))}\n"
+  },
+  "protectedTests": [
+    "Tests/RateKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 13,
+  "reference": {
+    "Sources/RateKit/Rate.swift": "public final class RateLimiter {\n    let limit: Int\n    let window: Int\n    var counts: [Int: Int] = [:]\n    public init(limit: Int, window: Int) { self.limit = limit; self.window = window }\n    public func allow(at t: Int) -> Bool {\n        guard limit > 0, window > 0 else { return false }\n        let w = t / window\n        let c = counts[w] ?? 0\n        if c >= limit { return false }\n        counts[w] = c + 1\n        return true\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/RateKitTests/HoldoutTests.swift": "import Testing\n@testable import RateKit\n@Test func holda(){let r=RateLimiter(limit:2,window:60);#expect(r.allow(at:50));#expect(r.allow(at:55));#expect(r.allow(at:61))}\n@Test func holdb(){let r=RateLimiter(limit:2,window:60);#expect(r.allow(at:0));#expect(r.allow(at:59));#expect(!r.allow(at:59));#expect(r.allow(at:119));#expect(r.allow(at:119));#expect(!r.allow(at:119))}\n@Test func holdc(){#expect(RateLimiter(limit:0,window:60).allow(at:0)==false)}\n@Test func holdd(){#expect(RateLimiter(limit:2,window:0).allow(at:0)==false)}\n@Test func holde(){let r=RateLimiter(limit:-1,window:60);#expect(!r.allow(at:100))}\n"
+  },
+  "plausibleWrong": {
+    "Sources/RateKit/Rate.swift": "public final class RateLimiter {\n    let limit: Int\n    let window: Int\n    var start: Int? = nil\n    var count = 0\n    public init(limit: Int, window: Int) { self.limit = limit; self.window = window }\n    public func allow(at t: Int) -> Bool {\n        guard limit > 0, window > 0 else { return false }\n        if start == nil || t >= start! + window { start = t; count = 0 }\n        if count >= limit { return false }\n        count += 1\n        return true\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

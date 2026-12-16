@@ -1,0 +1,30 @@
+{
+  "id": "s-42",
+  "objective": "売上明細の集計を直してください。同じ商品の数量を合計し、合計の多い順に「りんご: 6」の形式（商品名、コロン、半角スペース、合計）で返してください。合計が同じ商品同士は、明細に最初に現れた順にしてください。返品などの負の数量もそのまま足し、合計が0や負になった商品も含めてください。明細が空なら空配列です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SalesKit\", targets: [.target(name: \"SalesKit\"), .testTarget(name: \"SalesKitTests\", dependencies: [\"SalesKit\"])])\n",
+    "Sources/SalesKit/Sale.swift": "public struct Sale {\n    public let product: String\n    public let qty: Int\n    public init(_ product: String, _ qty: Int) { self.product = product; self.qty = qty }\n}\n",
+    "Sources/SalesKit/Aggregate.swift": "public enum Aggregate {\n    public static func summary(_ sales: [Sale]) -> [String] {\n        var seen: [String] = []\n        var out: [String] = []\n        for s in sales where !seen.contains(s.product) {\n            seen.append(s.product)\n            out.append(\"\\(s.product): \\(s.qty)\")\n        }\n        return out\n    }\n}\n",
+    "Tests/SalesKitTests/AcceptanceTests.swift": "import Testing\n@testable import SalesKit\n@Test func visa(){#expect(Aggregate.summary([Sale(\"りんご\", 2), Sale(\"みかん\", 3), Sale(\"りんご\", 4)]) == [\"りんご: 6\", \"みかん: 3\"])}\n@Test func visb(){#expect(Aggregate.summary([Sale(\"a\", 1)]) == [\"a: 1\"])}\n"
+  },
+  "protectedTests": [
+    "Tests/SalesKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 16,
+  "reference": {
+    "Sources/SalesKit/Aggregate.swift": "public enum Aggregate {\n    public static func summary(_ sales: [Sale]) -> [String] {\n        var order: [String] = []\n        var totals: [String: Int] = [:]\n        for s in sales {\n            if totals[s.product] == nil { order.append(s.product) }\n            totals[s.product, default: 0] += s.qty\n        }\n        return order.enumerated().sorted { a, b in\n            let x = totals[a.element]!, y = totals[b.element]!\n            if x != y { return x > y }\n            return a.offset < b.offset\n        }.map { \"\\($0.element): \\(totals[$0.element]!)\" }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SalesKitTests/HoldoutTests.swift": "import Testing\n@testable import SalesKit\n@Test func holda(){#expect(Aggregate.summary([Sale(\"b\", 1), Sale(\"a\", 1)]) == [\"b: 1\", \"a: 1\"])}\n@Test func holdb(){#expect(Aggregate.summary([Sale(\"a\", 2), Sale(\"a\", -2), Sale(\"b\", 1)]) == [\"b: 1\", \"a: 0\"])}\n@Test func holdc(){#expect(Aggregate.summary([]) == [])}\n@Test func holdd(){#expect(Aggregate.summary([Sale(\"a\", -5), Sale(\"b\", 0)]) == [\"b: 0\", \"a: -5\"])}\n"
+  },
+  "plausibleWrong": {
+    "Sources/SalesKit/Aggregate.swift": "public enum Aggregate {\n    public static func summary(_ sales: [Sale]) -> [String] {\n        var totals: [String: Int] = [:]\n        for s in sales { totals[s.product, default: 0] += s.qty }\n        return totals.sorted { a, b in\n            if a.value != b.value { return a.value > b.value }\n            return a.key < b.key\n        }.map { \"\\($0.key): \\($0.value)\" }\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

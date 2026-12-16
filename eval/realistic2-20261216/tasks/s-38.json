@@ -1,0 +1,30 @@
+{
+  "id": "s-38",
+  "objective": "作業一覧の並び順を直してください。優先度（数値が小さいほど先）の順に並べ、同じ優先度では期限（「2026-01-01」形式の文字列で、早い順）が先、期限がないものは同じ優先度の中で期限があるものの後、そこまで同じなら入力順を保ってください。名前だけを配列で返し、空なら空配列です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"QueueKit\", targets: [.target(name: \"QueueKit\"), .testTarget(name: \"QueueKitTests\", dependencies: [\"QueueKit\"])])\n",
+    "Sources/QueueKit/Job.swift": "public struct Job {\n    public let name: String\n    public let priority: Int\n    public let due: String?\n    public init(_ name: String, _ priority: Int, _ due: String?) {\n        self.name = name; self.priority = priority; self.due = due\n    }\n}\n",
+    "Sources/QueueKit/Queue.swift": "public enum Queue {\n    public static func order(_ jobs: [Job]) -> [String] {\n        jobs.sorted { $0.priority < $1.priority }.map { $0.name }\n    }\n}\n",
+    "Tests/QueueKitTests/AcceptanceTests.swift": "import Testing\n@testable import QueueKit\n@Test func visa(){#expect(Queue.order([Job(\"b\", 1, \"2026-02-01\"), Job(\"a\", 1, \"2026-01-01\"), Job(\"c\", 0, nil)]) == [\"c\", \"a\", \"b\"])}\n@Test func visb(){#expect(Queue.order([Job(\"x\", 2, nil), Job(\"y\", 1, nil)]) == [\"y\", \"x\"])}\n"
+  },
+  "protectedTests": [
+    "Tests/QueueKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 22,
+  "reference": {
+    "Sources/QueueKit/Queue.swift": "public enum Queue {\n    public static func order(_ jobs: [Job]) -> [String] {\n        jobs.enumerated().sorted { a, b in\n            if a.element.priority != b.element.priority {\n                return a.element.priority < b.element.priority\n            }\n            switch (a.element.due, b.element.due) {\n            case let (x?, y?):\n                if x != y { return x < y }\n            case (_?, nil):\n                return true\n            case (nil, _?):\n                return false\n            case (nil, nil):\n                break\n            }\n            return a.offset < b.offset\n        }.map { $0.element.name }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/QueueKitTests/HoldoutTests.swift": "import Testing\n@testable import QueueKit\n@Test func holda(){#expect(Queue.order([Job(\"a\", 1, nil), Job(\"b\", 1, \"2026-01-01\")]) == [\"b\", \"a\"])}\n@Test func holdb(){#expect(Queue.order([Job(\"a\", 1, \"2026-01-01\"), Job(\"b\", 1, \"2026-01-01\")]) == [\"a\", \"b\"])}\n@Test func holdc(){#expect(Queue.order([]) == [])}\n@Test func holdd(){#expect(Queue.order([Job(\"a\", 1, \"2027-01-01\"), Job(\"b\", 1, \"2026-12-31\")]) == [\"b\", \"a\"])}\n@Test func holde(){#expect(Queue.order([Job(\"a\", 0, nil), Job(\"b\", 0, nil)]) == [\"a\", \"b\"])}\n"
+  },
+  "plausibleWrong": {
+    "Sources/QueueKit/Queue.swift": "public enum Queue {\n    public static func order(_ jobs: [Job]) -> [String] {\n        jobs.enumerated().sorted { a, b in\n            if a.element.priority != b.element.priority {\n                return a.element.priority < b.element.priority\n            }\n            let x = a.element.due ?? \"\", y = b.element.due ?? \"\"\n            if x != y { return x < y }\n            return a.offset < b.offset\n        }.map { $0.element.name }\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

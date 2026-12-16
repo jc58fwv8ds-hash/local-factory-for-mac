@@ -1,0 +1,29 @@
+{
+  "id": "s-40",
+  "objective": "設定のマージを直してください。上書き側が優先され、上書き側の値が空文字のキーは結果から削除してください（例：土台がtheme=light・lang=ja、上書きがtheme=dark・lang=空文字なら結果はtheme=darkだけです）。キーは前後の空白を取り除いて照合し、空白だけのキーは無視してください。値の前後の空白はそのまま残してください。削除対象が土台になくてもエラーにはなりません。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ConfigKit\", targets: [.target(name: \"ConfigKit\"), .testTarget(name: \"ConfigKitTests\", dependencies: [\"ConfigKit\"])])\n",
+    "Sources/ConfigKit/Config.swift": "public enum Config {\n    public static func merge(base: [String: String], override: [String: String]) -> [String: String] {\n        var r = base\n        for (k, v) in override { r[k] = v }\n        return r\n    }\n}\n",
+    "Tests/ConfigKitTests/AcceptanceTests.swift": "import Testing\n@testable import ConfigKit\n@Test func visa(){#expect(Config.merge(base: [\"theme\": \"light\", \"lang\": \"ja\"], override: [\"theme\": \"dark\", \"lang\": \"\"]) == [\"theme\": \"dark\"])}\n@Test func visb(){#expect(Config.merge(base: [\"a\": \"1\"], override: [\"b\": \"2\"]) == [\"a\": \"1\", \"b\": \"2\"])}\n"
+  },
+  "protectedTests": [
+    "Tests/ConfigKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 17,
+  "reference": {
+    "Sources/ConfigKit/Config.swift": "import Foundation\npublic enum Config {\n    public static func merge(base: [String: String], override: [String: String]) -> [String: String] {\n        var r: [String: String] = [:]\n        for (k, v) in base {\n            let key = k.trimmingCharacters(in: .whitespaces)\n            if !key.isEmpty { r[key] = v }\n        }\n        for (k, v) in override {\n            let key = k.trimmingCharacters(in: .whitespaces)\n            if key.isEmpty { continue }\n            if v.isEmpty { r[key] = nil } else { r[key] = v }\n        }\n        return r\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ConfigKitTests/HoldoutTests.swift": "import Testing\n@testable import ConfigKit\n@Test func holda(){#expect(Config.merge(base: [\"theme\": \"light\"], override: [\" theme \": \"dark\"]) == [\"theme\": \"dark\"])}\n@Test func holdb(){#expect(Config.merge(base: [\"a\": \"1\"], override: [\"  \": \"x\"]) == [\"a\": \"1\"])}\n@Test func holdc(){#expect(Config.merge(base: [\"a\": \"1\"], override: [\"missing\": \"\"]) == [\"a\": \"1\"])}\n@Test func holdd(){#expect(Config.merge(base: [\" theme \": \"light\"], override: [\"theme\": \"dark\"]) == [\"theme\": \"dark\"])}\n@Test func holde(){#expect(Config.merge(base: [:], override: [\"name\": \" a \"]) == [\"name\": \" a \"])}\n"
+  },
+  "plausibleWrong": {
+    "Sources/ConfigKit/Config.swift": "public enum Config {\n    public static func merge(base: [String: String], override: [String: String]) -> [String: String] {\n        var r = base\n        for (k, v) in override {\n            if v.isEmpty { r[k] = nil } else { r[k] = v }\n        }\n        return r\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

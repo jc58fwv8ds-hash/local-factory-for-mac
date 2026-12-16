@@ -1,0 +1,30 @@
+{
+  "id": "s-45",
+  "objective": "次の通知時刻を直してください。毎日決まった時刻のリストから、今の時刻以降で最も早いものを「18:30」のように時・分とも2桁ゼロ埋めで返してください。ちょうど今の時刻も「今すぐ」としてその時刻を返します。今日の分が全て過ぎていたら、最も早い時刻に「 (翌日)」を付けます（例：「09:00 (翌日)」。括弧の前は半角スペース1つです）。リストは順不同・重複があってもよく、空ならnilを返してください。時刻は0〜23時・0〜59分で渡されます。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"NotifyKit\", targets: [.target(name: \"NotifyKit\"), .testTarget(name: \"NotifyKitTests\", dependencies: [\"NotifyKit\"])])\n",
+    "Sources/NotifyKit/Clock.swift": "public struct Clock {\n    public let hour: Int\n    public let minute: Int\n    public init(_ hour: Int, _ minute: Int) { self.hour = hour; self.minute = minute }\n    public var minutes: Int { hour * 60 + minute }\n}\n",
+    "Sources/NotifyKit/Notify.swift": "public enum Notify {\n    public static func next(now: Clock, times: [Clock]) -> String? {\n        guard let first = times.first else { return nil }\n        for t in times where t.minutes > now.minutes {\n            return format(t)\n        }\n        return format(first)\n    }\n    static func format(_ t: Clock) -> String {\n        \"\\(t.hour):\\(t.minute)\"\n    }\n}\n",
+    "Tests/NotifyKitTests/AcceptanceTests.swift": "import Testing\n@testable import NotifyKit\n@Test func visa(){#expect(Notify.next(now: Clock(10, 0), times: [Clock(18, 30), Clock(9, 0)]) == \"18:30\")}\n@Test func visb(){#expect(Notify.next(now: Clock(19, 0), times: [Clock(9, 0), Clock(18, 30)]) == \"09:00 (翌日)\")}\n"
+  },
+  "protectedTests": [
+    "Tests/NotifyKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 5,
+  "maxLines": 12,
+  "reference": {
+    "Sources/NotifyKit/Notify.swift": "public enum Notify {\n    public static func next(now: Clock, times: [Clock]) -> String? {\n        guard !times.isEmpty else { return nil }\n        let sorted = times.sorted { $0.minutes < $1.minutes }\n        for t in sorted where t.minutes >= now.minutes {\n            return format(t)\n        }\n        return format(sorted[0]) + \" (翌日)\"\n    }\n    static func format(_ t: Clock) -> String {\n        \"\\(pad(t.hour)):\\(pad(t.minute))\"\n    }\n    static func pad(_ v: Int) -> String { v < 10 ? \"0\\(v)\" : \"\\(v)\" }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/NotifyKitTests/HoldoutTests.swift": "import Testing\n@testable import NotifyKit\n@Test func holda(){#expect(Notify.next(now: Clock(9, 0), times: [Clock(9, 0), Clock(18, 30)]) == \"09:00\")}\n@Test func holdb(){#expect(Notify.next(now: Clock(9, 0), times: []) == nil)}\n@Test func holdc(){#expect(Notify.next(now: Clock(23, 59), times: [Clock(0, 0)]) == \"00:00 (翌日)\")}\n@Test func holdd(){#expect(Notify.next(now: Clock(10, 0), times: [Clock(18, 30), Clock(12, 0)]) == \"12:00\")}\n@Test func holde(){#expect(Notify.next(now: Clock(0, 0), times: [Clock(0, 0)]) == \"00:00\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/NotifyKit/Notify.swift": "public enum Notify {\n    public static func next(now: Clock, times: [Clock]) -> String? {\n        guard !times.isEmpty else { return nil }\n        let sorted = times.sorted { $0.minutes < $1.minutes }\n        for t in sorted where t.minutes > now.minutes {\n            return format(t)\n        }\n        return format(sorted[0]) + \" (翌日)\"\n    }\n    static func format(_ t: Clock) -> String {\n        \"\\(pad(t.hour)):\\(pad(t.minute))\"\n    }\n    static func pad(_ v: Int) -> String { v < 10 ? \"0\\(v)\" : \"\\(v)\" }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

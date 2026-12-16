@@ -1,0 +1,29 @@
+{
+  "id": "s-36",
+  "objective": "日付に日数を足す処理を直してください。結果は「2026-02-02」のように年4桁・月日2桁ゼロ埋めで返してください。月末・年末を越えたら繰り上げ、負の日数では繰り下げてください（例：2026-03-01に-1日で「2026-02-28」）。うるう年は、4で割り切れる年はうるう年、ただし100で割り切れて400で割り切れない年は平年、400で割り切れる年はうるう年です。入力は実在する日付で、結果は1900〜2100年の範囲に収まります。0日なら同じ日付です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"DateKit\", targets: [.target(name: \"DateKit\"), .testTarget(name: \"DateKitTests\", dependencies: [\"DateKit\"])])\n",
+    "Sources/DateKit/DateKit.swift": "public enum DateKit {\n    public static func addDays(year: Int, month: Int, day: Int, days: Int) -> String {\n        var m = month\n        var d = day + days\n        if d > 30 { d -= 30; m += 1 }\n        if m > 12 { m -= 12 }\n        return \"\\(year)-\\(m)-\\(d)\"\n    }\n}\n",
+    "Tests/DateKitTests/AcceptanceTests.swift": "import Testing\n@testable import DateKit\n@Test func visa(){#expect(DateKit.addDays(year: 2026, month: 1, day: 30, days: 3) == \"2026-02-02\")}\n@Test func visb(){#expect(DateKit.addDays(year: 2024, month: 2, day: 28, days: 1) == \"2024-02-29\")}\n"
+  },
+  "protectedTests": [
+    "Tests/DateKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 29,
+  "reference": {
+    "Sources/DateKit/DateKit.swift": "public enum DateKit {\n    public static func addDays(year: Int, month: Int, day: Int, days: Int) -> String {\n        let z = serial(year, month, day) + days\n        let era = (z >= 0 ? z : z - 146096) / 146097\n        let doe = z - era * 146097\n        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365\n        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)\n        let mp = (5 * doy + 2) / 153\n        let d = doy - (153 * mp + 2) / 5 + 1\n        let m = mp < 10 ? mp + 3 : mp - 9\n        let y = yoe + era * 400 + (m <= 2 ? 1 : 0)\n        return \"\\(pad(y, 4))-\\(pad(m, 2))-\\(pad(d, 2))\"\n    }\n    static func serial(_ year: Int, _ month: Int, _ day: Int) -> Int {\n        let y = year - (month <= 2 ? 1 : 0)\n        let era = (y >= 0 ? y : y - 399) / 400\n        let yoe = y - era * 400\n        let mp = (month + 9) % 12\n        let doy = (153 * mp + 2) / 5 + day - 1\n        return era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy\n    }\n    static func pad(_ v: Int, _ w: Int) -> String {\n        var s = String(v)\n        while s.count < w { s = \"0\" + s }\n        return s\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/DateKitTests/HoldoutTests.swift": "import Testing\n@testable import DateKit\n@Test func holda(){#expect(DateKit.addDays(year: 1900, month: 2, day: 28, days: 1) == \"1900-03-01\")}\n@Test func holdb(){#expect(DateKit.addDays(year: 2000, month: 2, day: 28, days: 1) == \"2000-02-29\")}\n@Test func holdc(){#expect(DateKit.addDays(year: 2026, month: 12, day: 31, days: 1) == \"2027-01-01\")}\n@Test func holdd(){#expect(DateKit.addDays(year: 2026, month: 3, day: 1, days: -1) == \"2026-02-28\")}\n@Test func holde(){#expect(DateKit.addDays(year: 2024, month: 3, day: 1, days: -1) == \"2024-02-29\")}\n@Test func holdf(){#expect(DateKit.addDays(year: 2026, month: 1, day: 5, days: 0) == \"2026-01-05\")}\n"
+  },
+  "plausibleWrong": {
+    "Sources/DateKit/DateKit.swift": "public enum DateKit {\n    public static func addDays(year: Int, month: Int, day: Int, days: Int) -> String {\n        var y = year, m = month, d = day, n = days\n        while n > 0 { d += 1; if d > monthDays(y, m) { d = 1; m += 1; if m > 12 { m = 1; y += 1 } }; n -= 1 }\n        while n < 0 { d -= 1; if d < 1 { m -= 1; if m < 1 { m = 12; y -= 1 }; d = monthDays(y, m) }; n += 1 }\n        return \"\\(pad(y, 4))-\\(pad(m, 2))-\\(pad(d, 2))\"\n    }\n    static func monthDays(_ y: Int, _ m: Int) -> Int {\n        [31, y % 4 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]\n    }\n    static func pad(_ v: Int, _ w: Int) -> String {\n        var s = String(v)\n        while s.count < w { s = \"0\" + s }\n        return s\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}
