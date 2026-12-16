@@ -11,6 +11,8 @@ final class HarnessApplicationDelegate: NSObject, NSApplicationDelegate {
         }
         // 2026-11-25: Xcode's developer data kept from piling up (DeveloperDataJanitor).
         DeveloperDataSweeper.start()
+        // 2026-12-16: free space watched, rem5 caches trimmed before the disk fills (Rem5StorageWatch).
+        StorageWatcher.start()
         let current = NSRunningApplication.current
         guard let bundleIdentifier = current.bundleIdentifier else { return }
         let peers = NSWorkspace.shared.runningApplications.filter {
