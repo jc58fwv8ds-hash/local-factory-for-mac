@@ -1,0 +1,29 @@
+{
+  "id": "s-83",
+  "objective": "西暦の日付を和暦の文字列にする wareki を直してください。書式は「令和7年12月16日」のように、元号・年・月・日をゼロ埋めなしでつなぎます。元号の1年目は「元年」と書きます。例：「令和元年5月1日」「平成元年1月8日」「昭和元年12月25日」です。元号の範囲は日付で決まります。昭和は1926年12月25日から1989年1月7日まで、平成は1989年1月8日から2019年4月30日まで、令和は2019年5月1日以降です。例：2019年4月30日は「平成31年4月30日」、1989年1月7日は「昭和64年1月7日」です。1926年12月24日以前は nil です。年は9999まで受け付け、10000以上は nil です。存在しない日付は nil です。月は1から12、日はその月の日数までです。2月29日は、年が4で割り切れ、かつ100で割り切れる場合は400でも割り切れる年だけ存在します。例：2000年2月29日は「平成12年2月29日」、2024年2月29日は「令和6年2月29日」、2023年2月29日と2100年2月29日と4月31日は nil です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"WarekiKit\", targets: [.target(name: \"WarekiKit\"), .testTarget(name: \"WarekiKitTests\", dependencies: [\"WarekiKit\"])])\n",
+    "Sources/WarekiKit/Era.swift": "import Foundation\n\npublic func wareki(year: Int, month: Int, day: Int) -> String? {\n    if year >= 2019 {\n        return \"令和\\(year - 2018)年\\(month)月\\(day)日\"\n    } else if year >= 1989 {\n        return \"平成\\(year - 1988)年\\(month)月\\(day)日\"\n    } else if year >= 1926 {\n        return \"昭和\\(year - 1925)年\\(month)月\\(day)日\"\n    }\n    return nil\n}\n",
+    "Tests/WarekiKitTests/AcceptanceTests.swift": "import Testing\n@testable import WarekiKit\n@Test func warekiExamples() {\n    #expect(wareki(year: 2025, month: 12, day: 16) == \"令和7年12月16日\")\n    #expect(wareki(year: 2019, month: 5, day: 1) == \"令和元年5月1日\")\n    #expect(wareki(year: 1989, month: 1, day: 8) == \"平成元年1月8日\")\n    #expect(wareki(year: 1926, month: 12, day: 25) == \"昭和元年12月25日\")\n}\n@Test func warekiInvalidDates() {\n    #expect(wareki(year: 2023, month: 2, day: 29) == nil)\n    #expect(wareki(year: 2100, month: 2, day: 29) == nil)\n    #expect(wareki(year: 2024, month: 4, day: 31) == nil)\n    #expect(wareki(year: 2024, month: 13, day: 1) == nil)\n    #expect(wareki(year: 2024, month: 1, day: 0) == nil)\n    #expect(wareki(year: 2000, month: 2, day: 29) == \"平成12年2月29日\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/WarekiKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 25,
+  "reference": {
+    "Sources/WarekiKit/Era.swift": "import Foundation\n\npublic func wareki(year: Int, month: Int, day: Int) -> String? {\n    guard year >= 1 && year <= 9999 && (1...12).contains(month) else { return nil }\n    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)\n    let daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    guard day >= 1 && day <= daysInMonth[month - 1] else { return nil }\n    let date = year * 10000 + month * 100 + day\n    let era: String\n    let eraYear: Int\n    if date >= 20190501 {\n        era = \"令和\"; eraYear = year - 2018\n    } else if date >= 19890108 {\n        era = \"平成\"; eraYear = year - 1988\n    } else if date >= 19261225 {\n        era = \"昭和\"; eraYear = year - 1925\n    } else {\n        return nil\n    }\n    let yearText = eraYear == 1 ? \"元\" : String(eraYear)\n    return \"\\(era)\\(yearText)年\\(month)月\\(day)日\"\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/WarekiKitTests/HoldoutTests.swift": "import Testing\n@testable import WarekiKit\n@Test func warekiHoldEraBoundaries() {\n    #expect(wareki(year: 2019, month: 4, day: 30) == \"平成31年4月30日\")\n    #expect(wareki(year: 2019, month: 1, day: 1) == \"平成31年1月1日\")\n    #expect(wareki(year: 1989, month: 1, day: 7) == \"昭和64年1月7日\")\n    #expect(wareki(year: 1926, month: 12, day: 24) == nil)\n    #expect(wareki(year: 1926, month: 1, day: 1) == nil)\n    #expect(wareki(year: 1900, month: 6, day: 1) == nil)\n}\n@Test func warekiHoldLeapAndRange() {\n    #expect(wareki(year: 2024, month: 2, day: 29) == \"令和6年2月29日\")\n    #expect(wareki(year: 2100, month: 1, day: 1) == \"令和82年1月1日\")\n    #expect(wareki(year: 10000, month: 1, day: 1) == nil)\n    #expect(wareki(year: 2024, month: 0, day: 10) == nil)\n    #expect(wareki(year: 2024, month: 12, day: 31) == \"令和6年12月31日\")\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/WarekiKit/Era.swift": "import Foundation\n\npublic func wareki(year: Int, month: Int, day: Int) -> String? {\n    guard year >= 1 && year <= 9999 && (1...12).contains(month) else { return nil }\n    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)\n    let daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    guard day >= 1 && day <= daysInMonth[month - 1] else { return nil }\n    let era: String\n    let eraYear: Int\n    if year >= 2019 {\n        era = \"令和\"; eraYear = year - 2018\n    } else if year >= 1989 {\n        era = \"平成\"; eraYear = year - 1988\n    } else if year >= 1926 {\n        era = \"昭和\"; eraYear = year - 1925\n    } else {\n        return nil\n    }\n    let yearText = eraYear == 1 ? \"元\" : String(eraYear)\n    return \"\\(era)\\(yearText)年\\(month)月\\(day)日\"\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-77",
+  "objective": "移動平均 movingAverage を直してください。window 個の連続した値の平均を、先頭から順に返します。window 個に満たない先頭の部分平均は含めません。例：[1, 2, 3, 4] で window が2なら [1.5, 2.5, 3.5]、window が4なら [2.5]、window が1なら入力そのままです。結果の個数は、要素数から window を引いて1を足した個数です。window が要素数より大きい場合、入力が空の場合、window が0以下の場合（0や-3など）はすべて空配列です。負の値もそのまま平均します。例：[-2, 1] で window が2なら [-0.5] です。NaN や無限大は入力されません。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"MovingKit\", targets: [.target(name: \"MovingKit\"), .testTarget(name: \"MovingKitTests\", dependencies: [\"MovingKit\"])])\n",
+    "Sources/MovingKit/MovingAverage.swift": "import Foundation\n\npublic func movingAverage(_ values: [Double], window: Int) -> [Double] {\n    guard window >= 1 && !values.isEmpty else { return [] }\n    var result: [Double] = []\n    var sum = 0.0\n    for (i, v) in values.enumerated() {\n        sum += v\n        result.append(sum / Double(i + 1))\n    }\n    return result\n}\n",
+    "Tests/MovingKitTests/AcceptanceTests.swift": "import Testing\n@testable import MovingKit\n@Test func movingBasicWindows() {\n    #expect(movingAverage([2, 4, 6, 8], window: 2) == [3, 5, 7])\n    #expect(movingAverage([2, 4, 6, 8], window: 4) == [5])\n    #expect(movingAverage([2, 4, 6], window: 1) == [2, 4, 6])\n}\n@Test func movingEmptyAndInvalid() {\n    #expect(movingAverage([], window: 2) == [])\n    #expect(movingAverage([1, 2], window: 3) == [])\n    #expect(movingAverage([1, 2], window: 0) == [])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/MovingKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 11,
+  "reference": {
+    "Sources/MovingKit/MovingAverage.swift": "import Foundation\n\npublic func movingAverage(_ values: [Double], window: Int) -> [Double] {\n    guard window >= 1 && window <= values.count else { return [] }\n    var sum = values[0..<window].reduce(0, +)\n    var result = [sum / Double(window)]\n    for i in window..<values.count {\n        sum += values[i] - values[i - window]\n        result.append(sum / Double(window))\n    }\n    return result\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/MovingKitTests/HoldoutTests.swift": "import Testing\n@testable import MovingKit\n@Test func movingHoldFractions() {\n    #expect(movingAverage([1, 2, 3, 4], window: 2) == [1.5, 2.5, 3.5])\n    #expect(movingAverage([1, 2, 3, 4], window: 4) == [2.5])\n    #expect(movingAverage([0.5, -1.5], window: 1) == [0.5, -1.5])\n}\n@Test func movingHoldNegativesAndBounds() {\n    #expect(movingAverage([-2, 1], window: 2) == [-0.5])\n    #expect(movingAverage([-3, -1, 2], window: 2) == [-2, 0.5])\n    #expect(movingAverage([5], window: 1) == [5])\n    #expect(movingAverage([5], window: 2) == [])\n    #expect(movingAverage([1, 2, 3], window: -3) == [])\n    #expect(movingAverage([], window: 1) == [])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/MovingKit/MovingAverage.swift": "import Foundation\n\npublic func movingAverage(_ values: [Double], window: Int) -> [Double] {\n    guard window >= 1 && window <= values.count else { return [] }\n    var result: [Double] = []\n    for start in 0...(values.count - window) {\n        let sum = values[start..<(start + window)].reduce(0, +)\n        result.append(Double(Int(sum) / window))\n    }\n    return result\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

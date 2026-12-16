@@ -1,0 +1,29 @@
+{
+  "id": "s-78",
+  "objective": "括弧の対応を調べる bracketsBalanced を直してください。対象は丸括弧・角括弧・波括弧の3種で、入れ子に対応します。例：「([{}])」は true、「([)]」は false、「)(」は false、空文字と括弧を含まない文字列は true、閉じていない「(abc」は false です。括弧以外の文字は無視します。ダブルクォートで囲まれた文字列リテラルの中にある括弧は無視します。例：ダブルクォート・開き丸括弧・ダブルクォートの3文字は true です。文字列リテラルの中ではバックスラッシュが直後の1文字をエスケープします。例：ダブルクォート・バックスラッシュ・ダブルクォート・開き丸括弧・ダブルクォートの5文字は、途中のダブルクォートで文字列が終わらないので true です。バックスラッシュ2つが続いた後のダブルクォートは文字列の終わりです。文字列リテラルの外のバックスラッシュは通常の文字で、直後のダブルクォートは文字列リテラルの開始です。閉じていない文字列リテラルを含む入力は、括弧が合っていても false です。シングルクォートに特別な意味はなく、その中の括弧も数えます。文字列リテラルの中の改行は通常の文字として扱います。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"BracketKit\", targets: [.target(name: \"BracketKit\"), .testTarget(name: \"BracketKitTests\", dependencies: [\"BracketKit\"])])\n",
+    "Sources/BracketKit/Brackets.swift": "import Foundation\n\npublic func bracketsBalanced(_ text: String) -> Bool {\n    var open = 0\n    var close = 0\n    for c in text {\n        if c == \"(\" || c == \"[\" || c == \"{\" { open += 1 }\n        if c == \")\" || c == \"]\" || c == \"}\" { close += 1 }\n    }\n    return open == close\n}\n",
+    "Tests/BracketKitTests/AcceptanceTests.swift": "import Testing\n@testable import BracketKit\n@Test func bracketNestingAndMismatch() {\n    #expect(bracketsBalanced(\"([{}])\") == true)\n    #expect(bracketsBalanced(\"([)]\") == false)\n    #expect(bracketsBalanced(\")(\") == false)\n    #expect(bracketsBalanced(\"(abc\") == false)\n}\n@Test func bracketPlainRegression() {\n    #expect(bracketsBalanced(\"\") == true)\n    #expect(bracketsBalanced(\"abc\") == true)\n    #expect(bracketsBalanced(\"(a[b]{c})\") == true)\n    #expect(bracketsBalanced(\"]\") == false)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/BracketKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 5,
+  "maxLines": 34,
+  "reference": {
+    "Sources/BracketKit/Brackets.swift": "import Foundation\n\npublic func bracketsBalanced(_ text: String) -> Bool {\n    let pairs: [Character: Character] = [\")\": \"(\", \"]\": \"[\", \"}\": \"{\"]\n    var stack: [Character] = []\n    var inString = false\n    var escaped = false\n    for c in text {\n        if inString {\n            if escaped {\n                escaped = false\n            } else if c == \"\\\\\" {\n                escaped = true\n            } else if c == \"\\\"\" {\n                inString = false\n            }\n            continue\n        }\n        if c == \"\\\"\" {\n            inString = true\n        } else if c == \"(\" || c == \"[\" || c == \"{\" {\n            stack.append(c)\n        } else if let open = pairs[c] {\n            guard stack.last == open else { return false }\n            stack.removeLast()\n        }\n    }\n    return !inString && stack.isEmpty\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/BracketKitTests/HoldoutTests.swift": "import Testing\n@testable import BracketKit\n@Test func bracketHoldStringLiteral() {\n    #expect(bracketsBalanced(\"\\\"(\\\"\") == true)\n    #expect(bracketsBalanced(\"(\\\")\\\")\") == true)\n    #expect(bracketsBalanced(\"\\\"abc\") == false)\n    #expect(bracketsBalanced(\"(\\\"abc\") == false)\n}\n@Test func bracketHoldEscapes() {\n    #expect(bracketsBalanced(\"\\\"\\\\\\\"(\\\"\") == true)\n    #expect(bracketsBalanced(\"\\\"\\\\\\\\\\\"(\") == false)\n    #expect(bracketsBalanced(\"\\\\\\\"(\\\"\") == true)\n    #expect(bracketsBalanced(\"\\\"a\\n(\\\"\") == true)\n}\n@Test func bracketHoldSingleQuoteAndOrder() {\n    #expect(bracketsBalanced(\"'('\") == false)\n    #expect(bracketsBalanced(\"'\") == true)\n    #expect(bracketsBalanced(\"{[}]\") == false)\n    #expect(bracketsBalanced(\"((()))\") == true)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/BracketKit/Brackets.swift": "import Foundation\n\npublic func bracketsBalanced(_ text: String) -> Bool {\n    let pairs: [Character: Character] = [\")\": \"(\", \"]\": \"[\", \"}\": \"{\"]\n    var stack: [Character] = []\n    for c in text {\n        if c == \"(\" || c == \"[\" || c == \"{\" {\n            stack.append(c)\n        } else if let open = pairs[c] {\n            guard stack.last == open else { return false }\n            stack.removeLast()\n        }\n    }\n    return stack.isEmpty\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

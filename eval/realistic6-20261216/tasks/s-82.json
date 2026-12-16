@@ -1,0 +1,32 @@
+{
+  "id": "s-82",
+  "objective": "半角カタカナを全角に変換する halfwidthKanaToFullwidth を直してください。半角カタカナ・小さいカナ・長音・半角の句読点や括弧を対応する全角にします。例：「ｶﾀｶﾅ」は「カタカナ」、「ｧｨｩｪｫｬｭｮｯ」は「ァィゥェォャュョッ」、「ｦ」は「ヲ」、「ｰ」は「ー」、「｡｢｣､･」は「。「」、・」です。半角の濁点「ﾞ」と半濁点「ﾟ」は、直前の出力文字が結合できる全角カナなら1文字に結合します。濁点はカ行・サ行・タ行・ハ行と「ウ」に付き、それぞれガ行・ザ行・ダ行・バ行と「ヴ」になります。半濁点はハ行に付きパ行になります。例：「ｶﾞｯｺｳ」は「ガッコウ」、「ﾊﾟﾝ」は「パン」、「ｳﾞ」は「ヴ」です。直前が全角カナで入力されていた場合も結合します。例：「カﾞ」は「ガ」です。結合できない場合（先頭、ア行の後、漢字や英字の後など）は、濁点は「゛」、半濁点は「゜」としてそのまま出します。例：「ﾞ」だけは「゛」、「ｱﾞ」は「ア゛」です。半角カタカナ以外の文字（漢字・ひらがな・全角カナ・英数字など）は変えません。空文字は空文字です。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"KanaKit\", targets: [.target(name: \"KanaKit\"), .testTarget(name: \"KanaKitTests\", dependencies: [\"KanaKit\"])])\n",
+    "Sources/KanaKit/KanaTable.swift": "import Foundation\n\nlet halfwidthMap: [UInt32: Character] = Dictionary(\n    uniqueKeysWithValues: zip(\"ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝﾞﾟ\".unicodeScalars.map(\\.value),\n                              Array(\"アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン゛゜\")))\n\nlet dakutenMap: [Character: Character] = [:]\n\nlet handakutenMap: [Character: Character] = [:]\n",
+    "Sources/KanaKit/KanaConvert.swift": "import Foundation\n\npublic func halfwidthKanaToFullwidth(_ text: String) -> String {\n    var result = \"\"\n    for scalar in text.unicodeScalars {\n        if let converted = halfwidthMap[scalar.value] {\n            result.append(converted)\n        } else {\n            result.unicodeScalars.append(scalar)\n        }\n    }\n    return result\n}\n",
+    "Tests/KanaKitTests/AcceptanceTests.swift": "import Testing\n@testable import KanaKit\n@Test func kanaBasicAndSmall() {\n    #expect(halfwidthKanaToFullwidth(\"ｶﾀｶﾅ\") == \"カタカナ\")\n    #expect(halfwidthKanaToFullwidth(\"ｧｨｩｪｫｬｭｮｯ\") == \"ァィゥェォャュョッ\")\n    #expect(halfwidthKanaToFullwidth(\"ｦﾜﾝ\") == \"ヲワン\")\n}\n@Test func kanaPunctuationAndOthers() {\n    #expect(halfwidthKanaToFullwidth(\"｡｢｣､･ｰ\") == \"。「」、・ー\")\n    #expect(halfwidthKanaToFullwidth(\"ﾞ\") == \"゛\")\n    #expect(halfwidthKanaToFullwidth(\"ﾟ\") == \"゜\")\n    #expect(halfwidthKanaToFullwidth(\"漢字あアA1\") == \"漢字あアA1\")\n    #expect(halfwidthKanaToFullwidth(\"\") == \"\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/KanaKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 9,
+  "maxLines": 27,
+  "reference": {
+    "Sources/KanaKit/KanaTable.swift": "import Foundation\n\nlet halfwidthMap: [UInt32: Character] = Dictionary(\n    uniqueKeysWithValues: zip(\"｡｢｣､･ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝﾞﾟ\".unicodeScalars.map(\\.value), Array(\"。「」、・ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン゛゜\")))\n\nlet dakutenMap: [Character: Character] = Dictionary(\n    uniqueKeysWithValues: zip(Array(\"カキクケコサシスセソタチツテトハヒフヘホウ\"),\n                              Array(\"ガギグゲゴザジズゼゾダヂヅデドバビブベボヴ\")))\n\nlet handakutenMap: [Character: Character] = Dictionary(\n    uniqueKeysWithValues: zip(Array(\"ハヒフヘホ\"), Array(\"パピプペポ\")))\n",
+    "Sources/KanaKit/KanaConvert.swift": "import Foundation\n\npublic func halfwidthKanaToFullwidth(_ text: String) -> String {\n    var result: [Character] = []\n    for scalar in text.unicodeScalars {\n        if scalar.value == 0xFF9E || scalar.value == 0xFF9F {\n            let map = scalar.value == 0xFF9E ? dakutenMap : handakutenMap\n            if let last = result.last, let combined = map[last] {\n                result[result.count - 1] = combined\n            } else if let standalone = halfwidthMap[scalar.value] {\n                result.append(standalone)\n            }\n        } else if let converted = halfwidthMap[scalar.value] {\n            result.append(converted)\n        } else {\n            result.append(Character(scalar))\n        }\n    }\n    return String(result)\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/KanaKitTests/HoldoutTests.swift": "import Testing\n@testable import KanaKit\n@Test func kanaHoldDakuten() {\n    #expect(halfwidthKanaToFullwidth(\"ｶﾞｯｺｳ\") == \"ガッコウ\")\n    #expect(halfwidthKanaToFullwidth(\"ｻﾞｼﾞｽﾞｾﾞｿﾞ\") == \"ザジズゼゾ\")\n    #expect(halfwidthKanaToFullwidth(\"ﾀﾞﾁﾞﾂﾞﾃﾞﾄﾞ\") == \"ダヂヅデド\")\n    #expect(halfwidthKanaToFullwidth(\"ﾊﾞﾋﾞﾌﾞﾍﾞﾎﾞ\") == \"バビブベボ\")\n    #expect(halfwidthKanaToFullwidth(\"ｳﾞ\") == \"ヴ\")\n}\n@Test func kanaHoldHandakutenAndStandalone() {\n    #expect(halfwidthKanaToFullwidth(\"ﾊﾟﾝ\") == \"パン\")\n    #expect(halfwidthKanaToFullwidth(\"ﾋﾟﾌﾟﾍﾟﾎﾟ\") == \"ピプペポ\")\n    #expect(halfwidthKanaToFullwidth(\"ｱﾞ\") == \"ア゛\")\n    #expect(halfwidthKanaToFullwidth(\"漢ﾞ\") == \"漢゛\")\n    #expect(halfwidthKanaToFullwidth(\"ｶﾞﾞ\") == \"ガ゛\")\n    #expect(halfwidthKanaToFullwidth(\"カﾞ\") == \"ガ\")\n    #expect(halfwidthKanaToFullwidth(\"ｶﾟ\") == \"カ゜\")\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/KanaKit/KanaTable.swift": "import Foundation\n\nlet halfwidthMap: [UInt32: Character] = Dictionary(\n    uniqueKeysWithValues: zip(\"｡｢｣､･ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝﾞﾟ\".unicodeScalars.map(\\.value), Array(\"。「」、・ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン゛゜\")))\n\nlet dakutenMap: [Character: Character] = Dictionary(\n    uniqueKeysWithValues: zip(Array(\"カキクケコサシスセソタチツテトハヒフヘホウ\"),\n                              Array(\"ガギグゲゴザジズゼゾダヂヅデドバビブベボヴ\")))\n\nlet handakutenMap: [Character: Character] = Dictionary(\n    uniqueKeysWithValues: zip(Array(\"ハヒフヘホ\"), Array(\"パピプペポ\")))\n",
+    "Sources/KanaKit/KanaConvert.swift": "import Foundation\n\npublic func halfwidthKanaToFullwidth(_ text: String) -> String {\n    var result = \"\"\n    for scalar in text.unicodeScalars {\n        if let converted = halfwidthMap[scalar.value] {\n            result.append(converted)\n        } else {\n            result.unicodeScalars.append(scalar)\n        }\n    }\n    return result\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

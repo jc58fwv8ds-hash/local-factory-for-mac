@@ -1,0 +1,29 @@
+{
+  "id": "s-79",
+  "objective": "区間をまとめる mergeIntervals を直してください。区間は開始を含み終了を含まない [start, end) です。重なる区間と、端がちょうど接する区間は1つにまとめます。例：[(5,7), (1,3), (2,4)] は [(1,4), (5,7)]、[(1,3), (3,5)] は [(1,5)]、[(1,10), (2,3)] は [(1,10)] です。結果は開始の小さい順に並べます。開始が終了以上の区間（(2,2) や (5,3) など）は捨てます。例：[(2,2), (5,3), (1,4)] は [(1,4)] です。空配列は空配列、負の値も使えます。例：[(-5,-1), (-3,0)] は [(-5,0)] です。同じ区間が重複しても1つになります。離れている区間はまとめません。例：[(1,2), (3,4)] はそのまま [(1,2), (3,4)] です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"IntervalKit\", targets: [.target(name: \"IntervalKit\"), .testTarget(name: \"IntervalKitTests\", dependencies: [\"IntervalKit\"])])\n",
+    "Sources/IntervalKit/Intervals.swift": "import Foundation\n\npublic struct Interval: Equatable {\n    public let start: Int\n    public let end: Int\n    public init(start: Int, end: Int) {\n        self.start = start\n        self.end = end\n    }\n}\n\npublic func mergeIntervals(_ intervals: [Interval]) -> [Interval] {\n    return intervals.sorted { $0.start < $1.start }\n}\n",
+    "Tests/IntervalKitTests/AcceptanceTests.swift": "import Testing\n@testable import IntervalKit\n@Test func intervalMergeOverlapping() {\n    #expect(mergeIntervals([Interval(start: 5, end: 7), Interval(start: 1, end: 3),\n                            Interval(start: 2, end: 4)])\n            == [Interval(start: 1, end: 4), Interval(start: 5, end: 7)])\n    #expect(mergeIntervals([Interval(start: 1, end: 10), Interval(start: 2, end: 3)])\n            == [Interval(start: 1, end: 10)])\n}\n@Test func intervalMergeRegression() {\n    #expect(mergeIntervals([]) == [])\n    #expect(mergeIntervals([Interval(start: 1, end: 2), Interval(start: 3, end: 4)])\n            == [Interval(start: 1, end: 2), Interval(start: 3, end: 4)])\n    #expect(mergeIntervals([Interval(start: -5, end: -1), Interval(start: -3, end: 0)])\n            == [Interval(start: -5, end: 0)])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/IntervalKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 18,
+  "reference": {
+    "Sources/IntervalKit/Intervals.swift": "import Foundation\n\npublic struct Interval: Equatable {\n    public let start: Int\n    public let end: Int\n    public init(start: Int, end: Int) {\n        self.start = start\n        self.end = end\n    }\n}\n\npublic func mergeIntervals(_ intervals: [Interval]) -> [Interval] {\n    let valid = intervals.filter { $0.start < $0.end }\n        .sorted { ($0.start, $0.end) < ($1.start, $1.end) }\n    var result: [Interval] = []\n    for interval in valid {\n        if let last = result.last, interval.start <= last.end {\n            result[result.count - 1] = Interval(start: last.start,\n                                                 end: max(last.end, interval.end))\n        } else {\n            result.append(interval)\n        }\n    }\n    return result\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/IntervalKitTests/HoldoutTests.swift": "import Testing\n@testable import IntervalKit\n@Test func intervalHoldTouching() {\n    #expect(mergeIntervals([Interval(start: 1, end: 3), Interval(start: 3, end: 5)])\n            == [Interval(start: 1, end: 5)])\n    #expect(mergeIntervals([Interval(start: 3, end: 4), Interval(start: 1, end: 2),\n                            Interval(start: 2, end: 3)])\n            == [Interval(start: 1, end: 4)])\n}\n@Test func intervalHoldInvalidAndDuplicates() {\n    #expect(mergeIntervals([Interval(start: 2, end: 2), Interval(start: 5, end: 3),\n                            Interval(start: 1, end: 4)])\n            == [Interval(start: 1, end: 4)])\n    #expect(mergeIntervals([Interval(start: 2, end: 2)]) == [])\n    #expect(mergeIntervals([Interval(start: 1, end: 3), Interval(start: 1, end: 3)])\n            == [Interval(start: 1, end: 3)])\n    #expect(mergeIntervals([Interval(start: 1, end: 3), Interval(start: 1, end: 5)])\n            == [Interval(start: 1, end: 5)])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/IntervalKit/Intervals.swift": "import Foundation\n\npublic struct Interval: Equatable {\n    public let start: Int\n    public let end: Int\n    public init(start: Int, end: Int) {\n        self.start = start\n        self.end = end\n    }\n}\n\npublic func mergeIntervals(_ intervals: [Interval]) -> [Interval] {\n    let valid = intervals.filter { $0.start < $0.end }\n        .sorted { ($0.start, $0.end) < ($1.start, $1.end) }\n    var result: [Interval] = []\n    for interval in valid {\n        if let last = result.last, interval.start < last.end {\n            result[result.count - 1] = Interval(start: last.start,\n                                                 end: max(last.end, interval.end))\n        } else {\n            result.append(interval)\n        }\n    }\n    return result\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

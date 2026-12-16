@@ -1,0 +1,32 @@
+{
+  "id": "s-85",
+  "objective": "バイト列を16進ダンプの文字列にする hexDump を直してください。1行に16バイトずつ表示します。各行の書式は、先頭に8桁小文字16進ゼロ埋めのオフセット、半角スペース2つ、2桁小文字16進のバイトを半角スペース1つで区切ったもの、半角スペース2つ、「|」、ASCII表示、「|」です。例：0x00から0x0Fまでの16バイトは「00000000  00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f  |................|」の1行です。ASCII表示は0x20から0x7Eまでのバイトをその文字（0x20は半角スペース）で、それ以外（0x1F・0x7F・0x80以上など）を「.」で表します。最後の行が16バイトに満たない場合、16進部分は16バイト分の幅47文字になるよう右側を半角スペースで埋めてから、半角スペース2つと「|ASCII表示|」を続けます。例：[0x48, 0x69] は「00000000  48 69」の後に半角スペース42個、「  |Hi|」が続く1行です。行は改行1つでつなぎ、末尾に改行は付けません。2行目のオフセットは00000010です。空のバイト列は空文字です。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"HexKit\", targets: [.target(name: \"HexKit\"), .testTarget(name: \"HexKitTests\", dependencies: [\"HexKit\"])])\n",
+    "Sources/HexKit/HexLine.swift": "import Foundation\n\nfunc hexByte(_ byte: UInt8) -> String {\n    return String(byte, radix: 16).uppercased()\n}\n\nfunc asciiChar(_ byte: UInt8) -> Character {\n    if byte >= 0x21 && byte <= 0x7E {\n        return Character(UnicodeScalar(byte))\n    }\n    return \".\"\n}\n",
+    "Sources/HexKit/HexDump.swift": "import Foundation\n\npublic func hexDump(_ bytes: [UInt8]) -> String {\n    guard !bytes.isEmpty else { return \"\" }\n    var lines: [String] = []\n    var offset = 0\n    while offset < bytes.count {\n        let chunk = Array(bytes[offset..<min(offset + 16, bytes.count)])\n        let hexPart = chunk.map(hexByte).joined(separator: \" \")\n        let ascii = String(chunk.map(asciiChar))\n        lines.append(\"\\(offset) \\(hexPart) |\\(ascii)|\")\n        offset += 16\n    }\n    return lines.joined(separator: \"\\n\")\n}\n",
+    "Tests/HexKitTests/AcceptanceTests.swift": "import Testing\n@testable import HexKit\n@Test func hexDumpFullLine() {\n    let bytes: [UInt8] = Array(0x00...0x0F)\n    #expect(hexDump(bytes) == \"00000000  00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f  |................|\")\n}\n@Test func hexDumpTwoFullLinesAndEmpty() {\n    let bytes: [UInt8] = Array(0x41...0x60)\n    #expect(hexDump(bytes) == \"00000000  41 42 43 44 45 46 47 48 49 4a 4b 4c 4d 4e 4f 50  |ABCDEFGHIJKLMNOP|\\n00000010  51 52 53 54 55 56 57 58 59 5a 5b 5c 5d 5e 5f 60  |QRSTUVWXYZ[\\\\]^_`|\")\n    #expect(hexDump([]) == \"\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/HexKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 6,
+  "maxLines": 13,
+  "reference": {
+    "Sources/HexKit/HexLine.swift": "import Foundation\n\nfunc hexByte(_ byte: UInt8) -> String {\n    let text = String(byte, radix: 16)\n    return text.count == 1 ? \"0\" + text : text\n}\n\nfunc asciiChar(_ byte: UInt8) -> Character {\n    if byte >= 0x20 && byte <= 0x7E {\n        return Character(UnicodeScalar(byte))\n    }\n    return \".\"\n}\n",
+    "Sources/HexKit/HexDump.swift": "import Foundation\n\npublic func hexDump(_ bytes: [UInt8]) -> String {\n    guard !bytes.isEmpty else { return \"\" }\n    var lines: [String] = []\n    var offset = 0\n    while offset < bytes.count {\n        let chunk = Array(bytes[offset..<min(offset + 16, bytes.count)])\n        var offsetText = String(offset, radix: 16)\n        while offsetText.count < 8 { offsetText = \"0\" + offsetText }\n        var hexPart = chunk.map(hexByte).joined(separator: \" \")\n        while hexPart.count < 47 { hexPart += \" \" }\n        let ascii = String(chunk.map(asciiChar))\n        lines.append(\"\\(offsetText)  \\(hexPart)  |\\(ascii)|\")\n        offset += 16\n    }\n    return lines.joined(separator: \"\\n\")\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/HexKitTests/HoldoutTests.swift": "import Testing\n@testable import HexKit\n@Test func hexHoldPartialLinePadding() {\n    #expect(hexDump([0x48, 0x69])\n            == \"00000000  48 69\" + String(repeating: \" \", count: 42) + \"  |Hi|\")\n    var bytes: [UInt8] = Array(0x00...0x0F)\n    bytes.append(0x10)\n    #expect(hexDump(bytes)\n            == \"00000000  00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f  |................|\\n\"\n            + \"00000010  10\" + String(repeating: \" \", count: 45) + \"  |.|\")\n}\n@Test func hexHoldAsciiBoundaries() {\n    #expect(hexDump([0x1F, 0x20, 0x7E, 0x7F, 0x80])\n            == \"00000000  1f 20 7e 7f 80\" + String(repeating: \" \", count: 33) + \"  |. ~..|\")\n    #expect(hexDump([0xFF])\n            == \"00000000  ff\" + String(repeating: \" \", count: 45) + \"  |.|\")\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/HexKit/HexLine.swift": "import Foundation\n\nfunc hexByte(_ byte: UInt8) -> String {\n    let text = String(byte, radix: 16)\n    return text.count == 1 ? \"0\" + text : text\n}\n\nfunc asciiChar(_ byte: UInt8) -> Character {\n    if byte >= 0x20 && byte <= 0x7E {\n        return Character(UnicodeScalar(byte))\n    }\n    return \".\"\n}\n",
+    "Sources/HexKit/HexDump.swift": "import Foundation\n\npublic func hexDump(_ bytes: [UInt8]) -> String {\n    guard !bytes.isEmpty else { return \"\" }\n    var lines: [String] = []\n    var offset = 0\n    while offset < bytes.count {\n        let chunk = Array(bytes[offset..<min(offset + 16, bytes.count)])\n        var offsetText = String(offset, radix: 16)\n        while offsetText.count < 8 { offsetText = \"0\" + offsetText }\n        let hexPart = chunk.map(hexByte).joined(separator: \" \")\n        let ascii = String(chunk.map(asciiChar))\n        lines.append(\"\\(offsetText)  \\(hexPart)  |\\(ascii)|\")\n        offset += 16\n    }\n    return lines.joined(separator: \"\\n\")\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

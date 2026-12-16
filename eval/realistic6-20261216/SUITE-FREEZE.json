@@ -1,0 +1,18 @@
+{
+  "files": {
+    "SUITE-SCHEMA.md": "07f5f271609fcb532571a40dc4fb86025057744ade8c460adb6a48520d5a198e",
+    "tasks/s-76.json": "f9b1ce3cff3a5a8eba19de167a09e60f40e98a7b728eab2de2210cb25997d4d3",
+    "tasks/s-77.json": "cdb70edbfc7eefd760dd5e79ecef4a1266c512c364fae69c3f5a9289eaa3110b",
+    "tasks/s-78.json": "e2767923513e2696d2dd2b2dc628ab545eea5b4506e220d0a92f85bcf63a6470",
+    "tasks/s-79.json": "3f18629a13028844ad7e44568393d7e5f2b9cf9f5fcab81b9bc6be11a5bfa37c",
+    "tasks/s-80.json": "397078f4f92bc9a20d464a37b63db1ed186ccc0cbe7d6fd25f9de7adc695e850",
+    "tasks/s-81.json": "e89facf83a63ca72244ce8a4c83b1256282c74f7684247e8d71e2694f4c97714",
+    "tasks/s-82.json": "2427ec14e8297f859b0c106e55664e7f2a0ea5ee12078804f3269364ac0b60f7",
+    "tasks/s-83.json": "c07ceb58d692cba1ac64a790317a321914058d0580c44d6debcedcba231330ab",
+    "tasks/s-84.json": "6889dcf9a6b5ac184108476ae6b2a0686029807aeb2c95d642440b6616c73b0d",
+    "tasks/s-85.json": "62d46f7bd4a4932a18ec9845d8ef871067af3a954d7377c300245ca066e46884",
+    "validate_suite.py": "2b26c128b5117c4b178f5fe70902849c01ce73b3a300c9b57b9d15e12c3cc9a3"
+  },
+  "frozenAt": "2026-12-16T11:54:30+09:00",
+  "taskCount": 10
+}

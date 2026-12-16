@@ -1,0 +1,29 @@
+{
+  "id": "s-84",
+  "objective": "格子を時計回りに90度回転する rotateClockwise を直してください。例：[[1, 2, 3], [4, 5, 6]] は [[4, 1], [5, 2], [6, 3]]、[[1, 2], [3, 4]] は [[3, 1], [4, 2]] になります。1行だけの [[1, 2, 3]] は [[1], [2], [3]]、1列だけの [[1], [2]] は [[2, 1]] です。空配列は空配列、全ての行が空の場合も空配列です。行の長さが不揃いな場合は、最も長い行に合わせて不足するマスを0としてから回転します。例：[[1, 2, 3], [4]] は [[4, 1], [0, 2], [0, 3]]、[[1], [2, 3, 4]] は [[2, 1], [3, 0], [4, 0]]、[[], [1, 2]] は [[1, 0], [2, 0]] です。負の値はそのまま移ります。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"GridKit\", targets: [.target(name: \"GridKit\"), .testTarget(name: \"GridKitTests\", dependencies: [\"GridKit\"])])\n",
+    "Sources/GridKit/Grid.swift": "import Foundation\n\npublic func rotateClockwise(_ grid: [[Int]]) -> [[Int]] {\n    let width = grid.map(\\.count).max() ?? 0\n    guard width > 0 else { return [] }\n    func cell(_ row: Int, _ col: Int) -> Int {\n        col < grid[row].count ? grid[row][col] : 0\n    }\n    var result: [[Int]] = []\n    for col in stride(from: width - 1, through: 0, by: -1) {\n        result.append((0..<grid.count).map { cell($0, col) })\n    }\n    return result\n}\n",
+    "Tests/GridKitTests/AcceptanceTests.swift": "import Testing\n@testable import GridKit\n@Test func gridRotateRectangles() {\n    #expect(rotateClockwise([[1, 2, 3], [4, 5, 6]]) == [[4, 1], [5, 2], [6, 3]])\n    #expect(rotateClockwise([[1, 2], [3, 4]]) == [[3, 1], [4, 2]])\n}\n@Test func gridRotateRegression() {\n    #expect(rotateClockwise([[1, 2, 3]]) == [[1], [2], [3]])\n    #expect(rotateClockwise([]) == [])\n    #expect(rotateClockwise([[7]]) == [[7]])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/GridKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 7,
+  "reference": {
+    "Sources/GridKit/Grid.swift": "import Foundation\n\npublic func rotateClockwise(_ grid: [[Int]]) -> [[Int]] {\n    let width = grid.map(\\.count).max() ?? 0\n    guard width > 0 else { return [] }\n    func cell(_ row: Int, _ col: Int) -> Int {\n        col < grid[row].count ? grid[row][col] : 0\n    }\n    var result: [[Int]] = []\n    for col in 0..<width {\n        result.append((0..<grid.count).reversed().map { cell($0, col) })\n    }\n    return result\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/GridKitTests/HoldoutTests.swift": "import Testing\n@testable import GridKit\n@Test func gridHoldRagged() {\n    #expect(rotateClockwise([[1, 2, 3], [4]]) == [[4, 1], [0, 2], [0, 3]])\n    #expect(rotateClockwise([[1], [2, 3, 4]]) == [[2, 1], [3, 0], [4, 0]])\n    #expect(rotateClockwise([[], [1, 2]]) == [[1, 0], [2, 0]])\n}\n@Test func gridHoldShapes() {\n    #expect(rotateClockwise([[1], [2]]) == [[2, 1]])\n    #expect(rotateClockwise([[]]) == [])\n    #expect(rotateClockwise([[], []]) == [])\n    #expect(rotateClockwise([[-1, 2], [3, -4]]) == [[3, -1], [-4, 2]])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/GridKit/Grid.swift": "import Foundation\n\npublic func rotateClockwise(_ grid: [[Int]]) -> [[Int]] {\n    guard let first = grid.first, !first.isEmpty else { return [] }\n    let width = first.count\n    func cell(_ row: Int, _ col: Int) -> Int {\n        col < grid[row].count ? grid[row][col] : 0\n    }\n    var result: [[Int]] = []\n    for col in 0..<width {\n        result.append((0..<grid.count).reversed().map { cell($0, col) })\n    }\n    return result\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-80",
+  "objective": "2つの文字列の編集距離 editDistance を直してください。1文字の挿入・削除・置換をそれぞれ1と数え、最小の操作回数を返します。入れ替え専用の操作はありません。例：「abc」と「adc」は1、「abc」と「acb」は2、「flaw」と「lawn」は2、「abc」と「axbc」は1です。同じ文字列は0、空文字との距離はもう一方の文字数です。例：「abc」と空文字は3、空文字同士は0です。大文字小文字は区別します。例：「Cat」と「cat」は1です。空白や記号も通常の1文字です。文字数は Swift の Character 単位で数えます。例：「ねこ」と「ねずみ」は2、「a😀b」と「ab」は1です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"EditKit\", targets: [.target(name: \"EditKit\"), .testTarget(name: \"EditKitTests\", dependencies: [\"EditKit\"])])\n",
+    "Sources/EditKit/EditDistance.swift": "import Foundation\n\npublic func editDistance(_ a: String, _ b: String) -> Int {\n    return abs(a.count - b.count)\n}\n",
+    "Tests/EditKitTests/AcceptanceTests.swift": "import Testing\n@testable import EditKit\n@Test func editSubstitutions() {\n    #expect(editDistance(\"abc\", \"adc\") == 1)\n    #expect(editDistance(\"abc\", \"acb\") == 2)\n    #expect(editDistance(\"Cat\", \"cat\") == 1)\n    #expect(editDistance(\"abc\", \"xyz\") == 3)\n}\n@Test func editEmptyAndSame() {\n    #expect(editDistance(\"abc\", \"\") == 3)\n    #expect(editDistance(\"\", \"abc\") == 3)\n    #expect(editDistance(\"\", \"\") == 0)\n    #expect(editDistance(\"same\", \"same\") == 0)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/EditKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 18,
+  "reference": {
+    "Sources/EditKit/EditDistance.swift": "import Foundation\n\npublic func editDistance(_ a: String, _ b: String) -> Int {\n    let xs = Array(a)\n    let ys = Array(b)\n    var prev = Array(0...ys.count)\n    for i in 1...max(xs.count, 1) where !xs.isEmpty {\n        var cur = [i] + Array(repeating: 0, count: ys.count)\n        for j in 1...max(ys.count, 1) where !ys.isEmpty {\n            let cost = xs[i - 1] == ys[j - 1] ? 0 : 1\n            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)\n        }\n        prev = cur\n    }\n    return prev[ys.count]\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/EditKitTests/HoldoutTests.swift": "import Testing\n@testable import EditKit\n@Test func editHoldInsertDeleteShift() {\n    #expect(editDistance(\"abc\", \"axbc\") == 1)\n    #expect(editDistance(\"axbc\", \"abc\") == 1)\n    #expect(editDistance(\"flaw\", \"lawn\") == 2)\n    #expect(editDistance(\"kitten\", \"sitting\") == 3)\n    #expect(editDistance(\"abc\", \"bc\") == 1)\n    #expect(editDistance(\"abc\", \"cba\") == 2)\n}\n@Test func editHoldCharacters() {\n    #expect(editDistance(\"ねこ\", \"ねずみ\") == 2)\n    #expect(editDistance(\"a😀b\", \"ab\") == 1)\n    #expect(editDistance(\"a b\", \"ab\") == 1)\n    #expect(editDistance(\"aaaa\", \"aa\") == 2)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/EditKit/EditDistance.swift": "import Foundation\n\npublic func editDistance(_ a: String, _ b: String) -> Int {\n    let xs = Array(a)\n    let ys = Array(b)\n    var mismatches = 0\n    for i in 0..<min(xs.count, ys.count) where xs[i] != ys[i] {\n        mismatches += 1\n    }\n    return mismatches + abs(xs.count - ys.count)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}
