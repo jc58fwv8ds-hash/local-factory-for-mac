@@ -1,0 +1,32 @@
+{
+  "id": "s-59",
+  "objective": "ランレングス圧縮と展開を直してください。圧縮は数字でない文字だけからなる文字列が対象で、同じ文字の連続を「個数＋文字」の形にしてください。1個だけの文字にも個数を付けます（例：「aaab」は「3a1b」、「a」は「1a」、「ああい」は「2あ1い」、空文字は空文字です）。展開はその逆で、「3a1b」は「aaab」、「12a」はaが12個、空文字は空文字です。個数は1以上10000以下で、先頭にゼロのある個数（「01a」）・個数0（「0a」）・10000を超える個数・個数だけあって文字がない形（「3」「2a3」）・個数のない文字（「a」）はすべてnilを返してください。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RLEKit\", targets: [.target(name: \"RLEKit\"), .testTarget(name: \"RLEKitTests\", dependencies: [\"RLEKit\"])])\n",
+    "Sources/RLEKit/Encode.swift": "import Foundation\npublic enum RunLength {\n    public static func encode(_ s: String) -> String {\n        var result = \"\"\n        var previous: Character? = nil\n        var count = 0\n        func flush() {\n            guard let previous else { return }\n            result += count > 1 ? \"\\(count)\\(previous)\" : \"\\(previous)\"\n        }\n        for ch in s {\n            if ch == previous { count += 1 } else { flush(); previous = ch; count = 1 }\n        }\n        flush()\n        return result\n    }\n}\n",
+    "Sources/RLEKit/Decode.swift": "import Foundation\nextension RunLength {\n    public static func decode(_ s: String) -> String? {\n        var result = \"\"\n        var pending: Int? = nil\n        for ch in s {\n            if let digit = ch.wholeNumberValue, ch.isASCII {\n                pending = digit\n            } else if let count = pending {\n                result += String(repeating: ch, count: count)\n                pending = nil\n            } else {\n                result.append(ch)\n            }\n        }\n        return result\n    }\n}\n",
+    "Tests/RLEKitTests/AcceptanceTests.swift": "import Testing\n@testable import RLEKit\n@Test func rleEncode() { #expect(RunLength.encode(\"aaab\") == \"3a1b\") }\n@Test func rleDecodeTwoDigits() { #expect(RunLength.decode(\"12a\") == String(repeating: \"a\", count: 12)) }\n@Test func rleRegression() {\n    #expect(RunLength.encode(\"\") == \"\")\n    #expect(RunLength.decode(\"3a1b\") == \"aaab\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/RLEKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 5,
+  "maxLines": 24,
+  "reference": {
+    "Sources/RLEKit/Encode.swift": "import Foundation\npublic enum RunLength {\n    public static func encode(_ s: String) -> String {\n        var result = \"\"\n        var previous: Character? = nil\n        var count = 0\n        func flush() {\n            guard let previous else { return }\n            result += \"\\(count)\\(previous)\"\n        }\n        for ch in s {\n            if ch == previous { count += 1 } else { flush(); previous = ch; count = 1 }\n        }\n        flush()\n        return result\n    }\n}\n",
+    "Sources/RLEKit/Decode.swift": "import Foundation\nextension RunLength {\n    public static func decode(_ s: String) -> String? {\n        let chars = Array(s)\n        var result = \"\"\n        var i = 0\n        while i < chars.count {\n            var digits = \"\"\n            while i < chars.count, \"0123456789\".contains(chars[i]) {\n                digits.append(chars[i]); i += 1\n            }\n            guard !digits.isEmpty, i < chars.count else { return nil }\n            if digits.count > 1, digits.first == \"0\" { return nil }\n            guard let count = Int(digits), count >= 1, count <= 10_000 else { return nil }\n            result += String(repeating: chars[i], count: count)\n            i += 1\n        }\n        return result\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/RLEKitTests/HoldoutTests.swift": "import Testing\n@testable import RLEKit\n@Test func rleHoldEncode() {\n    #expect(RunLength.encode(\"a\") == \"1a\")\n    #expect(RunLength.encode(\"ああい\") == \"2あ1い\")\n    #expect(RunLength.encode(\"abc\") == \"1a1b1c\")\n}\n@Test func rleHoldDecode() {\n    #expect(RunLength.decode(\"\") == \"\")\n    #expect(RunLength.decode(\"10000a\")?.count == 10_000)\n}\n@Test func rleHoldInvalid() {\n    #expect(RunLength.decode(\"01a\") == nil)\n    #expect(RunLength.decode(\"0a\") == nil)\n    #expect(RunLength.decode(\"10001a\") == nil)\n    #expect(RunLength.decode(\"3\") == nil)\n    #expect(RunLength.decode(\"2a3\") == nil)\n    #expect(RunLength.decode(\"a\") == nil)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/RLEKit/Encode.swift": "import Foundation\npublic enum RunLength {\n    public static func encode(_ s: String) -> String {\n        var result = \"\"\n        var previous: Character? = nil\n        var count = 0\n        func flush() {\n            guard let previous else { return }\n            result += \"\\(count)\\(previous)\"\n        }\n        for ch in s {\n            if ch == previous { count += 1 } else { flush(); previous = ch; count = 1 }\n        }\n        flush()\n        return result\n    }\n}\n",
+    "Sources/RLEKit/Decode.swift": "import Foundation\nextension RunLength {\n    public static func decode(_ s: String) -> String? {\n        let chars = Array(s)\n        var result = \"\"\n        var i = 0\n        while i < chars.count {\n            var digits = \"\"\n            while i < chars.count, \"0123456789\".contains(chars[i]) {\n                digits.append(chars[i]); i += 1\n            }\n            guard !digits.isEmpty, i < chars.count else { return nil }\n            guard let count = Int(digits) else { return nil }\n            result += String(repeating: chars[i], count: count)\n            i += 1\n        }\n        return result\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

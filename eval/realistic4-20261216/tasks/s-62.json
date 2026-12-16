@@ -1,0 +1,29 @@
+{
+  "id": "s-62",
+  "objective": "グラフの最短経路を直してください。辺の本数が最も少ない経路を、開始ノードと目標ノードの両方を含む配列で返してください（例：A→B、A→D、B→C、C→DならAからDへは[\"A\", \"D\"]です）。同じ長さの経路が複数ある場合は、隣接リストに書かれた順に先に見つかる方を返してください（例：Aの隣接が[\"C\", \"B\"]でC→D、B→Dなら[\"A\", \"C\", \"D\"]です）。開始と目標が同じなら、グラフにそのノードがなくても[開始]を返してください。到達できない場合はnilです。キーにないノードは行き先のないノードとして扱ってください（目標として現れることはあります）。自己ループや重複した辺があっても正しく動いてください。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PathKit\", targets: [.target(name: \"PathKit\"), .testTarget(name: \"PathKitTests\", dependencies: [\"PathKit\"])])\n",
+    "Sources/PathKit/ShortestPath.swift": "import Foundation\npublic enum ShortestPath {\n    public static func find(from start: String, to goal: String, graph: [String: [String]]) -> [String]? {\n        if start == goal { return [start] }\n        var visited: Set<String> = []\n        func dfs(_ node: String, _ path: [String]) -> [String]? {\n            if node == goal { return path }\n            visited.insert(node)\n            for next in graph[node] ?? [] where !visited.contains(next) {\n                if let found = dfs(next, path + [next]) { return found }\n            }\n            return nil\n        }\n        return dfs(start, [start])\n    }\n}\n",
+    "Tests/PathKitTests/AcceptanceTests.swift": "import Testing\n@testable import PathKit\n@Test func pathShortest() {\n    let graph = [\"A\": [\"B\", \"D\"], \"B\": [\"C\"], \"C\": [\"D\"], \"D\": []]\n    #expect(ShortestPath.find(from: \"A\", to: \"D\", graph: graph) == [\"A\", \"D\"])\n}\n@Test func pathUnreachableRegression() {\n    #expect(ShortestPath.find(from: \"A\", to: \"Z\", graph: [\"A\": [\"B\"], \"B\": []]) == nil)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PathKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 29,
+  "reference": {
+    "Sources/PathKit/ShortestPath.swift": "import Foundation\npublic enum ShortestPath {\n    public static func find(from start: String, to goal: String, graph: [String: [String]]) -> [String]? {\n        if start == goal { return [start] }\n        var parent: [String: String] = [start: start]\n        var queue = [start]\n        var head = 0\n        while head < queue.count {\n            let node = queue[head]; head += 1\n            for next in graph[node] ?? [] where parent[next] == nil {\n                parent[next] = node\n                if next == goal {\n                    var path = [goal]\n                    var current = goal\n                    while current != start {\n                        current = parent[current]!\n                        path.append(current)\n                    }\n                    return Array(path.reversed())\n                }\n                queue.append(next)\n            }\n        }\n        return nil\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/PathKitTests/HoldoutTests.swift": "import Testing\n@testable import PathKit\n@Test func pathHoldTieOrder() {\n    let graph = [\"A\": [\"C\", \"B\"], \"B\": [\"D\"], \"C\": [\"D\"], \"D\": []]\n    #expect(ShortestPath.find(from: \"A\", to: \"D\", graph: graph) == [\"A\", \"C\", \"D\"])\n}\n@Test func pathHoldStartEqualsGoal() {\n    #expect(ShortestPath.find(from: \"X\", to: \"X\", graph: [:]) == [\"X\"])\n}\n@Test func pathHoldMissingKeyGoal() {\n    #expect(ShortestPath.find(from: \"A\", to: \"B\", graph: [\"A\": [\"B\"]]) == [\"A\", \"B\"])\n}\n@Test func pathHoldLoopsAndDuplicates() {\n    let graph = [\"A\": [\"A\", \"B\", \"B\"], \"B\": [\"B\", \"C\"], \"C\": []]\n    #expect(ShortestPath.find(from: \"A\", to: \"C\", graph: graph) == [\"A\", \"B\", \"C\"])\n    #expect(ShortestPath.find(from: \"C\", to: \"A\", graph: graph) == nil)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/PathKit/ShortestPath.swift": "import Foundation\npublic enum ShortestPath {\n    public static func find(from start: String, to goal: String, graph: [String: [String]]) -> [String]? {\n        if start == goal { return [start] }\n        var parent: [String: String] = [start: start]\n        var queue = [start]\n        var head = 0\n        while head < queue.count {\n            let node = queue[head]; head += 1\n            for next in (graph[node] ?? []).sorted() where parent[next] == nil {\n                parent[next] = node\n                if next == goal {\n                    var path = [goal]\n                    var current = goal\n                    while current != start {\n                        current = parent[current]!\n                        path.append(current)\n                    }\n                    return Array(path.reversed())\n                }\n                queue.append(next)\n            }\n        }\n        return nil\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

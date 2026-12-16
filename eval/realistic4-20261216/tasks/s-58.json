@@ -1,0 +1,29 @@
+{
+  "id": "s-58",
+  "objective": "所得税の累進計算を直してください。税率は所得の各部分ごとに、195万円以下の部分5%、195万円超330万円以下の部分10%、330万円超695万円以下の部分20%、695万円超900万円以下の部分23%、900万円超1800万円以下の部分33%、1800万円超4000万円以下の部分40%、4000万円超の部分45%です。全体に一番高い税率を掛けるのではなく、部分ごとに計算して合計し、1円未満は切り捨ててください。例：所得200万円なら195万円×5%＋5万円×10%で102,500円、195万円ちょうどなら97,500円、330万円ちょうどなら232,500円です。所得が0以下なら0円です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"TaxKit\", targets: [.target(name: \"TaxKit\"), .testTarget(name: \"TaxKitTests\", dependencies: [\"TaxKit\"])])\n",
+    "Sources/TaxKit/IncomeTax.swift": "import Foundation\npublic enum IncomeTax {\n    public static func tax(on income: Int) -> Int {\n        guard income > 0 else { return 0 }\n        let rate: Int\n        switch income {\n        case ...1_950_000: rate = 5\n        case ...3_300_000: rate = 10\n        case ...6_950_000: rate = 20\n        case ...9_000_000: rate = 23\n        case ...18_000_000: rate = 33\n        case ...40_000_000: rate = 40\n        default: rate = 45\n        }\n        return income * rate / 100\n    }\n}\n",
+    "Tests/TaxKitTests/AcceptanceTests.swift": "import Testing\n@testable import TaxKit\n@Test func taxProgressive() { #expect(IncomeTax.tax(on: 2_000_000) == 102_500) }\n@Test func taxBoundary() { #expect(IncomeTax.tax(on: 3_300_000) == 232_500) }\n@Test func taxFirstBracketRegression() { #expect(IncomeTax.tax(on: 1_000_000) == 50_000) }\n"
+  },
+  "protectedTests": [
+    "Tests/TaxKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 18,
+  "reference": {
+    "Sources/TaxKit/IncomeTax.swift": "import Foundation\npublic enum IncomeTax {\n    public static func tax(on income: Int) -> Int {\n        guard income > 0 else { return 0 }\n        let brackets: [(upper: Int, rate: Int)] = [\n            (1_950_000, 5), (3_300_000, 10), (6_950_000, 20), (9_000_000, 23),\n            (18_000_000, 33), (40_000_000, 40), (Int.max, 45),\n        ]\n        var numerator = 0\n        var lower = 0\n        for bracket in brackets {\n            if income <= lower { break }\n            let portion = min(income, bracket.upper) - lower\n            numerator += portion * bracket.rate\n            lower = bracket.upper\n        }\n        return numerator / 100\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/TaxKitTests/HoldoutTests.swift": "import Testing\n@testable import TaxKit\n@Test func taxHoldBoundaries() {\n    #expect(IncomeTax.tax(on: 1_950_000) == 97_500)\n    #expect(IncomeTax.tax(on: 6_950_000) == 962_500)\n    #expect(IncomeTax.tax(on: 40_000_000) == 13_204_000)\n}\n@Test func taxHoldTopRate() { #expect(IncomeTax.tax(on: 41_000_000) == 13_654_000) }\n@Test func taxHoldFloorAndZero() {\n    #expect(IncomeTax.tax(on: 1_950_001) == 97_500)\n    #expect(IncomeTax.tax(on: 0) == 0)\n    #expect(IncomeTax.tax(on: -100_000) == 0)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/TaxKit/IncomeTax.swift": "import Foundation\npublic enum IncomeTax {\n    public static func tax(on income: Int) -> Int {\n        guard income > 0 else { return 0 }\n        let brackets: [(upper: Int, rate: Int)] = [\n            (1_950_000, 5), (3_300_000, 10), (6_950_000, 20), (9_000_000, 23),\n            (18_000_000, 33), (40_000_000, 40), (Int.max, 40),\n        ]\n        var numerator = 0\n        var lower = 0\n        for bracket in brackets {\n            if income <= lower { break }\n            let portion = min(income, bracket.upper) - lower\n            numerator += portion * bracket.rate\n            lower = bracket.upper\n        }\n        return numerator / 100\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

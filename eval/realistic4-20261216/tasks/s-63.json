@@ -1,0 +1,29 @@
+{
+  "id": "s-63",
+  "objective": "数独の盤面チェックを直してください。盤面は9行×9列で、各マスは0（空き）か1〜9です。空きでない数字が、同じ行・同じ列・同じ3×3ブロック（行1〜3・4〜6・7〜9と列1〜3・4〜6・7〜9の組み合わせで9つ）のいずれかの中で重複していたら不可（false）です。重複がなければ、空きが残っていても可（true）で、全マス空きも可です。行数が9でない、列数が9でない行がある、0〜9の範囲外の値（10や-1）がある場合はfalseです。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SudokuKit\", targets: [.target(name: \"SudokuKit\"), .testTarget(name: \"SudokuKitTests\", dependencies: [\"SudokuKit\"])])\n",
+    "Sources/SudokuKit/Sudoku.swift": "import Foundation\npublic enum Sudoku {\n    public static func isValid(_ grid: [[Int]]) -> Bool {\n        guard grid.count == 9, grid.allSatisfy({ $0.count == 9 }) else { return false }\n        guard grid.flatMap({ $0 }).allSatisfy({ (0...9).contains($0) }) else { return false }\n        for row in grid {\n            var seen: Set<Int> = []\n            for value in row where value != 0 {\n                if !seen.insert(value).inserted { return false }\n            }\n        }\n        return true\n    }\n}\n",
+    "Tests/SudokuKitTests/AcceptanceTests.swift": "import Testing\n@testable import SudokuKit\n@Test func sudokuColumnDuplicate() {\n    var grid = Array(repeating: Array(repeating: 0, count: 9), count: 9)\n    grid[0][0] = 1; grid[1][0] = 1\n    #expect(Sudoku.isValid(grid) == false)\n}\n@Test func sudokuSolvedRegression() {\n    let grid = [\n        [1,2,3,4,5,6,7,8,9], [4,5,6,7,8,9,1,2,3], [7,8,9,1,2,3,4,5,6],\n        [2,3,4,5,6,7,8,9,1], [5,6,7,8,9,1,2,3,4], [8,9,1,2,3,4,5,6,7],\n        [3,4,5,6,7,8,9,1,2], [6,7,8,9,1,2,3,4,5], [9,1,2,3,4,5,6,7,8],\n    ]\n    #expect(Sudoku.isValid(grid) == true)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SudokuKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 24,
+  "reference": {
+    "Sources/SudokuKit/Sudoku.swift": "import Foundation\npublic enum Sudoku {\n    public static func isValid(_ grid: [[Int]]) -> Bool {\n        guard grid.count == 9, grid.allSatisfy({ $0.count == 9 }) else { return false }\n        guard grid.flatMap({ $0 }).allSatisfy({ (0...9).contains($0) }) else { return false }\n        for row in grid {\n            var seen: Set<Int> = []\n            for value in row where value != 0 {\n                if !seen.insert(value).inserted { return false }\n            }\n        }\n        for c in 0..<9 {\n            var seen: Set<Int> = []\n            for r in 0..<9 where grid[r][c] != 0 {\n                if !seen.insert(grid[r][c]).inserted { return false }\n            }\n        }\n        for br in stride(from: 0, to: 9, by: 3) {\n            for bc in stride(from: 0, to: 9, by: 3) {\n                var seen: Set<Int> = []\n                for r in br..<(br + 3) {\n                    for c in bc..<(bc + 3) where grid[r][c] != 0 {\n                        if !seen.insert(grid[r][c]).inserted { return false }\n                    }\n                }\n            }\n        }\n        return true\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SudokuKitTests/HoldoutTests.swift": "import Testing\n@testable import SudokuKit\n@Test func sudokuHoldBoxDuplicate() {\n    var grid = Array(repeating: Array(repeating: 0, count: 9), count: 9)\n    grid[0][0] = 5; grid[1][2] = 5\n    #expect(Sudoku.isValid(grid) == false)\n}\n@Test func sudokuHoldEmptyAndPartial() {\n    let empty = Array(repeating: Array(repeating: 0, count: 9), count: 9)\n    #expect(Sudoku.isValid(empty) == true)\n    var partial = empty\n    partial[0][0] = 5; partial[1][3] = 5; partial[8][8] = 9\n    #expect(Sudoku.isValid(partial) == true)\n}\n@Test func sudokuHoldShapeAndRange() {\n    let empty = Array(repeating: Array(repeating: 0, count: 9), count: 9)\n    #expect(Sudoku.isValid(Array(empty.dropLast())) == false)\n    var shortRow = empty; shortRow[3] = Array(repeating: 0, count: 8)\n    #expect(Sudoku.isValid(shortRow) == false)\n    var tooBig = empty; tooBig[0][0] = 10\n    #expect(Sudoku.isValid(tooBig) == false)\n    var negative = empty; negative[0][0] = -1\n    #expect(Sudoku.isValid(negative) == false)\n}\n@Test func sudokuHoldRowDuplicate() {\n    var grid = Array(repeating: Array(repeating: 0, count: 9), count: 9)\n    grid[4][1] = 7; grid[4][8] = 7\n    #expect(Sudoku.isValid(grid) == false)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/SudokuKit/Sudoku.swift": "import Foundation\npublic enum Sudoku {\n    public static func isValid(_ grid: [[Int]]) -> Bool {\n        guard grid.count == 9, grid.allSatisfy({ $0.count == 9 }) else { return false }\n        guard grid.flatMap({ $0 }).allSatisfy({ (0...9).contains($0) }) else { return false }\n        for row in grid {\n            var seen: Set<Int> = []\n            for value in row where value != 0 {\n                if !seen.insert(value).inserted { return false }\n            }\n        }\n        for c in 0..<9 {\n            var seen: Set<Int> = []\n            for r in 0..<9 where grid[r][c] != 0 {\n                if !seen.insert(grid[r][c]).inserted { return false }\n            }\n        }\n        return true\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

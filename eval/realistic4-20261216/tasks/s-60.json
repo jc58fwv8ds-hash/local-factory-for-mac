@@ -1,0 +1,29 @@
+{
+  "id": "s-60",
+  "objective": "LRUキャッシュを実装してください。capacity件まで保持し、満杯のときに新しいキーを入れると、最も長く使われていないキーを捨ててください。getで読んだキーと、putで既存のキーを更新したキーは、どちらも「最近使った」側に移ります。keysは最近使った順（先頭が最も新しい）で返し、countは保持件数です。例：capacity2にa=1、b=2を入れてaをgetするとkeysは[\"a\", \"b\"]になり、次にc=3を入れるとbが捨てられてkeysは[\"c\", \"a\"]、bのgetはnil、countは2です。存在しないキーのgetはnilで、順序は変えません。既存キーの更新では件数は増えず、他のキーは捨てられません。capacityが0以下なら何も保持せず、putしてもcountは0、getは常にnil、keysは空です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CacheKit\", targets: [.target(name: \"CacheKit\"), .testTarget(name: \"CacheKitTests\", dependencies: [\"CacheKit\"])])\n",
+    "Sources/CacheKit/LRUCache.swift": "import Foundation\npublic struct LRUCache {\n    public let capacity: Int\n    private var storage: [String: Int] = [:]\n    private var order: [String] = []\n    public init(capacity: Int) { self.capacity = capacity }\n    public var count: Int { storage.count }\n    public var keys: [String] { Array(order.reversed()) }\n    public mutating func get(_ key: String) -> Int? {\n        return storage[key]\n    }\n    public mutating func put(_ key: String, _ value: Int) {\n        guard capacity > 0 else { return }\n        if storage[key] != nil {\n            storage[key] = value\n            return\n        }\n        storage[key] = value\n        order.append(key)\n        while order.count > capacity {\n            let evicted = order.removeFirst()\n            storage.removeValue(forKey: evicted)\n        }\n    }\n}\n",
+    "Tests/CacheKitTests/AcceptanceTests.swift": "import Testing\n@testable import CacheKit\n@Test func lruGetPromotes() {\n    var cache = LRUCache(capacity: 2)\n    cache.put(\"a\", 1); cache.put(\"b\", 2)\n    #expect(cache.get(\"a\") == 1)\n    #expect(cache.keys == [\"a\", \"b\"])\n    cache.put(\"c\", 3)\n    #expect(cache.keys == [\"c\", \"a\"])\n    #expect(cache.get(\"b\") == nil)\n    #expect(cache.count == 2)\n}\n@Test func lruZeroCapacityRegression() {\n    var cache = LRUCache(capacity: 0)\n    cache.put(\"a\", 1)\n    #expect(cache.count == 0 && cache.get(\"a\") == nil && cache.keys.isEmpty)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CacheKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 6,
+  "maxLines": 14,
+  "reference": {
+    "Sources/CacheKit/LRUCache.swift": "import Foundation\npublic struct LRUCache {\n    public let capacity: Int\n    private var storage: [String: Int] = [:]\n    private var order: [String] = []\n    public init(capacity: Int) { self.capacity = capacity }\n    public var count: Int { storage.count }\n    public var keys: [String] { order }\n    public mutating func get(_ key: String) -> Int? {\n        guard let value = storage[key] else { return nil }\n        order.removeAll { $0 == key }\n        order.insert(key, at: 0)\n        return value\n    }\n    public mutating func put(_ key: String, _ value: Int) {\n        guard capacity > 0 else { return }\n        if storage[key] != nil {\n            storage[key] = value\n            order.removeAll { $0 == key }\n            order.insert(key, at: 0)\n            return\n        }\n        storage[key] = value\n        order.insert(key, at: 0)\n        while order.count > capacity {\n            let evicted = order.removeLast()\n            storage.removeValue(forKey: evicted)\n        }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CacheKitTests/HoldoutTests.swift": "import Testing\n@testable import CacheKit\n@Test func lruHoldUpdatePromotes() {\n    var cache = LRUCache(capacity: 2)\n    cache.put(\"a\", 1); cache.put(\"b\", 2)\n    cache.put(\"a\", 10)\n    #expect(cache.keys == [\"a\", \"b\"] && cache.count == 2)\n    cache.put(\"c\", 3)\n    #expect(cache.get(\"a\") == 10 && cache.get(\"b\") == nil && cache.keys == [\"a\", \"c\"])\n}\n@Test func lruHoldMissingGetKeepsOrder() {\n    var cache = LRUCache(capacity: 2)\n    cache.put(\"a\", 1); cache.put(\"b\", 2)\n    #expect(cache.get(\"z\") == nil)\n    #expect(cache.keys == [\"b\", \"a\"])\n}\n@Test func lruHoldCapacityOneAndNegative() {\n    var cache = LRUCache(capacity: 1)\n    cache.put(\"a\", 1); cache.put(\"b\", 2)\n    #expect(cache.keys == [\"b\"] && cache.get(\"a\") == nil && cache.count == 1)\n    var none = LRUCache(capacity: -3)\n    none.put(\"a\", 1)\n    #expect(none.count == 0 && none.keys.isEmpty && none.get(\"a\") == nil)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CacheKit/LRUCache.swift": "import Foundation\npublic struct LRUCache {\n    public let capacity: Int\n    private var storage: [String: Int] = [:]\n    private var order: [String] = []\n    public init(capacity: Int) { self.capacity = capacity }\n    public var count: Int { storage.count }\n    public var keys: [String] { order }\n    public mutating func get(_ key: String) -> Int? {\n        guard let value = storage[key] else { return nil }\n        order.removeAll { $0 == key }\n        order.insert(key, at: 0)\n        return value\n    }\n    public mutating func put(_ key: String, _ value: Int) {\n        guard capacity > 0 else { return }\n        if storage[key] != nil {\n            storage[key] = value\n            return\n        }\n        storage[key] = value\n        order.insert(key, at: 0)\n        while order.count > capacity {\n            let evicted = order.removeLast()\n            storage.removeValue(forKey: evicted)\n        }\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-64",
+  "objective": "パーセンタイル計算を直してください。方式は最近順位法です。値を小さい順に並べ、順位＝ceil(p÷100×件数)（1始まり）番目の値をそのまま返してください。補間や平均はしません。例：[10, 20, 30, 40]ではp=50で20（25ではありません）、p=25で10、p=26で20、p=100で40です。入力が未ソートでもよく、重複した値はそれぞれ1件として数えます。pが0以下なら最小値、100以上なら最大値を返してください。空配列はnil、pがNaNもnilです。要素が1つだけならpによらずその値です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"StatsKit\", targets: [.target(name: \"StatsKit\"), .testTarget(name: \"StatsKitTests\", dependencies: [\"StatsKit\"])])\n",
+    "Sources/StatsKit/Stats.swift": "import Foundation\npublic enum Stats {\n    public static func percentile(_ values: [Double], _ p: Double) -> Double? {\n        guard !values.isEmpty, !p.isNaN else { return nil }\n        let sorted = values.sorted()\n        let clamped = min(100, max(0, p))\n        let rank = clamped / 100 * Double(sorted.count - 1)\n        let lower = Int(rank.rounded(.down))\n        let upper = min(lower + 1, sorted.count - 1)\n        let fraction = rank - Double(lower)\n        return sorted[lower] + (sorted[upper] - sorted[lower]) * fraction\n    }\n}\n",
+    "Tests/StatsKitTests/AcceptanceTests.swift": "import Testing\n@testable import StatsKit\n@Test func percentileNearestRank() {\n    #expect(Stats.percentile([10, 20, 30, 40], 50) == 20)\n    #expect(Stats.percentile([10, 20, 30, 40], 25) == 10)\n}\n@Test func percentileMaxRegression() {\n    #expect(Stats.percentile([10, 20, 30, 40], 100) == 40)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/StatsKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 10,
+  "reference": {
+    "Sources/StatsKit/Stats.swift": "import Foundation\npublic enum Stats {\n    public static func percentile(_ values: [Double], _ p: Double) -> Double? {\n        guard !values.isEmpty, !p.isNaN else { return nil }\n        let sorted = values.sorted()\n        let clamped = min(100, max(0, p))\n        let rank = Int((clamped / 100 * Double(sorted.count) - 1e-9).rounded(.up))\n        let index = min(sorted.count, max(1, rank)) - 1\n        return sorted[index]\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/StatsKitTests/HoldoutTests.swift": "import Testing\n@testable import StatsKit\n@Test func percentileHoldClamp() {\n    #expect(Stats.percentile([10, 20, 30, 40], 0) == 10)\n    #expect(Stats.percentile([10, 20, 30, 40], -20) == 10)\n    #expect(Stats.percentile([10, 20, 30, 40], 150) == 40)\n}\n@Test func percentileHoldCases() {\n    #expect(Stats.percentile([40, 10, 30, 20], 26) == 20)\n    #expect(Stats.percentile([5, 5, 5, 10], 75) == 5)\n    #expect(Stats.percentile([5, 5, 5, 10], 76) == 10)\n    #expect(Stats.percentile([], 50) == nil)\n    #expect(Stats.percentile([7], 0) == 7)\n    #expect(Stats.percentile([7], 100) == 7)\n    #expect(Stats.percentile([1, 2], Double.nan) == nil)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/StatsKit/Stats.swift": "import Foundation\npublic enum Stats {\n    public static func percentile(_ values: [Double], _ p: Double) -> Double? {\n        guard !values.isEmpty, !p.isNaN, (0...100).contains(p) else { return nil }\n        let sorted = values.sorted()\n        let clamped = p\n        let rank = Int((clamped / 100 * Double(sorted.count) - 1e-9).rounded(.up))\n        let index = min(sorted.count, max(1, rank)) - 1\n        return sorted[index]\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-61",
+  "objective": "文章の折り返しを直してください。単語の途中で切らず、1行がwidth文字以内に収まるよう、入るだけ単語を詰めて行の配列で返してください。単語の区切りは半角スペース・タブ・改行で、連続する区切りは1つとして扱い、前後の区切りは無視してください。行の中の単語同士は半角スペース1つでつなぎます。文字数は表示幅ではなく文字の個数で数えます（日本語1文字も1です）。例：幅10で「the quick brown fox」は[\"the quick\", \"brown fox\"]です。ちょうどwidth文字になる行はそのまま収めてください。widthより長い単語はwidth文字ごとに強制的に割り、最後の欠片は次の単語と同じ行に入れられるなら入れてください（例：幅5で「abcdefgh i」は[\"abcde\", \"fgh i\"]、幅5で「ab abcdefg」は[\"ab\", \"abcde\", \"fg\"]です）。空文字・区切りだけの入力は空配列、widthが0以下も空配列です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"WrapKit\", targets: [.target(name: \"WrapKit\"), .testTarget(name: \"WrapKitTests\", dependencies: [\"WrapKit\"])])\n",
+    "Sources/WrapKit/WordWrap.swift": "import Foundation\npublic enum WordWrap {\n    public static func wrap(_ text: String, width: Int) -> [String] {\n        guard width > 0 else { return [] }\n        let chars = Array(text)\n        var lines: [String] = []\n        var i = 0\n        while i < chars.count {\n            lines.append(String(chars[i..<min(i + width, chars.count)]))\n            i += width\n        }\n        return lines\n    }\n}\n",
+    "Tests/WrapKitTests/AcceptanceTests.swift": "import Testing\n@testable import WrapKit\n@Test func wrapBasic() {\n    #expect(WordWrap.wrap(\"the quick brown fox\", width: 10) == [\"the quick\", \"brown fox\"])\n}\n@Test func wrapExactWidth() {\n    #expect(WordWrap.wrap(\"abcde f\", width: 5) == [\"abcde\", \"f\"])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/WrapKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 30,
+  "reference": {
+    "Sources/WrapKit/WordWrap.swift": "import Foundation\npublic enum WordWrap {\n    public static func wrap(_ text: String, width: Int) -> [String] {\n        guard width > 0 else { return [] }\n        let words = text.split(whereSeparator: { $0 == \" \" || $0 == \"\\t\" || $0 == \"\\n\" }).map(String.init)\n        var lines: [String] = []\n        var current = \"\"\n        for word in words {\n            if word.count > width {\n                if !current.isEmpty { lines.append(current); current = \"\" }\n                var rest = word\n                while rest.count > width {\n                    lines.append(String(rest.prefix(width)))\n                    rest = String(rest.dropFirst(width))\n                }\n                current = rest\n            } else if current.isEmpty {\n                current = word\n            } else if current.count + 1 + word.count <= width {\n                current += \" \" + word\n            } else {\n                lines.append(current)\n                current = word\n            }\n        }\n        if !current.isEmpty { lines.append(current) }\n        return lines\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/WrapKitTests/HoldoutTests.swift": "import Testing\n@testable import WrapKit\n@Test func wrapHoldLongWord() {\n    #expect(WordWrap.wrap(\"abcdefgh i\", width: 5) == [\"abcde\", \"fgh i\"])\n    #expect(WordWrap.wrap(\"ab abcdefg\", width: 5) == [\"ab\", \"abcde\", \"fg\"])\n}\n@Test func wrapHoldWhitespace() {\n    #expect(WordWrap.wrap(\"  a   b\\t c\\nd  \", width: 3) == [\"a b\", \"c d\"])\n    #expect(WordWrap.wrap(\"\", width: 5) == [])\n    #expect(WordWrap.wrap(\"   \", width: 5) == [])\n}\n@Test func wrapHoldWidthAndJapanese() {\n    #expect(WordWrap.wrap(\"abc\", width: 0) == [])\n    #expect(WordWrap.wrap(\"abc\", width: -2) == [])\n    #expect(WordWrap.wrap(\"あいう えお\", width: 3) == [\"あいう\", \"えお\"])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/WrapKit/WordWrap.swift": "import Foundation\npublic enum WordWrap {\n    public static func wrap(_ text: String, width: Int) -> [String] {\n        guard width > 0 else { return [] }\n        let words = text.split(whereSeparator: { $0 == \" \" || $0 == \"\\t\" || $0 == \"\\n\" }).map(String.init)\n        var lines: [String] = []\n        var current = \"\"\n        for word in words {\n            if word.count > width {\n                if !current.isEmpty { lines.append(current); current = \"\" }\n                lines.append(word)\n            } else if current.isEmpty {\n                current = word\n            } else if current.count + 1 + word.count <= width {\n                current += \" \" + word\n            } else {\n                lines.append(current)\n                current = word\n            }\n        }\n        if !current.isEmpty { lines.append(current) }\n        return lines\n    }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}
