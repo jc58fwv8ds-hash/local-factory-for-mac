@@ -1,0 +1,29 @@
+{
+  "id": "s-88",
+  "objective": "ヒストグラム集計 histogram を直してください。値の配列を幅 width の区間に分け、各区間について [区間の開始値, 個数] の組を、開始値の小さい順に返します。個数が0の区間は含めません。区間は origin を基準に切り、区間は「開始値以上、次の開始値未満」です。ちょうど境界の値は、その値から始まる区間に入ります。例：values が [0, 1, 9, 10, 19, 20]、width が10、origin が0なら [[0, 3], [10, 2], [20, 1]] です。負の値も同じ規則で、values が [-1, -10, -11]、width が10、origin が0なら、-1と-10は [-10, 0) の区間、-11は [-20, -10) の区間に入り、[[-20, 1], [-10, 2]] になります。origin をずらすと区間の切り位置もずれます。例：width が10、origin が3なら、5は [3, 13) の区間に入って [[3, 1]]、2は [-7, 3) の区間に入って [[-7, 1]] です。width が0以下なら空配列、values が空でも空配列です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"HistKit\", targets: [.target(name: \"HistKit\"), .testTarget(name: \"HistKitTests\", dependencies: [\"HistKit\"])])\n",
+    "Sources/HistKit/Histogram.swift": "import Foundation\n\npublic func histogram(values: [Int], width: Int, origin: Int) -> [[Int]] {\n    guard width > 0, !values.isEmpty else { return [] }\n    var counts: [Int: Int] = [:]\n    for v in values {\n        let start = (v / width) * width\n        counts[start, default: 0] += 1\n    }\n    return counts.keys.sorted().map { [$0, counts[$0]!] }\n}\n",
+    "Tests/HistKitTests/AcceptanceTests.swift": "import Testing\n@testable import HistKit\n@Test func histBasic() {\n    #expect(histogram(values: [0, 1, 9, 10, 19, 20], width: 10, origin: 0) == [[0, 3], [10, 2], [20, 1]])\n    #expect(histogram(values: [5], width: 10, origin: 0) == [[0, 1]])\n    #expect(histogram(values: [30, 10], width: 10, origin: 0) == [[10, 1], [30, 1]])\n}\n@Test func histNegative() {\n    #expect(histogram(values: [-1, -10, -11], width: 10, origin: 0) == [[-20, 1], [-10, 2]])\n    #expect(histogram(values: [-5, 5], width: 10, origin: 0) == [[-10, 1], [0, 1]])\n}\n@Test func histInvalid() {\n    #expect(histogram(values: [1, 2], width: 0, origin: 0) == [])\n    #expect(histogram(values: [1, 2], width: -3, origin: 0) == [])\n    #expect(histogram(values: [], width: 10, origin: 0) == [])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/HistKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 10,
+  "reference": {
+    "Sources/HistKit/Histogram.swift": "import Foundation\n\npublic func histogram(values: [Int], width: Int, origin: Int) -> [[Int]] {\n    guard width > 0, !values.isEmpty else { return [] }\n    var counts: [Int: Int] = [:]\n    for v in values {\n        let offset = v - origin\n        var q = offset / width\n        if offset % width != 0 && offset < 0 { q -= 1 }\n        let start = origin + q * width\n        counts[start, default: 0] += 1\n    }\n    return counts.keys.sorted().map { [$0, counts[$0]!] }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/HistKitTests/HoldoutTests.swift": "import Testing\n@testable import HistKit\n@Test func histHoldOrigin() {\n    #expect(histogram(values: [5], width: 10, origin: 3) == [[3, 1]])\n    #expect(histogram(values: [2], width: 10, origin: 3) == [[-7, 1]])\n    #expect(histogram(values: [3, 12, 13], width: 10, origin: 3) == [[3, 2], [13, 1]])\n    #expect(histogram(values: [-8, -7], width: 10, origin: 3) == [[-17, 1], [-7, 1]])\n}\n@Test func histHoldBoundaries() {\n    #expect(histogram(values: [10, 10, 20], width: 10, origin: 0) == [[10, 2], [20, 1]])\n    #expect(histogram(values: [0, -1], width: 1, origin: 0) == [[-1, 1], [0, 1]])\n    #expect(histogram(values: [7, 8, 9], width: 100, origin: 0) == [[0, 3]])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/HistKit/Histogram.swift": "import Foundation\n\npublic func histogram(values: [Int], width: Int, origin: Int) -> [[Int]] {\n    guard width > 0, !values.isEmpty else { return [] }\n    var counts: [Int: Int] = [:]\n    for v in values {\n        let offset = v\n        var q = offset / width\n        if offset % width != 0 && offset < 0 { q -= 1 }\n        let start = q * width\n        counts[start, default: 0] += 1\n    }\n    return counts.keys.sorted().map { [$0, counts[$0]!] }\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

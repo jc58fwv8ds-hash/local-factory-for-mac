@@ -1,0 +1,29 @@
+{
+  "id": "s-94",
+  "objective": "数値列を1行の棒グラフにする sparkline を直してください。使う文字は低い順に「▁▂▃▄▅▆▇█」の8段階です。最小値が「▁」、最大値が「█」になるよう直線的に割り当て、中間の値は最も近い段階に丸めます（ちょうど中間なら高い方へ丸めます）。例：[0, 1, 2, 3, 4, 5, 6, 7] は「▁▂▃▄▅▆▇█」、[0, 7] は「▁█」、[-10, 0, 10] は真ん中がちょうど中間なので「▁▅█」です。全て同じ値（要素が1つだけの場合を含む）は全て「▄」にします。例：[5, 5, 5] は「▄▄▄」、[10] は「▄」です。空配列は空文字です。NaN や無限大が1つでも含まれていたら空文字を返します。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SparkKit\", targets: [.target(name: \"SparkKit\"), .testTarget(name: \"SparkKitTests\", dependencies: [\"SparkKit\"])])\n",
+    "Sources/SparkKit/Sparkline.swift": "import Foundation\n\npublic func sparkline(_ values: [Double]) -> String {\n    guard !values.isEmpty else { return \"\" }\n    let blocks = Array(\"▁▂▃▄▅▆▇█\")\n    let lo = values.min()!\n    let hi = values.max()!\n    if hi == lo { return String(repeating: \"▁\", count: values.count) }\n    return String(values.map { blocks[Int(($0 - lo) / (hi - lo) * 7)] })\n}\n",
+    "Tests/SparkKitTests/AcceptanceTests.swift": "import Testing\n@testable import SparkKit\n@Test func sparkScale() {\n    #expect(sparkline([0, 1, 2, 3, 4, 5, 6, 7]) == \"▁▂▃▄▅▆▇█\")\n    #expect(sparkline([0, 7]) == \"▁█\")\n    #expect(sparkline([7, 0]) == \"█▁\")\n}\n@Test func sparkConstantAndEmpty() {\n    #expect(sparkline([5, 5, 5]) == \"▄▄▄\")\n    #expect(sparkline([10]) == \"▄\")\n    #expect(sparkline([]) == \"\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SparkKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 9,
+  "reference": {
+    "Sources/SparkKit/Sparkline.swift": "import Foundation\n\npublic func sparkline(_ values: [Double]) -> String {\n    guard !values.isEmpty else { return \"\" }\n    guard values.allSatisfy({ $0.isFinite }) else { return \"\" }\n    let blocks = Array(\"▁▂▃▄▅▆▇█\")\n    let lo = values.min()!\n    let hi = values.max()!\n    if hi == lo { return String(repeating: \"▄\", count: values.count) }\n    return String(values.map { blocks[Int((($0 - lo) / (hi - lo) * 7).rounded())] })\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SparkKitTests/HoldoutTests.swift": "import Testing\n@testable import SparkKit\n@Test func sparkHoldRounding() {\n    #expect(sparkline([-10, 0, 10]) == \"▁▅█\")\n    #expect(sparkline([0, 0.5, 7]) == \"▁▂█\")\n    #expect(sparkline([0, 6.5, 7]) == \"▁██\")\n    #expect(sparkline([0, 3, 7]) == \"▁▄█\")\n}\n@Test func sparkHoldNonFinite() {\n    #expect(sparkline([1, Double.nan, 2]) == \"\")\n    #expect(sparkline([Double.infinity]) == \"\")\n    #expect(sparkline([-Double.infinity, 0]) == \"\")\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/SparkKit/Sparkline.swift": "import Foundation\n\npublic func sparkline(_ values: [Double]) -> String {\n    guard !values.isEmpty else { return \"\" }\n    guard values.allSatisfy({ $0.isFinite }) else { return \"\" }\n    let blocks = Array(\"▁▂▃▄▅▆▇█\")\n    let lo = values.min()!\n    let hi = values.max()!\n    if hi == lo { return String(repeating: \"▄\", count: values.count) }\n    return String(values.map { blocks[Int(($0 - lo) / (hi - lo) * 7)] })\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

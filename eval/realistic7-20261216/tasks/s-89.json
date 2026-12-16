@@ -1,0 +1,29 @@
+{
+  "id": "s-89",
+  "objective": "文字列を UTF-8 のバイト数で切り詰める truncateUTF8 を直してください。先頭から、文字（書記素クラスタ）を丸ごと保ったまま、合計が maxBytes バイト以内に収まる分だけを返します。途中で文字を割ってはいけません。省略記号も付けません。例：「あいう」（1文字3バイト）を maxBytes 4で切ると「あ」、6で切ると「あい」、9以上なら「あいう」のままです。「aあb」を4で切ると「aあ」です。絵文字も1文字として扱い、「😀a」（😀は4バイト）を4で切ると「😀」です。結合文字を含む文字も割らず、たとえば e に結合アクセント U+0301 が付いた文字（合計3バイト）は、maxBytes 2では入らないので空文字、3ではその1文字が返ります。ZWJ でつながった家族絵文字のような複合絵文字も1文字として扱い、入りきらなければ丸ごと落とします。maxBytes が0以下なら空文字です。最初の1文字が入りきらない場合も空文字です。空文字を渡したら空文字です。",
+  "size": "medium",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"TruncKit\", targets: [.target(name: \"TruncKit\"), .testTarget(name: \"TruncKitTests\", dependencies: [\"TruncKit\"])])\n",
+    "Sources/TruncKit/Truncate.swift": "import Foundation\n\npublic func truncateUTF8(_ text: String, maxBytes: Int) -> String {\n    guard maxBytes > 0 else { return \"\" }\n    return String(text.prefix(maxBytes))\n}\n",
+    "Tests/TruncKitTests/AcceptanceTests.swift": "import Testing\n@testable import TruncKit\n@Test func truncJapanese() {\n    #expect(truncateUTF8(\"あいう\", maxBytes: 4) == \"あ\")\n    #expect(truncateUTF8(\"あいう\", maxBytes: 6) == \"あい\")\n    #expect(truncateUTF8(\"あいう\", maxBytes: 9) == \"あいう\")\n    #expect(truncateUTF8(\"あいう\", maxBytes: 100) == \"あいう\")\n}\n@Test func truncMixedAndEmoji() {\n    #expect(truncateUTF8(\"aあb\", maxBytes: 4) == \"aあ\")\n    #expect(truncateUTF8(\"😀a\", maxBytes: 4) == \"😀\")\n    #expect(truncateUTF8(\"abc\", maxBytes: 2) == \"ab\")\n}\n@Test func truncEdges() {\n    #expect(truncateUTF8(\"あ\", maxBytes: 2) == \"\")\n    #expect(truncateUTF8(\"abc\", maxBytes: 0) == \"\")\n    #expect(truncateUTF8(\"abc\", maxBytes: -1) == \"\")\n    #expect(truncateUTF8(\"\", maxBytes: 5) == \"\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/TruncKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 15,
+  "reference": {
+    "Sources/TruncKit/Truncate.swift": "import Foundation\n\npublic func truncateUTF8(_ text: String, maxBytes: Int) -> String {\n    guard maxBytes > 0 else { return \"\" }\n    var result = \"\"\n    var used = 0\n    for ch in text {\n        let size = String(ch).utf8.count\n        if used + size > maxBytes { break }\n        result.append(ch)\n        used += size\n    }\n    return result\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/TruncKitTests/HoldoutTests.swift": "import Testing\n@testable import TruncKit\n@Test func truncHoldCombining() {\n    #expect(truncateUTF8(\"e\\u{301}x\", maxBytes: 2) == \"\")\n    #expect(truncateUTF8(\"e\\u{301}x\", maxBytes: 3) == \"e\\u{301}\")\n    #expect(truncateUTF8(\"e\\u{301}x\", maxBytes: 4) == \"e\\u{301}x\")\n}\n@Test func truncHoldZWJ() {\n    let family = \"👨‍👩‍👧\"\n    #expect(truncateUTF8(family + \"a\", maxBytes: family.utf8.count - 1) == \"\")\n    #expect(truncateUTF8(family + \"a\", maxBytes: family.utf8.count) == family)\n    #expect(truncateUTF8(\"a\" + family, maxBytes: 1 + family.utf8.count) == \"a\" + family)\n}\n@Test func truncHoldExactFit() {\n    #expect(truncateUTF8(\"あい\", maxBytes: 5) == \"あ\")\n    #expect(truncateUTF8(\"abあ\", maxBytes: 5) == \"abあ\")\n    #expect(truncateUTF8(\"abあ\", maxBytes: 4) == \"ab\")\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/TruncKit/Truncate.swift": "import Foundation\n\npublic func truncateUTF8(_ text: String, maxBytes: Int) -> String {\n    guard maxBytes > 0 else { return \"\" }\n    var result = \"\"\n    var used = 0\n    for scalar in text.unicodeScalars {\n        let size = String(scalar).utf8.count\n        if used + size > maxBytes { break }\n        result.unicodeScalars.append(scalar)\n        used += size\n    }\n    return result\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}
