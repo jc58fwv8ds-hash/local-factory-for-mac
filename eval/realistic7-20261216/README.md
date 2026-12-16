@@ -28,6 +28,22 @@ plausibleWrong（見えるテストは通り隠しで落ちる誤答）を付け
 検証: `python3 validate_suite.py --dynamic --candidate ../..`（各課題5変種）全件通過後に
 `eval/b5-runner/freeze_suite.py realistic7-20261216` で凍結。
 
-## 実行結果
+## 実行結果（2026-12-17（木））
 
-測定実行は未実施（親が実行する）。
+- 前回ラン（2026-12-16（水）12:35 JST頃、s-86〜s-90）は環境無効で確定:
+  事前ヘルスゲートで decode 10.64 chunks/s（基準41.40の60%未満）。
+  無効ランは work/realistic7-run-20261216-environment-invalid へ退避した。
+- 再実行前に失敗20件の切り分け診断を実施（eval/failure-diagnosis-20261217.md）:
+  素のチャットで9/20が合格、パース失敗0/170、テンプレート・切り捨ての
+  問題は確認されず。
+- 成功 6/10（s-88,91,92,93,94,95）、1件平均74.8秒、実行合計748秒。
+  モデル rem5/Qwen4、ハーネス 8e98680。事前ヘルスゲート実測
+  42.72 chunks/s（healthy）で環境起因の失敗なし。偽成功なし。
+- 失敗4件は全て隠しテスト未実行:
+  s-86・s-90 計画で objective 節未カバー（clauseReplan後も解消せず、ハーネス関門）、
+  s-87 提案却下（scopeViolation、ハーネス関門）、
+  s-89 コンパイル修復3回でも通らず（モデル側）。
+- 形式準拠: 応答30/30がJSONとしてパース可。回復アクション合計11回
+  （clauseReplan 3、compilerRepair系 5、proposalRepair 1、requirementReplan 1、
+  planSelfContradiction 1）。モデル呼び出し30回、failedCalls 0。
+- 累計（実作業寄り70件）: 46/70 = 65.7%。バッチ別 5,7,7,8,5,8,6 /10
