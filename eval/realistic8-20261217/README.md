@@ -24,3 +24,21 @@ FAIL_TO_PASS（見えるテスト）＋隠し回帰の二層で、各課題に p
 
 検証: `python3 validate_suite.py --dynamic --candidate ../..`（各課題5変種）全件通過後に
 `eval/b5-runner/freeze_suite.py realistic8-20261217` で凍結。
+
+## 実行結果（2026-12-17（木））
+
+- 成功 9/10（s-96,97,98,100,101,102,103,104,105）、1件平均77.4秒、実行合計774秒。
+  モデル rem5/Qwen4、ハーネス d9524e5（関門緩和＋境界契約re-ask）。
+  実行前 rem5 health ok・暖機済み、負荷約2.8、環境起因の失敗・ENVIRONMENT_INVALID なし。
+- 失敗1件は偽成功：s-99 は見えるテスト合格・隠しテスト不合格（先頭・連続「/」等の
+  境界取りこぼし、モデル側）。偽成功率はこのバッチで 1/10（見えるテスト合格10件中1件）。
+- 関門緩和の効果：gateRelaxations の記録は全10件で空（緩和は一度も発動せず）。
+  全件が見えるテスト合格まで到達し、第7バッチのような計画・提案関門での終了は0件。
+  ただし課題が異なるため、9/10 を関門緩和の効果と断定はできない。
+  境界契約re-ask（clauseReplan(planContract)）は s-97・s-100・s-101 の3件で発動し、
+  いずれも最終的に隠しテストまで合格した。
+- 回復アクション合計8回（planContract 3、OBJECTIVE_CLAUSE_UNCOVERED 2、
+  runtimeRepair 1、requirementReplan 1、planSelfContradiction 1）。
+  モデル呼び出し29回、failedCalls 0。executionEvidence は全件に記録され、
+  build/tests PASS・保護ファイル不変・gateRelaxations 空が明示された。
+- 累計（実作業寄り80件）: 55/80 = 68.8%。バッチ別 5,7,7,8,5,8,6,9 /10
