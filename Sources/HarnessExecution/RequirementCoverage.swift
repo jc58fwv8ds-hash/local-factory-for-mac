@@ -17,10 +17,25 @@ public enum RequirementCoverage {
         case incomplete
     }
 
+    /// Why one uncovered requirement was not satisfied, so replan feedback can name
+    /// the actual defect instead of guessing one (recorded 2026-12-16, s-45/s-46/s-53:
+    /// requirements with editable targets but coverage "incomplete" were told they had
+    /// no target, and the replan repeated the same label).
+    public struct Uncovered: Sendable, Equatable {
+        public let requirement: String
+        /// No existing editable target and no (empty-target) no-change reason.
+        public let missingTargetOrReason: Bool
+        /// The coverage label the plan gave it; "complete" is required.
+        public let coverage: String
+        /// Read-only files declaring symbols it relies on, neither edited nor cited.
+        public let unaccountedOwners: [String]
+    }
+
     public struct Assessment: Sendable, Equatable {
         public let status: Status
         public let requestedFiles: [String]
         public let uncovered: [String]
+        public let uncoveredDetails: [Uncovered]
         public let relatedEvidence: [String]
         public let invalidTargets: [String]
     }
@@ -28,7 +43,7 @@ public enum RequirementCoverage {
     public static func assess(_ plan: RequirementCoveragePlan, editable: Set<String>, readOnly: Set<String>,
                               sources: [String: String]) -> Assessment {
         var requested = Set<String>(), invalid = Set<String>()
-        var uncovered: [String] = [], related = Set<String>()
+        var uncovered: [String] = [], uncoveredDetails: [Uncovered] = [], related = Set<String>()
         let owners = readOnly.reduce(into: [String: Set<String>]()) { result, path in
             result[path] = ContextRelationships.declarations(sources[path] ?? "").all
         }
@@ -50,6 +65,10 @@ public enum RequirementCoverage {
             let satisfied = item.coverage == "complete" && (hasTarget || hasReason) && unaccountedOwners.isEmpty
             guard !satisfied else { continue }
             uncovered.append(item.requirement)
+            uncoveredDetails.append(.init(requirement: item.requirement,
+                                          missingTargetOrReason: !(hasTarget || hasReason),
+                                          coverage: item.coverage,
+                                          unaccountedOwners: unaccountedOwners.sorted()))
             related.formUnion(unaccountedOwners)
             related.formUnion(item.read_only_evidence.filter(readOnly.contains))
         }
@@ -57,6 +76,7 @@ public enum RequirementCoverage {
             : uncovered.isEmpty && invalid.isEmpty ? .ready
             : !related.isEmpty ? .needsContextReplan : .incomplete
         return .init(status: status, requestedFiles: requested.sorted(), uncovered: uncovered,
+                     uncoveredDetails: uncoveredDetails,
                      relatedEvidence: related.sorted(), invalidTargets: invalid.sorted())
     }
 
@@ -169,15 +189,49 @@ public enum RequirementCoverage {
                      unknownCitations: unknown.sorted())
     }
 
-    /// Replan feedback for requirements that have neither editable targets nor a
-    /// no-change reason (for example preservation constraints left without a reason).
+    /// Replan feedback naming, per uncovered requirement, the actual defect: a missing
+    /// target/no-change reason, a coverage label that is not "complete", and/or symbols
+    /// owned by read-only files the plan did not account for. A requirement that already
+    /// has targets must not be told it has none (recorded 2026-12-16, s-45/s-46/s-53).
     public static func incompleteFeedback(_ assessment: Assessment, editable: [String] = []) -> String {
-        "These requirements have no editable target and no no_change_reason: \(assessment.uncovered). "
-            + "Give each one editable_targets naming the file that will change"
-            + (editable.isEmpty ? " (from EDITABLE)" : " — the EDITABLE files are: \(editable.joined(separator: ", "))")
-            + ", or — if it only requires keeping something unchanged — "
-            + "empty editable_targets and a concrete no_change_reason. A requirement that needs a code "
-            + "change must name its file; leaving both empty rejects the whole plan."
+        let details = assessment.uncoveredDetails.isEmpty
+            ? assessment.uncovered.map { Uncovered(requirement: $0, missingTargetOrReason: true,
+                                                   coverage: "complete", unaccountedOwners: []) }
+            : assessment.uncoveredDetails
+        let listed = details.map { detail -> String in
+            var defects: [String] = []
+            if detail.missingTargetOrReason { defects.append("no editable target and no no_change_reason") }
+            if detail.coverage != "complete" {
+                defects.append("coverage is \"\(detail.coverage)\", not \"complete\"")
+            }
+            if !detail.unaccountedOwners.isEmpty {
+                defects.append("relies on symbols owned by READ-ONLY files it did not account for: "
+                    + "\(detail.unaccountedOwners.joined(separator: ", "))")
+            }
+            return "\"\(detail.requirement)\" (\(defects.joined(separator: "; ")))"
+        }.joined(separator: ", ")
+        var feedback = "These requirements are not covered yet: \(listed). "
+        if details.contains(where: \.missingTargetOrReason) {
+            feedback += "For each requirement with no editable target and no no_change_reason, give it "
+                + "editable_targets naming the file that will change"
+                + (editable.isEmpty ? " (from EDITABLE)" : " — the EDITABLE files are: \(editable.joined(separator: ", "))")
+                + ", or — if it only requires keeping something unchanged — "
+                + "empty editable_targets and a concrete no_change_reason. A requirement that needs a code "
+                + "change must name its file; leaving both empty rejects the whole plan. "
+        }
+        if details.contains(where: { $0.coverage != "complete" }) {
+            feedback += "coverage describes the plan, not the current code: once a requirement is fully "
+                + "specified by its editable_targets (or its no_change_reason), set its coverage to "
+                + "\"complete\". The current code not yet satisfying the requirement is expected — that is "
+                + "what the edit is for — and is not a reason to write \"incomplete\" or \"uncertain\"; "
+                + "keep a non-complete coverage only if something is still unspecified, and fix that "
+                + "specification (targets or reason) instead. "
+        }
+        if details.contains(where: { !$0.unaccountedOwners.isEmpty }) {
+            feedback += "For symbols owned by READ-ONLY files, list the owning file in editable_targets "
+                + "only if it must change; otherwise cite it in read_only_evidence and explain."
+        }
+        return feedback.trimmingCharacters(in: .whitespaces)
     }
 
     /// Uncovered-clause replan feedback: objective clauses and the model's own plan only.
@@ -230,6 +284,11 @@ public enum RequirementCoverage {
         example (one concrete case of this requirement with every input value and the expected result, in the objective's
         language, e.g. "合計がちょうど5000円の注文 → 送料0円"; a boundary or an exception the objective states when it has one);
         coverage: complete | incomplete | uncertain; no_change_reason when no file needs to change.
+        coverage describes this plan, not the current code: write "complete" when the requirement is fully
+        specified by its editable_targets (or by its no_change_reason) — the plan says exactly which files
+        will change, or why none must. The current code not yet satisfying the requirement is expected (that
+        is what the edit is for) and is never a reason to write "incomplete" or "uncertain"; use those only
+        when you cannot yet specify the targets or the reason.
         Only EDITABLE files are writable now. If a READ-ONLY file must change to meet a requirement, list it in
         editable_targets; the Harness verifies the code relation before allowing it. Never list files you were not shown.
         no_change_reason is required: use "" when editable_targets is non-empty; for a requirement that only keeps

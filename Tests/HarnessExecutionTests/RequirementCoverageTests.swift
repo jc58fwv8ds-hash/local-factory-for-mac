@@ -76,6 +76,31 @@ struct RequirementCoverageTests {
         #expect(!unrelated.accepted && unrelated.promoteToEditable.isEmpty)
     }
 
+    @Test func targetWithIncompleteCoverageGetsCoverageFeedbackNotMissingTargetFeedback() throws {
+        // Recorded 2026-12-16 (s-45/s-46/s-53): the model labelled requirements that already
+        // had editable targets coverage "incomplete" (the current code does not satisfy them
+        // yet) and was told they had no target, so the replan repeated the same label.
+        let plan = RequirementCoveragePlan(requirements: [
+            item("sum minutes", symbols: ["total"], targets: ["Sources/Trip/Itinerary.swift"], coverage: "incomplete"),
+            item("weather unaffected", symbols: [], targets: [])
+        ])
+        let a = RequirementCoverage.assess(plan, editable: editable, readOnly: readOnly, sources: sources)
+        #expect(a.status == .incomplete && a.uncovered == ["sum minutes", "weather unaffected"])
+        #expect(a.uncoveredDetails.map(\.missingTargetOrReason) == [false, true])
+        #expect(a.uncoveredDetails.map(\.coverage) == ["incomplete", "complete"])
+        let feedback = RequirementCoverage.incompleteFeedback(a, editable: Array(editable))
+        // Each defect is attributed to the requirement that actually has it.
+        #expect(feedback.contains("\"sum minutes\" (coverage is \"incomplete\", not \"complete\")"))
+        #expect(feedback.contains("\"weather unaffected\" (no editable target and no no_change_reason)"))
+        // And the fix for coverage is spelled out: it describes the plan, not the current code.
+        #expect(feedback.contains("coverage describes the plan, not the current code"))
+        #expect(feedback.contains("set its coverage to \"complete\""))
+        let prompt = try RequirementCoverage.planPrompt(objective: "o",
+            editable: ["Sources/Trip/Itinerary.swift": "a"], readOnly: [:])
+        #expect(prompt.contains("coverage describes this plan, not the current code"))
+        #expect(prompt.contains("never a reason to write \"incomplete\""))
+    }
+
     @Test func uncoveredWithoutRelatedEvidenceIsIncomplete() {
         let plan = RequirementCoveragePlan(requirements: [item("x", symbols: ["Zzzz"], targets: [], coverage: "incomplete")])
         #expect(RequirementCoverage.assess(plan, editable: editable, readOnly: readOnly, sources: sources).status == .incomplete)
