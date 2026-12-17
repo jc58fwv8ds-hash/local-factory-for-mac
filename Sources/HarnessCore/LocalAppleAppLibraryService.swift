@@ -5,8 +5,10 @@ public struct LocalAppleAppLibraryService: AppleAppLibraryProviding, Sendable {
     private let inventory = LocalAppleDeviceInventoryService()
     private let installer: LocalAppleAppInstaller
 
-    public init(preparationProvider: any DevicePreparationProviding = LocalDevicePreparationService()) {
-        installer = LocalAppleAppInstaller(preparationProvider: preparationProvider)
+    public init(preparationProvider: any DevicePreparationProviding = LocalDevicePreparationService(),
+                signingRepairer: (any SigningRepairing)? = nil) {
+        installer = LocalAppleAppInstaller(preparationProvider: preparationProvider,
+                                           signingRepairer: signingRepairer)
     }
 
     public func discoverApps(in sources: [AppleAppSource]) async throws -> [InstallableAppleApp] {

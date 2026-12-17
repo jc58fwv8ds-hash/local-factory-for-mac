@@ -87,7 +87,7 @@ struct ReinstallTests {
                                       scheme: "Kakeibo", displayName: "家計簿",
                                       configurations: [.init(platform: .iPhone, scheme: "Kakeibo", productName: "Kakeibo",
                                                              bundleIdentifier: "example.kakeibo", signingStyle: .automatic,
-                                                             hasDevelopmentTeam: true)])
+                                                             developmentTeam: "ABCDE12345")])
         let device = PhysicalAppleDevice(id: "D1", name: "iPhone", modelName: "iPhone", osVersion: "27.0", connection: .wired,
                                          isPaired: true, isDeveloperModeEnabled: true, isBooted: true)
         let counter = Counter()

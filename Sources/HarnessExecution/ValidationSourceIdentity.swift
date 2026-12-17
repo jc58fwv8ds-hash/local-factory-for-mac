@@ -8,7 +8,7 @@ public enum ValidationSourceIdentity {
     /// count and the size count regardless of whether they happen to be git-tracked (2026-12-09: a committed
     /// outputs/ with an .app bundle and a zip pushed a repo over the 64MB validation-source limit).
     private static let excludedDirectoryNames = Set([
-        ".git", ".build", ".swiftpm", "DerivedData", "build", "node_modules", "outputs", ".DS_Store"
+        ".git", ".build", ".swiftpm", "DerivedData", "build", "Builds", "node_modules", "outputs", ".DS_Store"
     ])
     static let maximumFileCount = 10_000
     static let maximumTotalBytes = 64 * 1_048_576

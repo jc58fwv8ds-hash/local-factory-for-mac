@@ -60,6 +60,24 @@ final class WorkspaceStore {
     var composerPurpose: ComposerPurpose = .conversation
     var imageChanges: [UUID: ImageChange] = [:]
     var pendingConsent: PendingConsent?
+    /// The running 「おまかせ」 file edit, owned by the store so it starts whether or not the inspector view is
+    /// mounted (2026-12-16). Presented as a sheet from the app scene; clearing it consumes the next pending
+    /// request, if one arrived while this run was open.
+    var autopilotFileEditContext: FileEditContext? {
+        didSet {
+            if autopilotFileEditContext == nil { consumePendingAutopilotRequest() }
+        }
+    }
+    var autopilotExternalReviewContext: ExternalReviewContext? {
+        didSet {
+            if autopilotExternalReviewContext == nil {
+                isPresentingAutopilotExternalReview = false
+                consumePendingAutopilotRequest()
+            }
+        }
+    }
+    @ObservationIgnored var isPresentingAutopilotExternalReview = false
+    @ObservationIgnored var consumedAutopilotRequestIDs: Set<UUID> = []
     var consentedImages: Set<Int> = []   // attached images the user said 続ける for in this session
     @ObservationIgnored var purposeSettingsOverride: PurposeModelSettings?
     @ObservationIgnored var imageGenerator: any ImageGenerating = ImageGenerationService()
@@ -121,9 +139,11 @@ final class WorkspaceStore {
         validationProvider: any ProjectValidating = RecordedProjectValidationService(),
         simulatorProvider: any SimulatorProviding = LocalSimulatorService(),
         physicalDeviceProvider: any PhysicalDeviceProviding = LocalPhysicalDeviceService(
-            preparationProvider: RecordedDevicePreparationService()),
+            preparationProvider: RecordedDevicePreparationService(),
+            signingRepairer: XcodeSigningRepairer()),
         appleAppLibraryProvider: any AppleAppLibraryProviding = LocalAppleAppLibraryService(
-            preparationProvider: RecordedDevicePreparationService()),
+            preparationProvider: RecordedDevicePreparationService(),
+            signingRepairer: XcodeSigningRepairer()),
         xcodeProjectOpener: any XcodeProjectOpening = SystemXcodeProjectOpener(),
         externalReviewHandoff: (any ExternalReviewHandoffProviding)? = nil,
         appleAppScaffolder: any AppleAppScaffolding = AppleAppScaffolder(),
@@ -260,6 +280,9 @@ final class WorkspaceStore {
         if let startupNotice {
             presentNotice(startupNotice.message, kind: startupNotice.kind)
         }
+        // 「おまかせ」 requests are consumed here, not by a view (2026-12-16).
+        AutopilotRequests.shared.registerConsumer(self)
+        consumePendingAutopilotRequest()
         Task { await configuredVoiceCapsules.refresh() }
         Task { await configuredVoiceEngine.refresh() }
     }

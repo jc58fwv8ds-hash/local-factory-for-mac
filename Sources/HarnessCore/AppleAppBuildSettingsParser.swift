@@ -38,7 +38,9 @@ public enum AppleAppBuildSettingsParser {
             productName: productName,
             bundleIdentifier: bounded(settings["PRODUCT_BUNDLE_IDENTIFIER"]),
             signingStyle: style,
-            hasDevelopmentTeam: bounded(settings["DEVELOPMENT_TEAM"]) != nil,
+            developmentTeam: bounded(settings["DEVELOPMENT_TEAM"])
+                .flatMap { SigningTeamDetector.isTeamIdentifier($0) ? $0 : nil },
+            targetName: bounded(entry.target),
             watchRelationship: relationship(settings: settings, platform: platform),
             companionBundleIdentifier: companionIdentifier(settings),
             targetBuildDirectory: boundedPath(settings["TARGET_BUILD_DIR"]),

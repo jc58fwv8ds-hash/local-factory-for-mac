@@ -24,8 +24,11 @@ public enum XcodeSigningSettingsParser {
                 ?? "iOS App",
             bundleIdentifier: bounded(settings["PRODUCT_BUNDLE_IDENTIFIER"]),
             signingStyle: style,
-            hasDevelopmentTeam: bounded(settings["DEVELOPMENT_TEAM"]) != nil,
+            developmentTeam: bounded(settings["DEVELOPMENT_TEAM"])
+                .flatMap { SigningTeamDetector.isTeamIdentifier($0) ? $0 : nil },
+            targetName: bounded(entry.target),
             isIOSApplication: isIOSApplication(settings),
+            appIconName: bounded(settings["ASSETCATALOG_COMPILER_APPICON_NAME"]),
             targetBuildDirectory: boundedPath(settings["TARGET_BUILD_DIR"]),
             fullProductName: bounded(settings["FULL_PRODUCT_NAME"])
         )

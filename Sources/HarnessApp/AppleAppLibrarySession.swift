@@ -19,6 +19,8 @@ final class AppleAppLibrarySession {
     var activePlatform: AppleAppPlatform?
     var installStage: AppleAppInstallStage?
     var reports: [AppleAppInstallReport] = []
+    /// The Watch side did not arrive while the iPhone side did: why, for the split result (2026-12-16).
+    var watchProblem: String?
     var errorMessage: String?
     var statusMessage: String?
 
@@ -49,12 +51,38 @@ final class AppleAppLibrarySession {
 
     var canInstall: Bool {
         guard !isBusy, !installationOrder.isEmpty, let selectedApp else { return false }
+        // No team condition (2026-12-16): a project whose team was never set is set up by the install itself.
         return installationOrder.allSatisfy { platform in
             selectedDevice(for: platform) != nil
+                && selectedDevice(for: platform)?.reachability != .unavailable
                 && selectedApp.configuration(for: platform)?.signingStyle == .automatic
-                && selectedApp.configuration(for: platform)?.hasDevelopmentTeam == true
                 && selectedApp.configuration(for: platform)?.hasUsableBundleIdentifier == true
         }
+    }
+
+    /// Why an install cannot start, in the order the user can act on it; nil when it can.
+    var installBlockReason: String? {
+        guard let selectedApp, !installationOrder.isEmpty else {
+            return "インストールする端末を選択してください。"
+        }
+        for platform in installationOrder {
+            guard let configuration = selectedApp.configuration(for: platform) else { continue }
+            if selectedDevice(for: platform) == nil {
+                return "\(platform.displayName)が見つかりません。ケーブルか同じ Wi-Fi でつないでください。"
+            }
+            if let device = selectedDevice(for: platform), device.reachability == .unavailable {
+                return "\(platform.displayName)(\(device.name))はdevicectlでunavailableです"
+                    + (device.reachabilityDetail.map { "(\($0))" } ?? "")
+                    + "。iPhoneのBluetoothを一時的に切るか、iPhoneを離してWatchがWi-Fiにつながるようにしてください。"
+            }
+            if configuration.signingStyle != .automatic {
+                return "Automatically manage signingが無効です。XcodeのSigning & Capabilitiesで有効にしてください。"
+            }
+            if !configuration.hasUsableBundleIdentifier {
+                return "Bundle Identifierが未設定です。Xcodeで固有のBundle Identifierを設定してください。"
+            }
+        }
+        return nil
     }
 
     func updateSources(_ newSources: [AppleAppSource]) {
@@ -152,13 +180,22 @@ final class AppleAppLibrarySession {
         guard !isBusy else { return }
         selectApp(appID)
         guard let app = selectedApp else { return }
-        let ready = app.supportedPlatforms.filter { !devices(for: $0).isEmpty }
+        // An unavailable Watch is not ready: the iPhone side still installs, and the Watch side is reported
+        // as not arrived instead of being silently dropped or futilely retried (2026-12-16).
+        let ready = app.supportedPlatforms.filter {
+            devices(for: $0).contains { $0.reachability != .unavailable }
+        }
         selectedPlatforms = Set(AppleAppInstallSelectionPolicy.installationOrder(requested: Set(ready), app: app))
-        for platform in selectedPlatforms where selectedDevice(for: platform) == nil {
-            selectedDeviceIDs[platform] = devices(for: platform).first?.id
+        for platform in selectedPlatforms
+        where selectedDevice(for: platform) == nil || selectedDevice(for: platform)?.reachability == .unavailable {
+            selectedDeviceIDs[platform] = devices(for: platform).first { $0.reachability != .unavailable }?.id
         }
         guard canInstall else {
-            errorMessage = ready.isEmpty ? "端末が見つかりません。ケーブルか同じ Wi-Fi でつないでください。" : "無料署名の設定が必要です。右の「Xcodeで無料署名を設定」から設定してください。"
+            errorMessage = ready.isEmpty
+                ? (WatchInstallReachability.problem(
+                    hasWatchCompanion: app.configuration(for: .appleWatch) != nil, devices: devices)
+                    ?? "端末が見つかりません。ケーブルか同じ Wi-Fi でつないでください。")
+                : installBlockReason ?? "インストールを開始できませんでした。"
             return
         }
         installSelected()
@@ -168,6 +205,7 @@ final class AppleAppLibrarySession {
         guard canInstall, let app = selectedApp else { return }
         phase = .installing
         reports = []
+        watchProblem = nil
         errorMessage = nil
         statusMessage = nil
         task = Task { [weak self] in
@@ -178,18 +216,35 @@ final class AppleAppLibrarySession {
                         throw AppleAppLibraryError.incompatibleDevice
                     }
                     activePlatform = platform
-                    let report = try await provider.install(app, on: device) { [weak self] stage in
-                        await self?.setStage(stage, platform: platform)
-                    }
-                    reports.append(report)
-                    if report.profile != nil {
-                        installRecordStore.record(DeviceInstallRecord(
-                            appKey: app.source.rootPath, appName: report.appName, deviceIdentifier: report.deviceIdentifier,
-                            deviceName: report.deviceName, profile: report.profile))
+                    do {
+                        let report = try await provider.install(app, on: device) { [weak self] stage in
+                            await self?.setStage(stage, platform: platform)
+                        }
+                        reports.append(report)
+                        if report.profile != nil {
+                            installRecordStore.record(DeviceInstallRecord(
+                                appKey: app.source.rootPath, appName: report.appName, deviceIdentifier: report.deviceIdentifier,
+                                deviceName: report.deviceName, profile: report.profile))
+                        }
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        // The iPhone side is in; a Watch failure is a split result, not a plain failure
+                        // and never a plain success (2026-12-16).
+                        guard platform == .appleWatch,
+                              reports.contains(where: { $0.platform == .iPhone }) else { throw error }
+                        watchProblem = error.localizedDescription
                     }
                 }
+                if watchProblem == nil {
+                    watchProblem = reports.compactMap(\.watchProblem).first
+                        ?? WatchInstallReachability.problem(
+                            hasWatchCompanion: app.configuration(for: .appleWatch) != nil
+                                && !reports.contains { $0.platform == .appleWatch },
+                            devices: devices)
+                }
                 statusMessage = completionMessage(app: app)
-                errorMessage = reports.compactMap(\.launchProblem).first
+                errorMessage = reports.compactMap(\.launchProblem).first ?? watchProblem
             } catch is CancellationError {
                 errorMessage = "インストールを停止しました。"
             } catch {
@@ -216,6 +271,7 @@ final class AppleAppLibrarySession {
         selectApp(app.id)
         phase = .installing
         reports = []
+        watchProblem = nil
         errorMessage = nil
         statusMessage = nil
         task = Task { [weak self] in
@@ -229,8 +285,12 @@ final class AppleAppLibrarySession {
                 let renewed = DeviceInstallRecord(appKey: record.appKey, appName: report.appName, deviceIdentifier: report.deviceIdentifier,
                                                   deviceName: report.deviceName, profile: report.profile)
                 if report.profile != nil { installRecordStore.record(renewed) }
-                statusMessage = "\(app.displayName)を\(device.name)に入れ直しました" + (renewed.expiryNote().map { "(\($0))" } ?? "")
-                errorMessage = report.launchProblem
+                watchProblem = report.watchProblem
+                statusMessage = WatchInstallReachability.splitMessage(
+                    phoneDone: "\(app.displayName)を\(device.name)に入れ直しました"
+                        + (renewed.expiryNote().map { "(\($0))" } ?? ""),
+                    watchProblem: report.watchProblem)
+                errorMessage = report.launchProblem ?? report.watchProblem
             } catch is CancellationError {
                 errorMessage = "インストールを停止しました。"
             } catch {
@@ -291,6 +351,8 @@ final class AppleAppLibrarySession {
         let targets = reports.map { $0.platform.displayName }.joined(separator: "と")
         // Installed but not opened (an untrusted developer on the iPhone): do not claim it was launched.
         let opened = reports.allSatisfy { $0.launchProblem == nil }
-        return "\(app.displayName)を\(targets)" + (opened ? "で起動しました" : "に入れました")
+        let done = "\(app.displayName)を\(targets)" + (opened ? "で起動しました" : "に入れました")
+        // iPhone in, Watch not arrived: say exactly that (2026-12-16).
+        return WatchInstallReachability.splitMessage(phoneDone: done, watchProblem: watchProblem)
     }
 }

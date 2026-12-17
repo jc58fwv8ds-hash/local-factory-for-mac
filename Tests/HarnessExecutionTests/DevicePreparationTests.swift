@@ -77,7 +77,7 @@ struct DevicePreparationTests {
         let device = PhysicalAppleDevice(id: identifier, name: "Fixture", modelName: "iPhone",
             osVersion: "26.6", connection: .wired, isPaired: true, isDeveloperModeEnabled: true, isBooted: true)
         let project = PhysicalDeviceProjectConfiguration(containerName: "App", scheme: "App", productName: "App",
-            bundleIdentifier: "local.fixture.app", signingStyle: .automatic, hasDevelopmentTeam: true, isIOSApplication: true)
+            bundleIdentifier: "local.fixture.app", signingStyle: .automatic, developmentTeam: "ABCDE12345", isIOSApplication: true)
         #expect(!PhysicalDeviceReadinessEvaluator.evaluate(device: device, project: project).canRun)
         #expect(PhysicalDeviceReadinessEvaluator.evaluate(device: device, project: project,
             preparation: complete()).canRun)

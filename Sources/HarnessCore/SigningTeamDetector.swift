@@ -3,8 +3,10 @@ import Security
 
 /// The development team of the Apple Development certificate already in this Mac's keychain (2026-11-10, the user:
 /// 「Xcode でのサインインや、iPhone 側で開発者を信頼する操作については君に頼んだらいつもやってくれているからファクトリーにも
-/// 頼みたい」). Once Xcode has signed in, its certificate stays; a project without DEVELOPMENT_TEAM is built with this team
-/// passed on the command line only. The team is never written to the project or the workspace.
+/// 頼みたい」). Once Xcode has signed in, its certificate stays. Policy change (2026-12-16, the user: pressing install
+/// must finish the install, team setup included): a project without DEVELOPMENT_TEAM now gets this team written into
+/// its automatic-signing targets by SigningTeamProjectWriter, the same thing Xcode's own team picker does, and the
+/// command-line pass remains only as the fallback when the project file cannot be written.
 public enum SigningTeamDetector {
     /// The team when this Mac holds Apple Development certificates of exactly one team; nil for none or several.
     public static func team() -> String? {

@@ -117,7 +117,7 @@ enum PhysicalDeviceChecks {
               "PRODUCT_NAME": "RemoteApp",
               "PRODUCT_BUNDLE_IDENTIFIER": "local.harness.remote",
               "CODE_SIGN_STYLE": "Automatic",
-              "DEVELOPMENT_TEAM": "PERSONALTEAM",
+              "DEVELOPMENT_TEAM": "ABCDE12345",
               "PRODUCT_TYPE": "com.apple.product-type.application",
               "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
               "PLATFORM_NAME": "iphoneos",
@@ -134,7 +134,7 @@ enum PhysicalDeviceChecks {
         )
         try expect(
             configuration?.signingStyle == .automatic
-                && configuration?.hasDevelopmentTeam == true
+                && configuration?.developmentTeam == "ABCDE12345"
                 && configuration?.hasUsableBundleIdentifier == true
                 && configuration?.isIOSApplication == true,
             "Signing settings must be extracted from noisy xcodebuild JSON"
@@ -159,7 +159,6 @@ enum PhysicalDeviceChecks {
             productName: "App",
             bundleIdentifier: "local.harness.app",
             signingStyle: .automatic,
-            hasDevelopmentTeam: false,
             isIOSApplication: true
         )
         let blocked = PhysicalDeviceReadinessEvaluator.evaluate(
@@ -179,7 +178,7 @@ enum PhysicalDeviceChecks {
             productName: "App",
             bundleIdentifier: "local.harness.app",
             signingStyle: .automatic,
-            hasDevelopmentTeam: true,
+            developmentTeam: "ABCDE12345",
             isIOSApplication: true
         )
         try expect(

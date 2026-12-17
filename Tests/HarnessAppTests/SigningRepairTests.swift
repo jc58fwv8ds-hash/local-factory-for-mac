@@ -1,0 +1,319 @@
+import Foundation
+@testable import HarnessApp
+@testable import HarnessCore
+import Testing
+
+/// 2026-12-16: pressing install must finish the install, including a team that was never set and a missing,
+/// expired, or expiring profile. These cover the decisions; the Xcode GUI itself is verified live by the supervisor.
+struct SigningRepairTests {
+    private func settingsJSON(team: String?) -> String {
+        let teamLine = team.map { "\"DEVELOPMENT_TEAM\": \"\($0)\"," } ?? ""
+        return """
+        [{"target":"Memory","buildSettings":{"PRODUCT_NAME":"Memory",
+        "PRODUCT_BUNDLE_IDENTIFIER":"local.harness.memory","CODE_SIGN_STYLE":"Automatic",\(teamLine)
+        "PRODUCT_TYPE":"com.apple.product-type.application","PLATFORM_NAME":"iphoneos",
+        "SUPPORTED_PLATFORMS":"iphoneos iphonesimulator","WRAPPER_EXTENSION":"app"}}]
+        """
+    }
+
+    @Test func parsersKeepTheTeamValueAndTargetName() throws {
+        let app = try #require(AppleAppBuildSettingsParser.configuration(
+            from: settingsJSON(team: "ABCDE12345"), requestedPlatform: .iPhone, scheme: "Memory"))
+        #expect(app.developmentTeam == "ABCDE12345" && app.hasDevelopmentTeam && app.targetName == "Memory")
+
+        let project = try #require(XcodeSigningSettingsParser.configuration(
+            from: settingsJSON(team: "ABCDE12345"), containerName: "Memory.xcodeproj", scheme: "Memory"))
+        #expect(project.developmentTeam == "ABCDE12345" && project.targetName == "Memory")
+
+        // A value that is not a team identifier is not a team, however it got there.
+        let invalid = try #require(AppleAppBuildSettingsParser.configuration(
+            from: settingsJSON(team: "PERSONALTEAM"), requestedPlatform: .iPhone, scheme: "Memory"))
+        #expect(invalid.developmentTeam == nil && !invalid.hasDevelopmentTeam && invalid.targetName == "Memory")
+
+        let unset = try #require(XcodeSigningSettingsParser.configuration(
+            from: settingsJSON(team: nil), containerName: "Memory.xcodeproj", scheme: "Memory"))
+        #expect(unset.developmentTeam == nil && !unset.hasDevelopmentTeam)
+    }
+
+    private var projectText: String {
+        """
+        /* Begin XCBuildConfiguration section */
+            A1 /* Debug */ = {
+                isa = XCBuildConfiguration;
+                buildSettings = {
+                    CODE_SIGN_STYLE = Automatic;
+                    PRODUCT_BUNDLE_IDENTIFIER = local.harness.memory;
+                };
+                name = Debug;
+            };
+            A2 /* Release */ = {
+                isa = XCBuildConfiguration;
+                buildSettings = {
+                    CODE_SIGN_STYLE = Automatic;
+                    DEVELOPMENT_TEAM = "";
+                    PRODUCT_BUNDLE_IDENTIFIER = local.harness.memory;
+                };
+                name = Release;
+            };
+            B1 /* Debug */ = {
+                isa = XCBuildConfiguration;
+                buildSettings = {
+                    CODE_SIGN_STYLE = Automatic;
+                    PRODUCT_BUNDLE_IDENTIFIER = local.harness.memory.watchkitapp;
+                };
+                name = Debug;
+            };
+            B2 /* Release */ = {
+                isa = XCBuildConfiguration;
+                buildSettings = {
+                    CODE_SIGN_STYLE = Automatic;
+                    PRODUCT_BUNDLE_IDENTIFIER = local.harness.memory.watchkitapp;
+                };
+                name = Release;
+            };
+            C1 /* Debug */ = {
+                isa = XCBuildConfiguration;
+                buildSettings = {
+                    CODE_SIGN_STYLE = Manual;
+                    PROVISIONING_PROFILE_SPECIFIER = "Manual Profile";
+                };
+                name = Debug;
+            };
+        /* End XCBuildConfiguration section */
+        """
+    }
+
+    @Test func writerFillsEveryAutomaticTargetAndLeavesManualAlone() throws {
+        let updated = try #require(SigningTeamProjectWriter.transformedProjectText(projectText, team: "ABCDE12345"))
+        #expect(updated.components(separatedBy: "DEVELOPMENT_TEAM = ABCDE12345;").count == 5)   // 4 blocks + split tail
+        #expect(!updated.contains("DEVELOPMENT_TEAM = \"\";"))
+        let manual = try #require(updated.range(of: "CODE_SIGN_STYLE = Manual;"))
+        #expect(!updated[manual.lowerBound...].contains("DEVELOPMENT_TEAM"))
+        // Idempotent: a second pass changes nothing.
+        #expect(SigningTeamProjectWriter.transformedProjectText(updated, team: "ABCDE12345") == nil)
+    }
+
+    @Test func writerRefusesAnotherTeamAndMissingAnchor() {
+        let other = projectText.replacingOccurrences(
+            of: "CODE_SIGN_STYLE = Automatic;\n            PRODUCT_BUNDLE_IDENTIFIER = local.harness.memory;",
+            with: "CODE_SIGN_STYLE = Automatic;\n            DEVELOPMENT_TEAM = ZYXWV98765;\n            PRODUCT_BUNDLE_IDENTIFIER = local.harness.memory;")
+        #expect(SigningTeamProjectWriter.transformedProjectText(other, team: "ABCDE12345") == nil)
+        #expect(SigningTeamProjectWriter.transformedProjectText("buildSettings = { PRODUCT_NAME = App; };",
+                                                               team: "ABCDE12345") == nil)
+        #expect(SigningTeamProjectWriter.transformedProjectText(projectText, team: "not-a-team") == nil)
+    }
+
+    @Test func writerWritesTheProjectFile() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("signing-\(UUID().uuidString)")
+        let project = root.appendingPathComponent("Memory.xcodeproj")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try projectText.write(to: project.appendingPathComponent("project.pbxproj"), atomically: true, encoding: .utf8)
+        #expect(SigningTeamProjectWriter.write(team: "ABCDE12345", containerURL: project, rootURL: root))
+        let written = try String(contentsOf: project.appendingPathComponent("project.pbxproj"), encoding: .utf8)
+        #expect(written.contains("DEVELOPMENT_TEAM = ABCDE12345;"))
+        #expect(!SigningTeamProjectWriter.write(team: "ABCDE12345", containerURL: project, rootURL: root))
+    }
+
+    @Test func profileStatusDistinguishesMissingExpiredExpiringAndValid() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = Date(timeIntervalSinceReferenceDate: floor(Date().timeIntervalSinceReferenceDate))
+        func write(_ name: String, bundle: String, team: String, expires: Date) throws {
+            let plist: [String: Any] = [
+                "ExpirationDate": expires,
+                "TeamIdentifier": [team],
+                "Entitlements": ["application-identifier": "\(team).\(bundle)"]
+            ]
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                .write(to: directory.appendingPathComponent(name + ".mobileprovision"))
+        }
+        let bundle = "local.harness.memory"
+        #expect(ProvisioningProfileRenewal.status(bundleIdentifier: bundle, team: "ABCDE12345",
+                                                  now: now, directories: [directory]) == .missing)
+        try write("expired", bundle: bundle, team: "ABCDE12345", expires: now.addingTimeInterval(-86_400))
+        #expect(ProvisioningProfileRenewal.status(bundleIdentifier: bundle, team: "ABCDE12345",
+                                                  now: now, directories: [directory])
+            == .expired(expiresAt: now.addingTimeInterval(-86_400)))
+        try write("expiring", bundle: bundle, team: "ABCDE12345", expires: now.addingTimeInterval(86_400))
+        #expect(ProvisioningProfileRenewal.status(bundleIdentifier: bundle, team: "ABCDE12345",
+                                                  now: now, directories: [directory])
+            == .expiring(expiresAt: now.addingTimeInterval(86_400)))
+        try write("valid", bundle: bundle, team: "ABCDE12345", expires: now.addingTimeInterval(6 * 86_400))
+        #expect(ProvisioningProfileRenewal.status(bundleIdentifier: bundle, team: "ABCDE12345",
+                                                  now: now, directories: [directory])
+            == .valid(expiresAt: now.addingTimeInterval(6 * 86_400)))
+        // Another team's profile does not count for this team.
+        #expect(ProvisioningProfileRenewal.status(bundleIdentifier: bundle, team: "ZYXWV98765",
+                                                  now: now, directories: [directory]) == .missing)
+    }
+
+    @Test func journalLabelsCarryNoTeamOrAccount() {
+        let labels = XcodeSigningRepairer.sanitizedLabels([
+            "Taro Yamada (Personal Team)", "Team ABCDE12345", "taro@example.com", "Signing & Capabilities"
+        ])
+        #expect(labels == ["Personal Team項目", "Team 〈team〉", "〈account〉", "Signing & Capabilities"])
+    }
+}
+
+/// The install order of operations, with a fake repairer: valid profiles never open Xcode, a missing one is
+/// repaired exactly once, and a failed repair still returns so the caller builds once.
+struct SigningPreparationTests {
+    final class Box<Value>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: Value
+        init(_ value: Value) { self.value = value }
+        func get() -> Value { lock.withLock { value } }
+        func set(_ newValue: Value) { lock.withLock { value = newValue } }
+        func update(_ change: (inout Value) -> Void) { lock.withLock { change(&value) } }
+    }
+
+    struct FakeRepairer: SigningRepairing {
+        let calls: Box<Int>
+        let failure: SigningRepairError?
+        func repairSigning(_ request: SigningRepairRequest) async throws {
+            calls.update { $0 += 1 }
+            if let failure { throw failure }
+        }
+    }
+
+    private func preparer(
+        status: Box<ProvisioningProfileStatus>,
+        repairCalls: Box<Int>,
+        failure: SigningRepairError? = nil,
+        detected: String? = nil,
+        writeSucceeds: Bool = true,
+        retireCalls: Box<Int> = Box(0)
+    ) -> SigningPreparer {
+        SigningPreparer(
+            repairer: FakeRepairer(calls: repairCalls, failure: failure),
+            detectedTeam: { detected },
+            profileStatus: { _, _ in status.get() },
+            retireProfiles: { _ in retireCalls.update { $0 += 1 }; return ProvisioningProfileRetirement(moved: []) },
+            writeTeam: { _, _, _ in writeSucceeds }
+        )
+    }
+
+    private func prepare(_ preparer: SigningPreparer, currentTeam: String?,
+                         reread: String? = nil) async -> SigningPreparation {
+        await preparer.prepare(
+            containerURL: URL(fileURLWithPath: "/tmp/Memory.xcodeproj"),
+            rootURL: URL(fileURLWithPath: "/tmp"),
+            targetName: "Memory",
+            bundleIdentifier: "local.harness.memory",
+            deviceName: "iPhone",
+            platform: .iPhone,
+            currentTeam: currentTeam,
+            rereadTeam: { reread },
+            onSigningSetup: {}
+        )
+    }
+
+    @Test func validProfileBuildsWithoutRepair() async {
+        let calls = Box(0), retire = Box(0)
+        let status = Box(ProvisioningProfileStatus.valid(expiresAt: Date().addingTimeInterval(6 * 86_400)))
+        let result = await prepare(preparer(status: status, repairCalls: calls, retireCalls: retire),
+                                   currentTeam: "ABCDE12345")
+        #expect(calls.get() == 0 && retire.get() == 0 && !result.repairAttempted && result.repairProblem == nil)
+    }
+
+    @Test func missingProfileIsRepairedExactlyOnce() async {
+        let calls = Box(0)
+        let status = Box(ProvisioningProfileStatus.missing)
+        // The repair creates the profile: the status the verification reads afterwards is valid.
+        let repairer = SigningPreparer(
+            repairer: FakeRepairer(calls: calls, failure: nil),
+            detectedTeam: { nil },
+            profileStatus: { _, _ in
+                calls.get() == 0 ? .missing : .valid(expiresAt: Date().addingTimeInterval(7 * 86_400))
+            },
+            retireProfiles: { _ in ProvisioningProfileRetirement(moved: []) },
+            writeTeam: { _, _, _ in true }
+        )
+        _ = status
+        let result = await prepare(repairer, currentTeam: "ABCDE12345")
+        #expect(calls.get() == 1 && result.repairAttempted && result.repairProblem == nil && result.retirement == nil)
+    }
+
+    @Test func failedRepairStillReturnsForTheOneBuild() async {
+        let calls = Box(0)
+        let status = Box(ProvisioningProfileStatus.expired(expiresAt: Date().addingTimeInterval(-86_400)))
+        let result = await prepare(
+            preparer(status: status, repairCalls: calls, failure: .signInRequired),
+            currentTeam: "ABCDE12345")
+        #expect(calls.get() == 1 && result.repairAttempted)
+        #expect(result.repairProblem?.contains("サインイン") == true)
+        #expect(result.retirement != nil)   // set-aside profiles go back if the build then fails
+    }
+
+    @Test func detectedTeamIsWrittenAndReread() async {
+        let calls = Box(0)
+        let status = Box(ProvisioningProfileStatus.valid(expiresAt: Date().addingTimeInterval(6 * 86_400)))
+        let result = await prepare(
+            preparer(status: status, repairCalls: calls, detected: "ABCDE12345"),
+            currentTeam: nil, reread: "ABCDE12345")
+        #expect(result.teamForBuild == nil && calls.get() == 0)
+    }
+
+    @Test func unwritableProjectFallsBackToTheCommandLineTeam() async {
+        let calls = Box(0)
+        let status = Box(ProvisioningProfileStatus.valid(expiresAt: Date().addingTimeInterval(6 * 86_400)))
+        let result = await prepare(
+            preparer(status: status, repairCalls: calls, detected: "ABCDE12345", writeSucceeds: false),
+            currentTeam: nil, reread: nil)
+        #expect(result.teamForBuild == "ABCDE12345" && calls.get() == 0)
+    }
+
+    @Test func unverifiedRepairReportsTheProblem() async {
+        let calls = Box(0)
+        let expiry = Date().addingTimeInterval(86_400)
+        let status = Box(ProvisioningProfileStatus.expiring(expiresAt: expiry))
+        let result = await prepare(preparer(status: status, repairCalls: calls), currentTeam: "ABCDE12345")
+        #expect(calls.get() == 1 && result.repairProblem != nil && result.retirement != nil)
+    }
+}
+
+@MainActor
+struct SigningInstallGateTests {
+    struct Library: AppleAppLibraryProviding {
+        let app: InstallableAppleApp
+        let device: PhysicalAppleDevice
+        func discoverApps(in sources: [AppleAppSource]) async throws -> [InstallableAppleApp] { [app] }
+        func listDevices() async throws -> [PhysicalAppleDevice] { [device] }
+        func install(_ app: InstallableAppleApp, on device: PhysicalAppleDevice,
+                     onStage: @escaping @Sendable (AppleAppInstallStage) async -> Void) async throws -> AppleAppInstallReport {
+            AppleAppInstallReport(appName: app.displayName, deviceName: device.name, platform: device.platform)
+        }
+    }
+
+    private func session(signingStyle: XcodeSigningStyle) async -> AppleAppLibrarySession {
+        let source = AppleAppSource(projectID: UUID(), projectName: "Memory", rootPath: "/tmp/memory")
+        let app = InstallableAppleApp(
+            id: "memory", source: source,
+            container: .init(kind: .project, relativePath: "Memory.xcodeproj"),
+            scheme: "Memory", displayName: "Memory",
+            configurations: [.init(platform: .iPhone, scheme: "Memory", productName: "Memory",
+                                   bundleIdentifier: "local.harness.memory", signingStyle: signingStyle)])
+        let device = PhysicalAppleDevice(id: "D1", name: "iPhone", modelName: "iPhone", osVersion: "27.0",
+                                         connection: .wired, isPaired: true,
+                                         isDeveloperModeEnabled: true, isBooted: true)
+        let session = AppleAppLibrarySession(sources: [source], provider: Library(app: app, device: device))
+        session.refresh()
+        for _ in 0..<100 where session.isBusy { try? await Task.sleep(for: .milliseconds(10)) }
+        return session
+    }
+
+    @Test func teamUnsetStillInstalls() async {
+        let session = await session(signingStyle: .automatic)
+        #expect(session.canInstall)
+        #expect(session.installBlockReason == nil)
+        #expect(session.selectedApp?.needsSigningSetup == false)
+    }
+
+    @Test func manualSigningStillBlocksWithItsReason() async {
+        let session = await session(signingStyle: .manual)
+        #expect(!session.canInstall)
+        #expect(session.installBlockReason?.contains("Automatically manage signing") == true)
+    }
+}

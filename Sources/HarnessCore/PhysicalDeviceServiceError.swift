@@ -75,9 +75,13 @@ public enum PhysicalDeviceServiceError: LocalizedError, Equatable, Sendable {
     case settingsUnavailable
     case invalidDevice
     case notReady(PhysicalDeviceSetupRequirement)
+    case signingSetupFailed(String)
+    case signingProfileMissing
+    /// See AppleAppLibraryError.iconMissing: no icon asset, so nothing is installed.
+    case iconMissing(AppIconProblem, attempts: Int, alreadyStopped: Bool)
     case buildFailed(PhysicalDeviceBuildFailure)
     case appProductUnavailable
-    case installFailed
+    case installFailed(String? = nil)
     case launchFailed(String? = nil)
     case timedOut
 
@@ -97,12 +101,21 @@ public enum PhysicalDeviceServiceError: LocalizedError, Equatable, Sendable {
             "選択したiPhoneの実行用ハンドルが不正です。一覧を更新してください。"
         case let .notReady(requirement):
             "「\(requirement.title)」の設定が必要です。Xcode設定を開いて確認してください。"
+        case .signingSetupFailed(let reason):
+            "無料署名を自動で設定できませんでした。\(reason)"
+        case .signingProfileMissing:
+            "ビルドは終わりましたが、署名プロファイルが入っていないためインストールしませんでした。もう一度押してください。"
+        case let .iconMissing(problem, attempts, _):
+            problem.message + (attempts >= InstallFailureBudget.limit
+                ? "同じ失敗が\(InstallFailureBudget.limit)回続いたため、再試行を止めました。直してからもう一度押してください。"
+                : "")
         case let .buildFailed(reason):
             "実機向けビルドを完了できませんでした。\(reason.guidance)"
         case .appProductUnavailable:
             "ビルド済みアプリを安全な一時領域内で確認できませんでした。"
-        case .installFailed:
+        case let .installFailed(reason):
             "iPhoneへアプリをインストールできませんでした。接続、空き容量、署名を確認してください。"
+                + (reason.map { "(理由: \($0))" } ?? "")
         case .launchFailed(let reason):
             "インストールは完了しましたが、iPhoneでアプリを起動できませんでした。" + (reason.map { "理由: " + $0 } ?? "")
         case .timedOut:

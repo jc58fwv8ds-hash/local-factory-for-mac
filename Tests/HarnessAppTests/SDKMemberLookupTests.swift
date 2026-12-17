@@ -252,9 +252,14 @@ struct ProvisioningProfileRenewalTests {
         try write("b", "local.harness.personalmemory.watchkitapp", now.addingTimeInterval(3_600))     // its Watch app
         try write("c", "local.harness.harnessremote", now.addingTimeInterval(86_400))                  // another app
         try write("d", "local.harness.personalmemory", now.addingTimeInterval(6 * 86_400))             // fresh
-        var trashed: [String] = []
-        let moved = ProvisioningProfileRenewal.retireExpiring(bundleIdentifier: "local.harness.personalmemory", now: now,
-                                                             directories: [directory], trash: { trashed.append($0.lastPathComponent) })
-        #expect(moved == 2 && Set(trashed) == ["a.mobileprovision", "b.mobileprovision"])
+        let backups = directory.appendingPathComponent("backups")
+        let retirement = ProvisioningProfileRenewal.retireExpiring(bundleIdentifier: "local.harness.personalmemory",
+                                                                   now: now, directories: [directory], backups: backups)
+        #expect(retirement.count == 2)
+        #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("a.mobileprovision").path))
+        #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("d.mobileprovision").path))
+        retirement.restore()
+        #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("a.mobileprovision").path))
+        #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("b.mobileprovision").path))
     }
 }

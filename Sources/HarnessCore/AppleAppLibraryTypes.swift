@@ -36,7 +36,12 @@ public struct AppleAppBuildConfiguration: Equatable, Sendable {
     public let productName: String
     public let bundleIdentifier: String?
     public let signingStyle: XcodeSigningStyle
-    public let hasDevelopmentTeam: Bool
+    /// The DEVELOPMENT_TEAM value itself (validated), not just whether one exists: the install flow compares it with
+    /// the keychain's team and with the provisioning profile's team (2026-12-16).
+    public let developmentTeam: String?
+    /// The Xcode target this configuration came from, for selecting it in Xcode's signing editor.
+    public let targetName: String?
+    public var hasDevelopmentTeam: Bool { developmentTeam != nil }
     public let watchRelationship: WatchAppRelationship?
     let companionBundleIdentifier: String?
     let targetBuildDirectory: String?
@@ -49,7 +54,8 @@ public struct AppleAppBuildConfiguration: Equatable, Sendable {
         productName: String,
         bundleIdentifier: String?,
         signingStyle: XcodeSigningStyle,
-        hasDevelopmentTeam: Bool,
+        developmentTeam: String? = nil,
+        targetName: String? = nil,
         watchRelationship: WatchAppRelationship? = nil
     ) {
         self.init(
@@ -58,7 +64,8 @@ public struct AppleAppBuildConfiguration: Equatable, Sendable {
             productName: productName,
             bundleIdentifier: bundleIdentifier,
             signingStyle: signingStyle,
-            hasDevelopmentTeam: hasDevelopmentTeam,
+            developmentTeam: developmentTeam,
+            targetName: targetName,
             watchRelationship: watchRelationship,
             companionBundleIdentifier: nil,
             targetBuildDirectory: nil,
@@ -73,7 +80,8 @@ public struct AppleAppBuildConfiguration: Equatable, Sendable {
         productName: String,
         bundleIdentifier: String?,
         signingStyle: XcodeSigningStyle,
-        hasDevelopmentTeam: Bool,
+        developmentTeam: String?,
+        targetName: String?,
         watchRelationship: WatchAppRelationship?,
         companionBundleIdentifier: String?,
         targetBuildDirectory: String?,
@@ -85,7 +93,8 @@ public struct AppleAppBuildConfiguration: Equatable, Sendable {
         self.productName = productName
         self.bundleIdentifier = bundleIdentifier
         self.signingStyle = signingStyle
-        self.hasDevelopmentTeam = hasDevelopmentTeam
+        self.developmentTeam = developmentTeam
+        self.targetName = targetName
         self.watchRelationship = watchRelationship
         self.companionBundleIdentifier = companionBundleIdentifier
         self.targetBuildDirectory = targetBuildDirectory
@@ -137,10 +146,11 @@ public struct InstallableAppleApp: Identifiable, Equatable, Sendable {
         AppleAppPlatform.allCases.filter { configuration(for: $0) != nil }
     }
 
+    /// What still blocks an install before it starts. A missing team is not here: the install itself sets the free
+    /// signing up (2026-12-16), so it must not mark the tile as needing the user's setup.
     public var needsSigningSetup: Bool {
         configurations.contains {
             $0.signingStyle != .automatic
-                || !$0.hasDevelopmentTeam
                 || !$0.hasUsableBundleIdentifier
         }
     }
@@ -152,6 +162,7 @@ public struct InstallableAppleApp: Identifiable, Equatable, Sendable {
 
 public enum AppleAppInstallStage: String, Equatable, Sendable {
     case preparing
+    case signingSetup
     case building
     case installing
     case launching
@@ -159,6 +170,7 @@ public enum AppleAppInstallStage: String, Equatable, Sendable {
     public func displayName(for platform: AppleAppPlatform) -> String {
         switch self {
         case .preparing: "実行条件を確認しています…"
+        case .signingSetup: "Xcodeで無料署名を設定しています…"
         case .building: "無料の開発用署名でビルドしています…"
         case .installing: "\(platform.displayName)へインストールしています…"
         case .launching: "\(platform.displayName)で起動しています…"
@@ -177,6 +189,10 @@ public struct AppleAppInstallReport: Equatable, Sendable {
     /// Installed, but it did not open on the device (for example a free account's developer not yet trusted on the iPhone):
     /// what the user should do. The install still counts, and its expiry is still recorded.
     public let launchProblem: String?
+    /// The Watch companion did not arrive (unreachable in devicectl, or missing from the built app): why.
+    /// Nil when there is no Watch companion, it was reachable, or this install was the Watch side itself.
+    /// The iPhone install still counts, but the result must be reported split (2026-12-16).
+    public let watchProblem: String?
 
     public init(
         appName: String,
@@ -185,7 +201,8 @@ public struct AppleAppInstallReport: Equatable, Sendable {
         finishedAt: Date = .now,
         deviceIdentifier: String = "",
         profile: ProvisioningProfile? = nil,
-        launchProblem: String? = nil
+        launchProblem: String? = nil,
+        watchProblem: String? = nil
     ) {
         self.appName = appName
         self.deviceName = deviceName
@@ -194,6 +211,7 @@ public struct AppleAppInstallReport: Equatable, Sendable {
         self.deviceIdentifier = deviceIdentifier
         self.profile = profile
         self.launchProblem = launchProblem
+        self.watchProblem = watchProblem
     }
 }
 

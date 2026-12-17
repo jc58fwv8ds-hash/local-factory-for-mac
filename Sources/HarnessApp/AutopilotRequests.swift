@@ -16,6 +16,27 @@ final class AutopilotRequests {
     }
 
     var pending: Request?
+
+    /// How a store answered a pending request: started it, owns it but is busy (it stays pending), or it is
+    /// not that store's project.
+    enum Consumption { case consumed, busy, notOwned }
+
+    /// Stores that consume pending requests without any view being mounted (2026-12-16: consumption lived only
+    /// in ActivityInspectorView's onChange, and with the inspector hidden the request sat pending forever after
+    /// 「おまかせで進めます」). Weak, so a closed store stops being asked.
+    @ObservationIgnored private var consumers: [WeakConsumer] = []
+    private struct WeakConsumer { weak var store: WorkspaceStore? }
+
+    func registerConsumer(_ store: WorkspaceStore) {
+        consumers.removeAll { $0.store == nil || $0.store === store }
+        consumers.append(WeakConsumer(store: store))
+    }
+
+    /// Takes the pending request, clearing it first so it can never be started twice.
+    func takePending() -> Request? {
+        defer { pending = nil }
+        return pending
+    }
     /// The last request per project, for 「続けて」 (2026-11-10).
     private(set) var lastText: [UUID: String] = [:]
 
@@ -29,7 +50,13 @@ final class AutopilotRequests {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         lastText[projectID] = trimmed
-        pending = Request(projectID: projectID, text: trimmed)
+        let request = Request(projectID: projectID, text: trimmed)
+        pending = request
+        consumers.removeAll { $0.store == nil }
+        for consumer in consumers {
+            guard let store = consumer.store else { continue }
+            if store.autopilotConsumption(requests: self) != .notOwned { break }
+        }
     }
 
     /// The requests of a split message not yet done well, kept across restarts, for 「続けて」 (2026-11-12: a new version

@@ -44,6 +44,17 @@ struct HarnessApp: App {
                         try? await Task.sleep(for: .seconds(60))
                     }
                 }
+                // The 「おまかせ」 run, presented from the scene so it starts even when the inspector view is
+                // not mounted (2026-12-16). The store owns the context and consumes pending requests.
+                .sheet(item: Binding(get: { store.autopilotFileEditContext }, set: { store.autopilotFileEditContext = $0 })) { context in
+                    fileChangeReviewView(store: store, context: context) { projectID, rootPath, report, analysis in
+                        store.beginAutopilotExternalReview(
+                            projectID: projectID, rootPath: rootPath, report: report, analysis: analysis)
+                    }
+                }
+                .sheet(item: Binding(get: { store.autopilotExternalReviewContext }, set: { store.autopilotExternalReviewContext = $0 })) { context in
+                    externalReviewView(store: store, context: context)
+                }
                 .font(.harness(.body))
                 .environment(appearance)
                 .tint(FactoryDesign.live)

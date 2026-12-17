@@ -2,9 +2,20 @@ import Foundation
 
 struct LocalAppleAppInstaller: Sendable {
     let preparationProvider: any DevicePreparationProviding
+    private let signingPreparer: SigningPreparer
+    private let failureBudget: InstallFailureBudget
+    private let deviceLister: @Sendable () async throws -> [PhysicalAppleDevice]
 
-    init(preparationProvider: any DevicePreparationProviding = LocalDevicePreparationService()) {
+    init(preparationProvider: any DevicePreparationProviding = LocalDevicePreparationService(),
+         signingRepairer: (any SigningRepairing)? = nil,
+         failureBudget: InstallFailureBudget = .shared,
+         deviceLister: @escaping @Sendable () async throws -> [PhysicalAppleDevice] = {
+             try await LocalAppleDeviceInventoryService().listDevices()
+         }) {
         self.preparationProvider = preparationProvider
+        self.signingPreparer = SigningPreparer(repairer: signingRepairer)
+        self.failureBudget = failureBudget
+        self.deviceLister = deviceLister
     }
     private let locator = XcodeProjectLocator()
     private let environmentResolver = XcodeCommandEnvironmentResolver()
@@ -24,6 +35,12 @@ struct LocalAppleAppInstaller: Sendable {
         }
         try validateIdentifier(device.deviceIdentifier)
         try validateIdentifier(device.destinationIdentifier)
+        // A device devicectl lists as unavailable cannot receive anything; say so before building (2026-12-16).
+        guard device.reachability != .unavailable else {
+            throw AppleAppLibraryError.installFailed(
+                device.platform,
+                reason: "devicectlでunavailableです" + (device.reachabilityDetail.map { "(\($0))" } ?? ""))
+        }
 
         let rootURL = URL(fileURLWithPath: app.source.rootPath)
             .standardizedFileURL.resolvingSymlinksInPath()
@@ -43,36 +60,35 @@ struct LocalAppleAppInstaller: Sendable {
         )
         guard setup.exitCode == 0 else { throw AppleAppLibraryError.xcodeUnavailable }
 
-        let settings = try await run(
-            settingsArguments(
-                app: app,
-                configuration: selected,
-                device: device,
-                derivedDataURL: derivedDataURL
-            ),
-            rootURL: rootURL,
-            environment: environment
-        )
-        // xcodebuild waits for a locked iPhone and then gives up on the destination (2026-10-18): say so plainly.
-        if settings.exitCode != 0, settings.output.contains("needs to be unlocked") {
-            throw AppleAppLibraryError.deviceLocked
-        }
-        guard settings.exitCode == 0,
-              let current = AppleAppBuildSettingsParser.configuration(
-                from: settings.output,
-                requestedPlatform: device.platform,
-                scheme: selected.scheme
-              ) else {
-            throw AppleAppLibraryError.settingsUnavailable
-        }
+        let current = try await readConfiguration(
+            app: app, selected: selected, device: device,
+            rootURL: rootURL, derivedDataURL: derivedDataURL, environment: environment)
         let observation = try await preparationProvider.inspect(deviceIdentifier: device.deviceIdentifier)
         guard observation.isReady(for: device.deviceIdentifier) else {
             throw DevicePreparationError.notReady(observation)
         }
-        let team = current.hasDevelopmentTeam ? nil : SigningTeamDetector.team()
-        try validateReadiness(configuration: current, automaticTeam: team)
-        // A profile with days left would be reused and keep its date: an install renews it (2026-11-11).
-        if let bundle = current.bundleIdentifier { ProvisioningProfileRenewal.retireExpiring(bundleIdentifier: bundle) }
+        try validateReadiness(configuration: current)
+        // No icon asset, no install (2026-12-16): checked before signing and building, so an icon-less app is
+        // never put on the device and the same failure stops after the repair budget instead of looping.
+        try validateIconAssets(app: app, configuration: current, device: device, rootURL: rootURL)
+        // Team and profile are set up here, not asked of the user (2026-12-16): a missing team is written from the
+        // keychain's certificate, and a missing/expired/expiring profile sends Xcode's GUI repair in once. Either
+        // way exactly one CLI build follows.
+        let signing = await signingPreparer.prepare(
+            containerURL: rootURL.appendingPathComponent(app.container.relativePath, isDirectory: true),
+            rootURL: rootURL,
+            targetName: current.targetName ?? current.productName,
+            bundleIdentifier: current.bundleIdentifier ?? "",
+            deviceName: device.name,
+            platform: device.platform,
+            currentTeam: current.developmentTeam,
+            rereadTeam: { [self] in
+                (try? await readConfiguration(app: app, selected: selected, device: device, rootURL: rootURL,
+                                              derivedDataURL: derivedDataURL, environment: environment))?
+                    .developmentTeam
+            },
+            onSigningSetup: { await onStage(.signingSetup) }
+        )
 
         await onStage(.building)
         let build = try await run(
@@ -81,11 +97,15 @@ struct LocalAppleAppInstaller: Sendable {
                 configuration: current,
                 device: device,
                 derivedDataURL: derivedDataURL
-            ) + (team.map { ["DEVELOPMENT_TEAM=\($0)"] } ?? []),
+            ) + (signing.teamForBuild.map { ["DEVELOPMENT_TEAM=\($0)"] } ?? []),
             rootURL: rootURL,
             environment: environment
         )
         guard build.exitCode == 0 else {
+            signing.retirement?.restore()
+            if let problem = signing.repairProblem {
+                throw AppleAppLibraryError.signingSetupFailed(problem)
+            }
             throw AppleAppLibraryError.buildFailed(
                 PhysicalDeviceBuildFailureClassifier.classify(build.output)
             )
@@ -99,6 +119,18 @@ struct LocalAppleAppInstaller: Sendable {
             appURL: appURL,
             expected: current.bundleIdentifier
         )
+        // A build without a usable profile must not be installed as if it had succeeded (2026-12-16).
+        guard let profile = ProvisioningProfileReader.read(appURL: appURL), profile.expiresAt > Date() else {
+            signing.retirement?.restore()
+            throw AppleAppLibraryError.signingProfileMissing
+        }
+        // The built .app itself must carry the icon, whatever the project promised (2026-12-16).
+        if let problem = AppIconInstallGuard.builtAppProblem(appURL: appURL, appIconName: current.appIconName) {
+            signing.retirement?.restore()
+            throw iconError(problem, app: app, device: device)
+        }
+        // A Watch companion that cannot be reached is reported split, never as plain success (2026-12-16).
+        let watchProblem = await watchProblem(app: app, device: device, appURL: appURL)
         let deviceEnvironment = try await deviceEnvironment()
 
         await onStage(.installing)
@@ -124,13 +156,16 @@ struct LocalAppleAppInstaller: Sendable {
             rootURL: nil,
             environment: deviceEnvironment
         )
+        failureBudget.recordSuccess(keyPrefix: InstallFailureBudget.keyPrefix(
+            appKey: app.source.rootPath, deviceIdentifier: device.deviceIdentifier))
         return AppleAppInstallReport(
             appName: app.displayName,
             deviceName: device.name,
             platform: device.platform,
             deviceIdentifier: device.deviceIdentifier,
-            profile: ProvisioningProfileReader.read(appURL: appURL),
-            launchProblem: launched.exitCode == 0 ? nil : Self.launchProblem(launched.output, platform: device.platform)
+            profile: profile,
+            launchProblem: launched.exitCode == 0 ? nil : Self.launchProblem(launched.output, platform: device.platform),
+            watchProblem: watchProblem
         )
     }
 
@@ -153,19 +188,111 @@ struct LocalAppleAppInstaller: Sendable {
         return line.map { String($0.prefix(200)) }
     }
 
-    private func validateReadiness(
+    /// The project side of the icon guard, for the installing platform and its Watch companion.
+    /// The deterministic repair runs first: a designated AppIcon.png already in the project is put
+    /// into each app target's catalog (Watch included) and ASSETCATALOG_COMPILER_APPICON_NAME is
+    /// written where missing. The guard then re-checks, and only a project the repair could not
+    /// fix stops the install (2026-12-16).
+    private func validateIconAssets(
+        app: InstallableAppleApp,
         configuration: AppleAppBuildConfiguration,
-        automaticTeam: String? = nil
+        device: PhysicalAppleDevice,
+        rootURL: URL
     ) throws {
+        let watch = device.platform == .iPhone ? app.configuration(for: .appleWatch) : nil
+        let mainProblem = AppIconInstallGuard.projectProblem(
+            rootURL: rootURL, appIconName: configuration.appIconName)
+        let watchProblem = watch.flatMap {
+            $0.appIconName != configuration.appIconName
+                ? AppIconInstallGuard.projectProblem(rootURL: rootURL, appIconName: $0.appIconName)
+                : nil
+        }
+        let repaired = AppIconProjectRepairer.repair(
+            rootURL: rootURL,
+            containerURL: rootURL.appendingPathComponent(app.container.relativePath, isDirectory: true),
+            appIconNames: [configuration.appIconName, watch?.appIconName])
+        func effectiveName(_ name: String?) -> String? {
+            (name?.isEmpty == false) ? name : (repaired ? "AppIcon" : nil)
+        }
+        if mainProblem != nil,
+           let remaining = AppIconInstallGuard.projectProblem(
+               rootURL: rootURL, appIconName: effectiveName(configuration.appIconName)) {
+            throw iconError(remaining, app: app, device: device)
+        }
+        if let watch, watchProblem != nil,
+           let remaining = AppIconInstallGuard.projectProblem(
+               rootURL: rootURL, appIconName: effectiveName(watch.appIconName)) {
+            throw iconError(remaining, app: app, device: device)
+        }
+    }
+
+    private func iconError(
+        _ problem: AppIconProblem,
+        app: InstallableAppleApp,
+        device: PhysicalAppleDevice
+    ) -> AppleAppLibraryError {
+        let recorded = failureBudget.recordIconFailure(
+            appKey: app.source.rootPath, deviceIdentifier: device.deviceIdentifier, problem: problem)
+        return .iconMissing(problem, attempts: recorded.attempts, alreadyStopped: recorded.alreadyStopped)
+    }
+
+    /// Why the Watch side will not arrive, or nil when there is no companion or a reachable Watch is present.
+    private func watchProblem(
+        app: InstallableAppleApp,
+        device: PhysicalAppleDevice,
+        appURL: URL
+    ) async -> String? {
+        guard device.platform == .iPhone else { return nil }
+        let embedded = AppIconInstallGuard.embeddedWatchApps(appURL: appURL)
+        let hasCompanion = app.configuration(for: .appleWatch) != nil || !embedded.isEmpty
+        guard hasCompanion else { return nil }
+        if app.configuration(for: .appleWatch) != nil, embedded.isEmpty {
+            return "Watchコンパニオンがビルド成果物に含まれていないため、Apple Watch側は届きません。"
+        }
+        do {
+            let devices = try await deviceLister()
+            return WatchInstallReachability.problem(hasWatchCompanion: true, devices: devices)
+        } catch {
+            return "Apple Watchへの到達性をdevicectlで確認できませんでした(\(error.localizedDescription))。"
+        }
+    }
+
+    private func validateReadiness(configuration: AppleAppBuildConfiguration) throws {
         guard configuration.signingStyle == .automatic else {
             throw AppleAppLibraryError.automaticSigningRequired
         }
-        guard configuration.hasDevelopmentTeam || automaticTeam != nil else {
-            throw AppleAppLibraryError.developmentTeamRequired
-        }
+        // No team check: SigningPreparer writes the keychain's team or repairs it in Xcode's GUI (2026-12-16).
         guard configuration.hasUsableBundleIdentifier else {
             throw AppleAppLibraryError.bundleIdentifierRequired
         }
+    }
+
+    private func readConfiguration(
+        app: InstallableAppleApp,
+        selected: AppleAppBuildConfiguration,
+        device: PhysicalAppleDevice,
+        rootURL: URL,
+        derivedDataURL: URL,
+        environment: [String: String]
+    ) async throws -> AppleAppBuildConfiguration {
+        let settings = try await run(
+            settingsArguments(app: app, configuration: selected, device: device, derivedDataURL: derivedDataURL),
+            rootURL: rootURL,
+            environment: environment
+        )
+        // xcodebuild waits for a locked iPhone and then gives up on the destination (2026-10-18): say so plainly.
+        if settings.exitCode != 0, settings.output.contains("needs to be unlocked") {
+            throw AppleAppLibraryError.deviceLocked
+        }
+        guard settings.exitCode == 0,
+              let current = AppleAppBuildSettingsParser.configuration(
+                from: settings.output,
+                requestedPlatform: device.platform,
+                scheme: selected.scheme
+              ) else {
+            throw AppleAppLibraryError.settingsUnavailable
+        }
+        return current
     }
 
     private func settingsArguments(

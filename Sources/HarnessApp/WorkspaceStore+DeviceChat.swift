@@ -43,7 +43,10 @@ extension WorkspaceStore {
             let record = DeviceInstallRecord(appKey: root, appName: report.productName, deviceIdentifier: report.deviceIdentifier,
                                              deviceName: report.deviceName, profile: report.profile)
             if report.profile != nil { DeviceInstallRecordStore.standard.record(record) }
-            note("\(report.productName) を \(report.deviceName) に入れて、開きました。" + (record.expiryNote().map { "(\($0))" } ?? ""), to: projectID)
+            note(WatchInstallReachability.splitMessage(
+                phoneDone: "\(report.productName) を \(report.deviceName) に入れて、開きました。"
+                    + (record.expiryNote().map { "(\($0))" } ?? ""),
+                watchProblem: report.watchProblem), to: projectID)
         } catch {
             note(DeviceChatWords.failure(error.localizedDescription), to: projectID)
         }

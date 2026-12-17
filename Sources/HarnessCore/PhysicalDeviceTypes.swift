@@ -14,6 +14,14 @@ public enum PhysicalDeviceConnection: String, Equatable, Sendable {
     }
 }
 
+/// Whether devicectl can reach the device for an install right now (2026-12-16: a Watch can sit in the list as
+/// `unavailable` for weeks; installing only the iPhone side must not read as success).
+public enum PhysicalDeviceReachability: String, Equatable, Sendable {
+    case available
+    case unavailable
+    case unknown
+}
+
 public struct PhysicalAppleDevice: Identifiable, Equatable, Sendable {
     public let id: String
     public let platform: AppleAppPlatform
@@ -24,6 +32,9 @@ public struct PhysicalAppleDevice: Identifiable, Equatable, Sendable {
     public let isPaired: Bool
     public let isDeveloperModeEnabled: Bool
     public let isBooted: Bool
+    public let reachability: PhysicalDeviceReachability
+    /// Bounded devicectl state for the report, e.g. "unavailable、最終接続 2026-11-27".
+    public let reachabilityDetail: String?
     public let deviceIdentifier: String
     let destinationIdentifier: String
 
@@ -36,7 +47,9 @@ public struct PhysicalAppleDevice: Identifiable, Equatable, Sendable {
         connection: PhysicalDeviceConnection,
         isPaired: Bool,
         isDeveloperModeEnabled: Bool,
-        isBooted: Bool
+        isBooted: Bool,
+        reachability: PhysicalDeviceReachability = .unknown,
+        reachabilityDetail: String? = nil
     ) {
         self.init(
             id: id,
@@ -49,7 +62,9 @@ public struct PhysicalAppleDevice: Identifiable, Equatable, Sendable {
             connection: connection,
             isPaired: isPaired,
             isDeveloperModeEnabled: isDeveloperModeEnabled,
-            isBooted: isBooted
+            isBooted: isBooted,
+            reachability: reachability,
+            reachabilityDetail: reachabilityDetail
         )
     }
 
@@ -64,7 +79,9 @@ public struct PhysicalAppleDevice: Identifiable, Equatable, Sendable {
         connection: PhysicalDeviceConnection,
         isPaired: Bool,
         isDeveloperModeEnabled: Bool,
-        isBooted: Bool
+        isBooted: Bool,
+        reachability: PhysicalDeviceReachability = .unknown,
+        reachabilityDetail: String? = nil
     ) {
         self.id = id
         self.platform = platform
@@ -77,6 +94,8 @@ public struct PhysicalAppleDevice: Identifiable, Equatable, Sendable {
         self.isPaired = isPaired
         self.isDeveloperModeEnabled = isDeveloperModeEnabled
         self.isBooted = isBooted
+        self.reachability = reachability
+        self.reachabilityDetail = reachabilityDetail
     }
 }
 
@@ -92,8 +111,13 @@ public struct PhysicalDeviceProjectConfiguration: Equatable, Sendable {
     public let productName: String
     public let bundleIdentifier: String?
     public let signingStyle: XcodeSigningStyle
-    public let hasDevelopmentTeam: Bool
+    /// The DEVELOPMENT_TEAM value itself (validated); see AppleAppBuildConfiguration.developmentTeam.
+    public let developmentTeam: String?
+    /// The Xcode target this configuration came from, for selecting it in Xcode's signing editor.
+    public let targetName: String?
+    public var hasDevelopmentTeam: Bool { developmentTeam != nil }
     public let isIOSApplication: Bool
+    let appIconName: String?
     let targetBuildDirectory: String?
     let fullProductName: String?
 
@@ -103,7 +127,8 @@ public struct PhysicalDeviceProjectConfiguration: Equatable, Sendable {
         productName: String,
         bundleIdentifier: String?,
         signingStyle: XcodeSigningStyle,
-        hasDevelopmentTeam: Bool,
+        developmentTeam: String? = nil,
+        targetName: String? = nil,
         isIOSApplication: Bool
     ) {
         self.init(
@@ -112,8 +137,10 @@ public struct PhysicalDeviceProjectConfiguration: Equatable, Sendable {
             productName: productName,
             bundleIdentifier: bundleIdentifier,
             signingStyle: signingStyle,
-            hasDevelopmentTeam: hasDevelopmentTeam,
+            developmentTeam: developmentTeam,
+            targetName: targetName,
             isIOSApplication: isIOSApplication,
+            appIconName: nil,
             targetBuildDirectory: nil,
             fullProductName: nil
         )
@@ -125,8 +152,10 @@ public struct PhysicalDeviceProjectConfiguration: Equatable, Sendable {
         productName: String,
         bundleIdentifier: String?,
         signingStyle: XcodeSigningStyle,
-        hasDevelopmentTeam: Bool,
+        developmentTeam: String?,
+        targetName: String?,
         isIOSApplication: Bool,
+        appIconName: String? = nil,
         targetBuildDirectory: String?,
         fullProductName: String?
     ) {
@@ -135,8 +164,10 @@ public struct PhysicalDeviceProjectConfiguration: Equatable, Sendable {
         self.productName = productName
         self.bundleIdentifier = bundleIdentifier
         self.signingStyle = signingStyle
-        self.hasDevelopmentTeam = hasDevelopmentTeam
+        self.developmentTeam = developmentTeam
+        self.targetName = targetName
         self.isIOSApplication = isIOSApplication
+        self.appIconName = appIconName
         self.targetBuildDirectory = targetBuildDirectory
         self.fullProductName = fullProductName
     }
@@ -203,6 +234,7 @@ public struct PhysicalDeviceReadiness: Equatable, Sendable {
 
 public enum PhysicalDeviceRunStage: String, Equatable, Sendable {
     case preparing
+    case signingSetup
     case building
     case installing
     case launching
@@ -210,6 +242,7 @@ public enum PhysicalDeviceRunStage: String, Equatable, Sendable {
     public var displayName: String {
         switch self {
         case .preparing: "実行前の設定を再確認しています…"
+        case .signingSetup: "Xcodeで無料署名を設定しています…"
         case .building: "無料の開発用署名でビルドしています…"
         case .installing: "iPhoneへインストールしています…"
         case .launching: "iPhoneでアプリを起動しています…"
@@ -225,6 +258,9 @@ public struct PhysicalDeviceRunReport: Equatable, Sendable {
     public let deviceIdentifier: String
     /// The signing profile built into the installed app, for the expiry reminder (free accounts: about 7 days).
     public let profile: ProvisioningProfile?
+    /// The Watch companion did not arrive (unreachable in devicectl, or missing from the built app): why.
+    /// Nil when there is no Watch companion or it was reachable. The iPhone install still counts.
+    public let watchProblem: String?
 
     public init(
         deviceName: String,
@@ -232,7 +268,8 @@ public struct PhysicalDeviceRunReport: Equatable, Sendable {
         bundleIdentifier: String,
         finishedAt: Date = .now,
         deviceIdentifier: String = "",
-        profile: ProvisioningProfile? = nil
+        profile: ProvisioningProfile? = nil,
+        watchProblem: String? = nil
     ) {
         self.deviceName = deviceName
         self.productName = productName
@@ -240,6 +277,7 @@ public struct PhysicalDeviceRunReport: Equatable, Sendable {
         self.finishedAt = finishedAt
         self.deviceIdentifier = deviceIdentifier
         self.profile = profile
+        self.watchProblem = watchProblem
     }
 }
 

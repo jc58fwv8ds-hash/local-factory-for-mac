@@ -6,6 +6,8 @@ enum AppleAppLibraryChecks {
         try platformSettingsParsing()
         try companionInstallationOrder()
         try independentWatchSelection()
+        try iconGuardStopsIconlessInstall()
+        try watchUnreachableIsReported()
     }
 
     private static func platformSettingsParsing() throws {
@@ -79,6 +81,43 @@ enum AppleAppLibraryChecks {
         print("✓ Independent Watch apps remain independently selectable")
     }
 
+    /// 2026-12-16: no icon asset, no install; the same failure stops after three.
+    private static func iconGuardStopsIconlessInstall() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("icon-guard-check-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try expect(
+            AppIconInstallGuard.projectProblem(rootURL: root, appIconName: "AppIcon") == .missingAssetCatalog,
+            "A project without Assets.xcassets must be stopped before installing")
+        let budget = InstallFailureBudget()
+        for _ in 0..<3 {
+            _ = budget.recordIconFailure(appKey: "/p", deviceIdentifier: "D1", problem: .missingAssetCatalog)
+        }
+        try expect(
+            budget.recordIconFailure(appKey: "/p", deviceIdentifier: "D1", problem: .missingAssetCatalog)
+                .alreadyStopped,
+            "The same icon failure must stop after three attempts")
+        print("✓ Icon-less projects are stopped, and the same failure stops after three")
+    }
+
+    /// 2026-12-16: an unavailable Watch is reported split from the iPhone result.
+    private static func watchUnreachableIsReported() throws {
+        let watch = PhysicalAppleDevice(
+            id: "22222222-2222-2222-2222-222222222222", platform: .appleWatch, name: "Apple Watch",
+            modelName: "Apple Watch", osVersion: "27.0", connection: .unknown, isPaired: true,
+            isDeveloperModeEnabled: true, isBooted: false, reachability: .unavailable,
+            reachabilityDetail: "unavailable、最終接続 2026-11-27")
+        let problem = WatchInstallReachability.problem(hasWatchCompanion: true, devices: [watch])
+        try expect(problem?.contains("unavailable") == true,
+                   "An unavailable Watch must be named in the install report")
+        try expect(
+            WatchInstallReachability.splitMessage(phoneDone: "入れました", watchProblem: problem)
+                .hasPrefix("iPhone完了・ウォッチ未達"),
+            "iPhone-only success must be reported split when the Watch did not arrive")
+        print("✓ Unavailable Watch is reported as iPhone done, Watch not arrived")
+    }
+
     private static func configuration(
         platform: AppleAppPlatform,
         relationship: WatchAppRelationship?
@@ -91,7 +130,7 @@ enum AppleAppLibraryChecks {
                 ? "local.harness.memory"
                 : "local.harness.memory.watchkitapp",
             signingStyle: .automatic,
-            hasDevelopmentTeam: true,
+            developmentTeam: "ABCDE12345",
             watchRelationship: relationship
         )
     }

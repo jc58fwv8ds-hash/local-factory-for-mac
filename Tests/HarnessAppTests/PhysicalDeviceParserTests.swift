@@ -24,6 +24,22 @@ struct PhysicalDeviceParserTests {
         #expect(devices.first?.platform == .iPhone)
         #expect(devices.first?.modelName == "iPhone")
     }
+
+    /// 2026-12-17: tunnelState "disconnected" with a localNetwork transport is devicectl
+    /// "available (paired)" (tunnel connects on demand), not unreachable. No transport is.
+    @Test func disconnectedTunnelWithTransportIsAvailable() {
+        func json(transport: String?) -> String {
+            let t = transport.map { "\"transportType\": \"\($0)\"," } ?? ""
+            return "{\"result\": {\"devices\": [{\"identifier\": \"\(UUID().uuidString)\", "
+                + "\"hardwareProperties\": {\"reality\": \"physical\", \"platform\": \"iOS\", \"deviceType\": \"iPhone\", \"udid\": \"00008120-001469462E58201E\"}, "
+                + "\"deviceProperties\": {\"name\": \"iPhone\", \"osVersionNumber\": \"27.0.1\"}, "
+                + "\"visibilityClass\": \"default\", "
+                + "\"connectionProperties\": {\"pairingState\": \"paired\", \(t) \"tunnelState\": \"disconnected\", "
+                + "\"lastConnectionDate\": \"2026-12-17T12:49:00.000Z\"}}]}}"
+        }
+        #expect(PhysicalDeviceParser.devices(from: Data(json(transport: "localNetwork").utf8)).first?.reachability == .available)
+        #expect(PhysicalDeviceParser.devices(from: Data(json(transport: nil).utf8)).first?.reachability == .unavailable)
+    }
 }
 
 /// 2026-10-18: Xcode 27 words a missing Apple Account as `No Account for Team "…"`.

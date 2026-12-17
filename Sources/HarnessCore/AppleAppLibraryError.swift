@@ -11,6 +11,11 @@ public enum AppleAppLibraryError: LocalizedError, Equatable, Sendable {
     case developmentTeamRequired
     case bundleIdentifierRequired
     case settingsUnavailable
+    case signingSetupFailed(String)
+    case signingProfileMissing
+    /// No icon asset: the install stops before anything reaches the device. `attempts` is how many times this
+    /// exact failure has now happened; `alreadyStopped` marks repeats after the budget stopped further attempts.
+    case iconMissing(AppIconProblem, attempts: Int, alreadyStopped: Bool)
     case buildFailed(PhysicalDeviceBuildFailure)
     case appProductUnavailable
     case installFailed(AppleAppPlatform, reason: String? = nil)
@@ -39,6 +44,14 @@ public enum AppleAppLibraryError: LocalizedError, Equatable, Sendable {
             "Xcodeで固有のBundle Identifierを設定してください。"
         case .settingsUnavailable:
             "選択したアプリの実機向け設定を読み取れませんでした。"
+        case .signingSetupFailed(let reason):
+            "無料署名を自動で設定できませんでした。\(reason)"
+        case .signingProfileMissing:
+            "ビルドは終わりましたが、署名プロファイルが入っていないためインストールしませんでした。もう一度押してください。"
+        case let .iconMissing(problem, attempts, _):
+            problem.message + (attempts >= InstallFailureBudget.limit
+                ? "同じ失敗が\(InstallFailureBudget.limit)回続いたため、再試行を止めました。直してからもう一度押してください。"
+                : "")
         case let .buildFailed(reason):
             "実機向けビルドを完了できませんでした。\(reason.guidance)"
         case .appProductUnavailable:
