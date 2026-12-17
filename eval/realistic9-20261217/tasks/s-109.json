@@ -1,0 +1,29 @@
+{
+  "id": "s-109",
+  "objective": "クイーンの攻撃判定 queenCanAttack を直してください。座標は（行, 列）で、盤面は boardSize × boardSize、座標は 0 以上 boardSize 未満が有効です。同じ行・同じ列・斜め（行差と列差の絶対値が等しい）のいずれかなら true です。例：盤面8で (0, 0) から (0, 5)、(3, 0)、(2, 2) はいずれも true、(1, 2) は false です。同じマスは攻撃とみなさず false です。boardSize が0以下、またはどちらかの座標が盤面外なら false です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ChessKit\", targets: [.target(name: \"ChessKit\"), .testTarget(name: \"ChessKitTests\", dependencies: [\"ChessKit\"])])\n",
+    "Sources/ChessKit/Queen.swift": "import Foundation\n\npublic func queenCanAttack(queen: (Int, Int), target: (Int, Int), boardSize: Int) -> Bool {\n    return queen.0 == target.0\n}\n",
+    "Tests/ChessKitTests/AcceptanceTests.swift": "import Testing\n@testable import ChessKit\n@Test func queenBasic() {\n    #expect(queenCanAttack(queen: (0, 0), target: (0, 5), boardSize: 8))\n    #expect(queenCanAttack(queen: (0, 0), target: (3, 0), boardSize: 8))\n    #expect(queenCanAttack(queen: (0, 0), target: (2, 2), boardSize: 8))\n    #expect(!queenCanAttack(queen: (0, 0), target: (1, 2), boardSize: 8))\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ChessKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 18,
+  "reference": {
+    "Sources/ChessKit/Queen.swift": "import Foundation\n\npublic func queenCanAttack(queen: (Int, Int), target: (Int, Int), boardSize: Int) -> Bool {\n    guard boardSize > 0 else { return false }\n    for p in [queen, target] {\n        guard p.0 >= 0, p.0 < boardSize, p.1 >= 0, p.1 < boardSize else { return false }\n    }\n    if queen.0 == target.0 && queen.1 == target.1 { return false }\n    let dr = abs(queen.0 - target.0)\n    let dc = abs(queen.1 - target.1)\n    return dr == 0 || dc == 0 || dr == dc\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ChessKitTests/HoldoutTests.swift": "import Testing\n@testable import ChessKit\n@Test func queenHold() {\n    #expect(!queenCanAttack(queen: (3, 3), target: (3, 3), boardSize: 8))\n    #expect(!queenCanAttack(queen: (0, 0), target: (0, 8), boardSize: 8))\n    #expect(!queenCanAttack(queen: (-1, 0), target: (0, 0), boardSize: 8))\n    #expect(!queenCanAttack(queen: (0, 0), target: (1, 1), boardSize: 0))\n    #expect(queenCanAttack(queen: (7, 7), target: (0, 0), boardSize: 8))\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/ChessKit/Queen.swift": "import Foundation\n\npublic func queenCanAttack(queen: (Int, Int), target: (Int, Int), boardSize: Int) -> Bool {\n    let dr = abs(queen.0 - target.0)\n    let dc = abs(queen.1 - target.1)\n    return dr == 0 || dc == 0 || dr == dc\n}\n"
+  }
+}

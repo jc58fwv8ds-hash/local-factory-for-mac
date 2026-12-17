@@ -1,0 +1,29 @@
+{
+  "id": "s-115",
+  "objective": "迷路の最短歩数 mazeShortest を直してください。各行は文字列で、「S」が開始、「G」が目標、「.」が通れるマス、「#」が壁です。上下左右へ1歩ずつ進み、S から G までの最小歩数を返します。例：[\"S..\", \"##.\", \"..G\"] は4、[\"SG\"] は1です。S と G はちょうど1つずつ必要で、欠けている・重複している場合は nil です。到達できない場合も nil です。行の長さが不揃いな場合、足りないマスは壁として扱います。S・G・. 以外の文字は壁として扱います。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"MazeKit\", targets: [.target(name: \"MazeKit\"), .testTarget(name: \"MazeKitTests\", dependencies: [\"MazeKit\"])])\n",
+    "Sources/MazeKit/Maze.swift": "import Foundation\n\npublic func mazeShortest(_ grid: [String]) -> Int? {\n    return nil\n}\n",
+    "Tests/MazeKitTests/AcceptanceTests.swift": "import Testing\n@testable import MazeKit\n@Test func mazeBasic() {\n    #expect(mazeShortest([\"S..\", \"##.\", \"..G\"]) == 4)\n    #expect(mazeShortest([\"SG\"]) == 1)\n    #expect(mazeShortest([\"S#G\"]) == nil)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/MazeKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 47,
+  "reference": {
+    "Sources/MazeKit/Maze.swift": "import Foundation\n\npublic func mazeShortest(_ grid: [String]) -> Int? {\n    let rows = grid.map { Array($0) }\n    var start: (Int, Int)?\n    var goal: (Int, Int)?\n    for r in rows.indices {\n        for c in rows[r].indices {\n            if rows[r][c] == \"S\" {\n                if start != nil { return nil }\n                start = (r, c)\n            }\n            if rows[r][c] == \"G\" {\n                if goal != nil { return nil }\n                goal = (r, c)\n            }\n        }\n    }\n    guard let s = start, let g = goal else { return nil }\n    var dist: [String: Int] = [\"\\(s.0),\\(s.1)\": 0]\n    var queue = [s]\n    var head = 0\n    while head < queue.count {\n        let cur = queue[head]\n        head += 1\n        let d = dist[\"\\(cur.0),\\(cur.1)\"]!\n        if cur.0 == g.0 && cur.1 == g.1 { return d }\n        for (dr, dc) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {\n            let nr = cur.0 + dr\n            let nc = cur.1 + dc\n            guard nr >= 0, nr < rows.count, nc >= 0, nc < rows[nr].count else { continue }\n            let ch = rows[nr][nc]\n            guard ch == \".\" || ch == \"G\" || ch == \"S\" else { continue }\n            let key = \"\\(nr),\\(nc)\"\n            if dist[key] == nil {\n                dist[key] = d + 1\n                queue.append((nr, nc))\n            }\n        }\n    }\n    return nil\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/MazeKitTests/HoldoutTests.swift": "import Testing\n@testable import MazeKit\n@Test func mazeHold() {\n    #expect(mazeShortest([\"S#G\", \"...\"]) == 4)\n    #expect(mazeShortest([\"SSG\"]) == nil)\n    #expect(mazeShortest([\"S..\"]) == nil)\n    #expect(mazeShortest([\"..S\", \"G\"]) == 3)\n    #expect(mazeShortest([\"SxG\", \"...\"]) == 4)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/MazeKit/Maze.swift": "import Foundation\n\npublic func mazeShortest(_ grid: [String]) -> Int? {\n    var s: (Int, Int)?\n    var g: (Int, Int)?\n    for (r, row) in grid.enumerated() {\n        for (c, ch) in row.enumerated() {\n            if ch == \"S\" { if s != nil { return nil }; s = (r, c) }\n            if ch == \"G\" { if g != nil { return nil }; g = (r, c) }\n        }\n    }\n    guard let a = s, let b = g else { return nil }\n    if grid.joined().contains(\"#\") && abs(a.0 - b.0) + abs(a.1 - b.1) == 2 && a.0 == b.0 { return nil }\n    return abs(a.0 - b.0) + abs(a.1 - b.1)\n}\n"
+  }
+}

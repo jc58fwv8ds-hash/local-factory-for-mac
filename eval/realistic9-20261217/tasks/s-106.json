@@ -1,0 +1,29 @@
+{
+  "id": "s-106",
+  "objective": "会議室の最小数 minRooms を直してください。各会議は（開始, 終了）の組で、区間は開始を含み終了を含みません。重なる会議は別の部屋が必要です。例：[(0, 30), (5, 10), (15, 20)] は2、[(0, 10), (20, 30)] は1です。終了時刻と次の開始時刻が同じ場合は同じ部屋を使えます。例：[(0, 10), (10, 20)] は1です。開始が終了以上の会議は無効として無視します。会議が無い、または全て無効なら0です。入力順は開始順とは限りません。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RoomKit\", targets: [.target(name: \"RoomKit\"), .testTarget(name: \"RoomKitTests\", dependencies: [\"RoomKit\"])])\n",
+    "Sources/RoomKit/Rooms.swift": "import Foundation\n\npublic func minRooms(_ meetings: [(Int, Int)]) -> Int {\n    return meetings.count\n}\n",
+    "Tests/RoomKitTests/AcceptanceTests.swift": "import Testing\n@testable import RoomKit\n@Test func roomsBasic() {\n    #expect(minRooms([(0, 30), (5, 10), (15, 20)]) == 2)\n    #expect(minRooms([(0, 10), (20, 30)]) == 1)\n    #expect(minRooms([]) == 0)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/RoomKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 23,
+  "reference": {
+    "Sources/RoomKit/Rooms.swift": "import Foundation\n\npublic func minRooms(_ meetings: [(Int, Int)]) -> Int {\n    var events: [(Int, Int)] = []\n    for m in meetings where m.0 < m.1 {\n        events.append((m.0, 1))\n        events.append((m.1, -1))\n    }\n    events.sort { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }\n    var cur = 0\n    var best = 0\n    for e in events {\n        cur += e.1\n        best = max(best, cur)\n    }\n    return best\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/RoomKitTests/HoldoutTests.swift": "import Testing\n@testable import RoomKit\n@Test func roomsHold() {\n    #expect(minRooms([(0, 10), (10, 20), (20, 30)]) == 1)\n    #expect(minRooms([(5, 5), (9, 3)]) == 0)\n    #expect(minRooms([(10, 20), (0, 30), (5, 15)]) == 3)\n    #expect(minRooms([(0, 10), (0, 10)]) == 2)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/RoomKit/Rooms.swift": "import Foundation\n\npublic func minRooms(_ meetings: [(Int, Int)]) -> Int {\n    var events: [(Int, Int)] = []\n    for m in meetings where m.0 < m.1 {\n        events.append((m.0, 1))\n        events.append((m.1, -1))\n    }\n    events.sort { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 > $1.1 }\n    var cur = 0\n    var best = 0\n    for e in events {\n        cur += e.1\n        best = max(best, cur)\n    }\n    return best\n}\n"
+  }
+}

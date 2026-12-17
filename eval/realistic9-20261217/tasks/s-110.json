@@ -1,0 +1,29 @@
+{
+  "id": "s-110",
+  "objective": "進捗バー progressBar を直してください。書式は「[###---] 40%」のように、角括弧の中に width 個のマス（済みは #、残りは -）、半角スペース、パーセント表示です。例：percent 40、width 10 は「[####------] 40%」、percent 0、width 5 は「[-----] 0%」、percent 100、width 5 は「[#####] 100%」です。percent は 0〜100 に丸め、表示も丸めた値にします。# の個数は percent × width ÷ 100 を四捨五入（ちょうど半分は切り上げ）した値です。例：percent 25、width 10 は # が3個です。width が0以下なら空文字列です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ProgressKit\", targets: [.target(name: \"ProgressKit\"), .testTarget(name: \"ProgressKitTests\", dependencies: [\"ProgressKit\"])])\n",
+    "Sources/ProgressKit/Progress.swift": "import Foundation\n\npublic func progressBar(percent: Int, width: Int) -> String {\n    guard width > 0 else { return \"\" }\n    return \"[\" + String(repeating: \"-\", count: width) + \"] \\(percent)%\"\n}\n",
+    "Tests/ProgressKitTests/AcceptanceTests.swift": "import Testing\n@testable import ProgressKit\n@Test func progressBasic() {\n    #expect(progressBar(percent: 40, width: 10) == \"[####------] 40%\")\n    #expect(progressBar(percent: 0, width: 5) == \"[-----] 0%\")\n    #expect(progressBar(percent: 100, width: 5) == \"[#####] 100%\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ProgressKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 14,
+  "reference": {
+    "Sources/ProgressKit/Progress.swift": "import Foundation\n\npublic func progressBar(percent: Int, width: Int) -> String {\n    guard width > 0 else { return \"\" }\n    let p = min(100, max(0, percent))\n    let filled = (p * width + 50) / 100\n    let bar = String(repeating: \"#\", count: filled) + String(repeating: \"-\", count: width - filled)\n    return \"[\\(bar)] \\(p)%\"\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ProgressKitTests/HoldoutTests.swift": "import Testing\n@testable import ProgressKit\n@Test func progressHold() {\n    #expect(progressBar(percent: 25, width: 10) == \"[###-------] 25%\")\n    #expect(progressBar(percent: 24, width: 10) == \"[##--------] 24%\")\n    #expect(progressBar(percent: -20, width: 5) == \"[-----] 0%\")\n    #expect(progressBar(percent: 120, width: 5) == \"[#####] 100%\")\n    #expect(progressBar(percent: 50, width: 0) == \"\")\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/ProgressKit/Progress.swift": "import Foundation\n\npublic func progressBar(percent: Int, width: Int) -> String {\n    guard width > 0 else { return \"\" }\n    let p = min(100, max(0, percent))\n    let filled = p * width / 100\n    let bar = String(repeating: \"#\", count: filled) + String(repeating: \"-\", count: width - filled)\n    return \"[\\(bar)] \\(p)%\"\n}\n"
+  }
+}

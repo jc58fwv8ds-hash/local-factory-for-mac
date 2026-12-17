@@ -1,0 +1,29 @@
+{
+  "id": "s-107",
+  "objective": "最短の回転量 shortestRotation を直してください。角度 from から to へ回る量を度で返し、正は時計回り、負は反時計回りとします。結果は -180 より大きく 180 以下に収めます。例：350 から 10 は 20、10 から 350 は -20、0 から 90 は 90 です。ちょうど反対側の場合は -180 ではなく 180 を返します。例：0 から 180 は 180、0 から -180 も 180 です。入力は 0〜359 の範囲外でも構いません。例：720 から 730 は 10、-10 から 10 は 20 です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"AngleKit\", targets: [.target(name: \"AngleKit\"), .testTarget(name: \"AngleKitTests\", dependencies: [\"AngleKit\"])])\n",
+    "Sources/AngleKit/Angle.swift": "import Foundation\n\npublic func shortestRotation(from: Int, to: Int) -> Int {\n    return to - from\n}\n",
+    "Tests/AngleKitTests/AcceptanceTests.swift": "import Testing\n@testable import AngleKit\n@Test func angleBasic() {\n    #expect(shortestRotation(from: 350, to: 10) == 20)\n    #expect(shortestRotation(from: 10, to: 350) == -20)\n    #expect(shortestRotation(from: 0, to: 90) == 90)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/AngleKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 14,
+  "reference": {
+    "Sources/AngleKit/Angle.swift": "import Foundation\n\npublic func shortestRotation(from: Int, to: Int) -> Int {\n    var d = (to - from) % 360\n    if d <= -180 { d += 360 }\n    if d > 180 { d -= 360 }\n    return d\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/AngleKitTests/HoldoutTests.swift": "import Testing\n@testable import AngleKit\n@Test func angleHold() {\n    #expect(shortestRotation(from: 0, to: 180) == 180)\n    #expect(shortestRotation(from: 0, to: -180) == 180)\n    #expect(shortestRotation(from: 720, to: 730) == 10)\n    #expect(shortestRotation(from: -10, to: 10) == 20)\n    #expect(shortestRotation(from: 45, to: 45) == 0)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/AngleKit/Angle.swift": "import Foundation\n\npublic func shortestRotation(from: Int, to: Int) -> Int {\n    var d = (to - from) % 360\n    if d < -180 { d += 360 }\n    if d >= 180 { d -= 360 }\n    return d\n}\n"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-112",
+  "objective": "2進数の加算 addBinary を直してください。0と1だけからなる文字列同士を足し、2進数文字列で返します。長さに上限はありません。例：「1010」+「1011」は「10101」、「0」+「0」は「0」です。先頭のゼロは取り除きます。例：「001」+「001」は「10」です。空文字列、または0・1以外の文字（2、空白、符号など）があれば nil です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"BinaryKit\", targets: [.target(name: \"BinaryKit\"), .testTarget(name: \"BinaryKitTests\", dependencies: [\"BinaryKit\"])])\n",
+    "Sources/BinaryKit/BinaryAdd.swift": "import Foundation\n\npublic func addBinary(_ a: String, _ b: String) -> String? {\n    return a\n}\n",
+    "Tests/BinaryKitTests/AcceptanceTests.swift": "import Testing\n@testable import BinaryKit\n@Test func binBasic() {\n    #expect(addBinary(\"1010\", \"1011\") == \"10101\")\n    #expect(addBinary(\"0\", \"0\") == \"0\")\n    #expect(addBinary(\"001\", \"001\") == \"10\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/BinaryKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 25,
+  "reference": {
+    "Sources/BinaryKit/BinaryAdd.swift": "import Foundation\n\npublic func addBinary(_ a: String, _ b: String) -> String? {\n    guard !a.isEmpty, !b.isEmpty else { return nil }\n    guard a.allSatisfy({ $0 == \"0\" || $0 == \"1\" }), b.allSatisfy({ $0 == \"0\" || $0 == \"1\" }) else { return nil }\n    var i = Array(a.reversed())\n    var j = Array(b.reversed())\n    var carry = 0\n    var out: [Character] = []\n    while !i.isEmpty || !j.isEmpty || carry > 0 {\n        var sum = carry\n        if !i.isEmpty { sum += i.removeFirst() == \"1\" ? 1 : 0 }\n        if !j.isEmpty { sum += j.removeFirst() == \"1\" ? 1 : 0 }\n        out.append(sum % 2 == 1 ? \"1\" : \"0\")\n        carry = sum / 2\n    }\n    while out.count > 1 && out.last == \"0\" { out.removeLast() }\n    return String(out.reversed())\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/BinaryKitTests/HoldoutTests.swift": "import Testing\n@testable import BinaryKit\n@Test func binHold() {\n    #expect(addBinary(\"111\", \"1\") == \"1000\")\n    #expect(addBinary(\"102\", \"1\") == nil)\n    #expect(addBinary(\"\", \"1\") == nil)\n    #expect(addBinary(\" 1\", \"1\") == nil)\n    #expect(addBinary(String(repeating: \"1\", count: 70), \"1\") == \"1\" + String(repeating: \"0\", count: 70))\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/BinaryKit/BinaryAdd.swift": "import Foundation\n\npublic func addBinary(_ a: String, _ b: String) -> String? {\n    guard !a.isEmpty, !b.isEmpty else { return nil }\n    guard a.allSatisfy({ $0 == \"0\" || $0 == \"1\" }), b.allSatisfy({ $0 == \"0\" || $0 == \"1\" }) else { return nil }\n    guard let x = Int(a, radix: 2), let y = Int(b, radix: 2) else { return nil }\n    return String(x + y, radix: 2)\n}\n"
+  }
+}

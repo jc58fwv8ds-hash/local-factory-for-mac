@@ -1,0 +1,29 @@
+{
+  "id": "s-111",
+  "objective": "対称差 symmetricDifference を直してください。2つの配列のどちらか一方にだけ現れる要素を返します。同じ配列内の重複は1回だけ数えます。順序は、まず1つ目の配列での初出順、次に2つ目の配列での初出順です。例：[\"a\", \"b\", \"b\", \"c\"] と [\"b\", \"d\"] は [\"a\", \"c\", \"d\"] です。大文字小文字は区別します。両方空、または同じ要素だけなら空配列です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SetKit\", targets: [.target(name: \"SetKit\"), .testTarget(name: \"SetKitTests\", dependencies: [\"SetKit\"])])\n",
+    "Sources/SetKit/Symmetric.swift": "import Foundation\n\npublic func symmetricDifference(_ first: [String], _ second: [String]) -> [String] {\n    return first\n}\n",
+    "Tests/SetKitTests/AcceptanceTests.swift": "import Testing\n@testable import SetKit\n@Test func symBasic() {\n    #expect(symmetricDifference([\"a\", \"b\", \"b\", \"c\"], [\"b\", \"d\"]) == [\"a\", \"c\", \"d\"])\n    #expect(symmetricDifference([], []) == [])\n    #expect(symmetricDifference([\"x\"], [\"x\"]) == [])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SetKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 20,
+  "reference": {
+    "Sources/SetKit/Symmetric.swift": "import Foundation\n\npublic func symmetricDifference(_ first: [String], _ second: [String]) -> [String] {\n    let a = Set(first)\n    let b = Set(second)\n    var seen = Set<String>()\n    var out: [String] = []\n    for x in first + second {\n        let inA = a.contains(x)\n        let inB = b.contains(x)\n        if inA != inB && seen.insert(x).inserted { out.append(x) }\n    }\n    return out\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SetKitTests/HoldoutTests.swift": "import Testing\n@testable import SetKit\n@Test func symHold() {\n    #expect(symmetricDifference([\"z\", \"a\"], [\"m\"]) == [\"z\", \"a\", \"m\"])\n    #expect(symmetricDifference([\"A\"], [\"a\"]) == [\"A\", \"a\"])\n    #expect(symmetricDifference([], [\"q\", \"q\", \"p\"]) == [\"q\", \"p\"])\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/SetKit/Symmetric.swift": "import Foundation\n\npublic func symmetricDifference(_ first: [String], _ second: [String]) -> [String] {\n    return Array(Set(first).symmetricDifference(Set(second))).sorted()\n}\n"
+  }
+}

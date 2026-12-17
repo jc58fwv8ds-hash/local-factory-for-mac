@@ -1,0 +1,29 @@
+{
+  "id": "s-113",
+  "objective": "忙しい時間の合計 busyMinutes を直してください。各区間は（開始分, 終了分）で、どちらも 0 以上 1440 未満、区間は開始を含み終了を含みません。重なる区間は二重に数えません。例：[(540, 600), (570, 630)] は90です。終了が開始より小さい区間は日付をまたぎます。例：[(1380, 60)] は120（23:00から翌1:00）です。開始と終了が同じ区間は0分です。範囲外の値を含む区間は無視します。区間が無い、または全て無効なら0です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"BusyKit\", targets: [.target(name: \"BusyKit\"), .testTarget(name: \"BusyKitTests\", dependencies: [\"BusyKit\"])])\n",
+    "Sources/BusyKit/Busy.swift": "import Foundation\n\npublic func busyMinutes(_ shifts: [(Int, Int)]) -> Int {\n    return shifts.reduce(0) { $0 + max(0, $1.1 - $1.0) }\n}\n",
+    "Tests/BusyKitTests/AcceptanceTests.swift": "import Testing\n@testable import BusyKit\n@Test func busyBasic() {\n    #expect(busyMinutes([(540, 600), (570, 630)]) == 90)\n    #expect(busyMinutes([(600, 600)]) == 0)\n    #expect(busyMinutes([]) == 0)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/BusyKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 21,
+  "reference": {
+    "Sources/BusyKit/Busy.swift": "import Foundation\n\npublic func busyMinutes(_ shifts: [(Int, Int)]) -> Int {\n    var busy = [Bool](repeating: false, count: 1440)\n    for s in shifts {\n        guard s.0 >= 0, s.0 < 1440, s.1 >= 0, s.1 < 1440, s.0 != s.1 else { continue }\n        if s.1 > s.0 {\n            for m in s.0..<s.1 { busy[m] = true }\n        } else {\n            for m in s.0..<1440 { busy[m] = true }\n            for m in 0..<s.1 { busy[m] = true }\n        }\n    }\n    return busy.filter { $0 }.count\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/BusyKitTests/HoldoutTests.swift": "import Testing\n@testable import BusyKit\n@Test func busyHold() {\n    #expect(busyMinutes([(1380, 60)]) == 120)\n    #expect(busyMinutes([(1380, 60), (0, 30), (1410, 1430)]) == 120)\n    #expect(busyMinutes([(-1, 60), (0, 1440), (60, 120)]) == 60)\n    #expect(busyMinutes([(0, 60), (60, 120)]) == 120)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/BusyKit/Busy.swift": "import Foundation\n\npublic func busyMinutes(_ shifts: [(Int, Int)]) -> Int {\n    var busy = [Bool](repeating: false, count: 1440)\n    for s in shifts {\n        guard s.0 >= 0, s.0 < 1440, s.1 >= 0, s.1 < 1440, s.1 > s.0 else { continue }\n        for m in s.0..<s.1 { busy[m] = true }\n    }\n    return busy.filter { $0 }.count\n}\n"
+  }
+}

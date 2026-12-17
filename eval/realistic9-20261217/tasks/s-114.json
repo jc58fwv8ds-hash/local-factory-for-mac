@@ -1,0 +1,32 @@
+{
+  "id": "s-114",
+  "objective": "頻出単語 topWords を直してください。文章を空白（半角スペース・タブ・改行）で分け、各単語の前後の句読点（. , ! ? ; : \" ' ( ) [ ]）を取り除き、小文字化して数えます。内部のハイフンやアポストロフィは残します。句読点だけの断片は数えません。結果は「単語:回数」の文字列を、回数の多い順、同点は最初に現れた順に、最大 limit 件返します。例：「Cat dog cat. DOG bird cat」、limit 2 は [\"cat:3\", \"dog:2\"] です。limit が0以下なら空配列、種類数より大きければ全種類を返します。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"WordKit\", targets: [.target(name: \"WordKit\"), .testTarget(name: \"WordKitTests\", dependencies: [\"WordKit\"])])\n",
+    "Sources/WordKit/Tokenize.swift": "import Foundation\n\nfunc tokenizeWords(_ text: String) -> [String] {\n    return text.split(separator: \" \").map(String.init)\n}\n",
+    "Sources/WordKit/TopWords.swift": "import Foundation\n\npublic func topWords(_ text: String, limit: Int) -> [String] {\n    return []\n}\n",
+    "Tests/WordKitTests/AcceptanceTests.swift": "import Testing\n@testable import WordKit\n@Test func wordsBasic() {\n    #expect(topWords(\"Cat dog cat. DOG bird cat\", limit: 2) == [\"cat:3\", \"dog:2\"])\n    #expect(topWords(\"a b a\", limit: 5) == [\"a:2\", \"b:1\"])\n    #expect(topWords(\"a b\", limit: 0) == [])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/WordKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 24,
+  "reference": {
+    "Sources/WordKit/Tokenize.swift": "import Foundation\n\nfunc tokenizeWords(_ text: String) -> [String] {\n    let punct = CharacterSet(charactersIn: \".,!?;:\\\"'()[]\")\n    return text.components(separatedBy: .whitespacesAndNewlines).compactMap { raw in\n        let w = raw.trimmingCharacters(in: punct).lowercased()\n        return w.isEmpty ? nil : w\n    }\n}\n",
+    "Sources/WordKit/TopWords.swift": "import Foundation\n\npublic func topWords(_ text: String, limit: Int) -> [String] {\n    guard limit > 0 else { return [] }\n    var counts: [String: Int] = [:]\n    var order: [String] = []\n    for w in tokenizeWords(text) {\n        if counts[w] == nil { order.append(w) }\n        counts[w, default: 0] += 1\n    }\n    let sorted = order.sorted { counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : order.firstIndex(of: $0)! < order.firstIndex(of: $1)! }\n    return sorted.prefix(limit).map { \"\\($0):\\(counts[$0]!)\" }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/WordKitTests/HoldoutTests.swift": "import Testing\n@testable import WordKit\n@Test func wordsHold() {\n    #expect(topWords(\"zebra apple zebra apple mango\", limit: 3) == [\"zebra:2\", \"apple:2\", \"mango:1\"])\n    #expect(topWords(\"well-known don't well-known\", limit: 2) == [\"well-known:2\", \"don't:1\"])\n    #expect(topWords(\"... hi\\tthere\\nhi\", limit: 2) == [\"hi:2\", \"there:1\"])\n    #expect(topWords(\"(Hi) [hi]\", limit: 1) == [\"hi:2\"])\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/WordKit/Tokenize.swift": "import Foundation\n\nfunc tokenizeWords(_ text: String) -> [String] {\n    let punct = CharacterSet(charactersIn: \".,!?;:\\\"'()[]\")\n    return text.components(separatedBy: .whitespacesAndNewlines).compactMap { raw in\n        let w = raw.trimmingCharacters(in: punct).lowercased()\n        return w.isEmpty ? nil : w\n    }\n}\n",
+    "Sources/WordKit/TopWords.swift": "import Foundation\n\npublic func topWords(_ text: String, limit: Int) -> [String] {\n    guard limit > 0 else { return [] }\n    var counts: [String: Int] = [:]\n    for w in tokenizeWords(text) { counts[w, default: 0] += 1 }\n    let sorted = counts.keys.sorted { counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : $0 < $1 }\n    return sorted.prefix(limit).map { \"\\($0):\\(counts[$0]!)\" }\n}\n"
+  }
+}

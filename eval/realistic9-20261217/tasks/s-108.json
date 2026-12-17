@@ -1,0 +1,32 @@
+{
+  "id": "s-108",
+  "objective": "DNAの逆相補鎖 reverseComplement を直してください。A と T、C と G が対になり、順序を逆にして返します。例：「ATGC」は「GCAT」、「AAAA」は「TTTT」です。小文字の入力も受け付け、出力は大文字にします。例：「aaac」は「GTTT」です。空文字列は空文字列です。A・C・G・T 以外の文字（U、N、空白など）が1つでもあれば nil です。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"DNAKit\", targets: [.target(name: \"DNAKit\"), .testTarget(name: \"DNAKitTests\", dependencies: [\"DNAKit\"])])\n",
+    "Sources/DNAKit/Complement.swift": "import Foundation\n\nfunc complementBase(_ c: Character) -> Character? {\n    return c\n}\n",
+    "Sources/DNAKit/ReverseComplement.swift": "import Foundation\n\npublic func reverseComplement(_ dna: String) -> String? {\n    return dna.uppercased()\n}\n",
+    "Tests/DNAKitTests/AcceptanceTests.swift": "import Testing\n@testable import DNAKit\n@Test func dnaBasic() {\n    #expect(reverseComplement(\"ATGC\") == \"GCAT\")\n    #expect(reverseComplement(\"AAAA\") == \"TTTT\")\n    #expect(reverseComplement(\"\") == \"\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/DNAKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 23,
+  "reference": {
+    "Sources/DNAKit/Complement.swift": "import Foundation\n\nfunc complementBase(_ c: Character) -> Character? {\n    switch c {\n    case \"A\", \"a\": return \"T\"\n    case \"T\", \"t\": return \"A\"\n    case \"C\", \"c\": return \"G\"\n    case \"G\", \"g\": return \"C\"\n    default: return nil\n    }\n}\n",
+    "Sources/DNAKit/ReverseComplement.swift": "import Foundation\n\npublic func reverseComplement(_ dna: String) -> String? {\n    var out: [Character] = []\n    for c in dna.reversed() {\n        guard let b = complementBase(c) else { return nil }\n        out.append(b)\n    }\n    return String(out)\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/DNAKitTests/HoldoutTests.swift": "import Testing\n@testable import DNAKit\n@Test func dnaHold() {\n    #expect(reverseComplement(\"aaac\") == \"GTTT\")\n    #expect(reverseComplement(\"AtGc\") == \"GCAT\")\n    #expect(reverseComplement(\"ATGN\") == nil)\n    #expect(reverseComplement(\"A U\") == nil)\n    #expect(reverseComplement(\"U\") == nil)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases",
+  "plausibleWrong": {
+    "Sources/DNAKit/Complement.swift": "import Foundation\n\nfunc complementBase(_ c: Character) -> Character? {\n    switch c {\n    case \"A\": return \"T\"\n    case \"T\": return \"A\"\n    case \"C\": return \"G\"\n    case \"G\": return \"C\"\n    default: return nil\n    }\n}\n",
+    "Sources/DNAKit/ReverseComplement.swift": "import Foundation\n\npublic func reverseComplement(_ dna: String) -> String? {\n    var out: [Character] = []\n    for c in dna.reversed() {\n        guard let b = complementBase(c) else { return nil }\n        out.append(b)\n    }\n    return String(out)\n}\n"
+  }
+}
