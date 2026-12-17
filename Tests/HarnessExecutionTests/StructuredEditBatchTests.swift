@@ -100,8 +100,44 @@ struct StructuredEditBatchTests {
         #expect(paraphrased.contains("file has `    func total(_ h: Int) -> Int { rate * h }`"))
         #expect(paraphrased.contains("you wrote `    func total(_ hours: Int) -> Int { rate * hours }`"))
         #expect(paraphrased.contains("Current file lines (numbers are not part of the file):\n2:     /// Hourly rate in yen.\n3:     let rate: Int\n4:     func total(_ h: Int) -> Int { rate * h }\n5: }"))
-        #expect(try report("\tlet rate: Int").contains("matches line 3 only when indentation is ignored"))
+        // Indentation-only difference now applies deterministically, so no report.
+        #expect(try report("\tlet rate: Int").isEmpty)
         #expect(try report("  \"/\"/ Hourly rate in yen.\n    let rate: Int").contains("does not occur in the file"))
+    }
+    @Test func noopEditIsDroppedAndWhitespaceOnlyAnchorApplies() throws {
+        // 2026-12-17 s-72: anchor repair returned one no-op edit beside a valid one;
+        // the whole batch was refused as invalidInstruction.
+        let mixed = try batch([replace("A.swift", "let u = [1]", "let u = [1]"),
+                               replace("A.swift", "let v = 2", "let v = 3")])
+        #expect(try mixed.proposedContents(originals: ["A.swift": "let u = [1]\nlet v = 2\n"],
+            protected: [], appendOnly: [], maxEdits: 2, maxLines: 6) == ["A.swift": "let u = [1]\nlet v = 3\n"])
+        // All no-op is still invalid: nothing would change.
+        #expect(throws: StructuredEditError.self) {
+            try batch([replace("A.swift", "one", "one")]).proposedContents(
+                originals: ["A.swift": "one"], protected: [], appendOnly: [], maxEdits: 1, maxLines: 2)
+        }
+        // 2026-12-17 s-33: the model re-wrapped a long line in its anchor, twice.
+        // A whitespace-only difference with a unique non-whitespace sequence applies.
+        let source = "import Foundation\npublic enum V{static func f()->Int{return 1}}\n"
+        let rewrapped = try batch([replace("A.swift",
+            "import Foundation\npublic enum V{static func f()->Int\n{return 1}}",
+            "import Foundation\npublic enum V{static func f()->Int{return 2}}")])
+        #expect(try rewrapped.proposedContents(originals: ["A.swift": source],
+            protected: [], appendOnly: [], maxEdits: 1, maxLines: 6)
+            == ["A.swift": "import Foundation\npublic enum V{static func f()->Int{return 2}}\n"])
+        #expect(rewrapped.anchorReport(originals: ["A.swift": source]).isEmpty)
+        // Indentation-only difference: replacement does not double the indentation.
+        let indented = try batch([replace("A.swift", "\tlet rate = 1", "    let rate = 2")])
+        #expect(try indented.proposedContents(originals: ["A.swift": "struct P {\n    let rate = 1\n}\n"],
+            protected: [], appendOnly: [], maxEdits: 1, maxLines: 4)
+            == ["A.swift": "struct P {\n    let rate = 2\n}\n"])
+        // Ambiguous whitespace-only match and non-whitespace differences still refuse.
+        for (src, anchor) in [("a b a b", "ab"), ("let x = 1", "let x=2")] {
+            #expect(throws: StructuredEditError.self) {
+                try batch([replace("A.swift", anchor, "z")]).proposedContents(
+                    originals: ["A.swift": src], protected: [], appendOnly: [], maxEdits: 1, maxLines: 4)
+            }
+        }
     }
     @Test func anchorRepairDoesNotConsumeTheRecoveryCap() {
         var budget = RequirementCoverage.Budget()

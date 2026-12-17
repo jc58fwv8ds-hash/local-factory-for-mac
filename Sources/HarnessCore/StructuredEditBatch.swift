@@ -59,11 +59,23 @@ public struct StructuredEditBatch: Codable, Sendable {
             }
             switch edit.operation {
             case "replace_exact":
-                guard !appendOnly.contains(edit.file), !edit.expected_old_text.isEmpty,
-                      edit.expected_old_text != edit.new_text else { throw StructuredEditError.invalidInstruction }
+                guard !appendOnly.contains(edit.file), !edit.expected_old_text.isEmpty
+                else { throw StructuredEditError.invalidInstruction }
+                // A no-op edit (old == new) changes nothing; dropping it is deterministic
+                // and lets the remaining real edits be judged on execution evidence
+                // instead of ending the task (2026-12-17 s-72: anchor repair produced
+                // one no-op edit beside a valid one and the whole batch was refused).
+                if edit.expected_old_text == edit.new_text { continue }
                 let parts = source.components(separatedBy: edit.expected_old_text)
-                guard parts.count == 2 else { throw StructuredEditError.ambiguousAnchor }
-                contents[edit.file] = parts[0] + edit.new_text + parts[1]
+                if parts.count == 2 {
+                    contents[edit.file] = parts[0] + edit.new_text + parts[1]
+                } else if let span = Self.whitespaceOnlyDifferenceSpan(anchor: edit.expected_old_text, in: source) {
+                    // The anchor differs from the file only in whitespace (a long line
+                    // re-wrapped, indentation copied wrong) and its non-whitespace
+                    // sequence occurs exactly once: that span is the intended anchor.
+                    // Ambiguous or non-whitespace differences still refuse below.
+                    contents[edit.file] = String(source[..<span.lowerBound]) + edit.new_text + String(source[span.upperBound...])
+                } else { throw StructuredEditError.ambiguousAnchor }
                 lineBudget += edit.expected_old_text.components(separatedBy: "\n").count
             case "append_block":
                 guard appendOnly.contains(edit.file), edit.expected_old_text.isEmpty,
@@ -75,7 +87,8 @@ public struct StructuredEditBatch: Codable, Sendable {
             guard lineBudget <= maxLines else { throw StructuredEditError.scopeViolation }
             changed.insert(edit.file)
         }
-        guard changed.allSatisfy({ contents[$0] != originals[$0] }) else { throw StructuredEditError.invalidInstruction }
+        guard !changed.isEmpty, changed.allSatisfy({ contents[$0] != originals[$0] })
+        else { throw StructuredEditError.invalidInstruction }
         return contents.filter { changed.contains($0.key) }
     }
 }

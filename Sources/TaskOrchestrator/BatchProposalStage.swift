@@ -80,10 +80,12 @@ enum BatchProposalStage {
                 // Anchor repair: one re-proposal with deterministic match counts, inside the task recovery budget.
                 if case StructuredEditError.ambiguousAnchor = error, anchorFeedback == nil, let batch,
                    case let report = batch.anchorReport(originals: sources.filter { editableNow.contains($0.key) }),
-                   !report.isEmpty, budget.consume(.anchorRepair) {
+                   !report.isEmpty,
+                   budget.consume(budget.used.contains(.anchorRepair) ? .anchorRepairFollowUp : .anchorRepair) {
                     anchorFeedback = "Your previous edits were rejected because an anchor did not occur exactly once:\n"
                         + report.joined(separator: "\n") + "\nReturn the complete corrected edit list."
-                    record.append("recoveryActions", "anchorRepair"); record["anchorRepair"] = report; try record.save()
+                    record.append("recoveryActions", budget.used.contains(.anchorRepairFollowUp) ? "anchorRepairFollowUp" : "anchorRepair")
+                    record["anchorRepair"] = report; try record.save()
                     queue.append(name + "-anchor"); continue
                 }
                 // Rejection repair: the edit list itself was refused (limits, scope, invalid operation).
@@ -101,10 +103,12 @@ enum BatchProposalStage {
                    let observation = Self.rejectionFeedback(error, batch: batch, editable: Set(editableNow),
                        protected: protected, appendOnly: Set(appendOnly), maxEdits: maxEdits, maxLines: maxLines),
                    !rejectionObservations.contains(observation),
-                   budget.consume(rejectionObservations.isEmpty ? .proposalRepair : .proposalRepairFollowUp) {
+                   budget.consume(rejectionObservations.isEmpty && !budget.used.contains(.proposalRepair)
+                       ? .proposalRepair : .proposalRepairFollowUp) {
                     rejectionObservations.append(observation)
                     rejectionFeedback = observation
-                    record.append("recoveryActions", rejectionObservations.count == 1 ? "proposalRepair" : "proposalRepairFollowUp")
+                    record.append("recoveryActions", budget.used.contains(.proposalRepairFollowUp)
+                        ? "proposalRepairFollowUp" : "proposalRepair")
                     record["proposalRejection"] = observation
                     try record.save()
                     queue.append(name + "-repair"); continue
@@ -178,10 +182,10 @@ enum BatchProposalStage {
         }
         let invalid = batch.edits.filter {
             !["replace_exact", "append_block"].contains($0.operation)
-                || ($0.operation == "replace_exact" && ($0.expected_old_text.isEmpty || $0.expected_old_text == $0.new_text))
+                || ($0.operation == "replace_exact" && $0.expected_old_text.isEmpty)
         }
         if !invalid.isEmpty {
-            findings.append("\(invalid.count) edit(s) were invalid (unknown operation, empty anchor, or new_text identical to the anchor)")
+            findings.append("\(invalid.count) edit(s) were invalid (unknown operation or empty anchor)")
         }
         if findings.isEmpty {
             findings.append("it violated the edit scope (paths, limits or operations as stated above)")

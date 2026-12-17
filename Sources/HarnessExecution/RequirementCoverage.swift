@@ -167,6 +167,10 @@ public enum RequirementCoverage {
         /// Recorded 2026-12-17 diagnosis: verification failures s-30/s-80 were solvable raw.
         /// Outside the cap; the attempt count (3) bounds it.
         case verificationFollowUp
+        /// One further anchor repair when a later attempt's proposal again misses its
+        /// anchor after the single anchorRepair was spent in an earlier attempt
+        /// (2026-12-17 s-72). Outside the cap; attempt count bounds it.
+        case anchorRepairFollowUp
     }
 
     /// Clause Coverage Gate: every mandatory clause must be cited by a requirement that
@@ -272,7 +276,7 @@ public enum RequirementCoverage {
     /// later compiler, runtime or requirement repair.
     public struct Budget: Sendable, Equatable {
         public static let taskLimit = 2
-        static let uncapped: Set<Recovery> = [.anchorRepair, .compilerFollowUp1, .compilerFollowUp2, .replanCompilerRepair, .leftoverRepair, .examinerRepair, .formatRepair, .callerRepair, .pitfallRepair, .proposalRepair, .clauseReplanFollowUp, .repeatedReplan, .proposalRepairFollowUp, .verificationFollowUp]
+        static let uncapped: Set<Recovery> = [.anchorRepair, .compilerFollowUp1, .compilerFollowUp2, .replanCompilerRepair, .leftoverRepair, .examinerRepair, .formatRepair, .callerRepair, .pitfallRepair, .proposalRepair, .clauseReplanFollowUp, .repeatedReplan, .proposalRepairFollowUp, .verificationFollowUp, .anchorRepairFollowUp]
         public private(set) var used: [Recovery] = []
         public init() {}
         public func allows(_ kind: Recovery) -> Bool {
@@ -316,6 +320,35 @@ public enum RequirementCoverage {
         for bound in bounds.sorted() where !examples.contains(bound) {
             gaps.append("no example exercises the stated bound \(bound) itself (just below / at / just above)")
         }
+        // Boundary positions the objective states in words (leading/trailing/empty/
+        // maximum/minimum) must survive into the plan's requirements or examples.
+        // Dropping one is how a boundary case becomes a false success: 2026-12-17
+        // s-53 stated 先頭 and 末尾, the plan kept only 先頭, and "memo." slipped
+        // through visible tests. Synonyms count; the re-ask is bounded and the
+        // plan still proceeds on execution evidence if it persists.
+        // In an example, not merely named in a requirement: s-53's replan named
+        // 末尾 in the requirement while its examples still never exercised a
+        // trailing dot, and the false success survived.
+        let planText = examples.lowercased()
+        let objectiveText = clauses.filter(\.mandatoryCandidate).map(\.exactSourceText)
+            .joined(separator: " ").lowercased()
+        let boundaryGroups: [(triggers: [String], representedBy: [String], label: String)] = [
+            (["先頭", "冒頭", "最初", "leading", "first"], ["先頭", "冒頭", "最初", "leading", "first"], "leading/first （先頭）"),
+            // 最後 is not a synonym here: "最後の「.」" (the last dot) is a different
+            // boundary from 末尾 (a trailing dot), and conflating them is exactly
+            // the s-53 drop.
+            (["末尾", "trailing"], ["末尾", "trailing"], "trailing （末尾）"),
+            (["前後"], ["前後", "leading", "trailing", "trim"], "both ends （前後）"),
+            (["空文字", "空の", "空に", "空で", "空なら", "empty"], ["空", "empty", "\"\""], "empty （空）"),
+            (["最大", "上限", "maximum"], ["最大", "上限", "maximum"], "maximum （最大）"),
+            (["最小", "下限", "minimum"], ["最小", "下限", "minimum"], "minimum （最小）"),
+        ]
+        for group in boundaryGroups
+        where group.triggers.contains(where: objectiveText.contains)
+            && !group.representedBy.contains(where: planText.contains) {
+            gaps.append("the objective states a \(group.label) boundary but no requirement or example covers it; "
+                + "add that boundary case as \"input → expected result\"")
+        }
         return Array(gaps.prefix(6))
     }
 
@@ -323,7 +356,7 @@ public enum RequirementCoverage {
         "Your plan does not meet the output contract: " + gaps.joined(separator: "; ")
             + ". Re-plan with the same requirements and targets, fixing only these: every example "
             + "enumerates its boundary cases (just below, exactly at, and just above each stated bound; "
-            + "empty/nil where the objective allows it) as \"input → expected result\", and every "
+            + "leading/trailing/empty/maximum/minimum positions the objective states) as \"input → expected result\", and every "
             + "source_clause_ids entry is an ID from the objective clauses shown."
     }
 
@@ -338,7 +371,8 @@ public enum RequirementCoverage {
         read_only_evidence (files you only read for it); rationale (why these targets satisfy it);
         example (concrete cases of this requirement with every input value and the expected result, in the objective's
         language, e.g. "合計がちょうど5000円の注文 → 送料0円"; enumerate the boundary cases the objective states —
-        just below, exactly at, and just above each bound, plus empty/nil where allowed — separated by " / ");
+        just below, exactly at, and just above each bound, plus leading/trailing/empty/maximum/minimum
+        positions the objective states — separated by " / ");
         coverage: complete | incomplete | uncertain; no_change_reason when no file needs to change.
         coverage describes this plan, not the current code: write "complete" when the requirement is fully
         specified by its editable_targets (or by its no_change_reason) — the plan says exactly which files

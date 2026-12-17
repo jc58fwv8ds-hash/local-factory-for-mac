@@ -147,6 +147,7 @@ package enum TaskOrchestrator {
         var previousDiff: String?
         var runtimeFeedback: String?
         var runtimePlan: RequirementCoveragePlan?
+        var verificationFailures = 0
 
         func label(_ attempt: Int, repaired: Bool, pass: Bool) {
             let verdict = pass ? "PASS" : "FAIL"
@@ -164,9 +165,10 @@ package enum TaskOrchestrator {
             try Self.recordFailure(stage, error, rollback: rollback, record: record, budget: budget)
         }
 
-                // Attempt 3 is reachable only through the repeated-replan recovery below; every other
-        // failure path breaks out by attempt 2.
-        attempts: for attempt in 1...3 {
+        // Attempt 3 is reachable only through the repeated-replan recovery below, and
+        // attempt 4 only through the second-verification-failure follow-up; every other
+        // failure path breaks out earlier. Recoveries are single-use budget items.
+        attempts: for attempt in 1...4 {
             let dir = output.appendingPathComponent("attempt-\(attempt)")
             record["attempt"] = attempt; record["phase"] = "planning"; try record.save()
             try await ledger.begin("plan")
@@ -300,7 +302,11 @@ package enum TaskOrchestrator {
                     let risky = !(task.gatedChecks ?? false) || !RiskSignals.reasons(repaired: attempt > 1 || !budget.used.isEmpty,
                         mandatoryClauses: record["mandatoryClauseCount"] as? Int, objective: task.objective).isEmpty
                     if !risky { record["gatedChecks"] = "skipped (no risk signal)" }
-                    if (task.examinerCheck ?? false) && risky {
+                    // A recorded plan-contract gap (a stated boundary the plan's examples
+                    // never exercised) is a measured false-success risk on its own:
+                    // run the examiner even when the manifest did not ask for it
+                    // (2026-12-17 s-53 survived three boundary re-asks semantically).
+                    if ((task.examinerCheck ?? false) || record["planContractGaps"] != nil) && risky {
                         changed += try await BatchExaminerStage.followUp(candidate: candidate, root: root, directory: dir,
                             model: model, objective: task.objective, originals: sourcesAtStart.filter { production.contains($0.key) }, visibleTests: visibleTests,
                             permitted: scope.editable, protected: protected, maxEdits: task.maxEdits, maxLines: task.maxLines,
@@ -341,14 +347,15 @@ package enum TaskOrchestrator {
                     let rolled = await Self.rollback(tx, repairTx, repairState, root: root)
                     guard rolled == "PASS" else { try fail("verification", Failure.scope, rollback: rolled); break attempts }
                     Self.noteRollback(record, rolled)
-                    if verdict.runtimeRepairEligible && attempt == 1 && budget.consume(.runtimeRepair) {
+                    verificationFailures += 1
+                    if verdict.runtimeRepairEligible && verificationFailures == 1 && budget.consume(.runtimeRepair) {
                         runtimePlan = plan
                         runtimeFeedback = RuntimeRepair.feedback(verdict: verdict, diff: CompilerRepair.renderDiff(changed))
                         previousDiff = RuntimeRepair.fingerprint(proposals)
                         record.append("recoveryActions", "runtimeRepair"); try record.save()
                         continue attempts
                     }
-                    if verdict.kind == .assertion, attempt == 1, budget.consume(.requirementReplan) {
+                    if verdict.kind == .assertion, verificationFailures == 1, budget.consume(.requirementReplan) {
                         record.append("recoveryActions", "requirementReplan"); try record.save()
                         feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
                         previousDiff = RuntimeRepair.fingerprint(proposals)
@@ -357,15 +364,19 @@ package enum TaskOrchestrator {
                     // Second verification failure earns one further attempt with boundary
                     // enumeration as new information (2026-12-17 diagnosis: s-30/s-80 were
                     // solvable raw; stopping at attempt 2 was the gate, not the model).
+                    // Keyed to the failure count, not the attempt number: when an earlier
+                    // attempt was spent on a repeated replan, the second failure lands on
+                    // attempt 3 and must not lose the follow-up (2026-12-17 s-37).
                     // Still abstract: no test names, assertions or expected values.
-                    guard verdict.kind == .assertion, attempt == 2, budget.consume(.verificationFollowUp) else {
+                    guard verdict.kind == .assertion, verificationFailures == 2, budget.consume(.verificationFollowUp) else {
                         record["failureClass"] = "Verification (requirements not met)"
                         try fail("verification", Failure.scope, rollback: rolled); break attempts
                     }
                     record.append("recoveryActions", "verificationFollowUp"); try record.save()
                     feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
                         + " Before editing, enumerate for every requirement the boundary cases the objective "
-                        + "states (just below, exactly at, and just above each bound; empty/nil where allowed), "
+                        + "states (just below, exactly at, and just above each bound; "
+                        + "leading/trailing/empty/maximum/minimum positions), "
                         + "walk each case through your planned change, and fix every case whose result would differ."
                     previousDiff = RuntimeRepair.fingerprint(proposals)
                     runtimeFeedback = nil; runtimePlan = nil

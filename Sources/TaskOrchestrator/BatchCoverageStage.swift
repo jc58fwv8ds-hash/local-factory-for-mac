@@ -190,15 +190,19 @@ enum BatchCoverageStage {
                             continue
                         }
                     }
-                    // Plan output contract: boundary enumeration + typed form. One bounded
-                    // re-ask with the deterministic gaps; if the budget is spent the plan
+                    // Plan output contract: boundary enumeration + typed form. Bounded
+                    // re-asks with the deterministic gaps — one follow-up when the same
+                    // gap persists after the first re-ask (2026-12-17 s-53: the replan
+                    // named the trailing boundary but still gave no trailing example,
+                    // and the false success survived); if the budget is spent the plan
                     // proceeds and execution evidence decides (never a terminal gate).
                     let contractGaps = RequirementCoverage.planContractGaps(plan, clauses: clauses)
                     if !contractGaps.isEmpty {
                         record.append("planContractGaps", contractGaps)
                         try record.save()
-                        if index < 3, consumeReplan(reason: "planContract", budget: &budget) {
-                            record.append("recoveryActions", "clauseReplan(planContract)")
+                        let reason = replanReasons.contains("planContract") ? "planContractFollowUp" : "planContract"
+                        if index < 3, consumeReplan(reason: reason, budget: &budget) {
+                            record.append("recoveryActions", "clauseReplan(\(reason))")
                             record.increment("clauseReplanCount")
                             accumulate(RequirementCoverage.planContractFeedback(contractGaps))
                             continue

@@ -8,7 +8,8 @@ extension StructuredEditBatch {
         var contents = originals
         var report: [String] = []
         for (index, edit) in edits.enumerated() where edit.operation == "replace_exact" {
-            guard let source = contents[edit.file], !edit.expected_old_text.isEmpty else { continue }
+            guard let source = contents[edit.file], !edit.expected_old_text.isEmpty,
+                  edit.expected_old_text != edit.new_text else { continue }
             var lines: [Int] = []
             var searchRange = source.startIndex..<source.endIndex
             while let found = source.range(of: edit.expected_old_text, range: searchRange) {
@@ -18,6 +19,8 @@ extension StructuredEditBatch {
             let head = edit.expected_old_text.split(separator: "\n", omittingEmptySubsequences: false).first.map(String.init) ?? ""
             if lines.count == 1 {
                 contents[edit.file] = source.replacingOccurrences(of: edit.expected_old_text, with: edit.new_text)
+            } else if let span = Self.whitespaceOnlyDifferenceSpan(anchor: edit.expected_old_text, in: source) {
+                contents[edit.file] = String(source[..<span.lowerBound]) + edit.new_text + String(source[span.upperBound...])
             } else if lines.isEmpty {
                 report.append("edit \(index + 1) (\(edit.file)): expected_old_text starting \"\(head.prefix(80))\" occurs 0 times; "
                     + Self.firstDifference(anchor: edit.expected_old_text, in: source))
@@ -52,5 +55,43 @@ extension StructuredEditBatch {
                 + ". Copy the indentation exactly."
         }
         return "its first line " + show(anchorLines[0]) + " does not occur in the file. Copy anchor lines exactly from the file."
+    }
+
+    /// The span in `source` whose non-whitespace characters equal the anchor's, when
+    /// that sequence occurs exactly once. Nil when the anchor is all whitespace, the
+    /// sequence is absent, or it occurs more than once — those stay ambiguous.
+    static func whitespaceOnlyDifferenceSpan(anchor: String, in source: String) -> Range<String.Index>? {
+        let wanted = anchor.filter { !$0.isWhitespace }
+        guard !wanted.isEmpty else { return nil }
+        var positions: [String.Index] = []
+        var stripped = ""
+        for index in source.indices where !source[index].isWhitespace {
+            positions.append(index); stripped.append(source[index])
+        }
+        var match: Range<String.Index>?
+        var search = stripped.startIndex..<stripped.endIndex
+        while let found = stripped.range(of: wanted, range: search) {
+            guard match == nil else { return nil }
+            let start = stripped.distance(from: stripped.startIndex, to: found.lowerBound)
+            var lower = positions[start]
+            var upper = source.index(after: positions[start + wanted.count - 1])
+            search = found.upperBound..<stripped.endIndex
+            // An anchor that starts/ends with indentation owns the line's indentation:
+            // extend over adjacent spaces/tabs so the replacement does not double it.
+            if anchor.first?.isWhitespace == true {
+                while lower > source.startIndex {
+                    let prev = source.index(before: lower)
+                    guard source[prev] == " " || source[prev] == "\t" else { break }
+                    lower = prev
+                }
+            }
+            if anchor.last?.isWhitespace == true {
+                while upper < source.endIndex, source[upper] == " " || source[upper] == "\t" {
+                    upper = source.index(after: upper)
+                }
+            }
+            match = lower..<upper
+        }
+        return match
     }
 }

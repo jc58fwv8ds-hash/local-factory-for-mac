@@ -301,6 +301,27 @@ struct RequirementCoverageTests {
             .contains { $0.contains("no expected result") })
     }
 
+    @Test func planContractFlagsDroppedBoundaryPosition() {
+        // 2026-12-17 s-53: the objective stated 先頭 and 末尾, the plan kept only
+        // 先頭, and the trailing-dot case became a false success.
+        let clause = ObjectiveClause(clauseID: "c1",
+            exactSourceText: "拡張子は最後の「.」以降で、先頭の「.」と末尾の「.」は区切りにしません。空文字はそのまま返してください",
+            sourceRange: [0, 40], clauseType: .conditional, features: [], mandatoryCandidate: true)
+        func plan(_ requirement: String, _ example: String) -> RequirementCoveragePlan {
+            RequirementCoveragePlan(requirements: [
+                Item(requirement: requirement, source_clause_ids: ["c1"], relevant_symbols: ["split"],
+                     editable_targets: ["Sources/FileKit/NameParts.swift"], read_only_evidence: [],
+                     rationale: "because", coverage: "complete", no_change_reason: "", example: example)])
+        }
+        let dropped = plan("拡張子は最後の「.」以降で、先頭の「.」は区切りにしない。空文字はそのまま返す",
+                           "\".gitignore\" → \".gitignore (1)\" / \"\" → \"\"")
+        #expect(RequirementCoverage.planContractGaps(dropped, clauses: [clause])
+            .contains { $0.contains("trailing") })
+        let covered = plan("先頭と末尾の「.」は区切りにしない。空文字はそのまま返す",
+                           "先頭: \".gitignore\" → \".gitignore (1)\" / 末尾: \"memo.\" → \"memo. (1)\" / 空文字: \"\" → \"\"")
+        #expect(RequirementCoverage.planContractGaps(covered, clauses: [clause]).isEmpty)
+    }
+
     @Test func followUpRecoveriesAreSingleUseAndOutsideTheTaskCap() {
         var budget = RequirementCoverage.Budget()
         let first = budget.consume(.compilerRepair)

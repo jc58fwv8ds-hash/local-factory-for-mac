@@ -6,7 +6,7 @@ import Foundation
 /// when a manifest asks for gated checks. The app shows the same reasons on the chat card.
 package enum RiskSignals {
     static let boundaryWords = ["以上", "以下", "未満", "超", "ちょうど", "含め", "含まない", "除く", "除外", "以外", "前の", "後の",
-                                "最低", "最大", "最初", "最後", "境目", "境界"]
+                                "最低", "最大", "最初", "最後", "境目", "境界", "先頭", "末尾", "空文字"]
 
     package static func reasons(repaired: Bool, mandatoryClauses: Int?, objective: String) -> [String] {
         var reasons: [String] = []
