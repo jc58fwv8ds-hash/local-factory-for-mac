@@ -93,6 +93,21 @@ struct SigningRepairTests {
         #expect(SigningTeamProjectWriter.transformedProjectText(updated, team: "ABCDE12345") == nil)
     }
 
+    @Test func writerHandlesSingleLineBuildSettingsBlocks() throws {
+        // The scaffold template writes each configuration on one line; the
+        // writer must not copy the text before the anchor as "indent"
+        // (2026-12-17: it duplicated "buildSettings = {" and the project
+        // became unreadable, so a brand-new app could not be installed).
+        let singleLine = """
+        I1 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; PRODUCT_NAME = App;}; name = Debug; };
+        I2 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; CODE_SIGN_STYLE = Automatic; PRODUCT_NAME = AppTests;}; name = Release; };
+        """
+        let updated = try #require(SigningTeamProjectWriter.transformedProjectText(singleLine, team: "ABCDE12345"))
+        #expect(updated.components(separatedBy: "DEVELOPMENT_TEAM = ABCDE12345;").count == 3)
+        #expect(updated.components(separatedBy: "buildSettings = {").count == 3)
+        #expect(SigningTeamProjectWriter.transformedProjectText(updated, team: "ABCDE12345") == nil)
+    }
+
     @Test func writerRefusesAnotherTeamAndMissingAnchor() {
         let other = projectText.replacingOccurrences(
             of: "CODE_SIGN_STYLE = Automatic;\n            PRODUCT_BUNDLE_IDENTIFIER = local.harness.memory;",

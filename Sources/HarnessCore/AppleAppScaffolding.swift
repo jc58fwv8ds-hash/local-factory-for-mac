@@ -94,6 +94,12 @@ public struct AppleAppScaffolder: AppleAppScaffolding {
         }
 
         let files = AppleAppStarterFiles.make(for: request)
+        // The install guard refuses an empty icon set, so the scaffold
+        // carries a deterministic placeholder icon from the start
+        // (2026-12-17); without it a brand-new app could never be
+        // installed by the Factory itself. Replaceable via 「アイコンを設定」.
+        let iconRelativePath =
+            "\(request.productName)/Assets.xcassets/AppIcon.appiconset/\(AppleAppIcon.fileName)"
         do {
             try fileManager.createDirectory(at: root, withIntermediateDirectories: false)
             for (relativePath, contents) in files {
@@ -104,6 +110,10 @@ public struct AppleAppScaffolder: AppleAppScaffolding {
                 )
                 try publish(contents, to: destination)
             }
+            guard let icon = PlaceholderAppIcon.pngData(productName: request.productName) else {
+                throw AppleAppScaffoldError.creationFailed
+            }
+            try publish(icon, to: root.appendingPathComponent(iconRelativePath))
         } catch {
             try? fileManager.removeItem(at: root)
             if error is CocoaError {
@@ -118,7 +128,7 @@ public struct AppleAppScaffolder: AppleAppScaffolding {
         return AppleAppScaffoldResult(
             rootPath: root.path,
             projectPath: projectPath,
-            createdRelativePaths: files.keys.sorted()
+            createdRelativePaths: (Array(files.keys) + [iconRelativePath]).sorted()
         )
     }
 
@@ -127,6 +137,15 @@ public struct AppleAppScaffolder: AppleAppScaffolding {
             of: #"^[A-Za-z][A-Za-z0-9]{2,39}$"#,
             options: .regularExpression
         ) != nil
+    }
+
+    private func publish(_ contents: Data, to destination: URL) throws {
+        let temporary = destination.deletingLastPathComponent().appendingPathComponent(
+            ".harness-scaffold-\(UUID().uuidString)"
+        )
+        defer { try? fileManager.removeItem(at: temporary) }
+        try contents.write(to: temporary, options: .atomic)
+        try fileManager.linkItem(at: temporary, to: destination)
     }
 
     private func publish(_ contents: String, to destination: URL) throws {

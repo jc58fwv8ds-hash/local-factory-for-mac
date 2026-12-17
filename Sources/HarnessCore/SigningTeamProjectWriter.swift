@@ -73,7 +73,14 @@ public enum SigningTeamProjectWriter {
                 guard let anchor = body.range(of: "CODE_SIGN_STYLE = Automatic;") else { continue }
                 let lineStart = body[..<anchor.lowerBound].lastIndex(of: "\n")
                     .map { body.index(after: $0) } ?? body.startIndex
-                let indent = String(body[lineStart..<anchor.lowerBound])
+                var indent = String(body[lineStart..<anchor.lowerBound])
+                if indent.trimmingCharacters(in: .whitespaces).isEmpty == false {
+                    // Single-line block: the anchor is not at a line start,
+                    // so the prefix is code, not indentation. Copying it
+                    // would duplicate "buildSettings = {" and corrupt the
+                    // project (2026-12-17, scaffolded app install).
+                    indent = "\t\t\t\t"
+                }
                 let insertion = "\n\(indent)DEVELOPMENT_TEAM = \(team);"
                 let at = result.index(result.startIndex,
                                       offsetBy: text.distance(from: text.startIndex, to: block.lowerBound)

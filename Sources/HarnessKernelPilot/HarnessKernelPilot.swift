@@ -142,6 +142,18 @@ struct HarnessKernelPilot {
       try await ProjectTaskRunner.run(arguments: arguments)
       return
     }
+    if arguments.dropFirst().first == "--practical-new-app" {
+      try await PracticalTaskRunner.runNewApp(arguments: arguments)
+      return
+    }
+    if arguments.dropFirst().first == "--practical-repo-task" {
+      try await PracticalTaskRunner.runRepoTask(arguments: arguments)
+      return
+    }
+    if arguments.dropFirst().first == "--practical-install" {
+      try await PracticalTaskRunner.runInstall(arguments: arguments)
+      return
+    }
     let disableFixtureSandbox = arguments.last == "--disable-swiftpm-sandbox"
     if disableFixtureSandbox { arguments.removeLast() }
     if arguments.dropFirst().first == "--review-case" {

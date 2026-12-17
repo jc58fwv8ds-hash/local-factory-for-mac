@@ -19,8 +19,18 @@ enum AppleAppScaffoldingChecks {
         let result = try scaffolder.create(request)
 
         try expect(
-            // 10 template files and, since 2026-11-10, the asset catalog with its app icon set (2 more).
-            result.createdRelativePaths.count == 12
+            // 10 template files, the asset catalog with its app icon set (2 more,
+            // 2026-11-10), and the placeholder icon image inside it (2026-12-17:
+            // an empty icon set is refused at install time, so the scaffold
+            // must carry an image for a new app to reach a device at all).
+            result.createdRelativePaths.count == 13
+                && result.createdRelativePaths.contains(
+                    "HarnessRemote/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png")
+                && ((try? FileManager.default.attributesOfItem(
+                    atPath: URL(fileURLWithPath: result.rootPath)
+                        .appendingPathComponent(
+                            "HarnessRemote/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png")
+                        .path)[.size] as? Int) ?? 0) > 0
                 && result.createdRelativePaths.contains("HarnessRemote/Assets.xcassets/AppIcon.appiconset/Contents.json")
                 && FileManager.default.fileExists(
                     atPath: URL(fileURLWithPath: result.projectPath)
