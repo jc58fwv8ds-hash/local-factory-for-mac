@@ -150,7 +150,11 @@ extension BatchExaminerStage {
     /// #expect line (c2-09 "9_900 }") do not count.
     /// The compact format the examiner writes (backlog #33); the harness turns each block into a Swift test.
     static let compactFormat = """
-    Do NOT write Swift test code. Write each test as a short block, in this exact format (no other text):
+    Do NOT write Swift test code. First, before any test block, write exactly these lines (no other text before the blocks):
+    ASSUMPTION: <a dangerous assumption a developer could make about this request>
+    COUNTEREXAMPLE: <one concrete input that would expose that assumption>
+    (repeat for 3 assumptions in total; the blocks below must cover each counterexample)
+    Then write each test as a short block, in this exact format:
     ### <testNameInCamelCase>
     aspect: a|b|c|d
     setup: <one Swift statement, optional; repeat the line for more statements>
@@ -159,8 +163,20 @@ extension BatchExaminerStage {
     expect: <a Swift expression for the value the request requires>
     property: <a Swift boolean expression about `result` that the request requires, e.g. result >= 0>
     throws: yes   (input that must be rejected with an error)
-    With property:, add one more line: rule: <the same rule in Japanese, one short sentence without code, with the input \
-    values, e.g. 介助者の無料券を含む8枚の注文では団体割引にならない>
+    invariant: <a Swift boolean expression about `input` and `result` that must hold for EVERY input, e.g. \
+    result.isEmpty || result.hasPrefix(input)>   (the call: line then uses `input`, and you add seed: lines)
+    seed: <one Swift expression for `input`; repeat for more seeds>   (only with invariant:)
+    rejects: yes   (only with invariant:, when throwing an error also satisfies the rule)
+    With property: or invariant:, add one more line: rule: <the same rule in Japanese, one short sentence without code, \
+    e.g. 介助者の無料券を含む8枚の注文では団体割引にならない>
+    Include at least TWO invariant: blocks when the API allows it: one preservation/round-trip rule (what of the input \
+    survives in the result, or that applying the operation again changes nothing) and one boundary rule (what must \
+    hold at the positions the request names: leading, trailing, empty, maximum, minimum). State the rule, never an \
+    expected value: the harness mutates each literal seed to the boundary inputs (empty, leading/trailing/doubled \
+    separators, neighbours) and checks the rule on all of them, so the rule must hold for those inputs too — guard it \
+    to exactly the inputs the rule talks about (e.g. `input.isEmpty || ...`, `!input.hasPrefix(".") || ...`) or add \
+    rejects: yes where the request allows rejection. An unguarded equality over every mutated input is usually wrong: \
+    the mutations deliberately leave the case the rule states (empty, doubled separators, surrounding spaces).
     Make each call produce ONE field, number, flag or label the request talks about (e.g. `quote(for: order)?.total`, \
     `match(a, b)?.isExact`, `report.rows.map(\\.label)`), not a whole struct. Expect nil or an empty result only \
     when the request or the code says there is none; "as before" means the old behaviour, not no result.
@@ -176,14 +192,15 @@ extension BatchExaminerStage {
             let base = lines[0].filter { $0.isLetter || $0.isNumber || $0 == "_" }
             guard !base.isEmpty else { continue }
             let name = "examiner_" + base
-            var setup: [String] = [], fields: [String: String] = [:]
+            var setup: [String] = [], seeds: [String] = [], fields: [String: String] = [:]
             for line in lines.dropFirst() {
                 let trimmed = line.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "**", with: "")
                 guard let colon = trimmed.firstIndex(of: ":") else { continue }
                 let key = String(trimmed[..<colon])
                 let value = trimmed[trimmed.index(after: colon)...].trimmingCharacters(in: CharacterSet(charactersIn: " `"))
-                guard ["aspect", "setup", "call", "expect", "property", "throws", "rule"].contains(key), !value.isEmpty else { continue }
-                if key == "setup" { setup.append(value) } else { fields[key] = value }
+                guard ["aspect", "setup", "call", "expect", "property", "throws", "rule", "invariant", "seed", "rejects"]
+                    .contains(key), !value.isEmpty else { continue }
+                if key == "setup" { setup.append(value) } else if key == "seed" { seeds.append(value) } else { fields[key] = value }
             }
             // The model often writes a rule about `result` under expect: (c2-09); it is a property.
             if let expect = fields["expect"], expect.range(of: #"(?<![\w.])result\b"#, options: .regularExpression) != nil {
@@ -191,7 +208,22 @@ extension BatchExaminerStage {
             }
             guard let call = fields["call"], !kinds.keys.contains(name) else { continue }
             var body = setup.map { "    " + $0 + "\n" }.joined()
-            if fields["throws"]?.lowercased().hasPrefix("y") == true {
+            if let invariant = fields["invariant"], !seeds.isEmpty {
+                // The harness owns the inputs: literal seeds are mutated to the boundary
+                // positions, so a rule is checked where neither planner nor examiner
+                // thought to look (2026-12-17, s-53 trailing dot).
+                let inputs = seeds.flatMap { mutatedInputs(seed: $0) }
+                let rejects = fields["rejects"]?.lowercased().hasPrefix("y") == true
+                body += "    for input in [\(inputs.joined(separator: ", "))] {\n"
+                    + "        do {\n"
+                    + "            let result = try (\(call))\n"
+                    + "            #expect(\(invariant), \"invariant violated for input \\(input): result \\(result)\")\n"
+                    + "        } catch {\n"
+                    + "            #expect(\(rejects), \"threw for input \\(input): \\(error)\")\n"
+                    + "        }\n    }\n"
+                kinds[name] = "invariant"
+                rules[name] = fields["rule"].flatMap { $0.contains("result") || $0.contains("input") ? nil : $0 } ?? invariant
+            } else if fields["throws"]?.lowercased().hasPrefix("y") == true {
                 body += "    #expect(throws: (any Error).self) { _ = try \(call) }\n"; kinds[name] = "throws"
             } else if let property = fields["property"] {
                 // The card shows the rule in Japanese when the examiner gave one (c2-09 showed `result.systemFee == 8 * 330`).
