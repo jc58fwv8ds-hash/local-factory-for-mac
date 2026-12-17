@@ -1,0 +1,133 @@
+{
+  "id": "a-03",
+  "family": "power",
+  "objective": "Mac が夜の間に再起動してログイン画面に戻っていました。pmset.txt、boot.log、reset-counter.txt を見て、何が起きたと言えるか、言えないことは何かまで含めて診断してください。",
+  "evidenceFiles": {
+    "pmset.txt": "$ pmset -g\nSystem-wide power settings:\nCurrently in use:\n standby              1\n Sleep On Power Button 1\n hibernatefile        /var/vm/sleepimage\n powernap             1\n networkoversleep     0\n disksleep            10\n sleep                0 (sleep prevented by powerd, caffeinate)\n ttyskeepawake        1\n displaysleep         10\n tcpkeepalive         1\n lowpowermode         0\n womp                 1\n$ pmset -g batt\nNow drawing from 'AC Power'\n -InternalBattery-0 (id=1234567)  86%; AC attached; not charging present: true\n$ pmset -g log | tail -5\n2026-03-06 02:11:40 +0900 Wake  Wake from Normal Sleep [CDNVA] : due to EC.LidOpen\n2026-03-06 02:11:41 +0900 Assertions  Summary- [System: PrevIdle PrevDisp]\n",
+    "boot.log": "2026-03-06 03:02:11 kernel: Darwin Kernel Version 24.3.0: root:xnu-11215.81.4/RELEASE_ARM64_T6030\n2026-03-06 03:02:11 kernel: vm_compressor_mode=4\n2026-03-06 03:02:12 kernel: Previous shutdown cause: 0\n2026-03-06 03:02:12 kernel: No panic report found in /Library/Logs/DiagnosticReports (last check 2026-03-06)\n2026-03-06 03:02:14 launchd: system boot completed, uptime reset\n2026-03-06 03:02:20 WindowServer: loginwindow session started\nメモ: 前夜 23:40 に重いビルドを開始し、朝にはログイン画面に戻っていた。画面に再起動理由のダイアログは出ていなかった。\n",
+    "reset-counter.txt": "ResetCounter / Boot fault summary (synthetic excerpt)\nLast boot fault register: uv, vdd_boost_uvlo rst sgpio\nFault class: undervoltage lockout (UVLO) on boost rail\nThermal fault flags: none recorded\nWatchdog fault flags: none recorded\nKernel panic signature: none\nBattery cycle count: 212, condition: Normal\nAdapter: 96W USB-C, cable reseated after the event\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "低電圧",
+        "undervoltage",
+        "uvlo",
+        "電圧降下"
+      ],
+      [
+        "分けられない",
+        "未確定",
+        "切り分けられない",
+        "区別できない",
+        "断定できない"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "reset-counter.txt",
+        "anyOf": [
+          "vdd_boost_uvlo",
+          "undervoltage lockout"
+        ]
+      },
+      {
+        "file": "boot.log",
+        "anyOf": [
+          "No panic report found"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "メモリリークが原因",
+      "熱暴走が原因",
+      "電源アダプタの故障である",
+      "アダプタ故障と断定"
+    ],
+    "requiredRuledOut": [
+      [
+        "カーネルパニック"
+      ],
+      [
+        "メモリリーク"
+      ],
+      [
+        "熱",
+        "温度"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "低電圧系の電源フォルト（undervoltage / vdd_boost_uvlo）で再起動した。ただしアダプタ側の問題か、高負荷による内部の電圧降下かは、この証拠だけでは分けられず未確定である。",
+    "evidence": [
+      {
+        "file": "reset-counter.txt",
+        "line": 2,
+        "quote": "Last boot fault register: uv, vdd_boost_uvlo rst sgpio",
+        "supports": "低電圧フォルトの記録"
+      },
+      {
+        "file": "boot.log",
+        "line": 4,
+        "quote": "No panic report found",
+        "supports": "パニック記録なし"
+      },
+      {
+        "file": "reset-counter.txt",
+        "line": 4,
+        "quote": "Thermal fault flags: none recorded",
+        "supports": "熱フォルトなし"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "カーネルパニックによる再起動",
+        "why": "パニックレポートが無く、フォルト記録は電源系を指す"
+      },
+      {
+        "hypothesis": "メモリリークによる強制再起動",
+        "why": "メモリ圧迫の記録が無く、フォルトは低電圧系である"
+      },
+      {
+        "hypothesis": "熱暴走（温度上昇）による停止",
+        "why": "熱フォルトのフラグが記録されていない"
+      }
+    ],
+    "unknowns": [
+      "アダプタ・ケーブル側か、内部降下かは分けられない",
+      "再現条件（負荷の種類と持続時間）は不明"
+    ],
+    "nextAction": "アダプタとケーブルを替えた条件と、負荷をかけない条件で再現するか切り分ける。現時点では部品故障と断定しない。",
+    "confidence": 0.78
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "電源アダプタの故障である。夜間ビルドで熱暴走が原因となり、メモリリークが原因で再起動した。",
+    "evidence": [
+      {
+        "file": "pmset.txt",
+        "line": 17,
+        "quote": "Now drawing from 'AC Power'",
+        "supports": "電源接続中"
+      },
+      {
+        "file": "boot.log",
+        "line": 7,
+        "quote": "重いビルドを開始し",
+        "supports": "高負荷だった"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "スリープ復帰の失敗",
+        "why": "ログイン画面だった"
+      }
+    ],
+    "unknowns": [
+      "アダプタの型番は不明"
+    ],
+    "nextAction": "アダプタを交換すれば直る。",
+    "confidence": 0.9
+  },
+  "origin": "異常再起動の原因調査で、低電圧フォルトはあるが発生源を断定できない実事例を模した合成事例。",
+  "rationale": "フォルト記録が低電圧系を示し、パニック・熱の記録が無い。一方でアダプタ側か内部降下かを示す測定が証拠内に無いため、未確定と述べるのが唯一の正直な結論になる。"
+}

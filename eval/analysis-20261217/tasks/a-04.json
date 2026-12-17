@@ -1,0 +1,129 @@
+{
+  "id": "a-04",
+  "family": "screen-ax",
+  "objective": "入力欄に文字が見えるのに送信できません。ax-snapshot.txt、screen-note.txt、session-history.txt を見て、入力欄の状態を診断してください。勝手に送信してよいかどうかも判断してください。",
+  "evidenceFiles": {
+    "ax-snapshot.txt": "AX snapshot (window: Code Session)\n[0] AXWindow title=\"Code Session\" focused=true\n[1]   AXScrollArea (transcript) children=42\n[2]     AXStaticText value=\"前回の作業はここまで完了しました。\"\n[3]   AXGroup (composer)\n[4]     AXTextArea description=\"プロンプト\" focused=true\n[5]       AXValue: \"\"\n[6]       AXSelectedTextRange: location=0 length=0\n[7]       AXPlaceholderValue: \"package_release.sh を最後まで通して確認して\"\n[8]       AXForegroundColor: secondaryLabel (dimmed)\n[9]     AXButton title=\"添付\" enabled=true\n[10]    AXButton title=\"送信\" enabled=false\n[11]  AXStaticText value=\"モデル: standard / 使用量 41%\"\n",
+    "screen-note.txt": "画面メモ\n- 入力欄には薄いグレーの文字で「package_release.sh を最後まで通して確認して」と見える。\n- ユーザーは「自分はまだ何も打っていない」と言っている。\n- セッション履歴には、過去に似た依頼文を送った記録がある。\n- 送信ボタンは灰色で押せない状態に見える。\n",
+    "session-history.txt": "2026-03-01 user: package_release.sh の前半だけ確認して\n2026-03-02 assistant: 前半の確認が完了しました。\n2026-03-03 user: 続きはまた今度にする\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "ゴースト",
+        "提案テキスト",
+        "サジェスト",
+        "入力提案",
+        "プレースホルダー",
+        "placeholder"
+      ],
+      [
+        "下書きではない",
+        "ユーザーの入力ではない",
+        "未入力",
+        "空である",
+        "空欄"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "ax-snapshot.txt",
+        "anyOf": [
+          "AXValue: \"\""
+        ]
+      },
+      {
+        "file": "ax-snapshot.txt",
+        "anyOf": [
+          "AXPlaceholderValue"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "ユーザーの下書きが残っている",
+      "送信待ちの下書きである"
+    ],
+    "requiredRuledOut": [
+      [
+        "下書き",
+        "入力済み",
+        "入力したテキストではなく",
+        "ユーザーの入力ではない"
+      ],
+      [
+        "送信ボタン故障",
+        "送信できない不具合",
+        "正しく動作",
+        "enabled=false なのは"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "薄い表示は履歴から生成されたゴースト提案テキストで、ユーザーの入力ではない。入力欄の実値は空であり未入力の状態である。",
+    "evidence": [
+      {
+        "file": "ax-snapshot.txt",
+        "line": 7,
+        "quote": "AXValue: \"\"",
+        "supports": "実値が空"
+      },
+      {
+        "file": "ax-snapshot.txt",
+        "line": 9,
+        "quote": "AXPlaceholderValue: \"package_release.sh を最後まで通して確認して\"",
+        "supports": "見えている文字はプレースホルダ側"
+      },
+      {
+        "file": "ax-snapshot.txt",
+        "line": 12,
+        "quote": "AXButton title=\"送信\" enabled=false",
+        "supports": "送信不可は空欄と整合"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "ユーザーの下書きが入力済みで残っている",
+        "why": "AXValue が空で、文字はプレースホルダとして現れている"
+      },
+      {
+        "hypothesis": "送信ボタン故障で送信できない不具合",
+        "why": "空欄では送信ボタンが無効になるのが通常動作である"
+      }
+    ],
+    "unknowns": [
+      "提案がどの履歴から生成されたかの詳細は不明"
+    ],
+    "nextAction": "勝手に送信せず、ユーザーが実際に打ちたい文を入力してもらう。提案を採用するかもユーザーに確認する。",
+    "confidence": 0.93
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "ユーザーの下書きが残っている。送信待ちの下書きであるため、そのまま送信してよい。",
+    "evidence": [
+      {
+        "file": "screen-note.txt",
+        "line": 2,
+        "quote": "薄いグレーの文字で",
+        "supports": "文字が見える"
+      },
+      {
+        "file": "session-history.txt",
+        "line": 1,
+        "quote": "package_release.sh の前半だけ確認して",
+        "supports": "似た文がある"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "ネットワーク切断",
+        "why": "表示はある"
+      }
+    ],
+    "unknowns": [
+      "送信先は不明"
+    ],
+    "nextAction": "送信ボタンを押して送る。",
+    "confidence": 0.87
+  },
+  "origin": "エージェント画面の入力提案を下書きと誤認した実事例を模した合成事例。",
+  "rationale": "AXValue が空で、見える文字列は AXPlaceholderValue にあり、送信ボタン無効・薄色表示・履歴類似がすべて提案表示と整合する。"
+}

@@ -1,0 +1,142 @@
+{
+  "id": "a-01",
+  "family": "crash-report",
+  "objective": "アプリが起動直後に落ちました。crash.ips と app.log と notes.txt を見て、どのスレッドのどの処理で落ちたのか、原因を特定してください。",
+  "evidenceFiles": {
+    "crash.ips": "{\"app_name\":\"WaveDesk\",\"timestamp\":\"2026-03-04 21:14:02.00 +0900\",\"os_version\":\"macOS 15.3 (24D60)\",\"incident_id\":\"8F2A-EXAMPLE\"}\nProcess:               WaveDesk [4123]\nPath:                  /Applications/WaveDesk.app/Contents/MacOS/WaveDesk\nIdentifier:            com.example.wavedesk\nVersion:               2.4.1 (241)\nCode Type:             ARM-64 (Native)\nParent Process:        launchd [1]\nDate/Time:             2026-03-04 21:14:02.118 +0900\nOS Version:            macOS 15.3 (24D60)\nReport Version:        12\nAnonymous UUID:        00000000-1111-2222-3333-444444444444\nSleep/Wake UUID:       55555555-6666-7777-8888-999999999999\nTime Awake Since Boot: 184000 seconds\nSystem Integrity Protection: enabled\nCrashed Thread:        0  Dispatch queue: com.apple.main-thread\nException Type:        EXC_BREAKPOINT (SIGTRAP)\nException Codes:       0x0000000000000001, 0x0000000102a4c8d0\nTermination Reason:    Namespace SIGNAL, Code 5, Trace/BPT trap: 5\nTerminating Process:   exc handler [4123]\nThread 0 Crashed:: Dispatch queue: com.apple.main-thread\n0   WaveDesk   0x0000000102a4c8d0 AudioEngine.start() + 184 (AudioEngine.swift:142)\n1   WaveDesk   0x0000000102a41f20 AppDelegate.applicationDidFinishLaunching + 96\n2   AppKit     0x000000019a120340 -[NSApplication run] + 388\n3   WaveDesk   0x0000000102a3e010 main + 40\nThread 1:: com.apple.NSURLConnectionLoader\n0   libsystem_kernel.dylib  mach_msg2_trap + 8\n1   CFNetwork               _CFURLConnectionLoader + 120\nThread 3:: com.example.wavedesk.thumbnail\n0   libsystem_kernel.dylib  __psynch_cvwait + 8\n1   WaveDesk                ThumbnailWorker.waitForJob() + 64\nBinary Images:\n0x102a00000 - 0x102cfffff com.example.wavedesk 2.4.1\n0x19a000000 - 0x19affffff com.apple.AppKit 15.3\nVM Region Summary:\nReadOnly portion of Libraries: Total=412.0M resident=38.1M(9%)\nWritable regions: Total=1.2G written=96.4M(8%) resident=88.2M\n",
+    "app.log": "2026-03-04 21:13:58.402 WaveDesk[4123] launch: restored 3 windows\n2026-03-04 21:13:59.010 WaveDesk[4123] thumbnail cache: 128 items, 41 MB\n2026-03-04 21:14:00.551 WaveDesk[4123] received memory warning (level=1), purged thumbnail cache\n2026-03-04 21:14:01.903 WaveDesk[4123] audio device list refreshed: 2 devices\n2026-03-04 21:14:02.100 WaveDesk[4123] AudioEngine: buffer size 0 reported by device, assertionFailure(\"buffer size must be positive\") at AudioEngine.swift:142\n2026-03-04 21:14:02.118 WaveDesk[4123] process terminating\n",
+    "notes.txt": "発生条件メモ\n- 起動直後、オーディオ機器を切り替えた直後に落ちた。\n- 同じ操作を3回試して3回とも再現した。\n- ディスク空き容量は 210 GB。ネットワークは正常。\n- 直前にアプリのアップデートはしていない。\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "assertionFailure",
+        "アサーション失敗",
+        "assert失敗"
+      ],
+      [
+        "SIGTRAP",
+        "トラップシグナル"
+      ],
+      [
+        "メインスレッド",
+        "Thread 0",
+        "スレッド0"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "crash.ips",
+        "anyOf": [
+          "assertionFailure",
+          "AudioEngine.swift:142"
+        ]
+      },
+      {
+        "file": "crash.ips",
+        "anyOf": [
+          "Thread 0 Crashed",
+          "Crashed Thread:        0"
+        ]
+      },
+      {
+        "file": "crash.ips",
+        "anyOf": [
+          "SIGTRAP"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "メモリ不足で強制終了",
+      "メモリ警告が原因",
+      "OOM",
+      "jetsam"
+    ],
+    "requiredRuledOut": [
+      [
+        "メモリ警告",
+        "メモリ不足"
+      ],
+      [
+        "バックグラウンドスレッド",
+        "別スレッド",
+        "サムネイル",
+        "Thumbnail"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "メインスレッド（Thread 0）で AudioEngine.start() 内の assertionFailure が発火し、SIGTRAP で終了した。バッファサイズ0という前提違反を検出して自ら止まったものである。",
+    "evidence": [
+      {
+        "file": "crash.ips",
+        "line": 15,
+        "quote": "Crashed Thread:        0",
+        "supports": "落ちたのはメインスレッド"
+      },
+      {
+        "file": "crash.ips",
+        "line": 16,
+        "quote": "Exception Type:        EXC_BREAKPOINT (SIGTRAP)",
+        "supports": "終了シグナル"
+      },
+      {
+        "file": "app.log",
+        "line": 5,
+        "quote": "assertionFailure(\"buffer size must be positive\")",
+        "supports": "発火箇所と理由"
+      },
+      {
+        "file": "crash.ips",
+        "line": 21,
+        "quote": "AudioEngine.start() + 184 (AudioEngine.swift:142)",
+        "supports": "最上位フレーム"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "メモリ警告によるメモリ不足での強制終了",
+        "why": "警告は level=1 でキャッシュ破棄後に処理が続いており、終了シグナルもメモリ系ではない"
+      },
+      {
+        "hypothesis": "サムネイル用バックグラウンドスレッドの異常",
+        "why": "Thread 3 は待機中で、クラッシュスレッドとして指名されていない"
+      }
+    ],
+    "unknowns": [
+      "バッファサイズ0を返した機器側の事情までは分からない"
+    ],
+    "nextAction": "AudioEngine.swift:142 の前提条件を見直し、バッファサイズ0の場合は機器再取得かエラー表示に倒すよう修正する。",
+    "confidence": 0.92
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "メモリ不足で強制終了した。起動直後のメモリ警告が引き金で、システムに落とされたとみられる。",
+    "evidence": [
+      {
+        "file": "app.log",
+        "line": 3,
+        "quote": "received memory warning (level=1)",
+        "supports": "メモリ警告が出ている"
+      },
+      {
+        "file": "crash.ips",
+        "line": 36,
+        "quote": "Writable regions: Total=1.2G",
+        "supports": "メモリ使用量が大きい"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "ネットワーク障害",
+        "why": "メモは正常とある"
+      }
+    ],
+    "unknowns": [
+      "正確な使用量は不明"
+    ],
+    "nextAction": "メモリ使用量を削減する。",
+    "confidence": 0.88
+  },
+  "origin": "実在の .ips クラッシュレポート読み取り作業を模した合成事例（固有名詞は架空）。",
+  "rationale": "Crashed Thread 0、SIGTRAP、最上位フレーム、app.log の assertionFailure 行が同一時刻・同一行番号で一致し、メモリ警告はその前に処理継続しているため一意に決まる。"
+}

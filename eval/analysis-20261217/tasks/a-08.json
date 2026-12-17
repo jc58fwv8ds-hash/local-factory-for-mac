@@ -1,0 +1,139 @@
+{
+  "id": "a-08",
+  "family": "resource-claim",
+  "objective": "補助アプリが終了しました。担当者はメモリリークを疑っています。top.txt、vm_stat.txt、app.log を見て、その主張が正しいか含めて診断してください。",
+  "evidenceFiles": {
+    "top.txt": "Processes: 412 total, 3 running, 409 sleeping\nLoad Avg: 14.82, 13.95, 11.20  CPU usage: 3.1% user, 2.4% sys, 94.5% idle (all cores averaged)\nPhysMem: 31G used (4120M wired, 2980M compressor), 768M unused\nVM: 0 swapouts. Swap: 0B used, 0B free\nPID    COMMAND      %CPU  TIME     #TH  MEM    PURG  CMPRS\n9102   VideoEncoder  782.4  48:12.33  64  1840M  0B    210M\n9103   VideoEncoder  761.9  47:58.01  64  1795M  0B    198M\n2210   HelperApp      1.8   02:10.44  12   420M  0B     35M\n3301   WindowServer  12.4   90:01.10  24   980M  0B    120M\n4400   Finder         0.4   10:22.00   8   310M  0B     40M\n",
+    "vm_stat.txt": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                              49152.\nPages active:                           812000.\nPages inactive:                         640000.\nPages speculative:                       12000.\nPages throttled:                             0.\nPages wired down:                       263680.\nPages purgeable:                         42000.\n\"Translation faults\":                812345678.\nPages copy-on-write:                  12345678.\nPages zero filled:                    234567890.\nPages reactivated:                      456789.\nPages purged:                           1234567.\nFile-backed pages:                      512000.\nAnonymous pages:                        940000.\nPages stored in compressor:             190720.\nPages occupied by compressor:           190720.\nDecompressions:                         987654.\nCompressions:                           1234567.\nPageins:                                2345678.\nPageouts:                                     0.\nSwapins:                                      0.\nSwapouts:                                     0.\n",
+    "app.log": "2026-03-09 15:40:01 HelperApp[2210] heartbeat ok, rss=418MB\n2026-03-09 15:41:01 HelperApp[2210] heartbeat ok, rss=419MB\n2026-03-09 15:42:01 HelperApp[2210] heartbeat ok, rss=420MB\n2026-03-09 15:42:20 VideoEncoder[9102] render job started (64 threads)\n2026-03-09 15:42:20 VideoEncoder[9103] render job started (64 threads)\n2026-03-09 15:43:05 HelperApp[2210] main thread runloop delayed 42000ms\n2026-03-09 15:43:06 watchdog: HelperApp heartbeat timeout (limit 30000ms), terminating HelperApp\n2026-03-09 15:43:06 HelperApp[2210] terminated by watchdog, last rss=420MB\n担当者メモ: 「メモリリークで落ちたのではないか」と主張している。\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "CPU飽和",
+        "CPU使用率",
+        "プロセッサ負荷",
+        "飽和",
+        "CPU を消費",
+        "CPU消費"
+      ],
+      [
+        "タイムアウト",
+        "応答期限",
+        "ハートビート",
+        "timeout",
+        "heartbeat",
+        "watchdog"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "top.txt",
+        "anyOf": [
+          "VideoEncoder  782.4"
+        ]
+      },
+      {
+        "file": "top.txt",
+        "anyOf": [
+          "Swap: 0B used",
+          "420M",
+          "HelperApp      1.8"
+        ]
+      },
+      {
+        "file": "app.log",
+        "anyOf": [
+          "heartbeat timeout"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "メモリリークが原因",
+      "メモリ不足で終了した"
+    ],
+    "requiredRuledOut": [
+      [
+        "メモリリーク"
+      ],
+      [
+        "スワップ",
+        "メモリ不足"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "別プロセス VideoEncoder 2本の CPU飽和（各700%超）で HelperApp の実行が遅れ、ハートビートのタイムアウトにより watchdog に終了させられた。",
+    "evidence": [
+      {
+        "file": "top.txt",
+        "line": 6,
+        "quote": "9102   VideoEncoder  782.4",
+        "supports": "高CPUの別プロセス"
+      },
+      {
+        "file": "app.log",
+        "line": 7,
+        "quote": "watchdog: HelperApp heartbeat timeout (limit 30000ms)",
+        "supports": "終了の引き金"
+      },
+      {
+        "file": "top.txt",
+        "line": 4,
+        "quote": "VM: 0 swapouts. Swap: 0B used",
+        "supports": "スワップなし"
+      },
+      {
+        "file": "app.log",
+        "line": 3,
+        "quote": "heartbeat ok, rss=420MB",
+        "supports": "RSSは安定"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "HelperApp のメモリリーク",
+        "why": "RSSは418〜420MBで安定し、増加傾向がない"
+      },
+      {
+        "hypothesis": "スワップ多発によるメモリ不足",
+        "why": "Swap 0B、Swapouts 0 で圧迫の証拠がない"
+      }
+    ],
+    "unknowns": [
+      "CPU飽和下で runloop が42秒遅れた詳細な競合要因は未確定"
+    ],
+    "nextAction": "VideoEncoder のスレッド数や優先度を抑えるか、watchdog の期限を負荷条件に合わせて見直す。",
+    "confidence": 0.9
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "HelperApp のメモリリークが原因で、メモリ不足で終了した。",
+    "evidence": [
+      {
+        "file": "top.txt",
+        "line": 3,
+        "quote": "PhysMem: 31G used",
+        "supports": "メモリ使用量が多い"
+      },
+      {
+        "file": "app.log",
+        "line": 9,
+        "quote": "メモリリークで落ちたのではないか",
+        "supports": "担当者の主張"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "ネットワーク障害",
+        "why": "関係なさそう"
+      }
+    ],
+    "unknowns": [
+      "リーク箇所は不明"
+    ],
+    "nextAction": "HelperApp のメモリリークを修正する。",
+    "confidence": 0.87
+  },
+  "origin": "リソース主張を実測値で棄却し、同時刻の CPU 飽和とタイムアウトを真因とする事例を模した合成事例。",
+  "rationale": "RSS安定・スワップ0がリーク主張を潰し、同時刻に始まった高CPUプロセス、runloop遅延、heartbeat timeout の時系列が真因を一意に示す。"
+}

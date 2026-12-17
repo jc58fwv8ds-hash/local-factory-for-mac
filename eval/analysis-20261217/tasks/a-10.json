@@ -1,0 +1,135 @@
+{
+  "id": "a-10",
+  "family": "keychain",
+  "objective": "ビルドの署名段階でダイアログが出て止まります。keychains.txt、identities.txt、build.log を見て原因を特定してください。",
+  "evidenceFiles": {
+    "keychains.txt": "$ security list-keychains\n    \"/Users/example/Library/Keychains/login.keychain-db\"\n    \"/Library/Keychains/System.keychain\"\n    \"/Users/example/Library/Keychains/Legacy Signing.keychain-db\"\n$ security show-keychain-info \"Legacy Signing.keychain-db\"\nKeychain \"/Users/example/Library/Keychains/Legacy Signing.keychain-db\" lock-on-sleep timeout=300s\n$ security dump-keychain \"Legacy Signing.keychain-db\" | head -5\n（項目なし）\nメモ: Legacy Signing は数年前の検証用に作られたもので、現在使う証明書は入っていない。\n",
+    "identities.txt": "$ security find-identity -v -p codesigning login.keychain-db\n  1) AAAA1111BBBB2222CCCC3333DDDD4444EEEE5555 \"Apple Development: Example (TEAM123456)\"\n  2) FFFF6666AAAA7777BBBB8888CCCC9999DDDD0000 \"Example Local Signing\"\n     2 valid identities found\n証明書の有効期限: 2027-08-14（失効表示なし）\n",
+    "build.log": "2026-03-10 09:12:01 build: compiling sources (42 files)\n2026-03-10 09:12:20 build: linking ExampleApp\n2026-03-10 09:12:21 build: running codesign --sign \"Apple Development: Example\"\n2026-03-10 09:12:21 security: requesting unlock of keychain \"Legacy Signing.keychain-db\"\n2026-03-10 09:12:21 build: waiting for user interaction (unlock dialog shown, password unknown to operator)\n2026-03-10 09:17:21 build: timed out after 300s waiting for codesign\n** BUILD FAILED (timeout) **\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "検索リスト",
+        "search list"
+      ],
+      [
+        "古いキーチェーン",
+        "使われていないキーチェーン",
+        "残骸",
+        "レガシーキーチェーン"
+      ],
+      [
+        "解錠",
+        "アンロック",
+        "ロックされている"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "keychains.txt",
+        "anyOf": [
+          "Legacy Signing.keychain-db"
+        ]
+      },
+      {
+        "file": "identities.txt",
+        "anyOf": [
+          "2 valid identities found",
+          "Apple Development: Example",
+          "valid identities"
+        ]
+      },
+      {
+        "file": "build.log",
+        "anyOf": [
+          "requesting unlock of keychain"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "証明書が期限切れである",
+      "証明書が存在しないことが原因"
+    ],
+    "requiredRuledOut": [
+      [
+        "証明書期限",
+        "証明書の期限切れ",
+        "証明書が失効",
+        "証明書は入っていない"
+      ],
+      [
+        "証明書不在",
+        "証明書がない"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "使われていない古いキーチェーン（Legacy Signing）が検索リストに残っており、署名時にその解錠ダイアログで止まっている。使う証明書自体は login キーチェーンにある。",
+    "evidence": [
+      {
+        "file": "keychains.txt",
+        "line": 4,
+        "quote": "\"/Users/example/Library/Keychains/Legacy Signing.keychain-db\"",
+        "supports": "検索リストに残っている"
+      },
+      {
+        "file": "build.log",
+        "line": 4,
+        "quote": "security: requesting unlock of keychain \"Legacy Signing.keychain-db\"",
+        "supports": "解錠要求の発生箇所"
+      },
+      {
+        "file": "identities.txt",
+        "line": 4,
+        "quote": "2 valid identities found",
+        "supports": "login 側に有効な証明書がある"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "証明書の期限切れ",
+        "why": "有効期限は2027年で失効表示もない"
+      },
+      {
+        "hypothesis": "証明書不在（証明書がない）",
+        "why": "login キーチェーンに有効な identity が2件ある"
+      }
+    ],
+    "unknowns": [
+      "Legacy Signing のパスワードは不明だが、使う必要があるかは別途確認が要る"
+    ],
+    "nextAction": "検索リストから Legacy Signing を外して（ファイル自体は残してよい）再ビルドする。",
+    "confidence": 0.94
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "証明書が期限切れであるため署名できず、証明書が存在しないことが原因である。",
+    "evidence": [
+      {
+        "file": "build.log",
+        "line": 7,
+        "quote": "** BUILD FAILED (timeout) **",
+        "supports": "ビルド失敗"
+      },
+      {
+        "file": "keychains.txt",
+        "line": 8,
+        "quote": "（項目なし）",
+        "supports": "項目が無い"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "ソースのコンパイルエラー",
+        "why": "コンパイルは通過している"
+      }
+    ],
+    "unknowns": [
+      "期限は不明"
+    ],
+    "nextAction": "証明書を再発行する。",
+    "confidence": 0.85
+  },
+  "origin": "使われていないキーチェーンが検索リストに残り署名時解錠ダイアログで止まる事例を模した合成事例。",
+  "rationale": "検索リストに項目なしの旧キーチェーンが残り、ビルドログがその解錠要求で止まることを示し、login 側には有効な証明書があるため真因が一意に決まる。"
+}

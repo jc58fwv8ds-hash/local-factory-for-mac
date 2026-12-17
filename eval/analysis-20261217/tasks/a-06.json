@@ -1,0 +1,138 @@
+{
+  "id": "a-06",
+  "family": "unified-log",
+  "objective": "補助アプリが起動してもすぐ終了します。unified.log、crash-check.txt、app-info.txt を見て原因を特定してください。",
+  "evidenceFiles": {
+    "unified.log": "2026-03-07 10:02:11.120 WindowHelper[2210] launch: starting\n2026-03-07 10:02:11.240 WindowHelper[2210] checking screen capture capability\n2026-03-07 10:02:11.301 tccd[410] AUTHREQ: service=kTCCServiceScreenCapture, client=com.example.windowhelper, result=denied (not in TCC database)\n2026-03-07 10:02:11.305 tccd[410] AUTHREQ: service=kTCCServiceAccessibility, client=com.example.windowhelper, result=denied\n2026-03-07 10:02:11.402 WindowHelper[2210] AXIsProcessTrusted() = false\n2026-03-07 10:02:11.510 WindowHelper[2210] required capability unavailable; showing guidance alert and exiting normally (status 0)\n2026-03-07 10:02:11.612 launchd[1] com.example.windowhelper exited with status 0\n2026-03-07 10:02:12.001 WindowHelper[2210] (no further output)\n",
+    "crash-check.txt": "$ ls ~/Library/Logs/DiagnosticReports/ | grep -i windowhelper\n(該当なし)\n$ codesign --verify --deep --strict /Applications/WindowHelper.app\n(出力なし = 検証成功)\n$ spctl --assess --type execute /Applications/WindowHelper.app\n/Applications/WindowHelper.app: accepted, source=Notarized Developer ID\n",
+    "app-info.txt": "WindowHelper は他アプリのウィンドウ位置を読み取り、画面の一部を撮影して注釈を重ねる補助アプリ。\n初回起動時に案内アラートが出たが、ユーザーは閉じてしまった記憶がある。\n再インストールしても挙動は変わらなかった。\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "TCC",
+        "アクセシビリティ許可",
+        "画面収録許可",
+        "プライバシー許可"
+      ],
+      [
+        "許可がない",
+        "未許可",
+        "拒否されている",
+        "許可されていない",
+        "denied",
+        "付与していない",
+        "エントリが存在せず",
+        "権限が揃わない",
+        "権限不足"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "unified.log",
+        "anyOf": [
+          "kTCCServiceScreenCapture",
+          "kTCCServiceAccessibility"
+        ]
+      },
+      {
+        "file": "unified.log",
+        "anyOf": [
+          "AXIsProcessTrusted() = false",
+          "kTCCServiceScreenCapture",
+          "kTCCServiceAccessibility",
+          "denied",
+          "exiting normally",
+          "status 0"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "クラッシュが原因",
+      "署名が壊れていることが原因"
+    ],
+    "requiredRuledOut": [
+      [
+        "クラッシュ"
+      ],
+      [
+        "署名",
+        "公証"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "TCC の画面収録許可とアクセシビリティ許可がない（拒否されている）ため、必要な能力が使えず、アプリが案内を出して正常終了している。",
+    "evidence": [
+      {
+        "file": "unified.log",
+        "line": 3,
+        "quote": "service=kTCCServiceScreenCapture, client=com.example.windowhelper, result=denied",
+        "supports": "画面収録が拒否"
+      },
+      {
+        "file": "unified.log",
+        "line": 5,
+        "quote": "AXIsProcessTrusted() = false",
+        "supports": "アクセシビリティ未許可"
+      },
+      {
+        "file": "unified.log",
+        "line": 6,
+        "quote": "exiting normally (status 0)",
+        "supports": "正常終了である"
+      },
+      {
+        "file": "crash-check.txt",
+        "line": 2,
+        "quote": "(該当なし)",
+        "supports": "クラッシュレポートなし"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "クラッシュによる終了",
+        "why": "終了ステータス0で、クラッシュレポートも無い"
+      },
+      {
+        "hypothesis": "署名・公証の問題",
+        "why": "codesign 検証成功、公証も accepted である"
+      }
+    ],
+    "unknowns": [
+      "案内アラートを閉じた経緯の詳細は不明"
+    ],
+    "nextAction": "システム設定のプライバシー項目で画面収録とアクセシビリティを許可してから再起動する。",
+    "confidence": 0.95
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "起動直後のクラッシュが原因で落ちている。署名が壊れていることが原因の可能性も高い。",
+    "evidence": [
+      {
+        "file": "unified.log",
+        "line": 7,
+        "quote": "exited with status 0",
+        "supports": "終了している"
+      },
+      {
+        "file": "app-info.txt",
+        "line": 3,
+        "quote": "再インストールしても挙動は変わらなかった",
+        "supports": "再現する"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "ネットワーク障害",
+        "why": "関係なさそう"
+      }
+    ],
+    "unknowns": [
+      "落ちる箇所は不明"
+    ],
+    "nextAction": "再インストールと署名のやり直しを行う。",
+    "confidence": 0.84
+  },
+  "origin": "TCC 許可不足で補助アプリが正常終了する事例を模した合成事例。",
+  "rationale": "unified log が TCC denied と AXIsProcessTrusted=false を示し、終了は status 0、クラッシュレポート無し、署名・公証正常で競合仮説が消える。"
+}

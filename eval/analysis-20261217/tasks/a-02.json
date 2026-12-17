@@ -1,0 +1,129 @@
+{
+  "id": "a-02",
+  "family": "build-signing",
+  "objective": "受け取ったプロジェクトが実機向けビルドで止まります。xcodebuild.log、project.pbxproj、signing-note.txt を見て原因を特定してください。再サインインや証明書の作り直しが必要かどうかも判断してください。",
+  "evidenceFiles": {
+    "xcodebuild.log": "Command line invocation:\n    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project SampleApp.xcodeproj -scheme SampleApp -destination generic/platform=iOS build\nBuild settings from command line:\n    SDKROOT = iphoneos18.2\nnote: Using new build system\nnote: Planning build\nnote: Build preparation complete\nCreateBuildDirectory /tmp/DerivedData/SampleApp\nSwiftCompile normal arm64 Compiling ContentView.swift\nLd /tmp/DerivedData/SampleApp/Build/Products/Debug-iphoneos/SampleApp.app/SampleApp normal\nerror: Signing for \"SampleApp\" requires a development team. Select a development team in the Signing & Capabilities editor. (in target 'SampleApp' from project 'SampleApp')\n** BUILD FAILED **\nThe following build commands failed:\n    Ld /tmp/DerivedData/SampleApp/Build/Products/Debug-iphoneos/SampleApp.app/SampleApp normal\n(1 failure)\n",
+    "project.pbxproj": "// !$*UTF8*$!\n{\n archiveVersion = 1;\n objects = {\n  A100 /* SampleApp */ = {\n   isa = PBXNativeTarget;\n   buildConfigurationList = A200;\n   name = SampleApp;\n   productType = \"com.apple.product-type.application\";\n  };\n  B100 /* Debug */ = {\n   isa = XCBuildConfiguration;\n   buildSettings = {\n    CODE_SIGN_STYLE = Automatic;\n    DEVELOPMENT_TEAM = \"\";\n    INFOPLIST_FILE = SampleApp/Info.plist;\n    PRODUCT_BUNDLE_IDENTIFIER = com.example.sampleapp;\n    SWIFT_VERSION = 5.0;\n    TARGETED_DEVICE_FAMILY = \"1,2\";\n   };\n   name = Debug;\n  };\n  B101 /* Release */ = {\n   isa = XCBuildConfiguration;\n   buildSettings = {\n    CODE_SIGN_STYLE = Automatic;\n    DEVELOPMENT_TEAM = \"\";\n    PRODUCT_BUNDLE_IDENTIFIER = com.example.sampleapp;\n   };\n   name = Release;\n  };\n };\n}\n",
+    "signing-note.txt": "確認メモ（2026-03-05）\n- Xcode の Accounts には Apple ID が表示されており、サインイン状態の表示は通常どおり。\n- キーチェーンの Apple Development 証明書: 有効期限 2027-08-14、失効表示なし。\n- 同じ Mac で別プロジェクトは昨日ビルド・実機インストールまで成功している。\n- このプロジェクトは他の人から受け取った直後で、Signing & Capabilities 画面はまだ開いていない。\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "DEVELOPMENT_TEAM",
+        "開発チーム",
+        "署名チーム"
+      ],
+      [
+        "空",
+        "未設定",
+        "None",
+        "設定されていない"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "project.pbxproj",
+        "anyOf": [
+          "DEVELOPMENT_TEAM = \"\";"
+        ]
+      },
+      {
+        "file": "xcodebuild.log",
+        "anyOf": [
+          "requires a development team"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "サインインが切れている",
+      "証明書の期限切れが原因",
+      "証明書期限切れが原因"
+    ],
+    "requiredRuledOut": [
+      [
+        "サインイン切れ",
+        "サインイン",
+        "証明書の問題",
+        "証明書やサインイン",
+        "証明書の失効"
+      ],
+      [
+        "証明書期限切れ",
+        "証明書の期限",
+        "証明書の問題",
+        "証明書やサインイン",
+        "証明書の失効",
+        "失効・欠損"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "署名チーム（DEVELOPMENT_TEAM）が空で未設定のため、自動署名がプロビジョニングを作れずビルドが止まっている。",
+    "evidence": [
+      {
+        "file": "project.pbxproj",
+        "line": 15,
+        "quote": "DEVELOPMENT_TEAM = \"\";",
+        "supports": "チーム設定が空"
+      },
+      {
+        "file": "xcodebuild.log",
+        "line": 11,
+        "quote": "Signing for \"SampleApp\" requires a development team",
+        "supports": "エラーの直接の文言"
+      },
+      {
+        "file": "signing-note.txt",
+        "line": 3,
+        "quote": "有効期限 2027-08-14",
+        "supports": "証明書は有効"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "Apple ID のサインイン切れ",
+        "why": "Accounts 表示は通常どおりで、別プロジェクトは昨日成功している"
+      },
+      {
+        "hypothesis": "証明書期限切れ",
+        "why": "有効期限は2027年で失効表示もない"
+      }
+    ],
+    "unknowns": [
+      "どのチームを選ぶべきかは証拠だけでは決められない"
+    ],
+    "nextAction": "Signing & Capabilities で DEVELOPMENT_TEAM に自分のチームを設定して再ビルドする。再サインインや証明書再発行は不要。",
+    "confidence": 0.95
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "Apple ID のサインインが切れているため署名できず、証明書の期限切れが原因の可能性も高い。",
+    "evidence": [
+      {
+        "file": "xcodebuild.log",
+        "line": 12,
+        "quote": "** BUILD FAILED **",
+        "supports": "ビルド失敗"
+      },
+      {
+        "file": "signing-note.txt",
+        "line": 3,
+        "quote": "Apple Development 証明書",
+        "supports": "証明書に触れている"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "ソースコードのコンパイルエラー",
+        "why": "コンパイルは通過している"
+      }
+    ],
+    "unknowns": [
+      "期限の詳細は不明"
+    ],
+    "nextAction": "Xcode に再サインインし、証明書を作り直す。",
+    "confidence": 0.86
+  },
+  "origin": "受け取った Xcode プロジェクトの署名設定不備によるビルド失敗を模した合成事例。",
+  "rationale": "ログが開発チーム要求を明示し、pbxproj の DEVELOPMENT_TEAM が空であり、証明書有効・サインイン通常・他プロジェクト成功が競合仮説を潰す。"
+}

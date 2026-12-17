@@ -1,0 +1,131 @@
+{
+  "id": "a-05",
+  "family": "spec-reference",
+  "objective": "自作オーディオユニットがホストで開けません。spec-excerpt.txt、Info.plist、auval.log を照らし合わせて原因を特定してください。",
+  "evidenceFiles": {
+    "spec-excerpt.txt": "仕様メモ（要約。原文の引用ではない）\n- オーディオユニット拡張には、画面（ビュー）を提供する型と、画面を持たない型がある。\n- 画面を提供する型は、拡張ポイント識別子に UI 用の識別子を使い、ビューコントローラを principal class とする。\n- 画面を持たない型（ヘッドレス）は、UI 用ではない通常の識別子 com.apple.AudioUnit を使い、ファクトリがオーディオユニット本体を生成する。\n- 識別子と principal class の組み合わせが食い違うと、システムは画面側の生成を待ち続け、本体生成の入口が呼ばれないことがある。\n- 登録情報（AudioComponents）の有無は、ホストの一覧に現れるかどうかを決める別の仕組みである。\n",
+    "Info.plist": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n <key>CFBundleName</key><string>HeadlessSynth</string>\n <key>NSExtension</key>\n <dict>\n  <key>NSExtensionPointIdentifier</key>\n  <string>com.apple.AudioUnit-UI</string>\n  <key>NSExtensionPrincipalClass</key>\n  <string>HeadlessSynthFactory</string>\n  <key>AudioComponents</key>\n  <array><dict>\n   <key>type</key><string>aumu</string>\n   <key>subtype</key><string>hsyn</string>\n   <key>manufacturer</key><string>Exmp</string>\n   <key>name</key><string>Example: HeadlessSynth</string>\n  </dict></array>\n </dict>\n</dict>\n</plist>\nメモ: この拡張にはビューコントローラのクラスは含まれていない。ファクトリだけを持つ。\n",
+    "auval.log": "$ auval -v aumu hsyn Exmp\nAU Validation Tool\nVersion: 1.10.0\nComponent: aumu hsyn Exmp - Example: HeadlessSynth\nComponent Description: HeadlessSynth\n* * PASS (registration / description)\nOpening component...\nExtension process launched; beginRequest received\nWaiting for audio unit creation... (factory createAudioUnit not called)\nOpenAComponent failed: -10863 (InstanceInvalidated)\nHost list check: component appears in AVAudioUnitComponentManager list\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "com.apple.AudioUnit-UI"
+      ],
+      [
+        "com.apple.AudioUnit"
+      ],
+      [
+        "ヘッドレス",
+        "UIを持たない",
+        "ビューコントローラがない",
+        "カスタムビューなし"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "Info.plist",
+        "anyOf": [
+          "com.apple.AudioUnit-UI"
+        ]
+      },
+      {
+        "file": "spec-excerpt.txt",
+        "anyOf": [
+          "com.apple.AudioUnit を使い"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "登録されていないことが原因",
+      "auvalの不具合が原因"
+    ],
+    "requiredRuledOut": [
+      [
+        "登録",
+        "AudioComponents"
+      ],
+      [
+        "ホスト側",
+        "DAW側",
+        "ホストに一覧",
+        "登録漏れ",
+        "ホスト"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "ヘッドレス（ビューコントローラがない）拡張なのに拡張ポイントが com.apple.AudioUnit-UI になっている。正しくは com.apple.AudioUnit で、識別子の食い違いにより本体生成が呼ばれていない。",
+    "evidence": [
+      {
+        "file": "Info.plist",
+        "line": 8,
+        "quote": "<string>com.apple.AudioUnit-UI</string>",
+        "supports": "現在の識別子"
+      },
+      {
+        "file": "spec-excerpt.txt",
+        "line": 4,
+        "quote": "通常の識別子 com.apple.AudioUnit を使い",
+        "supports": "仕様側の対応"
+      },
+      {
+        "file": "auval.log",
+        "line": 9,
+        "quote": "factory createAudioUnit not called",
+        "supports": "本体生成が呼ばれていない"
+      },
+      {
+        "file": "Info.plist",
+        "line": 21,
+        "quote": "ビューコントローラのクラスは含まれていない",
+        "supports": "画面を持たない構成"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "AudioComponents に登録されていない",
+        "why": "auval の登録確認は PASS で、ホスト一覧にも現れている"
+      },
+      {
+        "hypothesis": "ホスト側（DAW側）の不具合",
+        "why": "拡張プロセスは起動し beginRequest まで届いており、止まる位置が仕様の食い違いと一致する"
+      }
+    ],
+    "unknowns": [
+      "識別子を直した後にホスト側キャッシュ更新が要るかは未確認"
+    ],
+    "nextAction": "拡張ポイント識別子を com.apple.AudioUnit に変更し、再ビルドして auval で開けるか確認する。",
+    "confidence": 0.94
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "AudioComponents に登録されていないことが原因で、ホストから見えていない。",
+    "evidence": [
+      {
+        "file": "auval.log",
+        "line": 10,
+        "quote": "OpenAComponent failed: -10863",
+        "supports": "開けない"
+      },
+      {
+        "file": "Info.plist",
+        "line": 11,
+        "quote": "<key>AudioComponents</key>",
+        "supports": "登録情報の場所"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "署名の問題",
+        "why": "ログに署名エラーはない"
+      }
+    ],
+    "unknowns": [
+      "登録手順は不明"
+    ],
+    "nextAction": "AudioComponents を書き直して再登録する。",
+    "confidence": 0.85
+  },
+  "origin": "AUv3 ヘッドレス拡張の拡張ポイント取り違えを模した合成事例。仕様抜粋は自作要約。",
+  "rationale": "仕様要約が画面の有無と識別子の対応を示し、plist は UI 用識別子＋ファクトリのみ、auval は登録 PASS だが本体生成未呼び出し、と三点が一致する。"
+}

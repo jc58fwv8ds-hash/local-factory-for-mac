@@ -86,6 +86,10 @@ struct HarnessKernelPilot {
       try await InferenceHealthGate.establishBaseline(arguments: arguments)
       return
     }
+    if arguments.dropFirst().first == "--analysis-task" {
+      try await AnalysisTaskRunner.run(arguments)
+      return
+    }
     if arguments.dropFirst().first?.hasPrefix("--suite-") == true {
       try await SuiteCommand.run(arguments)
       return

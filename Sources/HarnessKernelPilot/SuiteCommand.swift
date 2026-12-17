@@ -10,6 +10,7 @@ enum SuiteCommand {
         switch arguments.dropFirst().first {
         case "--suite-check": try await check(arguments)
         case "--suite-task": try await SuiteTaskRunner.run(arguments)
+        case "--analysis-task": try await AnalysisTaskRunner.run(arguments)
         default: throw Failure.arguments
         }
     }

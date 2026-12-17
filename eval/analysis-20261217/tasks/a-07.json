@@ -1,0 +1,129 @@
+{
+  "id": "a-07",
+  "family": "network-discovery",
+  "objective": "録画機器が一覧に出てこなくなりました。ssdp.log、device-info.txt、playback-note.txt を見て、どこで詰まっていたのか切り分けてください。再生できない件との関係も判断してください。",
+  "evidenceFiles": {
+    "ssdp.log": "2026-03-08 20:01:03 discovery: M-SEARCH sent to 239.255.255.250:1900 (ST: urn:schemas-upnp-org:device:MediaServer:1)\n2026-03-08 20:01:03 discovery: response from 192.168.1.20 (printer) in 40ms\n2026-03-08 20:01:03 discovery: response from 192.168.1.31 (nas) in 65ms\n2026-03-08 20:01:08 discovery: no response from recorder at 192.168.1.40 (timeout 5000ms, retry 1/3)\n2026-03-08 20:01:13 discovery: no response from recorder at 192.168.1.40 (timeout 5000ms, retry 2/3)\n2026-03-08 20:01:18 discovery: no response from recorder at 192.168.1.40 (timeout 5000ms, retry 3/3)\n2026-03-08 20:01:19 discovery: ping 192.168.1.40 ok (1.2ms), TCP 80 closed, TCP 8200 no answer\n2026-03-08 20:04:41 user note: recorder power cycled (unplugged 10s)\n2026-03-08 20:05:02 discovery: response from 192.168.1.40 (recorder) in 55ms, ContentDirectory browse ok, 210 items\n",
+    "device-info.txt": "対象機器: ネットワーク録画機器（有線LAN接続、固定IP 192.168.1.40）\nルーター: 同一セグメント、他機器の発見は正常\n録画一覧の取得: ContentDirectory の Browse で列挙する方式\n再生: 保護コンテンツのため DTCP-IP の資格情報ペアが必要。現時点で資格情報は未保有。\n",
+    "playback-note.txt": "電源入れ直しの後、録画一覧（210件）は表示できるようになった。\nただし再生を試すと資格情報が無いため再生できない。これは発見の問題とは別の段階の話。\n一覧表示だけなら資格情報は不要だった。\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "発見サービス",
+        "SSDP応答",
+        "ディスカバリ"
+      ],
+      [
+        "応答停止",
+        "応答していない",
+        "詰まっている",
+        "無応答"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "ssdp.log",
+        "anyOf": [
+          "no response from recorder"
+        ]
+      },
+      {
+        "file": "ssdp.log",
+        "anyOf": [
+          "power cycled",
+          "response from 192.168.1.40",
+          "in 55ms"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "資格情報がないことが発見できない原因",
+      "ネットワーク全体がダウンしている"
+    ],
+    "requiredRuledOut": [
+      [
+        "資格情報",
+        "DTCP-IP"
+      ],
+      [
+        "ネットワーク全体",
+        "ルーター"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "機器側の発見サービスが応答停止（SSDP応答に無応答）していた。電源入れ直しで復旧しており、再生時の資格情報不足とは別問題である。",
+    "evidence": [
+      {
+        "file": "ssdp.log",
+        "line": 6,
+        "quote": "no response from recorder at 192.168.1.40 (timeout 5000ms, retry 3/3)",
+        "supports": "対象機器だけ無応答"
+      },
+      {
+        "file": "ssdp.log",
+        "line": 2,
+        "quote": "response from 192.168.1.20 (printer) in 40ms",
+        "supports": "他機器は応答する"
+      },
+      {
+        "file": "ssdp.log",
+        "line": 8,
+        "quote": "recorder power cycled (unplugged 10s)",
+        "supports": "入れ直し後に復旧"
+      },
+      {
+        "file": "playback-note.txt",
+        "line": 2,
+        "quote": "再生を試すと資格情報が無いため再生できない",
+        "supports": "再生は別段階"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "DTCP-IP 資格情報がないことが発見できない理由",
+        "why": "一覧表示に資格情報は不要で、復旧後は210件列挙できている"
+      },
+      {
+        "hypothesis": "ネットワーク全体やルーターの障害",
+        "why": "他機器の発見応答と ping は正常である"
+      }
+    ],
+    "unknowns": [
+      "機器側サービスが止まった内部要因までは分からない"
+    ],
+    "nextAction": "再発時は機器の電源入れ直しで復旧するか確認し、再生は資格情報の入手経路を別途検討する。",
+    "confidence": 0.9
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "資格情報がないことが発見できない原因である。ネットワーク全体がダウンしている可能性も高い。",
+    "evidence": [
+      {
+        "file": "device-info.txt",
+        "line": 4,
+        "quote": "資格情報は未保有",
+        "supports": "資格情報が無い"
+      },
+      {
+        "file": "ssdp.log",
+        "line": 4,
+        "quote": "timeout 5000ms",
+        "supports": "タイムアウトしている"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "機器の故障",
+        "why": "ping は通る"
+      }
+    ],
+    "unknowns": [
+      "資格情報の入手方法は不明"
+    ],
+    "nextAction": "資格情報を取得すれば一覧も出るはずである。",
+    "confidence": 0.86
+  },
+  "origin": "DLNA/SSDP 発見が詰まり電源入れ直しで復旧した事例と、再生資格情報の別問題を模した合成事例。",
+  "rationale": "対象機器だけ SSDP 無応答で他機器・ping は正常、入れ直しで即復旧し、一覧は資格情報なしで取得できているため切り分けが一意になる。"
+}

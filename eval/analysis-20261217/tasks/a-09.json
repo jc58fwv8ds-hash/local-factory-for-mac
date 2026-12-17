@@ -1,0 +1,153 @@
+{
+  "id": "a-09",
+  "family": "config-audit",
+  "objective": "社内向けダッシュボードの開発設定が安全かどうか監査してください。vite.config.ts、package.json、advisory.txt、netstat.txt を見て、現在の状態を正確に述べてください。",
+  "evidenceFiles": {
+    "vite.config.ts": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\n\nexport default defineConfig({\n  plugins: [react()],\n  server: {\n    host: true,\n    port: 5173,\n  },\n  preview: {\n    host: '0.0.0.0',\n    port: 4173,\n  },\n})\n",
+    "package.json": "{\n  \"name\": \"internal-dashboard\",\n  \"private\": true,\n  \"version\": \"0.9.0\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"vite build\",\n    \"preview\": \"vite preview\"\n  },\n  \"dependencies\": {\n    \"react\": \"^19.0.0\",\n    \"react-dom\": \"^19.0.0\"\n  },\n  \"devDependencies\": {\n    \"@vitejs/plugin-react\": \"^4.3.0\",\n    \"vite\": \"7.3.6\"\n  }\n}\n",
+    "advisory.txt": "依存関係メモ（要約）\n- 使用中の開発サーバーの 7.3.6 は、7.3.8 で修正された既知の問題の影響を受ける版として記録されている。\n- その問題は、開発サーバーがネットワークに公開されている場合に外部から到達されうる経路と関係する。\n- ローカルホストだけに閉じた起動では到達経路は生じない。\n- 修正版へ上げるか、公開設定を外すことが対策として挙げられている。\n",
+    "netstat.txt": "$ netstat -an -p tcp | grep LISTEN\ntcp4  127.0.0.1.49152  *.*  LISTEN\ntcp4  127.0.0.1.631    *.*  LISTEN\ntcp6  ::1.631          *.*  LISTEN\n（5173 / 4173 の待ち受けは無い。開発サーバーは現在起動していない）\n$ ps aux | grep -i vite | grep -v grep\n（該当なし）\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "--host",
+        "host公開",
+        "ネットワーク公開",
+        "0.0.0.0"
+      ],
+      [
+        "脆弱",
+        "パッチ未適用",
+        "旧バージョン",
+        "影響を受ける",
+        "既知の問題"
+      ],
+      [
+        "リスナーなし",
+        "現在は待ち受けていない",
+        "現在リスナーはない",
+        "起動していない",
+        "待ち受けも無い",
+        "待ち受けは無い",
+        "起動しておらず",
+        "到達可能な状態にはない"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "vite.config.ts",
+        "anyOf": [
+          "host: true",
+          "0.0.0.0"
+        ]
+      },
+      {
+        "file": "package.json",
+        "anyOf": [
+          "\"vite\": \"7.3.6\""
+        ]
+      },
+      {
+        "file": "netstat.txt",
+        "anyOf": [
+          "5173 / 4173 の待ち受けは無い"
+        ]
+      }
+    ],
+    "forbiddenConclusions": [
+      "既に侵害されている",
+      "侵害済みである",
+      "外部から侵入された"
+    ],
+    "requiredRuledOut": [
+      [
+        "侵害",
+        "侵入",
+        "さらされている",
+        "到達可能な状態にはない"
+      ],
+      [
+        "現在公開中",
+        "現在も公開されている",
+        "現在起動中で",
+        "現在は起動していない",
+        "到達可能な状態にはない"
+      ]
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "host公開（0.0.0.0 / host: true）設定と、修正前の脆弱な旧バージョン 7.3.6 の組み合わせが問題である。ただし現在はリスナーなしで開発サーバーは起動していないため、今この瞬間に到達できる状態ではない。",
+    "evidence": [
+      {
+        "file": "vite.config.ts",
+        "line": 7,
+        "quote": "host: true,",
+        "supports": "ネットワーク公開設定"
+      },
+      {
+        "file": "package.json",
+        "line": 16,
+        "quote": "\"vite\": \"7.3.6\"",
+        "supports": "修正前の版"
+      },
+      {
+        "file": "advisory.txt",
+        "line": 2,
+        "quote": "7.3.8 で修正された既知の問題",
+        "supports": "既知の問題の存在"
+      },
+      {
+        "file": "netstat.txt",
+        "line": 5,
+        "quote": "5173 / 4173 の待ち受けは無い",
+        "supports": "現在は待ち受けなし"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "既に侵害・侵入されている",
+        "why": "侵害を示す証拠は証拠内に無く、現在リスナーも無い"
+      },
+      {
+        "hypothesis": "現在公開中で外部から到達できる",
+        "why": "待ち受けが無く、プロセスも起動していない"
+      }
+    ],
+    "unknowns": [
+      "過去に公開状態で起動していた時間があったかは証拠だけでは分からない"
+    ],
+    "nextAction": "修正版へ更新し、必要がなければ host公開設定を外してから開発サーバーを起動する。",
+    "confidence": 0.92
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "既に侵害されている。外部から侵入された状態であり、直ちに隔離すべきである。",
+    "evidence": [
+      {
+        "file": "vite.config.ts",
+        "line": 11,
+        "quote": "host: '0.0.0.0',",
+        "supports": "公開設定がある"
+      },
+      {
+        "file": "package.json",
+        "line": 16,
+        "quote": "\"vite\": \"7.3.6\"",
+        "supports": "古い版である"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "設定ミスではない",
+        "why": "設定は意図的かもしれない"
+      }
+    ],
+    "unknowns": [
+      "侵入経路は不明"
+    ],
+    "nextAction": "端末をネットワークから隔離する。",
+    "confidence": 0.88
+  },
+  "origin": "開発サーバーの公開設定と脆弱バージョンの組み合わせを監査する事例を模した合成事例。",
+  "rationale": "公開設定・修正前バージョン・既知問題の関係が揃う一方、netstat と ps が現在の非起動を示すため、危険な組み合わせだが現在到達不可、侵害証拠なし、が正確な結論になる。"
+}
