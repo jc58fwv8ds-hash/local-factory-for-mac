@@ -23,3 +23,23 @@
 
 検証: `python3 validate_suite.py --dynamic --candidate ../..`（各課題5変種）全件通過後に
 `eval/b5-runner/freeze_suite.py realistic9-20261217` で凍結。
+
+## 実行結果（2026-12-17（木））
+
+- 成功 7/10（s-106,108,109,110,111,114,115）、1件平均149.0秒、実行合計1490秒。
+  モデル rem5/Qwen4、ハーネス 77b8e60（提案側・境界偽成功対策後）。
+  実行前 rem5 health ok・暖機済み（200トークン生成約8秒）、負荷約3.7、
+  環境起因の失敗・ENVIRONMENT_INVALID なし。電源はバッテリー駆動で
+  開始37%→終了17%（記録のみ、環境無効判定なし）。
+- 失敗3件：s-107 は failed:replanRepeated（計画の繰り返しで終了、関門停止型）、
+  s-112 は failed:verification（compilerRepair・runtimeRepair 後も要件未達）、
+  s-113 は偽成功（見えるテスト合格・隠しテスト不合格、日付またぎ／無効区間の
+  境界取りこぼし。examinerRepair 後も残った）。偽成功率はこのバッチで
+  1/10（見えるテスト合格8件中1件）。
+- 関門緩和の効果：gateRelaxations は見えるテスト合格8件全てで空
+  （緩和は今回も発動せず）。境界契約re-ask（planContract）は6件、
+  planContractFollowUp は3件で発動。回復アクション合計25回。
+  モデル呼び出し66回、failedCalls 0。executionEvidence は合格8件に記録。
+- 累計（実作業寄り90件）: 62/90 = 68.9%。バッチ別 5,7,7,8,5,8,6,9,7 /10
+- Sakanaレビュー（chat.sakana.ai）は節目検討としたが、対話操作が必要なため
+  本バッチでは未実施。次段の判断材料として親側で扱う。
