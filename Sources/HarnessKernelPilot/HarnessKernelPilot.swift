@@ -90,6 +90,10 @@ struct HarnessKernelPilot {
       try await AnalysisTaskRunner.run(arguments)
       return
     }
+    if arguments.dropFirst().first == "--repair-task" {
+      try await RepairTaskRunner.run(arguments)
+      return
+    }
     if arguments.dropFirst().first?.hasPrefix("--suite-") == true {
       try await SuiteCommand.run(arguments)
       return

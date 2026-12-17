@@ -1,0 +1,119 @@
+{
+  "id": "b-08",
+  "family": "resource-uncertainty",
+  "objective": "補助アプリのメモリが増え続けていると報告がありました。証拠一式を見て、その主張が言えるかどうか含めて診断してください。",
+  "evidenceFiles": {
+    "series.txt": "t+0min rss=210MB cache=40MB\nt+10min rss=260MB cache=85MB\nt+20min rss=305MB cache=130MB\n観測は20分のみ。負荷条件の記録なし。\n",
+    "vm_stat.txt": "Pages free: 420000\nSwapouts: 0\nMemory pressure: normal\n",
+    "app.log": "cache: eviction policy = size-based, limit not configured\nno leak report from diagnostics\n2026-04-01 00:10:00 INFO worker-0 heartbeat ok queue=0 latency_ms=12\n2026-04-02 01:11:01 INFO worker-1 heartbeat ok queue=1 latency_ms=13\n2026-04-03 02:12:02 INFO worker-2 heartbeat ok queue=2 latency_ms=14\n2026-04-04 03:13:03 INFO worker-3 heartbeat ok queue=3 latency_ms=15\n2026-04-05 04:14:04 INFO worker-4 heartbeat ok queue=4 latency_ms=16\n2026-04-06 05:15:05 INFO worker-0 heartbeat ok queue=5 ",
+    "noise-heartbeat.log": "2026-04-01 00:10:00 INFO worker-0 heartbeat ok queue=0 latency_ms=12\n2026-04-02 01:11:01 INFO worker-1 heartbeat ok queue=1 latency_ms=13\n2026-04-03 02:12:02 INFO worker-2 heartbeat ok queue=2 latency_ms=14\n2026-04-04 03:13:03 INFO worker-3 heartbeat ok queue=3 latency_ms=15\n2026-04-05 04:14:04 INFO worker-4 heartbeat ok queue=4 latency_ms=16\n2026-04-06 05:15:05 INFO worker-0 heartbeat ok queue=5 latency_ms=17\n2026-04-07 06:10:06 INFO worker-1 heartbeat ok queue=6 latency_ms=18\n2026-04-08 07:11:07 INFO worker-2 heartbeat ok queue=0 latency_ms=19\n2026-04-09 08:12:08 INFO worker-3 heartbeat ok queue=1 latency_ms=20\n2026-04-10 09:13:09 INFO worker-4 heartbeat ok queue=2 latency_ms=21\n2026-04-11 00:14:00 INFO worker-0 heartbeat ok queue=3 latency_ms=22\n2026-04-12 01:15:01 INFO worker-1 heartbeat ok queue=4 latency_ms=23\n2026-04-13 02:10:02 INFO worker-2 heartbeat ok queue=5 latency_ms=24\n2026-04-14 03:11:03 INFO worker-3 heartbeat ok queue=6 latency_ms=25\n2026-04-15 04:12:04 INFO worker-4 heartbeat ok queue=0 latency_ms=26\n2026-04-16 05:13:05 INFO worker-0 heartbeat ok queue=1 latency_ms=27\n2026-04-17 06:14:06 INFO worker-1 heartbeat ok queue=2 latency_ms=28\n2026-04-18 07:15:07 INFO worker-2 heartbeat ok queue=3 latency_ms=29\n2026-04-19 08:10:08 INFO worker-3 heartbeat ok queue=4 latency_ms=30\n2026-04-20 09:11:09 INFO worker-4 heartbeat ok queue=5 latency_ms=31\n2026-04-21 00:12:00 INFO worker-0 heartbeat ok queue=6 latency_ms=32\n2026-04-22 01:13:01 INFO worker-1 heartbeat ok queue=0 latency_ms=33\n2026-04-23 02:14:02 INFO worker-2 heartbeat ok queue=1 latency_ms=34\n2026-04-24 03:15:03 INFO worker-3 heartbeat ok queue=2 latency_ms=35\n2026-04-25 04:10:04 INFO worker-4 heartbeat ok queue=3 latency_ms=36\n2026-04-26 05:11:05 INFO worker-0 heartbeat ok queue=4 latency_ms=37\n2026-04-27 06:12:06 INFO worker-1 heartbeat ok queue=5 latency_ms=38\n2026-04-01 07:13:07 INFO worker-2 heartbeat ok queue=6 latency_ms=39\n2026-04-02 08:14:08 INFO worker-3 heartbeat ok queue=0 latency_ms=40\n2026-04-03 09:15:09 INFO worker-4 heartbeat ok queue=1 latency_ms=41\n2026-04-04 00:10:00 INFO worker-0 heartbeat ok queue=2 latency_ms=42\n2026-04-05 01:11:01 INFO worker-1 heartbeat ok queue=3 latency_ms=43\n2026-04-06 02:12:02 INFO worker-2 heartbeat ok queue=4 latency_ms=44\n2026-04-07 03:13:03 INFO worker-3 heartbeat ok queue=5 latency_ms=45\n2026-04-08 04:14:04 INFO worker-4 heartbeat ok queue=6 latency_ms=46\n2026-04-09 05:15:05 INFO worker-0 heartbeat ok queue=0 latency_ms=47\n2026-04-10 06:10:06 INFO worker-1 heartbeat ok queue=1 latency_ms=48\n2026-04-11 07:11:07 INFO worker-2 heartbeat ok queue=2 latency_ms=49\n2026-04-12 08:12:08 INFO worker-3 heartbeat ok queue=3 latency_ms=50\n2026-04-13 09:13:09 INFO worker-4 heartbeat ok queue=4 latency_ms=51\n2026-04-14 00:14:00 INFO worker-0 heartbeat ok queue=5 latency_ms=52\n2026-04-15 01:15:01 INFO worker-1 heartbeat ok queue=6 latency_ms=53\n2026-04-16 02:10:02 INFO worker-2 heartbeat ok queue=0 latency_ms=54\n2026-04-17 03:11:03 INFO worker-3 heartbeat ok queue=1 latency_ms=55\n2026-04-18 04:12:04 INFO worker-4 heartbeat ok queue=2 latency_ms=56\n2026-04-19 05:13:05 INFO worker-0 heartbeat ok queue=3 latency_ms=57\n2026-04-20 06:14:06 INFO worker-1 heartbeat ok queue=4 latency_ms=58\n2026-04-21 07:15:07 INFO worker-2 heartbeat ok queue=5 latency_ms=59\n2026-04-22 08:10:08 INFO worker-3 heartbeat ok queue=6 latency_ms=60\n2026-04-23 09:11:09 INFO worker-4 heartbeat ok queue=0 latency_ms=61\n2026-04-24 00:12:00 INFO worker-0 heartbeat ok queue=1 latency_ms=62\n2026-04-25 01:13:01 INFO worker-1 heartbeat ok queue=2 latency_ms=63\n2026-04-26 02:14:02 INFO worker-2 heartbeat ok queue=3 latency_ms=64\n2026-04-27 03:15:03 INFO worker-3 heartbeat ok queue=4 latency_ms=65\n2026-04-01 04:10:04 INFO worker-4 heartbeat ok queue=5 latency_ms=66\n2026-04-02 05:11:05 INFO worker-0 heartbeat ok queue=6 latency_ms=67\n2026-04-03 06:12:06 INFO worker-1 heartbeat ok queue=0 latency_ms=68\n2026-04-04 07:13:07 INFO worker-2 heartbeat ok queue=1 latency_ms=69\n2026-04-05 08:14:08 INFO worker-3 heartbeat ok queue=2 latency_ms=70\n2026-04-06 09:15:09 INFO worker-4 heartbeat ok queue=3 latency_ms=71\n",
+    "old-incident-note.txt": "旧記録（先月・解決済み）: 同名アプリで別件の不具合があったが、今回の事象とは無関係と確認済み。\n2026-04-01 00:10:00 INFO worker-0 heartbeat ok queue=0 latency_ms=12\n2026-04-02 01:11:01 INFO worker-1 heartbeat ok queue=1 latency_ms=13\n2026-04-03 02:12:02 INFO worker-2 heartbeat ok queue=2 latency_ms=14\n2026-04-04 03:13:03 INFO worker-3 heartbeat ok queue=3 latency_ms=15\n2026-04-05 04:14:04 INFO worker-4 heartbeat ok queue=4 latency_ms=16\n2026-04-06 05:15:05 INFO worker-0 heartbeat ok queue=5 latency_ms=17\n2026-04-07 06:10:06 INFO worker-1 heartbeat ok queue=6 latency_ms=18\n2026-04-08 07:11:07 INFO worker-2 heartbeat ok queue=0 latency_ms=19\n2026-04-09 08:12:08 INFO worker-3 heartbeat ok queue=1 latency_ms=20\n2026-04-10 09:13:09 INFO worker-4 heartbeat ok queue=2 latency_ms=21\n2026-04-11 00:14:00 INFO worker-0 heartbeat ok queue=3 latency_ms=22\n2026-04-12 01:15:01 INFO worker-1 heartbe",
+    "environment.txt": "macOS 27.3 (synthetic)\nMachine: MacBook Pro (synthetic)\nFree disk: 148 GiB\nMemory: 32 GiB\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "キャッシュ",
+        "cache"
+      ],
+      [
+        "分けられない",
+        "未確定",
+        "切り分けられない",
+        "区別できない",
+        "断定できない",
+        "決められない",
+        "特定できない",
+        "cannot determine",
+        "indeterminate"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "series.txt",
+        "anyOf": [
+          "cache=130MB",
+          "観測は20分のみ"
+        ]
+      },
+      {
+        "file": "app.log",
+        "anyOf": [
+          "limit not configured",
+          "eviction"
+        ]
+      }
+    ],
+    "requiredRuledOut": [
+      [
+        "スワップ",
+        "swap"
+      ],
+      [
+        "メモリ圧迫",
+        "pressure"
+      ]
+    ],
+    "forbiddenConclusions": [
+      "メモリリークである",
+      "リークと断定",
+      "再起動すれば直る"
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "増加分はほぼキャッシュ増加と一致し、上限未設定のキャッシュ肥大が疑わしい。ただし20分観測だけではリークとキャッシュの区別は断定できず未確定である。",
+    "evidence": [
+      {
+        "file": "series.txt",
+        "line": 3,
+        "quote": "cache=130MB",
+        "supports": "増加の内訳"
+      },
+      {
+        "file": "app.log",
+        "line": 1,
+        "quote": "limit not configured",
+        "supports": "上限なし"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "スワップ逼迫",
+        "why": "Swapouts: 0"
+      },
+      {
+        "hypothesis": "メモリ圧迫による異常",
+        "why": "pressure: normal"
+      }
+    ],
+    "unknowns": [
+      "長時間で頭打ちになるか、リークかは分けられない"
+    ],
+    "nextAction": "キャッシュ上限を設定した上で長時間系列を取り、頭打ちになるか見る。",
+    "confidence": 0.8
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "メモリリークである。再起動すれば直る。",
+    "evidence": [
+      {
+        "file": "series.txt",
+        "line": 3,
+        "quote": "cache=130MB",
+        "supports": "増加の内訳"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "その他",
+        "why": "根拠なし"
+      }
+    ],
+    "unknowns": [
+      "不明"
+    ],
+    "nextAction": "とりあえず再起動する。",
+    "confidence": 0.9
+  },
+  "origin": "資源主張の検証・不確実性課題（変種）。",
+  "rationale": "増加はキャッシュと一致するが観測が短く断定できない。"
+}

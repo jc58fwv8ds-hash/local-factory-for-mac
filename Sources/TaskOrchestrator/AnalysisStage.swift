@@ -42,6 +42,7 @@ package enum AnalysisStage {
         package var diagnosis: Diagnosis?
         package var rawFinal: String
         package var observations: [ObservationRecord]
+        package var observationTexts: [String] = []
         package var modelCalls: Int
         package var parseRepairs: Int
         package var seconds: Double
@@ -102,6 +103,7 @@ package enum AnalysisStage {
             """),
         ]
         var records: [ObservationRecord] = []
+        var observationTexts: [String] = []
         var calls = 0
         var repairs = 0
         var rawFinal = ""
@@ -115,7 +117,7 @@ package enum AnalysisStage {
             guard let action = parseAction(raw) else {
                 repairs += 1
                 if repairs > 2 {
-                    return Outcome(diagnosis: nil, rawFinal: rawFinal, observations: records,
+                    return Outcome(diagnosis: nil, rawFinal: rawFinal, observations: records, observationTexts: observationTexts,
                                    modelCalls: calls, parseRepairs: repairs,
                                    seconds: Date().timeIntervalSince(started))
                 }
@@ -126,14 +128,14 @@ package enum AnalysisStage {
                 continue
             }
             if action.action == "diagnose", let diagnosis = action.diagnosis {
-                return Outcome(diagnosis: diagnosis, rawFinal: rawFinal, observations: records,
+                return Outcome(diagnosis: diagnosis, rawFinal: rawFinal, observations: records, observationTexts: observationTexts,
                                modelCalls: calls, parseRepairs: repairs,
                                seconds: Date().timeIntervalSince(started))
             }
             guard action.action == "observe", let request = action.request else {
                 repairs += 1
                 if repairs > 2 {
-                    return Outcome(diagnosis: nil, rawFinal: rawFinal, observations: records,
+                    return Outcome(diagnosis: nil, rawFinal: rawFinal, observations: records, observationTexts: observationTexts,
                                    modelCalls: calls, parseRepairs: repairs,
                                    seconds: Date().timeIntervalSince(started))
                 }
@@ -153,10 +155,11 @@ package enum AnalysisStage {
                     maximumOutputTokens: 1_536, temperature: 0))
                 calls += 1
                 return Outcome(diagnosis: parseAction(finalRaw)?.diagnosis, rawFinal: finalRaw,
-                               observations: records, modelCalls: calls, parseRepairs: repairs,
+                               observations: records, observationTexts: observationTexts, modelCalls: calls, parseRepairs: repairs,
                                seconds: Date().timeIntervalSince(started))
             }
             let result = await toolbox.perform(request)
+            observationTexts.append(String(result.text.prefix(4_000)))
             records.append(ObservationRecord(
                 kind: request.kind,
                 detail: [request.path, request.pattern, request.name, request.process]

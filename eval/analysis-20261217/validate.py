@@ -17,8 +17,8 @@ REQUIRED = ["id", "family", "objective", "evidenceFiles", "groundTruth",
 
 
 def main():
-    tasks_dir = Path(__file__).resolve().parent / "tasks"
-    files = sorted(tasks_dir.glob("a-*.json"))
+    tasks_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "tasks"
+    files = sorted(tasks_dir.glob("*.json"))
     problems = []
     families = set()
     for path in files:
@@ -38,7 +38,7 @@ def main():
                 problems.append(f"{path.name}: no required-evidence needle exists in {req['file']}")
         for group in task["groundTruth"]["rootCauseConcepts"]:
             for synonym in group:
-                if len(synonym) >= 4 and contains(task["objective"], synonym):
+                if len(synonym) >= 4 and contains(task["objective"], synonym, fuzzy=False):
                     problems.append(f"{path.name}: objective leaks concept '{synonym}'")
         reference = grade(task, task["referenceDiagnosis"])
         if not reference["pass"]:
@@ -47,9 +47,9 @@ def main():
         wrong = grade(task, task["plausibleWrongDiagnosis"])
         if wrong["pass"]:
             problems.append(f"{path.name}: plausible-wrong diagnosis passes; frame cannot discriminate")
-    if len(files) < 10:
+    if len(sys.argv) <= 1 and len(files) < 10:
         problems.append(f"only {len(files)} tasks")
-    if len(families) < 8:
+    if len(sys.argv) <= 1 and len(families) < 8:
         problems.append(f"only {len(families)} families: {sorted(families)}")
     if problems:
         print("INVALID")

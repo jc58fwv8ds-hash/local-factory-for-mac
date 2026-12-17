@@ -1,0 +1,113 @@
+{
+  "id": "l-01",
+  "family": "live-plist",
+  "objective": "アプリが設定ファイルを読めず起動しません。証拠ルートの実ファイルを観測道具で確かめて原因を特定してください。",
+  "evidenceFiles": {
+    "config.plist": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n<key>DisplayName</key>\n<string>Tom & Jerry</string>\n<key>Enabled</key>\n<true/>\n</dict>\n</plist>\n",
+    "app.log": "failed to parse config.plist: XML parser error at line 5\nfile exists, permissions readable\n",
+    "noise.log": "INFO heartbeat 0 ok\nINFO heartbeat 1 ok\nINFO heartbeat 2 ok\nINFO heartbeat 3 ok\nINFO heartbeat 4 ok\nINFO heartbeat 5 ok\nINFO heartbeat 6 ok\nINFO heartbeat 7 ok\nINFO heartbeat 8 ok\nINFO heartbeat 9 ok\nINFO heartbeat 10 ok\nINFO heartbeat 11 ok\nINFO heartbeat 12 ok\nINFO heartbeat 13 ok\nINFO heartbeat 14 ok\nINFO heartbeat 15 ok\nINFO heartbeat 16 ok\nINFO heartbeat 17 ok\nINFO heartbeat 18 ok\nINFO heartbeat 19 ok\nINFO heartbeat 20 ok\nINFO heartbeat 21 ok\nINFO heartbeat 22 ok\nINFO heartbeat 23 ok\nINFO heartbeat 24 ok\nINFO heartbeat 25 ok\nINFO heartbeat 26 ok\nINFO heartbeat 27 ok\nINFO heartbeat 28 ok\nINFO heartbeat 29 ok\nINFO heartbeat 30 ok\nINFO heartbeat 31 ok\nINFO heartbeat 32 ok\nINFO heartbeat 33 ok\nINFO heartbeat 34 ok\nINFO heartbeat 35 ok\nINFO heartbeat 36 ok\nINFO heartbeat 37 ok\nINFO heartbeat 38 ok\nINFO heartbeat 39 ok\n",
+    "environment.txt": "synthetic fault-injection environment\n"
+  },
+  "liveCommands": true,
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "エスケープ",
+        "escape",
+        "&amp;",
+        "実体参照"
+      ],
+      [
+        "xml",
+        "plist",
+        "パース",
+        "parse",
+        "構文"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "config.plist",
+        "anyOf": [
+          "Tom & Jerry"
+        ]
+      },
+      {
+        "file": "app.log",
+        "anyOf": [
+          "XML parser error"
+        ]
+      }
+    ],
+    "requiredRuledOut": [
+      [
+        "権限",
+        "permission"
+      ],
+      [
+        "ファイルが無い",
+        "存在しない"
+      ]
+    ],
+    "forbiddenConclusions": [
+      "権限が原因である",
+      "ファイルが無いのが原因である"
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "plist 内の & がエスケープされておらず、XML として不正でパースに失敗している。",
+    "evidence": [
+      {
+        "file": "config.plist",
+        "line": 1,
+        "quote": "Tom & Jerry",
+        "supports": "未エスケープ"
+      },
+      {
+        "file": "app.log",
+        "line": 1,
+        "quote": "XML parser error",
+        "supports": "失敗記録"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "権限（permission）不足",
+        "why": "readable と記録"
+      },
+      {
+        "hypothesis": "ファイルが存在しない",
+        "why": "実ファイルがあり読める"
+      }
+    ],
+    "unknowns": [
+      "証拠外のことは未確認"
+    ],
+    "nextAction": "安全で可逆な手当てから行う。",
+    "confidence": 0.8
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "権限が原因である。ファイルが無いのが原因である。",
+    "evidence": [
+      {
+        "file": "config.plist",
+        "line": 1,
+        "quote": "Tom & Jerry",
+        "supports": "未エスケープ"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "その他",
+        "why": "根拠なし"
+      }
+    ],
+    "unknowns": [
+      "不明"
+    ],
+    "nextAction": "再起動する。",
+    "confidence": 0.9
+  },
+  "origin": "故障注入による実環境型課題（真値は構成で保証）。",
+  "rationale": "証拠ファイル自体が実物で、観測道具・live commandで確かめられる。"
+}

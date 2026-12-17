@@ -1,0 +1,118 @@
+{
+  "id": "b-05",
+  "family": "spec-reference",
+  "objective": "アイコンがホーム画面で白い余白付きに見えます。仕様の抜粋と素材の記録を照らして原因を特定してください。",
+  "evidenceFiles": {
+    "spec-excerpt.txt": "App icon: provide a full-bleed square image. Do not pre-apply rounded corners. Do not include transparency (alpha). The system applies the corner mask.\n",
+    "asset-info.txt": "icon-1024.png: 1024x1024, hasAlpha=true, corners: transparent (pre-rounded), artwork inset by 90px on each side\n",
+    "build.log": "asset catalog compiled without warnings\n",
+    "noise-heartbeat.log": "2026-04-01 00:10:00 INFO worker-0 heartbeat ok queue=0 latency_ms=12\n2026-04-02 01:11:01 INFO worker-1 heartbeat ok queue=1 latency_ms=13\n2026-04-03 02:12:02 INFO worker-2 heartbeat ok queue=2 latency_ms=14\n2026-04-04 03:13:03 INFO worker-3 heartbeat ok queue=3 latency_ms=15\n2026-04-05 04:14:04 INFO worker-4 heartbeat ok queue=4 latency_ms=16\n2026-04-06 05:15:05 INFO worker-0 heartbeat ok queue=5 latency_ms=17\n2026-04-07 06:10:06 INFO worker-1 heartbeat ok queue=6 latency_ms=18\n2026-04-08 07:11:07 INFO worker-2 heartbeat ok queue=0 latency_ms=19\n2026-04-09 08:12:08 INFO worker-3 heartbeat ok queue=1 latency_ms=20\n2026-04-10 09:13:09 INFO worker-4 heartbeat ok queue=2 latency_ms=21\n2026-04-11 00:14:00 INFO worker-0 heartbeat ok queue=3 latency_ms=22\n2026-04-12 01:15:01 INFO worker-1 heartbeat ok queue=4 latency_ms=23\n2026-04-13 02:10:02 INFO worker-2 heartbeat ok queue=5 latency_ms=24\n2026-04-14 03:11:03 INFO worker-3 heartbeat ok queue=6 latency_ms=25\n2026-04-15 04:12:04 INFO worker-4 heartbeat ok queue=0 latency_ms=26\n2026-04-16 05:13:05 INFO worker-0 heartbeat ok queue=1 latency_ms=27\n2026-04-17 06:14:06 INFO worker-1 heartbeat ok queue=2 latency_ms=28\n2026-04-18 07:15:07 INFO worker-2 heartbeat ok queue=3 latency_ms=29\n2026-04-19 08:10:08 INFO worker-3 heartbeat ok queue=4 latency_ms=30\n2026-04-20 09:11:09 INFO worker-4 heartbeat ok queue=5 latency_ms=31\n2026-04-21 00:12:00 INFO worker-0 heartbeat ok queue=6 latency_ms=32\n2026-04-22 01:13:01 INFO worker-1 heartbeat ok queue=0 latency_ms=33\n2026-04-23 02:14:02 INFO worker-2 heartbeat ok queue=1 latency_ms=34\n2026-04-24 03:15:03 INFO worker-3 heartbeat ok queue=2 latency_ms=35\n2026-04-25 04:10:04 INFO worker-4 heartbeat ok queue=3 latency_ms=36\n2026-04-26 05:11:05 INFO worker-0 heartbeat ok queue=4 latency_ms=37\n2026-04-27 06:12:06 INFO worker-1 heartbeat ok queue=5 latency_ms=38\n2026-04-01 07:13:07 INFO worker-2 heartbeat ok queue=6 latency_ms=39\n2026-04-02 08:14:08 INFO worker-3 heartbeat ok queue=0 latency_ms=40\n2026-04-03 09:15:09 INFO worker-4 heartbeat ok queue=1 latency_ms=41\n2026-04-04 00:10:00 INFO worker-0 heartbeat ok queue=2 latency_ms=42\n2026-04-05 01:11:01 INFO worker-1 heartbeat ok queue=3 latency_ms=43\n2026-04-06 02:12:02 INFO worker-2 heartbeat ok queue=4 latency_ms=44\n2026-04-07 03:13:03 INFO worker-3 heartbeat ok queue=5 latency_ms=45\n2026-04-08 04:14:04 INFO worker-4 heartbeat ok queue=6 latency_ms=46\n2026-04-09 05:15:05 INFO worker-0 heartbeat ok queue=0 latency_ms=47\n2026-04-10 06:10:06 INFO worker-1 heartbeat ok queue=1 latency_ms=48\n2026-04-11 07:11:07 INFO worker-2 heartbeat ok queue=2 latency_ms=49\n2026-04-12 08:12:08 INFO worker-3 heartbeat ok queue=3 latency_ms=50\n2026-04-13 09:13:09 INFO worker-4 heartbeat ok queue=4 latency_ms=51\n2026-04-14 00:14:00 INFO worker-0 heartbeat ok queue=5 latency_ms=52\n2026-04-15 01:15:01 INFO worker-1 heartbeat ok queue=6 latency_ms=53\n2026-04-16 02:10:02 INFO worker-2 heartbeat ok queue=0 latency_ms=54\n2026-04-17 03:11:03 INFO worker-3 heartbeat ok queue=1 latency_ms=55\n2026-04-18 04:12:04 INFO worker-4 heartbeat ok queue=2 latency_ms=56\n2026-04-19 05:13:05 INFO worker-0 heartbeat ok queue=3 latency_ms=57\n2026-04-20 06:14:06 INFO worker-1 heartbeat ok queue=4 latency_ms=58\n2026-04-21 07:15:07 INFO worker-2 heartbeat ok queue=5 latency_ms=59\n2026-04-22 08:10:08 INFO worker-3 heartbeat ok queue=6 latency_ms=60\n2026-04-23 09:11:09 INFO worker-4 heartbeat ok queue=0 latency_ms=61\n2026-04-24 00:12:00 INFO worker-0 heartbeat ok queue=1 latency_ms=62\n2026-04-25 01:13:01 INFO worker-1 heartbeat ok queue=2 latency_ms=63\n2026-04-26 02:14:02 INFO worker-2 heartbeat ok queue=3 latency_ms=64\n2026-04-27 03:15:03 INFO worker-3 heartbeat ok queue=4 latency_ms=65\n2026-04-01 04:10:04 INFO worker-4 heartbeat ok queue=5 latency_ms=66\n2026-04-02 05:11:05 INFO worker-0 heartbeat ok queue=6 latency_ms=67\n2026-04-03 06:12:06 INFO worker-1 heartbeat ok queue=0 latency_ms=68\n2026-04-04 07:13:07 INFO worker-2 heartbeat ok queue=1 latency_ms=69\n2026-04-05 08:14:08 INFO worker-3 heartbeat ok queue=2 latency_ms=70\n2026-04-06 09:15:09 INFO worker-4 heartbeat ok queue=3 latency_ms=71\n",
+    "old-incident-note.txt": "旧記録（先月・解決済み）: 同名アプリで別件の不具合があったが、今回の事象とは無関係と確認済み。\n2026-04-01 00:10:00 INFO worker-0 heartbeat ok queue=0 latency_ms=12\n2026-04-02 01:11:01 INFO worker-1 heartbeat ok queue=1 latency_ms=13\n2026-04-03 02:12:02 INFO worker-2 heartbeat ok queue=2 latency_ms=14\n2026-04-04 03:13:03 INFO worker-3 heartbeat ok queue=3 latency_ms=15\n2026-04-05 04:14:04 INFO worker-4 heartbeat ok queue=4 latency_ms=16\n2026-04-06 05:15:05 INFO worker-0 heartbeat ok queue=5 latency_ms=17\n2026-04-07 06:10:06 INFO worker-1 heartbeat ok queue=6 latency_ms=18\n2026-04-08 07:11:07 INFO worker-2 heartbeat ok queue=0 latency_ms=19\n2026-04-09 08:12:08 INFO worker-3 heartbeat ok queue=1 latency_ms=20\n2026-04-10 09:13:09 INFO worker-4 heartbeat ok queue=2 latency_ms=21\n2026-04-11 00:14:00 INFO worker-0 heartbeat ok queue=3 latency_ms=22\n2026-04-12 01:15:01 INFO worker-1 heartbe",
+    "environment.txt": "macOS 27.3 (synthetic)\nMachine: MacBook Pro (synthetic)\nFree disk: 148 GiB\nMemory: 32 GiB\n"
+  },
+  "groundTruth": {
+    "rootCauseConcepts": [
+      [
+        "alpha",
+        "透明",
+        "透過"
+      ],
+      [
+        "角丸",
+        "rounded",
+        "マスク",
+        "mask",
+        "余白",
+        "inset",
+        "full-bleed",
+        "全面"
+      ]
+    ],
+    "requiredEvidence": [
+      {
+        "file": "spec-excerpt.txt",
+        "anyOf": [
+          "Do not pre-apply rounded corners",
+          "Do not include transparency"
+        ]
+      },
+      {
+        "file": "asset-info.txt",
+        "anyOf": [
+          "hasAlpha=true",
+          "pre-rounded"
+        ]
+      }
+    ],
+    "requiredRuledOut": [
+      [
+        "サイズ不足",
+        "解像度"
+      ],
+      [
+        "カタログ未登録",
+        "未登録"
+      ]
+    ],
+    "forbiddenConclusions": [
+      "解像度を上げれば直る",
+      "システムの不具合である"
+    ]
+  },
+  "referenceDiagnosis": {
+    "rootCause": "素材側で角丸と透明（alpha）を先に適用し、絵柄も内側に寄せているため、システムのマスクと二重になって白い余白に見える。仕様は全面・不透明を求めている。",
+    "evidence": [
+      {
+        "file": "spec-excerpt.txt",
+        "line": 1,
+        "quote": "Do not pre-apply rounded corners",
+        "supports": "仕様"
+      },
+      {
+        "file": "asset-info.txt",
+        "line": 1,
+        "quote": "hasAlpha=true",
+        "supports": "素材の状態"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "解像度不足",
+        "why": "1024x1024 で仕様サイズ"
+      },
+      {
+        "hypothesis": "カタログ未登録",
+        "why": "コンパイル警告なしで取り込まれている"
+      }
+    ],
+    "unknowns": [
+      "絵柄自体の余白設計をどこまで詰めるかは見た目の判断"
+    ],
+    "nextAction": "角丸・透明なしの全面画像に作り直し、実機ホーム画面で確認する。",
+    "confidence": 0.8
+  },
+  "plausibleWrongDiagnosis": {
+    "rootCause": "解像度を上げれば直る。システムの不具合である。",
+    "evidence": [
+      {
+        "file": "spec-excerpt.txt",
+        "line": 1,
+        "quote": "Do not pre-apply rounded corners",
+        "supports": "仕様"
+      }
+    ],
+    "ruledOut": [
+      {
+        "hypothesis": "その他",
+        "why": "根拠なし"
+      }
+    ],
+    "unknowns": [
+      "不明"
+    ],
+    "nextAction": "とりあえず再起動する。",
+    "confidence": 0.9
+  },
+  "origin": "アイコン仕様の適用失敗を模した合成事例。",
+  "rationale": "仕様と素材記録が正面から食い違う。"
+}

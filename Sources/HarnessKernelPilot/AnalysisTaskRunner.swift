@@ -59,6 +59,7 @@ enum AnalysisTaskRunner {
                  "bytes": $0.bytes, "truncated": $0.truncated]
             }
             kpi["observationCount"] = outcome.observations.count
+            kpi["observationTexts"] = outcome.observationTexts
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             if let diagnosis = outcome.diagnosis {
                 let encoder = JSONEncoder()
