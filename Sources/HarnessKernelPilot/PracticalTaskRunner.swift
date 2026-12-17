@@ -7,17 +7,27 @@ import TaskOrchestrator
 /// actually asks the Factory for, driven through one generic agent loop.
 ///
 /// - `--practical-new-app <parentDir> <productName> <displayName>
-///    <instructionFile> <model> <evidenceDir>` — scaffold a new iPhone app at
-///    a permanent location, let the model implement the instruction
-///    (multi-file), verify by building, repair from the compiler's own
-///    diagnostics, then install and launch on the connected iPhone through
-///    `LocalPhysicalDeviceService`.
+///    <instructionFile> <model> <evidenceDir>
+///    [acceptanceTestFile] [extraVerifyCommandsJSON]` — scaffold a new
+///    iPhone app at a permanent location, let the model implement the
+///    instruction (multi-file), verify by building (plus, when supplied,
+///    protected acceptance tests copied into the test target and extra
+///    verification commands), repair from the diagnostics, then install
+///    and launch on the connected iPhone through
+///    `LocalPhysicalDeviceService`. A build alone does not prove the
+///    requested behaviour exists, so callers that can state acceptance
+///    criteria should supply them; the model may read the tests but the
+///    edit policy keeps it out of the test target.
 /// - `--practical-repo-task <repoRoot> <instructionFile> <model>
-///    <evidenceDir> <verifyCommandsJSON> <allowedPrefix> <protectedCSV>` —
+///    <evidenceDir> <verifyCommandsJSON> <allowedPrefixesCSV>
+///    <protectedCSV> [allowedExtensionsCSV]` —
 ///    hand the model an existing repository: it reads the structure and code
-///    itself through the read-only `ObservationToolbox`, edits, and the
-///    harness runs the verification commands (build/tests) after every edit
-///    batch, returning the diagnostics for repair until they pass.
+///    itself through the read-only `ObservationToolbox`, edits (including
+///    deletions, inside the same policy), and the harness runs the
+///    verification commands (build/tests) after every edit batch,
+///    returning the diagnostics for repair until they pass. Multiple
+///    prefixes and non-Swift extensions are supported so a real
+///    multi-directory change is not forced into one folder.
 ///
 /// The harness owns execution, observation and the safety boundary only:
 /// path jail, edit policy (allowed prefix / extensions / protected paths),
@@ -67,10 +77,11 @@ enum PracticalTaskRunner {
     // MARK: - New app
 
     static func runNewApp(arguments: [String]) async throws {
-        guard arguments.count == 8 else {
+        guard (8...10).contains(arguments.count) else {
             throw Failure.arguments(
                 "--practical-new-app <parentDir> <productName> <displayName> "
-                    + "<instructionFile> <model> <evidenceDir>")
+                    + "<instructionFile> <model> <evidenceDir> "
+                    + "[acceptanceTestFile] [extraVerifyCommandsJSON]")
         }
         let parent = URL(fileURLWithPath: arguments[2]).standardizedFileURL
         let productName = arguments[3]
@@ -78,6 +89,8 @@ enum PracticalTaskRunner {
         let instruction = try readInstruction(arguments[5])
         let model = arguments[6]
         let evidence = try prepareEvidence(arguments[7])
+        let acceptanceTestFile = arguments.count >= 9 ? arguments[8] : nil
+        let extraVerifyFile = arguments.count >= 10 ? arguments[9] : nil
 
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         let scaffold = try AppleAppScaffolder().create(AppleAppScaffoldRequest(
@@ -88,7 +101,27 @@ enum PracticalTaskRunner {
         let root = URL(fileURLWithPath: scaffold.rootPath).standardizedFileURL
         print("Scaffolded \(productName) at \(root.path)")
 
-        let verify: [[String]] = [[
+        // Protected acceptance tests: copied into the test target before
+        // the model starts. The edit policy only allows the app folder,
+        // so the model can read the criteria but cannot weaken them.
+        var acceptanceRelativePath: String?
+        if let acceptanceTestFile {
+            let source = URL(fileURLWithPath: acceptanceTestFile)
+            let contents = try String(contentsOf: source, encoding: .utf8)
+            guard !contents.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  contents.utf8.count <= 200_000 else {
+                throw Failure.arguments("acceptance test file is empty or too large")
+            }
+            acceptanceRelativePath = "\(productName)Tests/AcceptanceTests.swift"
+            let destination = root.appendingPathComponent(acceptanceRelativePath!)
+            try FileManager.default.createDirectory(
+                at: destination.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            try contents.write(to: destination, atomically: true, encoding: .utf8)
+            print("Installed protected acceptance tests at \(acceptanceRelativePath!)")
+        }
+
+        var verify: [[String]] = [[
             "xcodebuild", "build",
             "-project", root.appendingPathComponent("\(productName).xcodeproj").path,
             "-scheme", productName,
@@ -96,18 +129,46 @@ enum PracticalTaskRunner {
             "-derivedDataPath", evidence.appendingPathComponent("derived").path,
             "CODE_SIGNING_ALLOWED=NO",
         ]]
+        if let extraVerifyFile {
+            let extra = try JSONDecoder().decode(
+                [[String]].self,
+                from: Data(contentsOf: URL(fileURLWithPath: extraVerifyFile)))
+            guard extra.allSatisfy({ !$0.isEmpty }) else {
+                throw Failure.arguments(
+                    "extraVerifyCommandsJSON must be a [[String]] of non-empty commands")
+            }
+            // Placeholders keep caller-supplied commands independent of
+            // where this run happened to scaffold the project.
+            verify += extra.map { command in
+                command.map { argument in
+                    argument
+                        .replacingOccurrences(of: "{root}", with: root.path)
+                        .replacingOccurrences(of: "{product}", with: productName)
+                        .replacingOccurrences(of: "{evidence}", with: evidence.path)
+                }
+            }
+        }
         var summary: [String: Any] = [
             "mode": "new-app",
             "productName": productName,
             "displayName": displayName,
             "projectRoot": root.path,
             "scaffoldedFiles": scaffold.createdRelativePaths,
+            "verifyCommands": verify,
         ]
+        if let acceptanceRelativePath {
+            summary["acceptanceTests"] = acceptanceRelativePath
+        }
+        let acceptanceNote = acceptanceRelativePath.map {
+            "受け入れテストが \($0) にあります。読んで満たしてください。テスト側は編集できません。"
+                + "検証はビルドに加えて受け入れテスト等の追加検証も含み、全て合格して初めて完了です。"
+        } ?? "検証は xcodebuild によるiOS向けビルドです。"
         let context = """
         これは新規iPhoneアプリ「\(displayName)」のプロジェクトです。SwiftUIの雛形が用意されています。
         アプリのソースは \(productName)/ フォルダ配下に置きます（フォルダ同期のため、新規ファイルは自動でビルド対象になります）。
         既存の雛形ファイル（ContentView.swift、\(productName)App.swift など）は書き換えて構いません。
-        検証は xcodebuild によるiOS向けビルドです。ビルドが通ったら、実機へのインストールと起動はハーネスが行います。
+        \(acceptanceNote)
+        検証が通ったら、実機へのインストールと起動はハーネスが行います。
         """
         do {
             let outcome = try await AgentLoop(
@@ -196,10 +257,11 @@ enum PracticalTaskRunner {
     // MARK: - Existing repository
 
     static func runRepoTask(arguments: [String]) async throws {
-        guard arguments.count == 9 else {
+        guard (9...10).contains(arguments.count) else {
             throw Failure.arguments(
                 "--practical-repo-task <repoRoot> <instructionFile> <model> "
-                    + "<evidenceDir> <verifyCommandsJSON> <allowedPrefix> <protectedCSV>")
+                    + "<evidenceDir> <verifyCommandsJSON> <allowedPrefixesCSV> "
+                    + "<protectedCSV> [allowedExtensionsCSV]")
         }
         let root = URL(fileURLWithPath: arguments[2])
             .standardizedFileURL.resolvingSymlinksInPath()
@@ -211,7 +273,32 @@ enum PracticalTaskRunner {
         guard !verify.isEmpty, verify.allSatisfy({ !$0.isEmpty }) else {
             throw Failure.arguments("verifyCommandsJSON must be a non-empty [[String]]")
         }
-        let allowedPrefix = arguments[7]
+        // Comma-separated so a change that legitimately spans several
+        // directories (source + integration + settings) is expressible;
+        // a single prefix keeps working unchanged.
+        let allowedPrefixes = arguments[7]
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard !allowedPrefixes.isEmpty,
+              allowedPrefixes.allSatisfy({ !$0.hasPrefix("/") && !$0.contains("..") }) else {
+            throw Failure.arguments("allowedPrefixesCSV must list relative prefixes")
+        }
+        let allowedExtensions = Set(
+            (arguments.count >= 10 ? arguments[9] : "swift")
+                .split(separator: ",")
+                .map {
+                    $0.trimmingCharacters(in: .whitespaces)
+                        .trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                        .lowercased()
+                }
+                .filter { !$0.isEmpty })
+        guard !allowedExtensions.isEmpty,
+              allowedExtensions.allSatisfy({
+                  $0.range(of: #"^[a-z0-9]+$"#, options: .regularExpression) != nil
+              }) else {
+            throw Failure.arguments("allowedExtensionsCSV must list plain extensions")
+        }
         let protected = arguments[8].split(separator: ",").map(String.init)
         let protectedPrefixes = protected.filter { $0.hasSuffix("/") }
         let protectedExact = Set(protected.filter { !$0.hasSuffix("/") })
@@ -220,12 +307,13 @@ enum PracticalTaskRunner {
             "mode": "repo-task",
             "repoRoot": root.path,
             "verifyCommands": verify,
-            "allowedPrefix": allowedPrefix,
+            "allowedPrefixes": allowedPrefixes,
+            "allowedExtensions": allowedExtensions.sorted(),
             "protected": protected,
         ]
         let context = """
         これは既存リポジトリです。まず構造とREADME、関係するコードとテストを自分で読んでから編集してください。
-        編集できるのは \(allowedPrefix) 配下の .swift ファイルだけです。保護対象（\(protected.joined(separator: ", "))）は編集できません。
+        編集できるのは \(allowedPrefixes.joined(separator: "、")) 配下の \(allowedExtensions.sorted().map { ".\($0)" }.joined(separator: "、")) ファイルだけです。保護対象（\(protected.joined(separator: ", "))）は編集できません。
         検証コマンドは編集のたびにハーネスが実行します（ビルドとテスト）。既存の振る舞いを壊さないでください。
         """
         do {
@@ -233,8 +321,8 @@ enum PracticalTaskRunner {
                 root: root, instruction: instruction, context: context, model: model,
                 evidence: evidence, verifyCommands: verify,
                 policy: EditPolicy(
-                    allowedPrefixes: [allowedPrefix],
-                    allowedExtensions: ["swift"],
+                    allowedPrefixes: allowedPrefixes,
+                    allowedExtensions: allowedExtensions,
                     protectedPrefixes: protectedPrefixes,
                     protectedExact: protectedExact
                 )
@@ -321,13 +409,46 @@ private final class AgentLoop {
     private var verifyRounds: [[String: Any]] = []
     private var lastVerifyPassed = false
     private var editedPaths: [String] = []
+    /// Observation signatures since the last applied edit, and how many
+    /// observations have passed without one. A model that keeps reading
+    /// (including re-reading the same slice) burns its budget and its
+    /// context before writing anything; the harness says so, in-band,
+    /// instead of letting the loop discover it at the cap.
+    private var observationSignatures: Set<String> = []
+    private var observationsSinceEdit = 0
+    /// Rejected edit batches (nothing applied, no verification run) do
+    /// not consume the edit/verify round budget — that budget exists to
+    /// bound verification cycles, and a find-string mismatch is not
+    /// one. They get their own cap so a rejection loop still ends.
+    private var rejectedEdits = 0
+    /// The last rejected submission verbatim. A deterministic model can
+    /// resubmit the identical rejected batch forever; naming the repeat
+    /// (and the exact way out) breaks the loop.
+    private var lastRejectedSubmission = ""
+    private var repeatedRejections = 0
+    /// Signature of the last failing verification report and how many
+    /// rounds in a row produced it. The same diagnostics after an edit
+    /// mean the edit did not address them (or oscillated); the harness
+    /// says so and sends the model back to the actual declarations
+    /// instead of letting it flip between two guesses.
+    private var lastFailureSignature = ""
+    private var repeatedFailures = 0
 
     /// Output allowance per call; with the prompt budget below this stays
-    /// inside the model route's 32,768-token scope guard.
-    private static let outputTokens = 8_192
-    private let maximumModelCalls = 48
-    private let maximumObservations = 28
-    private let maximumEditRounds = 10
+    /// inside the model route's 32,768-token scope guard
+    /// (promptBytes/2 + output <= 32,768). The split favours prompt room
+    /// over output room: edit batches are capped well under this output
+    /// allowance, while a prompt budget that is too small makes
+    /// compaction stub what the model just read and sends it back to
+    /// re-read the same files in a loop.
+    private static let outputTokens = 6_144
+    /// Budgets are the harness's, not the model's: defaults suit a small
+    /// task, and a supervisor running a larger one raises them explicitly
+    /// (recorded in the summary) instead of the loop silently allowing
+    /// unbounded work. Clamped so a typo cannot remove the bound.
+    private let maximumModelCalls: Int
+    private let maximumObservations: Int
+    private let maximumEditRounds: Int
 
     init(root: URL, instruction: String, context: String, model: String,
          evidence: URL, verifyCommands: [[String]],
@@ -340,6 +461,20 @@ private final class AgentLoop {
         self.verifyCommands = verifyCommands
         self.policy = policy
         self.toolbox = ObservationToolbox(root: root)
+        self.maximumModelCalls = Self.budget(
+            "PRACTICAL_MAX_MODEL_CALLS", default: 48, range: 8...160)
+        self.maximumObservations = Self.budget(
+            "PRACTICAL_MAX_OBSERVATIONS", default: 28, range: 4...120)
+        self.maximumEditRounds = Self.budget(
+            "PRACTICAL_MAX_EDIT_ROUNDS", default: 10, range: 2...40)
+    }
+
+    private static func budget(
+        _ key: String, default fallback: Int, range: ClosedRange<Int>
+    ) -> Int {
+        guard let raw = ProcessInfo.processInfo.environment[key],
+              let value = Int(raw) else { return fallback }
+        return min(range.upperBound, max(range.lowerBound, value))
     }
 
     private struct EditItem: Decodable {
@@ -347,6 +482,7 @@ private final class AgentLoop {
         var content: String?
         var find: String?
         var replace: String?
+        var delete: Bool?
     }
 
     private struct Action: Decodable {
@@ -373,27 +509,71 @@ private final class AgentLoop {
             作業ルートの一覧（中身はまだ見ていない。観測して確かめること）:
             \(listing.text)
 
+            既存コードの宣言一覧（ハーネスが機械的に抽出したもの。既にある型・関数はこれを使い、\
+            同じ役割の型を新しく作らないこと。詳細は観測で確かめること）:
+            \(declarationIndex())
+
             観測は最大 \(maximumObservations) 回、編集と検証の往復は最大 \(maximumEditRounds) 回まで。
             まず当たり前の確認箇所（README、関係するコード、テスト）から読むこと。
             """),
         ]
 
         var parseRepairs = 0
+        var scopeRetries = 0
+        var connectionRetries = 0
         var doneSummary: String?
         while modelCalls < maximumModelCalls {
             compactMessages()
-            let raw = try await collect()
+            let raw: String
+            do {
+                raw = try await collect()
+            } catch {
+                let description = String(describing: error)
+                if description == "scope", scopeRetries < 2 {
+                    // The model route refuses an over-budget prompt. That
+                    // is recoverable: compact harder and ask again,
+                    // instead of losing the whole run to one oversized
+                    // context.
+                    scopeRetries += 1
+                    compactMessages(budget: 24_000)
+                    appendEvidence(
+                        "observations.log",
+                        "[scope-retry \(scopeRetries)] prompt over budget; compacted harder\n")
+                    continue
+                }
+                if description.contains("connectionFailed"), connectionRetries < 6 {
+                    // The local model server can stop mid-run (its own
+                    // memory guard does this under pressure). Waiting
+                    // and asking again lets a supervisor restart it
+                    // without losing the run's state.
+                    connectionRetries += 1
+                    appendEvidence(
+                        "observations.log",
+                        "[connection-retry \(connectionRetries)] model server unreachable; waiting 30s\n")
+                    try? await Task.sleep(nanoseconds: 30_000_000_000)
+                    continue
+                }
+                throw error
+            }
             guard let action = Self.parseAction(raw) else {
                 parseRepairs += 1
                 guard parseRepairs <= 3 else {
                     throw PracticalTaskRunner.Failure.agent(
                         "モデルの返答をJSONとして読めない状態が続いた")
                 }
-                messages.append(.init(role: .assistant, content: raw))
+                // Never echo a huge unparseable reply back into the
+                // prompt: a truncated mega-edit is exactly what caused
+                // the overflow, and its bytes teach nothing.
+                let echoed = raw.count > 3_000
+                    ? "（\(raw.count)文字の返答はJSONとして読めなかったため省略した）"
+                    : raw
+                messages.append(.init(role: .assistant, content: echoed))
                 messages.append(.init(role: .user, content:
                     "返答をJSONとして読めなかった。{\"action\":\"observe\",...} / "
                         + "{\"action\":\"edit\",\"edits\":[...]} / "
-                        + "{\"action\":\"done\",\"summary\":\"...\"} のJSONオブジェクト1つだけを返すこと。"))
+                        + "{\"action\":\"done\",\"summary\":\"...\"} のJSONオブジェクト1つだけを返すこと。"
+                        + "大きな編集は途中で切れる。1回のeditは合計12,000文字以内・最大3ファイルに分け、"
+                        + "中核から順に提出すること。"))
                 continue
             }
             parseRepairs = 0
@@ -411,16 +591,74 @@ private final class AgentLoop {
                         "観測の上限に達した。これまでに見た内容で edit するか、検証が通っていれば done を提出すること。"))
                     continue
                 }
+                // Reading without writing is the dominant failure mode
+                // on larger tasks: the model re-reads files it already
+                // saw (compaction took the bytes) and never edits. Cap
+                // observations per edit round; an applied edit resets
+                // the allowance, so repair work can read again.
+                guard observationsSinceEdit < 16 else {
+                    messages.append(.init(role: .assistant, content: raw))
+                    messages.append(.init(role: .user, content:
+                        "編集なしの観測が16回続いたため、これ以上の観測は受け付けない。"
+                        + "これまでに見た内容と宣言一覧で、まず中核から edit を提出すること。"
+                        + "編集が適用されれば観測は再びできる。"))
+                    continue
+                }
                 observations += 1
-                let result = await toolbox.perform(request)
+                observationsSinceEdit += 1
+                let signature = [
+                    request.kind, request.path ?? "", request.pattern ?? "",
+                    request.startLine.map(String.init) ?? "",
+                    request.lineCount.map(String.init) ?? "",
+                    request.keyPath ?? "", request.name ?? "",
+                ].joined(separator: "|")
+                let isDuplicate = observationSignatures.contains(signature)
+                observationSignatures.insert(signature)
+                // A repeat of the exact same observation since the last
+                // edit returns no new information; say so instead of
+                // spending context on the same bytes again. (After an
+                // edit the signatures reset: re-reading changed files is
+                // legitimate.)
+                let resultText: String
+                let resultOK: Bool
+                let resultBytes: Int
+                if isDuplicate {
+                    resultText = "同じ観測をこの編集ラウンドで既に行っている。"
+                        + "内容は変わっていない。必要な箇所が文脈から省略されているなら、"
+                        + "search で絞るか startLine を変えて狭く読むこと。"
+                        + "関係箇所を読んだら編集へ進むこと。"
+                    resultOK = true
+                    resultBytes = resultText.utf8.count
+                } else {
+                    let result = await toolbox.perform(request)
+                    resultOK = result.ok
+                    resultBytes = result.bytes
+                    // The toolbox caps its own output; do not cut it a
+                    // second time in silence — a silent cut is what made
+                    // models re-read the same file in slices.
+                    if result.text.count > 12_000 {
+                        resultText = String(result.text.prefix(12_000))
+                            + "\n…（観測結果は12,000文字で切り捨てた。全\(result.text.count)文字。"
+                            + "続きは startLine を変えて読むか search で絞ること）"
+                    } else {
+                        resultText = result.text
+                    }
+                }
                 appendEvidence(
                     "observations.log",
                     "[\(observations)] \(request.kind) \(request.path ?? "") "
-                        + "\(request.pattern ?? "") ok=\(result.ok) bytes=\(result.bytes)\n")
+                        + "\(request.pattern ?? "") ok=\(resultOK) bytes=\(resultBytes)"
+                        + "\(isDuplicate ? " duplicate" : "")\n")
+                var nudge = ""
+                if observationsSinceEdit >= 8 {
+                    nudge = "\n（観測が\(observationsSinceEdit)回続いている。"
+                        + "依頼・受け入れ条件・関係コードを読んだら、まず中核から編集して検証を回すこと。"
+                        + "プロジェクト設定ファイル等は診断が指すまで読まないこと）"
+                }
                 messages.append(.init(role: .assistant, content: raw))
                 messages.append(.init(role: .user, content:
                     "観測結果（\(request.kind)、残り観測 \(maximumObservations - observations) 回）:\n"
-                        + String(result.text.prefix(7_000))))
+                        + resultText + nudge))
             case "edit":
                 guard let edits = action.edits, !edits.isEmpty else {
                     messages.append(.init(role: .assistant, content: raw))
@@ -432,27 +670,68 @@ private final class AgentLoop {
                     throw PracticalTaskRunner.Failure.agent(
                         "編集と検証の往復が上限（\(maximumEditRounds)）に達し、検証が通らなかった")
                 }
-                editRounds += 1
+                guard rejectedEdits < 16 else {
+                    throw PracticalTaskRunner.Failure.agent(
+                        "編集の却下が上限（16）に達し、適用できなかった")
+                }
                 messages.append(.init(role: .assistant, content: raw))
                 do {
-                    let applied = try applyEdits(edits, round: editRounds)
+                    let applied = try applyEdits(edits, round: editRounds + 1)
+                    editRounds += 1
                     editedPaths.append(contentsOf: applied)
+                    observationSignatures.removeAll()
+                    observationsSinceEdit = 0
                     let verification = await verify(round: editRounds)
                     lastVerifyPassed = verification.passed
+                    var guidance = verification.passed
+                        ? "依頼を満たしているか自分で確認し、満たしていれば done を、不足があれば観測・編集を続けること。"
+                        : "診断を読んで原因を特定し、必要な箇所だけを直すこと。推測で広範囲を書き換えないこと。"
+                    if verification.passed {
+                        lastFailureSignature = ""
+                        repeatedFailures = 0
+                    } else {
+                        let signature = verification.report
+                            .components(separatedBy: "\n")
+                            .filter { $0.contains("error:") || $0.contains("✘") }
+                            .joined(separator: "\n")
+                        if signature == lastFailureSignature, !signature.isEmpty {
+                            repeatedFailures += 1
+                        } else {
+                            lastFailureSignature = signature
+                            repeatedFailures = 1
+                        }
+                        if repeatedFailures >= 2 {
+                            guidance += "同じ診断が\(repeatedFailures)回続いている。"
+                                + "推測で書き換えを繰り返さず、診断が名指しする型・関数・ファイルの"
+                                + "実際の宣言を観測で確かめてから、その宣言に合わせて直すこと。"
+                        }
+                    }
                     messages.append(.init(role: .user, content: """
                     編集を適用した: \(applied.joined(separator: ", "))
                     検証結果: \(verification.passed ? "合格" : "不合格")
                     \(verification.report)
-                    \(verification.passed
-                        ? "依頼を満たしているか自分で確認し、満たしていれば done を、不足があれば観測・編集を続けること。"
-                        : "診断を読んで原因を特定し、必要な箇所だけを直すこと。推測で広範囲を書き換えないこと。")
+                    \(guidance)
                     """))
                 } catch {
+                    rejectedEdits += 1
                     lastVerifyPassed = false
-                    messages.append(.init(role: .user, content:
+                    if raw == lastRejectedSubmission {
+                        repeatedRejections += 1
+                    } else {
+                        lastRejectedSubmission = raw
+                        repeatedRejections = 1
+                    }
+                    var message =
                         "編集を適用できなかった（何も変更していない）: \(error)\n"
-                            + "find は現在のファイルにちょうど1回だけ現れる文字列にすること。"
-                            + "現在の内容を観測で確かめてから再提出すること。"))
+                        + "find は現在のファイルにちょうど1回だけ現れる文字列にすること。"
+                        + "現在の内容を観測で確かめてから再提出すること。"
+                    if repeatedRejections >= 2 {
+                        message += "同じ編集を\(repeatedRejections)回繰り返し提出している。"
+                            + "そのままでは何度出しても却下される。対象ファイルを観測し、"
+                            + "現在の正確な文字列をfindに使うか、小さいファイルなら"
+                            + "contentで全文を置換すること。"
+                    }
+                    messages.append(.init(role: .user, content: message))
                 }
             case "done":
                 if lastVerifyPassed, editRounds > 0 {
@@ -484,11 +763,79 @@ private final class AgentLoop {
             "modelCalls": modelCalls,
             "observations": observations,
             "editRounds": editRounds,
+            "rejectedEdits": rejectedEdits,
+            "budgets": [
+                "modelCalls": maximumModelCalls,
+                "observations": maximumObservations,
+                "editRounds": maximumEditRounds,
+            ],
             "verifyRounds": verifyRounds,
             "finalVerifyPassed": lastVerifyPassed,
             "editedPaths": editedPaths,
             "doneSummary": doneSummary,
         ]
+    }
+
+    /// A deterministic index of the declarations already in the tree
+    /// (types and function signatures, per file), pinned into the
+    /// initial prompt. Without it the model spends its observation
+    /// budget re-reading whole files to learn the API surface, loses
+    /// that surface again to context compaction, and invents parallel
+    /// types for roles that already exist. Extraction is mechanical —
+    /// no model call, no task-specific knowledge — and capped so a
+    /// large tree cannot crowd out the instruction.
+    private func declarationIndex() -> String {
+        let fm = FileManager.default
+        guard let walker = fm.enumerator(
+            at: root, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
+            options: [.skipsHiddenFiles]) else { return "（なし）" }
+        let markers = [
+            "struct ", "class ", "enum ", "protocol ", "extension ",
+            "actor ", "func ", "init(", "typealias ",
+        ]
+        var sections: [String] = []
+        var total = 0
+        var paths: [String] = []
+        for case let url as URL in walker {
+            let relative = String(url.path.dropFirst(root.path.count + 1))
+            if relative.contains("/.build/") || relative.hasPrefix(".build/")
+                || relative.contains("DerivedData") { continue }
+            guard url.pathExtension == "swift" else { continue }
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            guard size <= 300_000 else { continue }
+            paths.append(relative)
+        }
+        for relative in paths.sorted() {
+            guard total < 4_500 else {
+                sections.append("…（宣言一覧は上限のためここまで）")
+                break
+            }
+            guard let text = try? String(
+                contentsOf: root.appendingPathComponent(relative), encoding: .utf8)
+            else { continue }
+            var lines: [String] = []
+            for rawLine in text.components(separatedBy: "\n") {
+                let line = rawLine.trimmingCharacters(in: .whitespaces)
+                let stripped = line
+                    .replacingOccurrences(of: "public ", with: "")
+                    .replacingOccurrences(of: "private ", with: "")
+                    .replacingOccurrences(of: "final ", with: "")
+                    .replacingOccurrences(of: "static ", with: "")
+                    .replacingOccurrences(of: "@Observable ", with: "")
+                guard markers.contains(where: { stripped.hasPrefix($0) })
+                else { continue }
+                let cleaned = line.hasSuffix("{")
+                    ? String(line.dropLast()).trimmingCharacters(in: .whitespaces)
+                    : line
+                lines.append(cleaned)
+                if lines.count >= 40 { break }
+            }
+            guard !lines.isEmpty else { continue }
+            let section = "\(relative):\n" + lines.map { "  \($0)" }.joined(separator: "\n")
+            sections.append(section)
+            total += section.utf8.count
+        }
+        return sections.isEmpty ? "（なし）" : sections.joined(separator: "\n")
     }
 
     private func collect() async throws -> String {
@@ -513,31 +860,92 @@ private final class AgentLoop {
     /// grows past the budget, shorten the oldest ones first and say so in
     /// place. The model can always observe again. The budget is in bytes
     /// against the model route's scope guard (promptBytes/2 + output
-    /// tokens <= 32,768), with headroom: 44,000/2 + 8,192 = 30,192.
-    private func compactMessages() {
-        let budget = 44_000
+    /// tokens <= 32,768), with headroom: 50,000/2 + 6,144 = 31,144.
+    ///
+    /// Edit submissions are the other bulk, and the one that grows with
+    /// task size: a multi-file app is several large JSON bodies, and
+    /// keeping every one verbatim crowds out the room needed to write
+    /// the next file. Past submissions are stubbed the same way (the
+    /// applied paths stay in the verification message, and current file
+    /// contents are always re-observable), as are old verification
+    /// reports. The most recent few of each stay intact so repair work
+    /// keeps its immediate context.
+    private func compactMessages(budget: Int = 50_000) {
         var total = messages.reduce(0) { $0 + $1.content.utf8.count }
         guard total > budget else { return }
-        // First pass: shorten old observation bodies to a stub.
+        func replace(_ index: Int, with shortened: String) {
+            total -= messages[index].content.utf8.count - shortened.utf8.count
+            messages[index] = InferenceMessage(
+                role: messages[index].role, content: shortened)
+        }
+        // First pass: shorten old observation bodies.
         for index in messages.indices where total > budget {
             let message = messages[index]
             guard message.role == .user,
                   message.content.hasPrefix("観測結果"),
                   message.content.utf8.count > 900 else { continue }
-            let shortened = String(message.content.prefix(300))
-                + "\n…（古い観測結果は文脈節約のため省略した。必要なら再観測すること）"
-            total -= message.content.utf8.count - shortened.utf8.count
-            messages[index] = InferenceMessage(role: .user, content: shortened)
+            replace(index, with: String(message.content.prefix(300))
+                + "\n…（古い観測結果は文脈節約のため省略した。必要なら再観測すること）")
         }
-        // Second pass: stub out the oldest observation results entirely,
+        // Second pass: stub the oldest observation results entirely,
         // keeping the most recent few intact.
         let observationIndices = messages.indices.filter {
             messages[$0].role == .user && messages[$0].content.hasPrefix("観測結果")
         }
-        for index in observationIndices.dropLast(4) where total > budget {
-            let stub = "観測結果（文脈節約のため省略。必要なら再観測すること）"
-            total -= messages[index].content.utf8.count - stub.utf8.count
-            messages[index] = InferenceMessage(role: .user, content: stub)
+        for index in observationIndices.dropLast(2) where total > budget {
+            replace(index, with: "観測結果（文脈節約のため省略。必要なら再観測すること）")
+        }
+        // Third pass: stub past edit submissions. Even the latest one is
+        // expendable once applied: the paths stay in the verification
+        // message and the current contents are re-observable, while a
+        // verbatim mega-edit is what overflows the prompt.
+        let editIndices = messages.indices.filter {
+            messages[$0].role == .assistant
+                && messages[$0].content.contains("\"edits\"")
+                && messages[$0].content.utf8.count > 900
+        }
+        for index in editIndices where total > budget {
+            replace(index, with:
+                "{\"action\":\"edit\",\"edits\":[]}"
+                + "（過去の編集提出は文脈節約のため省略した。適用済みパスは検証結果に残っている。"
+                + "現在の内容は観測で確認すること）")
+        }
+        // Fourth pass: shorten old verification reports, keeping the
+        // latest one (the diagnostics being repaired right now).
+        let verifyIndices = messages.indices.filter {
+            messages[$0].role == .user
+                && messages[$0].content.hasPrefix("編集を適用した")
+                && messages[$0].content.utf8.count > 1_200
+        }
+        for index in verifyIndices.dropLast(1) where total > budget {
+            let head = messages[index].content
+                .components(separatedBy: "\n").prefix(3).joined(separator: "\n")
+            replace(index, with: head
+                + "\n…（古い検証報告は文脈節約のため省略した）")
+        }
+        // Last resort: stub every remaining large observation and edit
+        // submission. The instruction, context and latest verification
+        // report are what must survive.
+        if total > budget {
+            for index in observationIndices where total > budget {
+                replace(index, with: "観測結果（文脈節約のため省略。必要なら再観測すること）")
+            }
+            for index in editIndices where total > budget {
+                replace(index, with:
+                    "{\"action\":\"edit\",\"edits\":[]}"
+                    + "（過去の編集提出は文脈節約のため省略した）")
+            }
+        }
+        // Final pass: many small messages (short edits, short reports)
+        // can still sum past the budget, and none of the passes above
+        // touches them. Stub the oldest history outright, keeping the
+        // system prompt, the initial instruction and the most recent
+        // few messages. Current file contents are re-observable.
+        if total > budget, messages.count > 8 {
+            for index in 2..<(messages.count - 6) where total > budget {
+                guard messages[index].content.utf8.count > 200 else { continue }
+                replace(index, with: "（古い履歴は文脈節約のため省略した）")
+            }
         }
     }
 
@@ -546,10 +954,27 @@ private final class AgentLoop {
     /// Validates the whole batch against the current files first, then
     /// writes. A rejected batch changes nothing.
     private func applyEdits(_ edits: [EditItem], round: Int) throws -> [String] {
-        guard edits.count <= 12 else {
-            throw PracticalTaskRunner.Failure.agent("1回の編集は12ファイルまで")
+        guard edits.count <= 6 else {
+            throw PracticalTaskRunner.Failure.agent(
+                "1回の編集は6ファイルまで。分けて提出すること")
         }
-        var planned: [(path: String, before: String?, after: String)] = []
+        // One response has a hard output ceiling; a batch that tries to
+        // write a whole app at once arrives truncated and applies
+        // nothing. Bound the batch so splitting is the only way through.
+        let batchCharacters = edits.reduce(0) {
+            $0 + ($1.content?.count ?? 0) + ($1.find?.count ?? 0)
+                + ($1.replace?.count ?? 0)
+        }
+        guard batchCharacters <= 24_000 else {
+            throw PracticalTaskRunner.Failure.agent(
+                "1回の編集は合計24,000文字まで（今回は\(batchCharacters)文字）。"
+                + "中核から順に分けて提出すること")
+        }
+        // `after == nil` is a deletion, under exactly the same policy
+        // (prefix / extension / protected / jail) as a write: removing an
+        // obsolete file is part of real multi-file work, and without it
+        // the model can only leave dead code behind.
+        var planned: [(path: String, before: String?, after: String?)] = []
         var seen: Set<String> = []
         for edit in edits {
             let path = edit.path.trimmingCharacters(in: .whitespaces)
@@ -567,20 +992,35 @@ private final class AgentLoop {
                 throw PracticalTaskRunner.Failure.agent("作業ルートの外への編集: \(path)")
             }
             let before = try? String(contentsOf: url, encoding: .utf8)
-            let after: String
-            switch (edit.content, edit.find, edit.replace) {
-            case let (.some(content), .none, .none):
+            let after: String?
+            switch (edit.content, edit.find, edit.replace, edit.delete ?? false) {
+            case (.none, .none, .none, true):
+                guard before != nil else {
+                    throw PracticalTaskRunner.Failure.agent(
+                        "\(path): 存在しないファイルは削除できない")
+                }
+                after = nil
+            case let (.some(content), .none, .none, false):
                 guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       content.utf8.count <= 80_000 else {
                     throw PracticalTaskRunner.Failure.agent("\(path): content が空か大きすぎる")
                 }
+                guard content != before else {
+                    throw PracticalTaskRunner.Failure.agent(
+                        "\(path): content が現在の内容と同じで何も変わらない")
+                }
                 after = content
-            case let (.none, .some(find), .some(replace)):
+            case let (.none, .some(find), .some(replace), false):
                 guard let before else {
                     throw PracticalTaskRunner.Failure.agent("\(path): 存在しないファイルへの find/replace")
                 }
                 guard !find.isEmpty else {
                     throw PracticalTaskRunner.Failure.agent("\(path): find が空")
+                }
+                guard find != replace else {
+                    throw PracticalTaskRunner.Failure.agent(
+                        "\(path): find と replace が同じで何も変わらない。"
+                        + "実際に変える内容を提出すること")
                 }
                 let occurrences = before.components(separatedBy: find).count - 1
                 guard occurrences == 1 else {
@@ -590,7 +1030,7 @@ private final class AgentLoop {
                 after = before.replacingOccurrences(of: find, with: replace)
             default:
                 throw PracticalTaskRunner.Failure.agent(
-                    "\(path): content か find+replace のどちらか一方だけを指定すること")
+                    "\(path): content か find+replace か delete のどれか1つだけを指定すること")
             }
             planned.append((path, before, after))
         }
@@ -603,13 +1043,17 @@ private final class AgentLoop {
             try (item.before ?? "(new file)\n").write(
                 to: recordDir.appendingPathComponent(stem + ".before"),
                 atomically: true, encoding: .utf8)
-            try item.after.write(
+            try (item.after ?? "(deleted)\n").write(
                 to: recordDir.appendingPathComponent(stem + ".after"),
                 atomically: true, encoding: .utf8)
             let url = root.appendingPathComponent(item.path)
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try item.after.write(to: url, atomically: true, encoding: .utf8)
+            if let after = item.after {
+                try FileManager.default.createDirectory(
+                    at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try after.write(to: url, atomically: true, encoding: .utf8)
+            } else {
+                try FileManager.default.removeItem(at: url)
+            }
         }
         return planned.map(\.path)
     }
@@ -643,16 +1087,25 @@ private final class AgentLoop {
                 atomically: true, encoding: .utf8)
             // The model gets the diagnostics, not the whole build log: error
             // lines first, then the tail for context.
-            let errorLines = clean.components(separatedBy: "\n").filter {
-                $0.contains("error:") || $0.contains("XCTAssert")
-                    || $0.contains("failed") || $0.contains("FAIL")
-            }.prefix(60)
+            let markers = [
+                "error:", "XCTAssert", "failed", "FAIL", "✘",
+                "Expectation", "recorded an issue", "BUILD FAILED",
+                "TEST FAILED", "Test Suite", "Assertion",
+            ]
+            let errorLines = clean.components(separatedBy: "\n").filter { line in
+                markers.contains { line.contains($0) }
+            }.prefix(40)
             var report = "$ \(command.joined(separator: " ")) → exit \(result.exitCode)"
             if result.exitCode != 0 {
                 if !errorLines.isEmpty {
                     report += "\n診断行:\n" + errorLines.joined(separator: "\n")
                 }
-                report += "\n出力末尾:\n" + String(clean.suffix(4_000))
+                report += "\n出力末尾:\n" + String(clean.suffix(1_500))
+            }
+            // Several verification commands can each produce a large
+            // report; together they must not crowd out the prompt.
+            if report.count > 7_000 {
+                report = String(report.prefix(7_000)) + "\n…（検証報告は文脈節約のため切り捨てた）"
             }
             reports.append(report)
             print("… verify round \(round) command \(index + 1): exit \(result.exitCode)")
@@ -695,9 +1148,13 @@ private final class AgentLoop {
     編集したいとき（複数ファイル可。適用後にハーネスが検証を実行し、診断を返す）:
     {"action":"edit","edits":[
       {"path":"相対パス","content":"新規作成または全文置換の内容"},
-      {"path":"相対パス","find":"現在のファイルにちょうど1回だけ現れる文字列","replace":"置換後の文字列"}
+      {"path":"相対パス","find":"現在のファイルにちょうど1回だけ現れる文字列","replace":"置換後の文字列"},
+      {"path":"相対パス","delete":true}
     ]}
+    1回のeditは合計12,000文字以内・最大3ファイルに分けること。大きな一括編集は途中で切れて何も適用されない。\
+    中核ロジック→検証→画面・接続の順に、小さく提出して診断を受けながら進めること。\
     大きな既存ファイルは全文置換せず find/replace で必要な箇所だけを変えること。\
+    不要になったファイルは delete で消すこと（残すと死んだコードになる）。\
     依頼に必要な変更だけを行い、関係ない箇所を書き換えないこと。
 
     完成したとき（検証が合格した後にだけ受け付けられる）:
@@ -706,7 +1163,9 @@ private final class AgentLoop {
     検証が不合格のときは、診断行を根拠に原因を特定してから直すこと。\
     同じ失敗を繰り返す場合は、関係するコードを観測し直して前提を疑うこと。\
     観測は必要最小限にすること。関係が薄いファイルまで読むと文脈が膨らみ、編集に使える余地が減る。\
-    依頼に直接関係するコードとテストを読んだら、早めに編集へ進むこと。
+    プロジェクト設定ファイル（project.pbxproj、Info.plist、Package.swift等）は診断が指すまで読まないこと。\
+    依頼・受け入れテスト・入口と関係コードを読んだら、まず中核ロジックから編集して検証を回し、\
+    その後に画面や接続を足すこと。全部を読み切ってから書き始めないこと。
     """
 
     /// First balanced JSON object in the reply, decoded as an Action.
