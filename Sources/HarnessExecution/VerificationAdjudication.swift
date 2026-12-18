@@ -16,7 +16,7 @@ public enum VerificationAdjudication {
         public let processStarted: Bool
         public let terminationType: String
         public let isolationDenial: Bool
-        public var runtimeRepairEligible: Bool { !isolationDenial && processStarted && (kind == .signal || kind == .crash) }
+        public var runtimeRepairEligible: Bool { !isolationDenial && processStarted && (kind == .signal || kind == .crash || kind == .timeout) }
     }
     public static func classify(output: String, timedOut: Bool = false,
                                 setupDenied: Bool = false, crashReportMatched: Bool = false) -> Verdict {
@@ -36,5 +36,17 @@ public enum VerificationAdjudication {
             kind = .infrastructure; termination = "exit"
         } else { kind = .unknown; termination = "unknown" }
         return .init(kind: kind, processStarted: started, terminationType: termination, isolationDenial: denied)
+    }
+
+    /// A test run the execution gate had to interrupt (batch 12 s-140: generated
+    /// code looped forever, the receipt carried only error=interrupted, and the
+    /// task died as testExecution with no repair). With integrity intact this is
+    /// a timeout of the candidate code, eligible for one bounded runtime repair;
+    /// anything else stays an infrastructure failure and is rethrown.
+    public static func interruptedVerdict(error: String?, protectedIntegrity: Bool,
+                                          stableIntegrity: Bool) -> Verdict? {
+        guard error == "interrupted", protectedIntegrity, stableIntegrity else { return nil }
+        return .init(kind: .timeout, processStarted: true, terminationType: "interrupted",
+                     isolationDenial: false)
     }
 }

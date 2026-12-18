@@ -89,7 +89,11 @@ public enum RuntimeRepair {
         process started: \(verdict.processStarted)
         Termination: \(verdict.terminationType)
         Isolation denial: \(verdict.isolationDenial)
-        No specific cause is inferred. Reconsider your own implementation against the accepted plan.
+        \(verdict.kind == .timeout
+            ? "Execution did not finish and had to be interrupted. Check every loop and recursion in your change: "
+              + "a condition that cannot become false, a counter moving away from its bound, or a missing base case "
+              + "hangs forever. Rewrite the control flow so termination is obvious from the code."
+            : "No specific cause is inferred. Reconsider your own implementation against the accepted plan.")
         The previous edit has been rolled back. Return a new complete proposal against the original source.
         Do not request additional files or broaden editable scope.
         Your previous diff:

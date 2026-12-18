@@ -28,6 +28,18 @@ struct VerificationAdjudicationTests {
         #expect(!p.contains("SECRET") && !p.contains("731") && !p.contains("overflow"))
         #expect(p.contains("TEST_RUNTIME_SIGNAL"))
     }
+    @Test func interruptedRunIsTimeoutAndRepairableOnlyWithIntegrity() {
+        let v = VerificationAdjudication.interruptedVerdict(error: "interrupted",
+            protectedIntegrity: true, stableIntegrity: true)
+        #expect(v?.kind == .timeout)
+        #expect(v?.runtimeRepairEligible == true)
+        #expect(VerificationAdjudication.interruptedVerdict(error: "interrupted",
+            protectedIntegrity: false, stableIntegrity: true) == nil)
+        #expect(VerificationAdjudication.interruptedVerdict(error: "other",
+            protectedIntegrity: true, stableIntegrity: true) == nil)
+        let feedback = RuntimeRepair.feedback(verdict: v!, diff: "+ while true {}")
+        #expect(feedback.contains("did not finish") && feedback.contains("termination is obvious"))
+    }
     @Test func budgetDoesNotGrow() {
         var budget = RequirementCoverage.Budget()
         let runtime = budget.consume(.runtimeRepair)

@@ -139,8 +139,15 @@ enum BatchCompilerRepair {
                     return x < y
                 }
             guard let newest,
-                  let receipt = try? JSONSerialization.jsonObject(with: Data(contentsOf: newest)) as? [String: Any],
-                  let exit = receipt["exitStatus"] as? Int, exit != 0,
+                  let receipt = try? JSONSerialization.jsonObject(with: Data(contentsOf: newest)) as? [String: Any]
+            else { throw error }
+            if let verdict = VerificationAdjudication.interruptedVerdict(
+                error: receipt["error"] as? String,
+                protectedIntegrity: receipt["protectedIntegrity"] as? Bool ?? false,
+                stableIntegrity: receipt["stableIntegrity"] as? Bool ?? false) {
+                return .verificationFailed(verdict)
+            }
+            guard let exit = receipt["exitStatus"] as? Int, exit != 0,
                   receipt["integrityViolation"] as? Bool == false else { throw error }
             let verdict = VerificationAdjudication.classify(output: receipt["output"] as? String ?? "")
             return .verificationFailed(verdict)
