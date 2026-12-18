@@ -1,0 +1,29 @@
+{
+ "id": "s-165",
+ "objective": "頻出n-gram topNGrams を実装してください。文字列とnと上限件数limitを受け取り、Character単位のn-gram（連続するn文字）の出現回数を数え、回数の多い順に (n-gram, 回数) の配列で返します。同点の場合は最初に現れた順です。nが1未満、limitが1未満、文字列の長さがn未満の場合は空の配列です。例：topNGrams(\"ababab\", n: 2, limit: 2) は [(\"ab\", 3), (\"ba\", 2)] です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"NGramKit\", targets: [.target(name: \"NGramKit\"), .testTarget(name: \"NGramKitTests\", dependencies: [\"NGramKit\"])])\n",
+  "Sources/NGramKit/NGram.swift": "import Foundation\n\npublic func topNGrams(_ text: String, n: Int, limit: Int) -> [(String, Int)] {\n    return []\n}\n",
+  "Tests/NGramKitTests/AcceptanceTests.swift": "import Testing\n@testable import NGramKit\n@Test func ngramBasic() {\n    let result = topNGrams(\"ababab\", n: 2, limit: 2)\n    #expect(result.count == 2)\n    #expect(result[0].0 == \"ab\" && result[0].1 == 3)\n    #expect(result[1].0 == \"ba\" && result[1].1 == 2)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/NGramKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 23,
+ "reference": {
+  "Sources/NGramKit/NGram.swift": "import Foundation\n\npublic func topNGrams(_ text: String, n: Int, limit: Int) -> [(String, Int)] {\n    let chars = Array(text)\n    guard n >= 1, limit >= 1, chars.count >= n else { return [] }\n    var counts: [String: Int] = [:]\n    var order: [String] = []\n    for i in 0...(chars.count - n) {\n        let gram = String(chars[i..<(i + n)])\n        if counts[gram] == nil { order.append(gram) }\n        counts[gram, default: 0] += 1\n    }\n    let sorted = order.enumerated().sorted { a, b in\n        let ca = counts[a.element]!\n        let cb = counts[b.element]!\n        return ca != cb ? ca > cb : a.offset < b.offset\n    }\n    return sorted.prefix(limit).map { ($0.element, counts[$0.element]!) }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/NGramKitTests/HoldoutTests.swift": "import Testing\n@testable import NGramKit\n@Test func ngramHold() {\n    #expect(topNGrams(\"abc\", n: 5, limit: 3).isEmpty)\n    #expect(topNGrams(\"abc\", n: 0, limit: 3).isEmpty)\n    #expect(topNGrams(\"abc\", n: 1, limit: 0).isEmpty)\n    let ties = topNGrams(\"ba\", n: 1, limit: 2)\n    #expect(ties.count == 2 && ties[0].0 == \"b\" && ties[1].0 == \"a\")\n    let all = topNGrams(\"aaa\", n: 2, limit: 10)\n    #expect(all.count == 1 && all[0].0 == \"aa\" && all[0].1 == 2)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/NGramKit/NGram.swift": "import Foundation\n\npublic func topNGrams(_ text: String, n: Int, limit: Int) -> [(String, Int)] {\n    let chars = Array(text)\n    guard n >= 1, limit >= 1, chars.count >= n else { return [] }\n    var counts: [String: Int] = [:]\n    for i in 0...(chars.count - n) {\n        counts[String(chars[i..<(i + n)]), default: 0] += 1\n    }\n    let sorted = counts.sorted { a, b in\n        a.value != b.value ? a.value > b.value : a.key < b.key\n    }\n    return sorted.prefix(limit).map { ($0.key, $0.value) }\n}\n"
+ },
+ "origin": "テキスト解析",
+ "rationale": "同点は初出順・境界を固定"
+}

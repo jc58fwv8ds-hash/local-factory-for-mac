@@ -1,0 +1,29 @@
+{
+ "id": "s-161",
+ "objective": "タスクキュー TaskQueue を実装してください。enqueue(name:priority:) でタスクを追加し、dequeue() は優先度が最も高いタスク名を取り出して返します（同点の場合は先に追加されたものが先）。peek() は取り出さずに次のタスク名を返します。空の場合はどちらもnilです。count は保持しているタスク数です。例：a(優先度1)、b(優先度3)、c(優先度3) の順に追加すると、dequeue は b、次に c、次に a の順です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"QueueKit\", targets: [.target(name: \"QueueKit\"), .testTarget(name: \"QueueKitTests\", dependencies: [\"QueueKit\"])])\n",
+  "Sources/QueueKit/TaskQueue.swift": "import Foundation\n\npublic struct TaskQueue {\n    public init() {}\n    public mutating func enqueue(name: String, priority: Int) {}\n    public mutating func dequeue() -> String? { return nil }\n    public func peek() -> String? { return nil }\n    public var count: Int { return 0 }\n}\n",
+  "Tests/QueueKitTests/AcceptanceTests.swift": "import Testing\n@testable import QueueKit\n@Test func queueBasic() {\n    var q = TaskQueue()\n    q.enqueue(name: \"a\", priority: 1)\n    q.enqueue(name: \"b\", priority: 3)\n    q.enqueue(name: \"c\", priority: 2)\n    #expect(q.peek() == \"b\")\n    #expect(q.count == 3)\n    #expect(q.dequeue() == \"b\")\n    #expect(q.dequeue() == \"c\")\n    #expect(q.dequeue() == \"a\")\n}\n"
+ },
+ "protectedTests": [
+  "Tests/QueueKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 32,
+ "reference": {
+  "Sources/QueueKit/TaskQueue.swift": "import Foundation\n\npublic struct TaskQueue {\n    private var entries: [(name: String, priority: Int, order: Int)] = []\n    private var nextOrder = 0\n    public init() {}\n    public mutating func enqueue(name: String, priority: Int) {\n        entries.append((name, priority, nextOrder))\n        nextOrder += 1\n    }\n    private func bestIndex() -> Int? {\n        entries.indices.max { a, b in\n            entries[a].priority != entries[b].priority\n                ? entries[a].priority < entries[b].priority\n                : entries[a].order > entries[b].order\n        }\n    }\n    public mutating func dequeue() -> String? {\n        guard let index = bestIndex() else { return nil }\n        return entries.remove(at: index).name\n    }\n    public func peek() -> String? {\n        bestIndex().map { entries[$0].name }\n    }\n    public var count: Int { entries.count }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/QueueKitTests/HoldoutTests.swift": "import Testing\n@testable import QueueKit\n@Test func queueHold() {\n    var q = TaskQueue()\n    #expect(q.dequeue() == nil)\n    #expect(q.peek() == nil)\n    q.enqueue(name: \"b\", priority: 3)\n    q.enqueue(name: \"c\", priority: 3)\n    #expect(q.dequeue() == \"b\")\n    #expect(q.dequeue() == \"c\")\n    q.enqueue(name: \"x\", priority: -1)\n    q.enqueue(name: \"y\", priority: -1)\n    #expect(q.dequeue() == \"x\")\n    #expect(q.count == 1)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/QueueKit/TaskQueue.swift": "import Foundation\n\npublic struct TaskQueue {\n    private var entries: [(name: String, priority: Int, order: Int)] = []\n    private var nextOrder = 0\n    public init() {}\n    public mutating func enqueue(name: String, priority: Int) {\n        entries.append((name, priority, nextOrder))\n        nextOrder += 1\n    }\n    private func bestIndex() -> Int? {\n        entries.indices.max { a, b in\n            entries[a].priority != entries[b].priority\n                ? entries[a].priority < entries[b].priority\n                : entries[a].order < entries[b].order\n        }\n    }\n    public mutating func dequeue() -> String? {\n        guard let index = bestIndex() else { return nil }\n        return entries.remove(at: index).name\n    }\n    public func peek() -> String? {\n        bestIndex().map { entries[$0].name }\n    }\n    public var count: Int { entries.count }\n}\n"
+ },
+ "origin": "ジョブ管理",
+ "rationale": "優先度同点の入力順と空nilを固定"
+}

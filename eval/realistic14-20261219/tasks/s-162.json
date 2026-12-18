@@ -1,0 +1,32 @@
+{
+ "id": "s-162",
+ "objective": "ログ解析を2ファイルで実装してください。LogLine.swift の parseLogLine は \"LEVEL: message\" 形式の行を解析し、(level, message) を返します。LEVELは DEBUG、INFO、WARN、ERROR のいずれかで、messageは空でないこと。コロンや前後の空白の扱いは、最初のコロンで分け、両側の空白を取り除きます。形式が違う場合はnilです。Summary.swift の countByLevel は、行の配列からレベルごとの件数を数えます（解析できない行は無視）。例：countByLevel([\"INFO: start\", \"ERROR: fail\", \"INFO: done\", \"garbage\"]) は [\"INFO\": 2, \"ERROR\": 1] です。messageの中にコロンが含まれていても、最初のコロンで分けた残り全体がmessageです。",
+ "size": "medium",
+ "category": "multi-file feature",
+ "multiFile": true,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"LogKit\", targets: [.target(name: \"LogKit\"), .testTarget(name: \"LogKitTests\", dependencies: [\"LogKit\"])])\n",
+  "Sources/LogKit/LogLine.swift": "import Foundation\n\npublic func parseLogLine(_ line: String) -> (level: String, message: String)? {\n    return nil\n}\n",
+  "Sources/LogKit/Summary.swift": "import Foundation\n\npublic func countByLevel(_ lines: [String]) -> [String: Int] {\n    return [:]\n}\n",
+  "Tests/LogKitTests/AcceptanceTests.swift": "import Testing\n@testable import LogKit\n@Test func logBasic() {\n    #expect(countByLevel([\"INFO: start\", \"ERROR: fail\", \"INFO: done\", \"garbage\"]) == [\"INFO\": 2, \"ERROR\": 1])\n    #expect(parseLogLine(\"WARN: low disk\")?.level == \"WARN\")\n}\n"
+ },
+ "protectedTests": [
+  "Tests/LogKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 4,
+ "maxLines": 20,
+ "reference": {
+  "Sources/LogKit/LogLine.swift": "import Foundation\n\npublic func parseLogLine(_ line: String) -> (level: String, message: String)? {\n    let parts = line.split(separator: \":\", maxSplits: 1, omittingEmptySubsequences: false)\n    guard parts.count == 2 else { return nil }\n    let level = parts[0].trimmingCharacters(in: .whitespaces)\n    let message = parts[1].trimmingCharacters(in: .whitespaces)\n    guard [\"DEBUG\", \"INFO\", \"WARN\", \"ERROR\"].contains(level), !message.isEmpty else { return nil }\n    return (level, message)\n}\n",
+  "Sources/LogKit/Summary.swift": "import Foundation\n\npublic func countByLevel(_ lines: [String]) -> [String: Int] {\n    var counts: [String: Int] = [:]\n    for line in lines {\n        if let parsed = parseLogLine(line) {\n            counts[parsed.level, default: 0] += 1\n        }\n    }\n    return counts\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/LogKitTests/HoldoutTests.swift": "import Testing\n@testable import LogKit\n@Test func logHold() {\n    #expect(parseLogLine(\"ERROR: code: 42\")?.message == \"code: 42\")\n    #expect(parseLogLine(\"TRACE: x\") == nil)\n    #expect(parseLogLine(\"INFO:\") == nil)\n    #expect(parseLogLine(\"INFO:   \") == nil)\n    #expect(countByLevel([]) == [:])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/LogKit/LogLine.swift": "import Foundation\n\npublic func parseLogLine(_ line: String) -> (level: String, message: String)? {\n    let parts = line.split(separator: \":\", omittingEmptySubsequences: false)\n    guard parts.count >= 2 else { return nil }\n    let level = parts[0].trimmingCharacters(in: .whitespaces)\n    let message = parts[1].trimmingCharacters(in: .whitespaces)\n    guard [\"DEBUG\", \"INFO\", \"WARN\", \"ERROR\"].contains(level), !message.isEmpty else { return nil }\n    return (level, message)\n}\n",
+  "Sources/LogKit/Summary.swift": "import Foundation\n\npublic func countByLevel(_ lines: [String]) -> [String: Int] {\n    var counts: [String: Int] = [:]\n    for line in lines {\n        if let parsed = parseLogLine(line) {\n            counts[parsed.level, default: 0] += 1\n        }\n    }\n    return counts\n}\n"
+ },
+ "origin": "ログ集計",
+ "rationale": "2ファイル連携・message内コロンを固定"
+}

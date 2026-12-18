@@ -1,0 +1,32 @@
+{
+ "id": "s-157",
+ "objective": "価格計算を2ファイルで実装してください。Price.swift の subtotal は、単価と個数の組の配列から合計金額を返します（単価が0以下、または個数が0以下の項目は無視します）。Discount.swift の discountedTotal は、小計から割引率（パーセント）分の金額を引いて返します。割引額の1円未満は切り捨て、割引率は0〜100の範囲に収めます（負なら0、100超なら100）。例：[(100, 2), (50, 1)] の小計は250、10%割引で225です。",
+ "size": "medium",
+ "category": "multi-file feature",
+ "multiFile": true,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ShopKit\", targets: [.target(name: \"ShopKit\"), .testTarget(name: \"ShopKitTests\", dependencies: [\"ShopKit\"])])\n",
+  "Sources/ShopKit/Price.swift": "import Foundation\n\npublic func subtotal(items: [(price: Int, quantity: Int)]) -> Int {\n    return 0\n}\n",
+  "Sources/ShopKit/Discount.swift": "import Foundation\n\npublic func discountedTotal(items: [(price: Int, quantity: Int)], discountPercent: Int) -> Int {\n    return 0\n}\n",
+  "Tests/ShopKitTests/AcceptanceTests.swift": "import Testing\n@testable import ShopKit\n@Test func shopBasic() {\n    #expect(subtotal(items: [(100, 2), (50, 1)]) == 250)\n    #expect(discountedTotal(items: [(100, 2), (50, 1)], discountPercent: 10) == 225)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/ShopKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 4,
+ "maxLines": 13,
+ "reference": {
+  "Sources/ShopKit/Price.swift": "import Foundation\n\npublic func subtotal(items: [(price: Int, quantity: Int)]) -> Int {\n    items.reduce(0) { sum, item in\n        guard item.price > 0, item.quantity > 0 else { return sum }\n        return sum + item.price * item.quantity\n    }\n}\n",
+  "Sources/ShopKit/Discount.swift": "import Foundation\n\npublic func discountedTotal(items: [(price: Int, quantity: Int)], discountPercent: Int) -> Int {\n    let base = subtotal(items: items)\n    let percent = min(max(discountPercent, 0), 100)\n    return base - base * percent / 100\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/ShopKitTests/HoldoutTests.swift": "import Testing\n@testable import ShopKit\n@Test func shopHold() {\n    #expect(subtotal(items: [(100, 0), (-50, 2), (200, 1)]) == 200)\n    #expect(discountedTotal(items: [(100, 1)], discountPercent: 150) == 0)\n    #expect(discountedTotal(items: [(100, 1)], discountPercent: -10) == 100)\n    #expect(discountedTotal(items: [(198, 1)], discountPercent: 10) == 179)\n    #expect(subtotal(items: []) == 0)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/ShopKit/Price.swift": "import Foundation\n\npublic func subtotal(items: [(price: Int, quantity: Int)]) -> Int {\n    items.reduce(0) { sum, item in\n        guard item.price > 0, item.quantity > 0 else { return sum }\n        return sum + item.price * item.quantity\n    }\n}\n",
+  "Sources/ShopKit/Discount.swift": "import Foundation\n\npublic func discountedTotal(items: [(price: Int, quantity: Int)], discountPercent: Int) -> Int {\n    let base = subtotal(items: items)\n    return base - base * discountPercent / 100\n}\n"
+ },
+ "origin": "EC価格計算",
+ "rationale": "2ファイル連携・割引率丸め・無効項目を固定"
+}

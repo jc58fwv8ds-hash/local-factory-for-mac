@@ -1,0 +1,29 @@
+{
+ "id": "s-159",
+ "objective": "経路数 countPaths を実装してください。行の配列で表した格子（\".\" は通行可、\"#\" は障害物）について、左上から右下まで、右と下への移動だけで進む経路の数を返します。開始地点か到達地点が障害物の場合、格子が空の場合、行の長さが揃っていない場合は0です。例：[\"..\", \"..\"] は2、[\".#\", \"..\"] は1です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"GridKit\", targets: [.target(name: \"GridKit\"), .testTarget(name: \"GridKitTests\", dependencies: [\"GridKit\"])])\n",
+  "Sources/GridKit/Paths.swift": "import Foundation\n\npublic func countPaths(_ grid: [String]) -> Int {\n    return 0\n}\n",
+  "Tests/GridKitTests/AcceptanceTests.swift": "import Testing\n@testable import GridKit\n@Test func gridBasic() {\n    #expect(countPaths([\"..\", \"..\"]) == 2)\n    #expect(countPaths([\".#\", \"..\"]) == 1)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/GridKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 24,
+ "reference": {
+  "Sources/GridKit/Paths.swift": "import Foundation\n\npublic func countPaths(_ grid: [String]) -> Int {\n    guard let first = grid.first, !first.isEmpty else { return 0 }\n    let rows = grid.map { Array($0) }\n    let width = rows[0].count\n    guard rows.allSatisfy({ $0.count == width }) else { return 0 }\n    var dp = Array(repeating: Array(repeating: 0, count: width), count: rows.count)\n    for r in rows.indices {\n        for c in 0..<width {\n            if rows[r][c] == \"#\" { continue }\n            if r == 0, c == 0 { dp[r][c] = 1 }\n            else {\n                if r > 0 { dp[r][c] += dp[r - 1][c] }\n                if c > 0 { dp[r][c] += dp[r][c - 1] }\n            }\n        }\n    }\n    return dp[rows.count - 1][width - 1]\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/GridKitTests/HoldoutTests.swift": "import Testing\n@testable import GridKit\n@Test func gridHold() {\n    #expect(countPaths([\"...\", \"...\", \"...\"]) == 6)\n    #expect(countPaths([\"#.\", \"..\"]) == 0)\n    #expect(countPaths([\"..\", \".#\"]) == 0)\n    #expect(countPaths([]) == 0)\n    #expect(countPaths([\"..\", \".\"]) == 0)\n    #expect(countPaths([\".\"]) == 1)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/GridKit/Paths.swift": "import Foundation\n\npublic func countPaths(_ grid: [String]) -> Int {\n    guard let first = grid.first, !first.isEmpty else { return 0 }\n    let rows = grid.map { Array($0) }\n    let width = rows[0].count\n    var dp = Array(repeating: Array(repeating: 0, count: width), count: rows.count)\n    for r in rows.indices {\n        for c in 0..<width {\n            if rows[r][c] == \"#\" { continue }\n            if r == 0, c == 0 { dp[r][c] = 1 }\n            else {\n                if r > 0 { dp[r][c] += dp[r - 1][c] }\n                if c > 0 { dp[r][c] += dp[r][c - 1] }\n            }\n        }\n    }\n    return dp[rows.count - 1][width - 1]\n}\n"
+ },
+ "origin": "格子探索",
+ "rationale": "不揃い行・障害物の開始/到達を固定"
+}

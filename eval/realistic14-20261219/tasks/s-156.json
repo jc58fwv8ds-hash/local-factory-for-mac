@@ -1,0 +1,29 @@
+{
+ "id": "s-156",
+ "objective": "在庫管理 Inventory を実装してください。add(item:quantity:) で在庫を増やし（数量が0以下なら無視）、remove(item:quantity:) で在庫を減らして成功したらtrueを返します。在庫が足りない、品目が無い、数量が0以下の場合はfalseで在庫は変わりません。quantity(of:) は現在の在庫数（無い品目は0）、items() は在庫が1つ以上ある品目名を辞書順で返します。例：りんごを5個追加して3個引くと quantity は2、さらに3個引こうとするとfalseで quantity は2のままです。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"StockKit\", targets: [.target(name: \"StockKit\"), .testTarget(name: \"StockKitTests\", dependencies: [\"StockKit\"])])\n",
+  "Sources/StockKit/Inventory.swift": "import Foundation\n\npublic struct Inventory {\n    public init() {}\n    public mutating func add(item: String, quantity: Int) {}\n    public mutating func remove(item: String, quantity: Int) -> Bool { return false }\n    public func quantity(of item: String) -> Int { return 0 }\n    public func items() -> [String] { return [] }\n}\n",
+  "Tests/StockKitTests/AcceptanceTests.swift": "import Testing\n@testable import StockKit\n@Test func stockBasic() {\n    var inv = Inventory()\n    inv.add(item: \"apple\", quantity: 5)\n    #expect(inv.remove(item: \"apple\", quantity: 3) == true)\n    #expect(inv.quantity(of: \"apple\") == 2)\n    #expect(inv.items() == [\"apple\"])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/StockKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 18,
+ "reference": {
+  "Sources/StockKit/Inventory.swift": "import Foundation\n\npublic struct Inventory {\n    private var stock: [String: Int] = [:]\n    public init() {}\n    public mutating func add(item: String, quantity: Int) {\n        guard quantity > 0 else { return }\n        stock[item, default: 0] += quantity\n    }\n    public mutating func remove(item: String, quantity: Int) -> Bool {\n        guard quantity > 0, let current = stock[item], current >= quantity else { return false }\n        if current == quantity { stock[item] = nil } else { stock[item] = current - quantity }\n        return true\n    }\n    public func quantity(of item: String) -> Int { stock[item] ?? 0 }\n    public func items() -> [String] { stock.keys.sorted() }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/StockKitTests/HoldoutTests.swift": "import Testing\n@testable import StockKit\n@Test func stockHold() {\n    var inv = Inventory()\n    inv.add(item: \"apple\", quantity: 5)\n    #expect(inv.remove(item: \"apple\", quantity: 6) == false)\n    #expect(inv.quantity(of: \"apple\") == 5)\n    #expect(inv.remove(item: \"banana\", quantity: 1) == false)\n    inv.add(item: \"banana\", quantity: 0)\n    #expect(inv.items() == [\"apple\"])\n    #expect(inv.remove(item: \"apple\", quantity: 5) == true)\n    #expect(inv.items() == [])\n    #expect(inv.quantity(of: \"apple\") == 0)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/StockKit/Inventory.swift": "import Foundation\n\npublic struct Inventory {\n    private var stock: [String: Int] = [:]\n    public init() {}\n    public mutating func add(item: String, quantity: Int) {\n        guard quantity > 0 else { return }\n        stock[item, default: 0] += quantity\n    }\n    public mutating func remove(item: String, quantity: Int) -> Bool {\n        guard quantity > 0, let current = stock[item] else { return false }\n        if current == quantity { stock[item] = nil } else { stock[item] = current - quantity }\n        return true\n    }\n    public func quantity(of item: String) -> Int { stock[item] ?? 0 }\n    public func items() -> [String] { stock.keys.sorted() }\n}\n"
+ },
+ "origin": "在庫管理",
+ "rationale": "不足時不変・0以下無視・品目一覧を固定"
+}

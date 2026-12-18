@@ -1,0 +1,29 @@
+{
+ "id": "s-164",
+ "objective": "銀行口座 Bank を実装してください。open(account:balance:) は口座を開設して成功したらtrueを返します（既にある口座、残高が負の場合はfalse）。transfer(from:to:amount:) は送金して成功したらtrueを返します（金額が0以下、送金元と送金先が同じ、どちらかの口座が無い、残高不足の場合はfalseで、残高はどちらも変わりません）。balance(of:) は残高を返し、口座が無ければnilです。例：aに1000円、bに0円で開設し、aからbへ400円送金すると aは600円、bは400円です。全額の送金も可能です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"BankKit\", targets: [.target(name: \"BankKit\"), .testTarget(name: \"BankKitTests\", dependencies: [\"BankKit\"])])\n",
+  "Sources/BankKit/Bank.swift": "import Foundation\n\npublic struct Bank {\n    public init() {}\n    public mutating func open(account: String, balance: Int) -> Bool { return false }\n    public mutating func transfer(from: String, to: String, amount: Int) -> Bool { return false }\n    public func balance(of account: String) -> Int? { return nil }\n}\n",
+  "Tests/BankKitTests/AcceptanceTests.swift": "import Testing\n@testable import BankKit\n@Test func bankBasic() {\n    var bank = Bank()\n    #expect(bank.open(account: \"a\", balance: 1000) == true)\n    #expect(bank.open(account: \"b\", balance: 0) == true)\n    #expect(bank.transfer(from: \"a\", to: \"b\", amount: 400) == true)\n    #expect(bank.balance(of: \"a\") == 600)\n    #expect(bank.balance(of: \"b\") == 400)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/BankKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 23,
+ "reference": {
+  "Sources/BankKit/Bank.swift": "import Foundation\n\npublic struct Bank {\n    private var balances: [String: Int] = [:]\n    public init() {}\n    public mutating func open(account: String, balance: Int) -> Bool {\n        guard balances[account] == nil, balance >= 0 else { return false }\n        balances[account] = balance\n        return true\n    }\n    public mutating func transfer(from: String, to: String, amount: Int) -> Bool {\n        guard amount > 0, from != to,\n              let fromBalance = balances[from], balances[to] != nil,\n              fromBalance >= amount else { return false }\n        balances[from] = fromBalance - amount\n        balances[to]! += amount\n        return true\n    }\n    public func balance(of account: String) -> Int? { balances[account] }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/BankKitTests/HoldoutTests.swift": "import Testing\n@testable import BankKit\n@Test func bankHold() {\n    var bank = Bank()\n    #expect(bank.open(account: \"a\", balance: 100) == true)\n    #expect(bank.open(account: \"a\", balance: 50) == false)\n    #expect(bank.open(account: \"b\", balance: -1) == false)\n    #expect(bank.open(account: \"b\", balance: 0) == true)\n    #expect(bank.transfer(from: \"a\", to: \"b\", amount: 100) == true)\n    #expect(bank.balance(of: \"a\") == 0)\n    #expect(bank.transfer(from: \"a\", to: \"b\", amount: 1) == false)\n    #expect(bank.transfer(from: \"b\", to: \"b\", amount: 1) == false)\n    #expect(bank.balance(of: \"zzz\") == nil)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/BankKit/Bank.swift": "import Foundation\n\npublic struct Bank {\n    private var balances: [String: Int] = [:]\n    public init() {}\n    public mutating func open(account: String, balance: Int) -> Bool {\n        guard balances[account] == nil, balance >= 0 else { return false }\n        balances[account] = balance\n        return true\n    }\n    public mutating func transfer(from: String, to: String, amount: Int) -> Bool {\n        guard amount > 0, from != to,\n              let fromBalance = balances[from], balances[to] != nil,\n              fromBalance > amount else { return false }\n        balances[from] = fromBalance - amount\n        balances[to]! += amount\n        return true\n    }\n    public func balance(of account: String) -> Int? { balances[account] }\n}\n"
+ },
+ "origin": "口座管理",
+ "rationale": "全額送金可・失敗時不変を固定"
+}

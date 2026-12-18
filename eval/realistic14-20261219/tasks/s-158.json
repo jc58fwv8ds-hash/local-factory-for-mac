@@ -1,0 +1,29 @@
+{
+ "id": "s-158",
+ "objective": "簡易JSON解析 parseFlatJSON を実装してください。文字列キーと、文字列・整数・真偽値・null の値だけを持つ平らなJSONオブジェクトを解析し、[String: String] で返します。値は文字列化します（整数はそのまま、真偽値は \"true\"/\"false\"、null は \"null\"）。キーと文字列値の前後の空白は許します。形式が違う場合（オブジェクトでない、値が小数や配列やオブジェクト、末尾に余分な文字がある、キーが引用符で囲まれていない）はnilです。空のオブジェクト {} は空の辞書です。例：parseFlatJSON(\"{\\\"a\\\": 1, \\\"b\\\": true}\") は [\"a\": \"1\", \"b\": \"true\"] です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"JSONKit\", targets: [.target(name: \"JSONKit\"), .testTarget(name: \"JSONKitTests\", dependencies: [\"JSONKit\"])])\n",
+  "Sources/JSONKit/FlatJSON.swift": "import Foundation\n\npublic func parseFlatJSON(_ text: String) -> [String: String]? {\n    return nil\n}\n",
+  "Tests/JSONKitTests/AcceptanceTests.swift": "import Testing\n@testable import JSONKit\n@Test func jsonBasic() {\n    #expect(parseFlatJSON(\"{\\\"a\\\": 1, \\\"b\\\": true}\") == [\"a\": \"1\", \"b\": \"true\"])\n    #expect(parseFlatJSON(\"{}\") == [:])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/JSONKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 99,
+ "reference": {
+  "Sources/JSONKit/FlatJSON.swift": "import Foundation\n\npublic func parseFlatJSON(_ text: String) -> [String: String]? {\n    let chars = Array(text)\n    var i = 0\n    func skipSpaces() { while i < chars.count, chars[i] == \" \" || chars[i] == \"\\t\" { i += 1 } }\n    func parseString() -> String? {\n        guard i < chars.count, chars[i] == \"\\\"\" else { return nil }\n        i += 1\n        var result = \"\"\n        while i < chars.count, chars[i] != \"\\\"\" {\n            if chars[i] == \"\\\\\" {\n                i += 1\n                guard i < chars.count else { return nil }\n            }\n            result.append(chars[i])\n            i += 1\n        }\n        guard i < chars.count else { return nil }\n        i += 1\n        return result\n    }\n    skipSpaces()\n    guard i < chars.count, chars[i] == \"{\" else { return nil }\n    i += 1\n    var dict: [String: String] = [:]\n    skipSpaces()\n    if i < chars.count, chars[i] == \"}\" {\n        i += 1\n        skipSpaces()\n        return i == chars.count ? dict : nil\n    }\n    while true {\n        skipSpaces()\n        guard let key = parseString() else { return nil }\n        skipSpaces()\n        guard i < chars.count, chars[i] == \":\" else { return nil }\n        i += 1\n        skipSpaces()\n        guard i < chars.count else { return nil }\n        let value: String\n        if chars[i] == \"\\\"\" {\n            guard let s = parseString() else { return nil }\n            value = s\n        } else if text.dropFirst(i).hasPrefix(\"true\") {\n            value = \"true\"; i += 4\n        } else if text.dropFirst(i).hasPrefix(\"false\") {\n            value = \"false\"; i += 5\n        } else if text.dropFirst(i).hasPrefix(\"null\") {\n            value = \"null\"; i += 4\n        } else {\n            var number = \"\"\n            if chars[i] == \"-\" { number.append(\"-\"); i += 1 }\n            var digits = 0\n            while i < chars.count, chars[i].isNumber {\n                number.append(chars[i]); i += 1; digits += 1\n            }\n            guard digits > 0 else { return nil }\n            value = number\n        }\n        dict[key] = value\n        skipSpaces()\n        guard i < chars.count else { return nil }\n        if chars[i] == \",\" { i += 1; continue }\n        if chars[i] == \"}\" { i += 1; break }\n        return nil\n    }\n    skipSpaces()\n    return i == chars.count ? dict : nil\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/JSONKitTests/HoldoutTests.swift": "import Testing\n@testable import JSONKit\n@Test func jsonHold() {\n    #expect(parseFlatJSON(\"{ \\\"a\\\" : \\\"x y\\\" , \\\"b\\\" : null }\") == [\"a\": \"x y\", \"b\": \"null\"])\n    #expect(parseFlatJSON(\"{\\\"a\\\": 1.5}\") == nil)\n    #expect(parseFlatJSON(\"{\\\"a\\\": [1]}\") == nil)\n    #expect(parseFlatJSON(\"{a: 1}\") == nil)\n    #expect(parseFlatJSON(\"{\\\"a\\\": 1} extra\") == nil)\n    #expect(parseFlatJSON(\"[1, 2]\") == nil)\n    #expect(parseFlatJSON(\"{\\\"a\\\": -12}\") == [\"a\": \"-12\"])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/JSONKit/FlatJSON.swift": "import Foundation\n\npublic func parseFlatJSON(_ text: String) -> [String: String]? {\n    guard let data = text.data(using: .utf8),\n          let object = try? JSONSerialization.jsonObject(with: data),\n          let dict = object as? [String: Any] else { return nil }\n    var result: [String: String] = [:]\n    for (key, value) in dict {\n        if value is NSNull { result[key] = \"null\" }\n        else if let number = value as? NSNumber {\n            result[key] = String(cString: number.objCType) == \"c\"\n                ? (number.boolValue ? \"true\" : \"false\") : number.stringValue\n        }\n        else if let string = value as? String { result[key] = string }\n        else { return nil }\n    }\n    return result\n}\n"
+ },
+ "origin": "設定ファイル解析",
+ "rationale": "小数・配列値の拒否と値の文字列化を固定"
+}

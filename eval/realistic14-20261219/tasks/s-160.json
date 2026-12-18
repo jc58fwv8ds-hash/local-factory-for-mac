@@ -1,0 +1,29 @@
+{
+ "id": "s-160",
+ "objective": "時刻加算 addMinutes を実装してください。時（0〜23）と分（0〜59）と、加える分数（負も可）を受け取り、結果を (日数のずれ, 時, 分) のタプルで返します。日数のずれは翌日なら1、前日なら-1です。時や分が範囲外の場合はnilです。例：addMinutes(hour: 23, minute: 30, add: 45) は (1, 0, 15)、addMinutes(hour: 0, minute: 15, add: -30) は (-1, 23, 45) です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ClockKit\", targets: [.target(name: \"ClockKit\"), .testTarget(name: \"ClockKitTests\", dependencies: [\"ClockKit\"])])\n",
+  "Sources/ClockKit/Clock.swift": "import Foundation\n\npublic func addMinutes(hour: Int, minute: Int, add: Int) -> (Int, Int, Int)? {\n    return nil\n}\n",
+  "Tests/ClockKitTests/AcceptanceTests.swift": "import Testing\n@testable import ClockKit\n@Test func clockBasic() {\n    #expect(addMinutes(hour: 23, minute: 30, add: 45)?.0 == 1)\n    #expect(addMinutes(hour: 23, minute: 30, add: 45)?.1 == 0)\n    #expect(addMinutes(hour: 23, minute: 30, add: 45)?.2 == 15)\n    #expect(addMinutes(hour: 10, minute: 0, add: 30)?.2 == 30)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/ClockKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 12,
+ "reference": {
+  "Sources/ClockKit/Clock.swift": "import Foundation\n\npublic func addMinutes(hour: Int, minute: Int, add: Int) -> (Int, Int, Int)? {\n    guard (0...23).contains(hour), (0...59).contains(minute) else { return nil }\n    let total = hour * 60 + minute + add\n    var days = total / 1440\n    var rest = total % 1440\n    if rest < 0 { rest += 1440; days -= 1 }\n    return (days, rest / 60, rest % 60)\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/ClockKitTests/HoldoutTests.swift": "import Testing\n@testable import ClockKit\n@Test func clockHold() {\n    let back = addMinutes(hour: 0, minute: 15, add: -30)\n    #expect(back?.0 == -1 && back?.1 == 23 && back?.2 == 45)\n    let twoDays = addMinutes(hour: 12, minute: 0, add: 2880)\n    #expect(twoDays?.0 == 2 && twoDays?.1 == 12 && twoDays?.2 == 0)\n    #expect(addMinutes(hour: 24, minute: 0, add: 0) == nil)\n    #expect(addMinutes(hour: 12, minute: 60, add: 0) == nil)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/ClockKit/Clock.swift": "import Foundation\n\npublic func addMinutes(hour: Int, minute: Int, add: Int) -> (Int, Int, Int)? {\n    guard (0...23).contains(hour), (0...59).contains(minute) else { return nil }\n    let total = hour * 60 + minute + add\n    let days = total / 1440\n    let rest = ((total % 1440) + 1440) % 1440\n    return (days, rest / 60, rest % 60)\n}\n"
+ },
+ "origin": "時刻計算",
+ "rationale": "負方向の日数ずれと範囲外nilを固定"
+}

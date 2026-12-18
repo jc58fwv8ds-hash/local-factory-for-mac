@@ -1,0 +1,29 @@
+{
+ "id": "s-163",
+ "objective": "差分適用 applyPatch を実装してください。元の文字列配列と、操作の配列を受け取ります。操作は文字列で、\"+行\" は末尾への追加、\"-行\" はその行の最初の出現の削除（無ければ無視）、\"=行\" はその行が存在することの確認（無ければ全体がnil）です。操作が上記のいずれでもない場合（空文字列を含む）はnilです。結果の配列を返します。例：applyPatch(original: [\"a\", \"b\"], operations: [\"+c\", \"-a\", \"=b\"]) は [\"b\", \"c\"] です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PatchKit\", targets: [.target(name: \"PatchKit\"), .testTarget(name: \"PatchKitTests\", dependencies: [\"PatchKit\"])])\n",
+  "Sources/PatchKit/Patch.swift": "import Foundation\n\npublic func applyPatch(original: [String], operations: [String]) -> [String]? {\n    return nil\n}\n",
+  "Tests/PatchKitTests/AcceptanceTests.swift": "import Testing\n@testable import PatchKit\n@Test func patchBasic() {\n    #expect(applyPatch(original: [\"a\", \"b\"], operations: [\"+c\", \"-a\", \"=b\"]) == [\"b\", \"c\"])\n    #expect(applyPatch(original: [], operations: []) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/PatchKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 24,
+ "reference": {
+  "Sources/PatchKit/Patch.swift": "import Foundation\n\npublic func applyPatch(original: [String], operations: [String]) -> [String]? {\n    var result = original\n    for operation in operations {\n        guard let marker = operation.first else { return nil }\n        let line = String(operation.dropFirst())\n        switch marker {\n        case \"+\":\n            result.append(line)\n        case \"-\":\n            if let index = result.firstIndex(of: line) { result.remove(at: index) }\n        case \"=\":\n            guard result.contains(line) else { return nil }\n        default:\n            return nil\n        }\n    }\n    return result\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/PatchKitTests/HoldoutTests.swift": "import Testing\n@testable import PatchKit\n@Test func patchHold() {\n    #expect(applyPatch(original: [\"a\", \"a\"], operations: [\"-a\"]) == [\"a\"])\n    #expect(applyPatch(original: [\"a\"], operations: [\"=b\"]) == nil)\n    #expect(applyPatch(original: [\"a\"], operations: [\"?a\"]) == nil)\n    #expect(applyPatch(original: [\"a\"], operations: [\"\"]) == nil)\n    #expect(applyPatch(original: [\"a\"], operations: [\"-b\"]) == [\"a\"])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/PatchKit/Patch.swift": "import Foundation\n\npublic func applyPatch(original: [String], operations: [String]) -> [String]? {\n    var result = original\n    for operation in operations {\n        guard let marker = operation.first else { return nil }\n        let line = String(operation.dropFirst())\n        switch marker {\n        case \"+\":\n            result.append(line)\n        case \"-\":\n            result.removeAll { $0 == line }\n        case \"=\":\n            guard result.contains(line) else { return nil }\n        default:\n            return nil\n        }\n    }\n    return result\n}\n"
+ },
+ "origin": "差分適用",
+ "rationale": "削除は最初の出現のみ・確認失敗nilを固定"
+}
