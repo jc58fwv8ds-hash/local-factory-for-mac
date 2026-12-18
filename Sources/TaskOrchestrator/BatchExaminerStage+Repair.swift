@@ -14,7 +14,7 @@ extension BatchExaminerStage {
     static func repair(_ finding: Finding, root: URL, directory: URL, model: String, objective: String, permitted: [String],
                        protected: Set<String>, maxEdits: Int, maxLines: Int, editor: RecordedProjectFileEditor,
                        isolated: IsolatedPackageExecution, evidence: URL, budget: inout RequirementCoverage.Budget,
-                       record: BatchRunRecord) async throws -> [FileChangeProposal] {
+                       record: BatchRunRecord, cycle: Int = 1) async throws -> [FileChangeProposal] {
         let (confirmed, verdicts, examples) = (finding.confirmed, finding.verdicts, finding.examples)
         var rounds: [[String: Any]] = []
         func note(_ values: [String: Any]) throws {
@@ -26,7 +26,7 @@ extension BatchExaminerStage {
         var outcome = "", previousProposals: [FileChangeProposal]?, previousAttempts: [String] = []
         func rollbackAll() async throws { for t in applied.reversed() { _ = try await t.run(root: root, direction: .rollback) } }
         for round in 1...3 {
-            let suffix = round == 1 ? "" : "-\(round)"
+            let suffix = (cycle == 1 ? "" : "-c\(cycle)") + (round == 1 ? "" : "-\(round)")
             // Diagnose before fixing, in fixed fields (b5-04 free-text diagnosis helped once;
             // unstructured, it could not be checked against the next round).
             var diagnosis: [String: String] = [:]

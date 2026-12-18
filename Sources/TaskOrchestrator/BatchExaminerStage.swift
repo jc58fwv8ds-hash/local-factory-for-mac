@@ -40,7 +40,7 @@ enum BatchExaminerStage {
             }
             let repaired = try await repair(finding, root: root, directory: directory, model: model, objective: objective,
                 permitted: permitted, protected: protected, maxEdits: maxEdits, maxLines: maxLines, editor: editor,
-                isolated: isolated, evidence: evidence, budget: &budget, record: record)
+                isolated: isolated, evidence: evidence, budget: &budget, record: record, cycle: cycle)
             if let check = record["examinerCheck"] as? [String: Any] {
                 var entry = check; entry["cycle"] = cycle
                 record.append("examinerCycles", entry); try record.save()
