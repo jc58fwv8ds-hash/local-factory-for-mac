@@ -19,3 +19,14 @@ timeout修理対象化）後のProduct条件（examiner既定ON）で測る。
 | s-155 | 矩形包含 | 角の順序不問、境界包含 |
 
 検証: `python3 validate_suite.py --dynamic --candidate ../..`（各課題5変種）。
+
+## 実行結果（2026-12-19（土）03:36〜04:07、rem5/Qwen4、examiner既定ON、AC充電100%）
+
+- 成功 10/10。累計は94/130=72.3%だが条件差あり・難易度未統一のため、
+  改善の証明にしない（本バッチは単機能の小課題が中心で易しかった可能性）。
+- examiner内訳: examinerPassed 6、failuresNotConfirmed 2、
+  検出・確認後に修理不成立2（s-151 scopeViolationで辞退、
+  s-152 修理3巡でもexaminerテスト不合格でロールバック。
+  いずれも元のコードがholdout合格で、examiner側の誤検出の可能性）。
+  s-152では修理2巡目の既存テスト破壊から3巡目へ継続する新経路が発動した。
+- 修理による成功押し上げは本バッチでも未確認。
