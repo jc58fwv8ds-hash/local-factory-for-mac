@@ -4,7 +4,9 @@ import HarnessExecution
 
 /// The builder's one fix after a confirmed examiner finding (split out of BatchExaminerStage.swift, 2026-10-18).
 extension BatchExaminerStage {
-    /// 4. Up to two fixes by the builder, which may decline. A fix is kept only if it builds, the package's tests pass and the
+    /// 4. Up to three fixes by the builder (2026-12-18 batch 10 recheck: two confirmed findings
+    /// rolled back after round 2 with the diagnosis still improving; a third round is cheap
+    /// next to a false success, and rollback still protects the tested state), which may decline. A fix is kept only if it builds, the package's tests pass and the
     /// confirmed examiner tests now pass (b5-04: an off-target fix passed the package's tests and was kept while the examined
     /// bug remained). After a first fix that leaves them failing, the builder sees the new result once; otherwise every
     /// examiner fix is rolled back and the tested state stands.
@@ -18,7 +20,7 @@ extension BatchExaminerStage {
         var feedback = finding.feedback, applied: [RecoverableFileBatch] = [], accepted: [FileChangeProposal] = []
         var outcome = ""
         func rollbackAll() async throws { for t in applied.reversed() { _ = try await t.run(root: root, direction: .rollback) } }
-        for round in 1...2 {
+        for round in 1...3 {
             let suffix = round == 1 ? "" : "-\(round)"
             // Diagnose before fixing (b5-04: without it the builder twice "fixed" the trailing '-' the request talked about,
             // while the failing result "l-eading-spaces" came from the leading one; with it, one fix passed the holdout).
