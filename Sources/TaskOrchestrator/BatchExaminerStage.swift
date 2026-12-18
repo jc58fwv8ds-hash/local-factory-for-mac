@@ -196,6 +196,31 @@ enum BatchExaminerStage {
                 }
             }
         }
+        // Counterexample coverage (2026-12-19 batch 15 s-171): the examiner stated the exact
+        // dangerous assumption and a concrete counterexample, but its test blocks never covered
+        // it, so a false success escaped as failuresNotConfirmed. The prompt already demands
+        // coverage; enforce it with one conversion call that turns each stated counterexample
+        // into a compact test block. The blind recheck still gates any alarm, so a wrong
+        // converted expectation cannot confirm itself.
+        if !kinds.isEmpty, statedAssumptions.contains(where: { $0.hasPrefix("COUNTEREXAMPLE") }) {
+            let ask = compactPrompt + "\n\nYou stated these assumptions and counterexamples:\n"
+                + statedAssumptions.joined(separator: "\n")
+                + "\n\nWrite one NEW test block in the same format for EACH counterexample above, using its concrete "
+                + "input as the call and deriving the expected value from the request itself. Use new test names "
+                + "starting with counterexample. Do not repeat tests you already wrote."
+            if let more = try? await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+                messages: SharedContextMessages.messages(for: ask), maximumOutputTokens: 1800, temperature: examinerTemperature)) {
+                let (extra, extraKinds, extraRules) = compactTests(more, module: module)
+                let fresh = extraKinds.filter { kinds[$0.key] == nil }
+                if !fresh.isEmpty {
+                    let bodies = fresh.keys.sorted().map { testBody($0, in: extra) }
+                    tests += "\n" + bodies.joined(separator: "\n\n") + "\n"
+                    kinds.merge(fresh) { first, _ in first }
+                    propertyRules.merge(extraRules.filter { fresh[$0.key] != nil }) { first, _ in first }
+                    try await runPruning("compact-counterexamples")
+                }
+            }
+        }
         if Set(SecondCandidate.matches(#"[✔✘] Test (examiner_\w+)\(\)"#, in: output)).isEmpty {
             // Plain code, not a JSON string: long Swift escaped inside JSON broke or hit the limit (c2-09, c2-18
             // "Unterminated string"); fence lines are dropped wherever they are (the closing fence is often missing).
