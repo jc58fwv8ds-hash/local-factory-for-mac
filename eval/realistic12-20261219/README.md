@@ -33,3 +33,14 @@
   修理による成功押し上げは引き続き未確認。
 - コンパイル修理はs-141で1回発動し合格（履歴・イディオム提示の
   発動有無は未切り分け）。
+- s-140再測2件（別実験）: 1件目は再計画のanchorがロールバック前の
+  自分の差分を指してambiguousAnchorで死亡（検証フィードバックに
+  ロールバック明示＋計算式再導出の次元を追加、248db2b）。
+  2件目は生成コードが無限ループしテスト実行が中断され
+  failed:testExecutionで修理なしに死亡（中断をtimeoutとして
+  runtime修理対象化、1d1c4da）。
+- Core条件アブレーション（examiner OFF、別実験）: 7/10
+  （s-136 replanRepeated、s-137 verification、s-140 verification）。
+  失敗はいずれもexaminer発動前の段階で、Product 9/10との差は
+  分散の範囲。examinerの寄与は本バッチでも未証明。
+  所要時間はexaminer OFFで40〜55秒/件、ONで95〜200秒/件程度。
