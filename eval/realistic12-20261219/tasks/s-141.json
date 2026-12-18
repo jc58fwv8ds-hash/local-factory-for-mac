@@ -1,0 +1,29 @@
+{
+ "id": "s-141",
+ "objective": "シーザー暗号 caesar を実装してください。英字（A〜Z、a〜z）だけを shift 文字分ずらして返します。大文字・小文字は保ち、英字以外（数字・記号・日本語など）はそのままです。shift は負の数や26以上でもよく、26で割った余りとして扱います。例：caesar(\"Abc XyZ\", shift: 1) は \"Bcd YzA\"、caesar(\"Abc\", shift: -1) は \"Zab\" です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CaesarKit\", targets: [.target(name: \"CaesarKit\"), .testTarget(name: \"CaesarKitTests\", dependencies: [\"CaesarKit\"])])\n",
+  "Sources/CaesarKit/Caesar.swift": "import Foundation\n\npublic func caesar(_ text: String, shift: Int) -> String {\n    return text\n}\n",
+  "Tests/CaesarKitTests/AcceptanceTests.swift": "import Testing\n@testable import CaesarKit\n@Test func caesarBasic() {\n    #expect(caesar(\"Abc XyZ\", shift: 1) == \"Bcd YzA\")\n    #expect(caesar(\"hello\", shift: 0) == \"hello\")\n}\n"
+ },
+ "protectedTests": [
+  "Tests/CaesarKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 14,
+ "reference": {
+  "Sources/CaesarKit/Caesar.swift": "import Foundation\n\npublic func caesar(_ text: String, shift: Int) -> String {\n    let s = ((shift % 26) + 26) % 26\n    return String(text.map { c in\n        guard let v = c.asciiValue else { return c }\n        switch v {\n        case 65...90: return Character(UnicodeScalar(65 + (Int(v) - 65 + s) % 26)!)\n        case 97...122: return Character(UnicodeScalar(97 + (Int(v) - 97 + s) % 26)!)\n        default: return c\n        }\n    })\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/CaesarKitTests/HoldoutTests.swift": "import Testing\n@testable import CaesarKit\n@Test func caesarHold() {\n    #expect(caesar(\"Abc\", shift: -1) == \"Zab\")\n    #expect(caesar(\"Abc\", shift: 27) == \"Bcd\")\n    #expect(caesar(\"a1!\\u{3042}\", shift: 2) == \"c1!\\u{3042}\")\n    #expect(caesar(\"Zz\", shift: -27) == \"Yy\")\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/CaesarKit/Caesar.swift": "import Foundation\n\npublic func caesar(_ text: String, shift: Int) -> String {\n    let s = shift % 26\n    return String(text.map { c in\n        guard let v = c.asciiValue else { return c }\n        switch v {\n        case 65...90: return Character(UnicodeScalar(UInt8(65 + (Int(v) - 65 + s) % 26)))\n        case 97...122: return Character(UnicodeScalar(UInt8(97 + (Int(v) - 97 + s) % 26)))\n        default: return c\n        }\n    })\n}\n"
+ },
+ "origin": "簡易暗号",
+ "rationale": "負・26超のshift正規化と非英字保持を固定"
+}

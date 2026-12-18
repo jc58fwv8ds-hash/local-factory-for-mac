@@ -1,0 +1,29 @@
+{
+ "id": "s-142",
+ "objective": "順位付け ranks を実装してください。スコアの配列を受け取り、高い順の順位を入力順のまま返します。同点は同じ順位で、次の順位は同点の人数分だけ飛ばします（例：90点が2人いれば次の順位は3位）。空の配列は空の配列です。例：ranks([90, 80, 90, 70]) は [1, 3, 1, 4] です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RankKit\", targets: [.target(name: \"RankKit\"), .testTarget(name: \"RankKitTests\", dependencies: [\"RankKit\"])])\n",
+  "Sources/RankKit/Rank.swift": "import Foundation\n\npublic func ranks(_ scores: [Int]) -> [Int] {\n    return scores.map { _ in 1 }\n}\n",
+  "Tests/RankKitTests/AcceptanceTests.swift": "import Testing\n@testable import RankKit\n@Test func rankBasic() {\n    #expect(ranks([90, 80, 70]) == [1, 2, 3])\n    #expect(ranks([80, 90]) == [2, 1])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/RankKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 2,
+ "reference": {
+  "Sources/RankKit/Rank.swift": "import Foundation\n\npublic func ranks(_ scores: [Int]) -> [Int] {\n    scores.map { score in 1 + scores.filter { $0 > score }.count }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/RankKitTests/HoldoutTests.swift": "import Testing\n@testable import RankKit\n@Test func rankHold() {\n    #expect(ranks([90, 80, 90, 70]) == [1, 3, 1, 4])\n    #expect(ranks([]) == [])\n    #expect(ranks([50, 50, 50]) == [1, 1, 1])\n    #expect(ranks([-5, 0, -5]) == [2, 1, 2])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/RankKit/Rank.swift": "import Foundation\n\npublic func ranks(_ scores: [Int]) -> [Int] {\n    let unique = Array(Set(scores)).sorted(by: >)\n    return scores.map { unique.firstIndex(of: $0)! + 1 }\n}\n"
+ },
+ "origin": "成績順位",
+ "rationale": "同点で順位を飛ばす規則を固定"
+}

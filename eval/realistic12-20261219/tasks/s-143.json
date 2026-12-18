@@ -1,0 +1,29 @@
+{
+ "id": "s-143",
+ "objective": "最長連続列 longestConsecutive を実装してください。整数の配列の中にある、1ずつ増える連続した整数の列のうち最も長いものの長さを返します。重複した値は1つとして数えます。空の配列は0です。例：longestConsecutive([100, 4, 200, 1, 3, 2]) は4（1,2,3,4）です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SeqKit\", targets: [.target(name: \"SeqKit\"), .testTarget(name: \"SeqKitTests\", dependencies: [\"SeqKit\"])])\n",
+  "Sources/SeqKit/Seq.swift": "import Foundation\n\npublic func longestConsecutive(_ values: [Int]) -> Int {\n    return values.isEmpty ? 0 : 1\n}\n",
+  "Tests/SeqKitTests/AcceptanceTests.swift": "import Testing\n@testable import SeqKit\n@Test func seqBasic() {\n    #expect(longestConsecutive([100, 4, 200, 1, 3, 2]) == 4)\n    #expect(longestConsecutive([]) == 0)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/SeqKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 12,
+ "reference": {
+  "Sources/SeqKit/Seq.swift": "import Foundation\n\npublic func longestConsecutive(_ values: [Int]) -> Int {\n    let set = Set(values)\n    var best = 0\n    for value in set where !set.contains(value - 1) {\n        var length = 1\n        while set.contains(value + length) { length += 1 }\n        best = max(best, length)\n    }\n    return best\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/SeqKitTests/HoldoutTests.swift": "import Testing\n@testable import SeqKit\n@Test func seqHold() {\n    #expect(longestConsecutive([1, 2, 2, 3]) == 3)\n    #expect(longestConsecutive([-2, -1, 0, 2]) == 3)\n    #expect(longestConsecutive([7]) == 1)\n    #expect(longestConsecutive([1, 3, 5]) == 1)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/SeqKit/Seq.swift": "import Foundation\n\npublic func longestConsecutive(_ values: [Int]) -> Int {\n    guard !values.isEmpty else { return 0 }\n    let sorted = values.sorted()\n    var best = 1\n    var current = 1\n    for i in 1..<sorted.count {\n        if sorted[i] - sorted[i - 1] <= 1 {\n            current += 1\n        } else {\n            current = 1\n        }\n        best = max(best, current)\n    }\n    return best\n}\n"
+ },
+ "origin": "数列解析",
+ "rationale": "重複を1つとして数える規則を固定"
+}

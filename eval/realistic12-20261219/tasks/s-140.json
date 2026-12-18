@@ -1,0 +1,29 @@
+{
+ "id": "s-140",
+ "objective": "月カレンダー monthGrid を実装してください。年と月を受け取り、日曜始まりの週の配列を返します。各週は7要素で、その月の日は日付の数字、月の範囲外のマスは0です。日を含む週だけを含めます。月が1〜12の範囲外、または年が1〜9999の範囲外の場合は空の配列です。うるう年は「4で割り切れる年。ただし100で割り切れる年はうるう年ではなく、400で割り切れる年はうるう年」です。例：2024年2月は最初の週が [0, 0, 0, 0, 1, 2, 3] で、最後の週が [25, 26, 27, 28, 29, 0, 0] です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CalendarKit\", targets: [.target(name: \"CalendarKit\"), .testTarget(name: \"CalendarKitTests\", dependencies: [\"CalendarKit\"])])\n",
+  "Sources/CalendarKit/Calendar.swift": "import Foundation\n\npublic func monthGrid(year: Int, month: Int) -> [[Int]] {\n    return []\n}\n",
+  "Tests/CalendarKitTests/AcceptanceTests.swift": "import Testing\n@testable import CalendarKit\n@Test func calendarBasic() {\n    let grid = monthGrid(year: 2024, month: 2)\n    #expect(grid.count == 5)\n    #expect(grid.first == [0, 0, 0, 0, 1, 2, 3])\n    #expect(grid.last == [25, 26, 27, 28, 29, 0, 0])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/CalendarKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 20,
+ "reference": {
+  "Sources/CalendarKit/Calendar.swift": "import Foundation\n\npublic func monthGrid(year: Int, month: Int) -> [[Int]] {\n    guard (1...9999).contains(year), (1...12).contains(month) else { return [] }\n    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)\n    let daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]\n    var y = year\n    var m = month\n    if m <= 2 { y -= 1; m += 12 }\n    let k = y % 100\n    let j = y / 100\n    let h = (1 + (13 * (m + 1)) / 5 + k + k / 4 + j / 4 + 5 * j) % 7\n    let firstWeekday = (h + 6) % 7\n    var cells = Array(repeating: 0, count: firstWeekday) + Array(1...daysInMonth)\n    while cells.count % 7 != 0 { cells.append(0) }\n    return stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<($0 + 7)]) }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/CalendarKitTests/HoldoutTests.swift": "import Testing\n@testable import CalendarKit\n@Test func calendarHold() {\n    let feb23 = monthGrid(year: 2023, month: 2)\n    #expect(feb23.first == [0, 0, 0, 1, 2, 3, 4])\n    #expect(feb23.last == [26, 27, 28, 0, 0, 0, 0])\n    let feb1900 = monthGrid(year: 1900, month: 2)\n    #expect(feb1900.last == [25, 26, 27, 28, 0, 0, 0])\n    #expect(monthGrid(year: 2024, month: 13) == [])\n    #expect(monthGrid(year: 2024, month: 0) == [])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/CalendarKit/Calendar.swift": "import Foundation\n\npublic func monthGrid(year: Int, month: Int) -> [[Int]] {\n    guard (1...9999).contains(year), (1...12).contains(month) else { return [] }\n    let leap = year % 4 == 0\n    let daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]\n    var y = year\n    var m = month\n    if m <= 2 { y -= 1; m += 12 }\n    let k = y % 100\n    let j = y / 100\n    let h = (1 + (13 * (m + 1)) / 5 + k + k / 4 + j / 4 + 5 * j) % 7\n    let firstWeekday = (h + 6) % 7\n    var cells = Array(repeating: 0, count: firstWeekday) + Array(1...daysInMonth)\n    while cells.count % 7 != 0 { cells.append(0) }\n    return stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<($0 + 7)]) }\n}\n"
+ },
+ "origin": "カレンダー表示",
+ "rationale": "日曜始まり・0埋め・うるう年例外を固定"
+}

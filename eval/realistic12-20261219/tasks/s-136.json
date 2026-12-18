@@ -1,0 +1,29 @@
+{
+ "id": "s-136",
+ "objective": "曜日 weekday を実装してください。年・月・日を受け取り、日曜日を0、月曜日を1、…、土曜日を6として返します。存在しない日付（月が1〜12の範囲外、日がその月の日数を超える、年が1〜9999の範囲外）はnilです。うるう年は「4で割り切れる年。ただし100で割り切れる年はうるう年ではなく、400で割り切れる年はうるう年」です。例：2024年2月29日は木曜日なので4、2023年1月1日は日曜日なので0です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"WeekdayKit\", targets: [.target(name: \"WeekdayKit\"), .testTarget(name: \"WeekdayKitTests\", dependencies: [\"WeekdayKit\"])])\n",
+  "Sources/WeekdayKit/Weekday.swift": "import Foundation\n\npublic func weekday(year: Int, month: Int, day: Int) -> Int? {\n    return nil\n}\n",
+  "Tests/WeekdayKitTests/AcceptanceTests.swift": "import Testing\n@testable import WeekdayKit\n@Test func weekdayBasic() {\n    #expect(weekday(year: 2024, month: 2, day: 29) == 4)\n    #expect(weekday(year: 2023, month: 1, day: 1) == 0)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/WeekdayKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 17,
+ "reference": {
+  "Sources/WeekdayKit/Weekday.swift": "import Foundation\n\npublic func weekday(year: Int, month: Int, day: Int) -> Int? {\n    guard (1...9999).contains(year), (1...12).contains(month) else { return nil }\n    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)\n    let daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    guard day >= 1, day <= daysInMonth[month - 1] else { return nil }\n    var y = year\n    var m = month\n    if m <= 2 { y -= 1; m += 12 }\n    let k = y % 100\n    let j = y / 100\n    let h = (day + (13 * (m + 1)) / 5 + k + k / 4 + j / 4 + 5 * j) % 7\n    return (h + 6) % 7\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/WeekdayKitTests/HoldoutTests.swift": "import Testing\n@testable import WeekdayKit\n@Test func weekdayHold() {\n    #expect(weekday(year: 1900, month: 3, day: 1) == 4)\n    #expect(weekday(year: 2000, month: 2, day: 29) == 2)\n    #expect(weekday(year: 2023, month: 2, day: 29) == nil)\n    #expect(weekday(year: 2024, month: 13, day: 1) == nil)\n    #expect(weekday(year: 2024, month: 4, day: 31) == nil)\n    #expect(weekday(year: 0, month: 1, day: 1) == nil)\n    #expect(weekday(year: 1900, month: 2, day: 29) == nil)\n    #expect(weekday(year: 2100, month: 2, day: 29) == nil)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/WeekdayKit/Weekday.swift": "import Foundation\n\npublic func weekday(year: Int, month: Int, day: Int) -> Int? {\n    guard (1...9999).contains(year), (1...12).contains(month) else { return nil }\n    let leap = year % 4 == 0\n    let daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    guard day >= 1, day <= daysInMonth[month - 1] else { return nil }\n    var y = year\n    var m = month\n    if m <= 2 { y -= 1; m += 12 }\n    let k = y % 100\n    let j = y / 100\n    let h = (day + (13 * (m + 1)) / 5 + k + k / 4 + j / 4 + 5 * j) % 7\n    return (h + 6) % 7\n}\n"
+ },
+ "origin": "日付表示",
+ "rationale": "うるう年例外・存在しない日付・曜日番号を固定"
+}

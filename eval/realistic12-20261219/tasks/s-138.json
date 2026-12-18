@@ -1,0 +1,29 @@
+{
+ "id": "s-138",
+ "objective": "連続行圧縮 compressLines を実装してください。文字列の配列を受け取り、連続して同じ行が続く部分を「個数 行」の形（個数、半角空白1つ、元の行）にまとめます。1回だけの行も「1 行」とします。連続していない同じ行はまとめません。空の配列は空の配列です。例：compressLines([\"a\", \"a\", \"b\"]) は [\"2 a\", \"1 b\"] です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"LinesKit\", targets: [.target(name: \"LinesKit\"), .testTarget(name: \"LinesKitTests\", dependencies: [\"LinesKit\"])])\n",
+  "Sources/LinesKit/Lines.swift": "import Foundation\n\npublic func compressLines(_ lines: [String]) -> [String] {\n    return lines\n}\n",
+  "Tests/LinesKitTests/AcceptanceTests.swift": "import Testing\n@testable import LinesKit\n@Test func linesBasic() {\n    #expect(compressLines([\"a\", \"a\", \"b\"]) == [\"2 a\", \"1 b\"])\n    #expect(compressLines([]) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/LinesKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 17,
+ "reference": {
+  "Sources/LinesKit/Lines.swift": "import Foundation\n\npublic func compressLines(_ lines: [String]) -> [String] {\n    var result: [String] = []\n    var index = 0\n    while index < lines.count {\n        var count = 1\n        while index + count < lines.count, lines[index + count] == lines[index] {\n            count += 1\n        }\n        result.append(\"\\(count) \\(lines[index])\")\n        index += count\n    }\n    return result\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/LinesKitTests/HoldoutTests.swift": "import Testing\n@testable import LinesKit\n@Test func linesHold() {\n    #expect(compressLines([\"a\", \"b\", \"a\"]) == [\"1 a\", \"1 b\", \"1 a\"])\n    #expect(compressLines([\"x\"]) == [\"1 x\"])\n    #expect(compressLines([\"\", \"\", \"y\"]) == [\"2 \", \"1 y\"])\n    #expect(compressLines([\"a\", \"a\", \"a\", \"a\"]) == [\"4 a\"])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/LinesKit/Lines.swift": "import Foundation\n\npublic func compressLines(_ lines: [String]) -> [String] {\n    var order: [String] = []\n    var counts: [String: Int] = [:]\n    for line in lines {\n        if counts[line] == nil { order.append(line) }\n        counts[line, default: 0] += 1\n    }\n    return order.map { \"\\(counts[$0]!) \\($0)\" }\n}\n"
+ },
+ "origin": "ログ圧縮",
+ "rationale": "連続のみ圧縮・書式・空行を固定"
+}

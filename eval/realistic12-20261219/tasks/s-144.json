@@ -1,0 +1,29 @@
+{
+ "id": "s-144",
+ "objective": "郵便料金 postage を実装してください。重さ（グラム）と規格外かどうかを受け取り、料金（円）を返します。料金は重さで決まります。50g以下120円、100g以下140円、150g以下210円、250g以下250円、500g以下390円、1000g以下580円です。規格外の場合は200円を加えます。重さが0以下、または1000gを超える場合はnilです。例：postage(weightGrams: 50, oversize: false) は120、postage(weightGrams: 100, oversize: true) は340です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PostKit\", targets: [.target(name: \"PostKit\"), .testTarget(name: \"PostKitTests\", dependencies: [\"PostKit\"])])\n",
+  "Sources/PostKit/Post.swift": "import Foundation\n\npublic func postage(weightGrams: Int, oversize: Bool) -> Int? {\n    return nil\n}\n",
+  "Tests/PostKitTests/AcceptanceTests.swift": "import Testing\n@testable import PostKit\n@Test func postBasic() {\n    #expect(postage(weightGrams: 50, oversize: false) == 120)\n    #expect(postage(weightGrams: 51, oversize: false) == 140)\n    #expect(postage(weightGrams: 1000, oversize: true) == 780)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/PostKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 17,
+ "reference": {
+  "Sources/PostKit/Post.swift": "import Foundation\n\npublic func postage(weightGrams: Int, oversize: Bool) -> Int? {\n    let base: Int\n    switch weightGrams {\n    case 1...50: base = 120\n    case 51...100: base = 140\n    case 101...150: base = 210\n    case 151...250: base = 250\n    case 251...500: base = 390\n    case 501...1000: base = 580\n    default: return nil\n    }\n    return base + (oversize ? 200 : 0)\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/PostKitTests/HoldoutTests.swift": "import Testing\n@testable import PostKit\n@Test func postHold() {\n    #expect(postage(weightGrams: 100, oversize: true) == 340)\n    #expect(postage(weightGrams: 0, oversize: false) == nil)\n    #expect(postage(weightGrams: -10, oversize: false) == nil)\n    #expect(postage(weightGrams: 1001, oversize: false) == nil)\n    #expect(postage(weightGrams: 500, oversize: false) == 390)\n    #expect(postage(weightGrams: 501, oversize: false) == 580)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/PostKit/Post.swift": "import Foundation\n\npublic func postage(weightGrams: Int, oversize: Bool) -> Int? {\n    let base: Int\n    switch weightGrams {\n    case 1...50: base = 120\n    case 51...100: base = 140\n    case 101...150: base = 210\n    case 151...250: base = 250\n    case 251...500: base = 390\n    case 501...1000: base = 580\n    default: return nil\n    }\n    return base + (oversize && weightGrams > 250 ? 200 : 0)\n}\n"
+ },
+ "origin": "料金計算",
+ "rationale": "段階境界と規格外加算の適用範囲を固定"
+}

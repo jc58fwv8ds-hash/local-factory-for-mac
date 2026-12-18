@@ -1,0 +1,29 @@
+{
+ "id": "s-139",
+ "objective": "回転一致 isRotation を実装してください。2つの文字列について、一方を回転（先頭の文字を末尾へ移す操作の繰り返し、Character単位）してもう一方にできる場合にtrueを返します。長さが異なる場合はfalse、両方とも空文字列の場合はtrueです。例：isRotation(\"abcd\", \"cdab\") はtrue、isRotation(\"abcd\", \"abdc\") はfalseです。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RotateKit\", targets: [.target(name: \"RotateKit\"), .testTarget(name: \"RotateKitTests\", dependencies: [\"RotateKit\"])])\n",
+  "Sources/RotateKit/Rotate.swift": "import Foundation\n\npublic func isRotation(_ a: String, _ b: String) -> Bool {\n    return a == b\n}\n",
+  "Tests/RotateKitTests/AcceptanceTests.swift": "import Testing\n@testable import RotateKit\n@Test func rotateBasic() {\n    #expect(isRotation(\"abcd\", \"cdab\") == true)\n    #expect(isRotation(\"abc\", \"abcd\") == false)\n    #expect(isRotation(\"\", \"\") == true)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/RotateKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 6,
+ "reference": {
+  "Sources/RotateKit/Rotate.swift": "import Foundation\n\npublic func isRotation(_ a: String, _ b: String) -> Bool {\n    guard a.count == b.count else { return false }\n    if a.isEmpty { return true }\n    return (a + a).contains(b)\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/RotateKitTests/HoldoutTests.swift": "import Testing\n@testable import RotateKit\n@Test func rotateHold() {\n    #expect(isRotation(\"abcd\", \"abdc\") == false)\n    #expect(isRotation(\"aab\", \"aba\") == true)\n    #expect(isRotation(\"abcd\", \"acbd\") == false)\n    #expect(isRotation(\"aaaa\", \"aaaa\") == true)\n    #expect(isRotation(\"abc\", \"\") == false)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/RotateKit/Rotate.swift": "import Foundation\n\npublic func isRotation(_ a: String, _ b: String) -> Bool {\n    guard a.count == b.count else { return false }\n    return a.sorted() == b.sorted()\n}\n"
+ },
+ "origin": "文字列比較",
+ "rationale": "回転とアナグラムの区別・空を固定"
+}

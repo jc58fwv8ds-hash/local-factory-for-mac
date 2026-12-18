@@ -1,0 +1,29 @@
+{
+ "id": "s-145",
+ "objective": "距離順ソート sortByDistance を実装してください。Point（x, y）の配列を、原点 (0, 0) からの距離が小さい順に並べ替えて返します。距離はユークリッド距離で比べます（平方根を取る前の二乗で比べても同じです）。距離が同じ場合は入力順を保ちます。空の配列は空の配列です。例：[(3,4), (1,0), (0,2)] は [(1,0), (0,2), (3,4)] になります。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PointKit\", targets: [.target(name: \"PointKit\"), .testTarget(name: \"PointKitTests\", dependencies: [\"PointKit\"])])\n",
+  "Sources/PointKit/Point.swift": "import Foundation\n\npublic struct Point: Equatable {\n    public let x: Int\n    public let y: Int\n    public init(x: Int, y: Int) { self.x = x; self.y = y }\n}\n\npublic func sortByDistance(_ points: [Point]) -> [Point] {\n    return points\n}\n",
+  "Tests/PointKitTests/AcceptanceTests.swift": "import Testing\n@testable import PointKit\n@Test func pointBasic() {\n    #expect(sortByDistance([Point(x: 3, y: 4), Point(x: 1, y: 0), Point(x: 0, y: 2)])\n        == [Point(x: 1, y: 0), Point(x: 0, y: 2), Point(x: 3, y: 4)])\n    #expect(sortByDistance([]) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/PointKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 9,
+ "reference": {
+  "Sources/PointKit/Point.swift": "import Foundation\n\npublic struct Point: Equatable {\n    public let x: Int\n    public let y: Int\n    public init(x: Int, y: Int) { self.x = x; self.y = y }\n}\n\npublic func sortByDistance(_ points: [Point]) -> [Point] {\n    points.enumerated().sorted { a, b in\n        let da = a.element.x * a.element.x + a.element.y * a.element.y\n        let db = b.element.x * b.element.x + b.element.y * b.element.y\n        return da != db ? da < db : a.offset < b.offset\n    }.map(\\.element)\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/PointKitTests/HoldoutTests.swift": "import Testing\n@testable import PointKit\n@Test func pointHold() {\n    #expect(sortByDistance([Point(x: 2, y: 2), Point(x: 0, y: 3)])\n        == [Point(x: 2, y: 2), Point(x: 0, y: 3)])\n    #expect(sortByDistance([Point(x: 1, y: 1), Point(x: -1, y: 1), Point(x: 0, y: 2)])\n        == [Point(x: 1, y: 1), Point(x: -1, y: 1), Point(x: 0, y: 2)])\n    #expect(sortByDistance([Point(x: -3, y: -4), Point(x: 0, y: 0)])\n        == [Point(x: 0, y: 0), Point(x: -3, y: -4)])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/PointKit/Point.swift": "import Foundation\n\npublic struct Point: Equatable {\n    public let x: Int\n    public let y: Int\n    public init(x: Int, y: Int) { self.x = x; self.y = y }\n}\n\npublic func sortByDistance(_ points: [Point]) -> [Point] {\n    points.sorted { abs($0.x) + abs($0.y) < abs($1.x) + abs($1.y) }\n}\n"
+ },
+ "origin": "座標ソート",
+ "rationale": "ユークリッド距離と同距離の入力順を固定"
+}

@@ -1,0 +1,29 @@
+{
+ "id": "s-137",
+ "objective": "繰り返し展開 decodeRepeat を実装してください。形式は「回数[中身]」で、中身を回数だけ繰り返します。入れ子も可能です。回数は1以上の整数（2桁以上も可）で、数字の直後は必ず [ でなければなりません。括弧が対応していない、回数が0、[ の前に回数が無い、] だけがある、といった不正な形式はnilです。空文字列は空文字列です。例：decodeRepeat(\"3[a]2[b]\") は \"aaabb\"、decodeRepeat(\"3[a2[c]]\") は \"accaccacc\" です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RepeatKit\", targets: [.target(name: \"RepeatKit\"), .testTarget(name: \"RepeatKitTests\", dependencies: [\"RepeatKit\"])])\n",
+  "Sources/RepeatKit/Repeat.swift": "import Foundation\n\npublic func decodeRepeat(_ text: String) -> String? {\n    return text.isEmpty ? \"\" : nil\n}\n",
+  "Tests/RepeatKitTests/AcceptanceTests.swift": "import Testing\n@testable import RepeatKit\n@Test func repeatBasic() {\n    #expect(decodeRepeat(\"3[a]2[b]\") == \"aaabb\")\n    #expect(decodeRepeat(\"abc\") == \"abc\")\n    #expect(decodeRepeat(\"\") == \"\")\n}\n"
+ },
+ "protectedTests": [
+  "Tests/RepeatKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 45,
+ "reference": {
+  "Sources/RepeatKit/Repeat.swift": "import Foundation\n\npublic func decodeRepeat(_ text: String) -> String? {\n    let chars = Array(text)\n    var index = 0\n    func parse(stopAtBracket: Bool) -> String? {\n        var result = \"\"\n        while index < chars.count {\n            let c = chars[index]\n            if c == \"]\" {\n                return stopAtBracket ? result : nil\n            } else if c.isNumber {\n                var count = 0\n                while index < chars.count, chars[index].isNumber {\n                    count = count * 10 + Int(String(chars[index]))!\n                    index += 1\n                }\n                guard count >= 1, index < chars.count, chars[index] == \"[\" else { return nil }\n                index += 1\n                guard let inner = parse(stopAtBracket: true) else { return nil }\n                guard index < chars.count, chars[index] == \"]\" else { return nil }\n                index += 1\n                result += String(repeating: inner, count: count)\n            } else if c == \"[\" {\n                return nil\n            } else {\n                result.append(c)\n                index += 1\n            }\n        }\n        return stopAtBracket ? nil : result\n    }\n    return parse(stopAtBracket: false)\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/RepeatKitTests/HoldoutTests.swift": "import Testing\n@testable import RepeatKit\n@Test func repeatHold() {\n    #expect(decodeRepeat(\"3[a2[c]]\") == \"accaccacc\")\n    #expect(decodeRepeat(\"10[x]\") == \"xxxxxxxxxx\")\n    #expect(decodeRepeat(\"3[a\") == nil)\n    #expect(decodeRepeat(\"a]\") == nil)\n    #expect(decodeRepeat(\"0[a]\") == nil)\n    #expect(decodeRepeat(\"3a\") == nil)\n    #expect(decodeRepeat(\"[a]\") == nil)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/RepeatKit/Repeat.swift": "import Foundation\n\npublic func decodeRepeat(_ text: String) -> String? {\n    var result = \"\"\n    var rest = Substring(text)\n    while !rest.isEmpty {\n        let c = rest.first!\n        if c.isNumber {\n            var count = 0\n            while let d = rest.first, d.isNumber {\n                count = count * 10 + Int(String(d))!\n                rest = rest.dropFirst()\n            }\n            guard count >= 1, rest.first == \"[\" else { return nil }\n            rest = rest.dropFirst()\n            guard let close = rest.firstIndex(of: \"]\") else { return nil }\n            let inner = String(rest[..<close])\n            if inner.contains(\"[\") || inner.contains(where: { $0.isNumber }) { return nil }\n            result += String(repeating: inner, count: count)\n            rest = rest[rest.index(after: close)...]\n        } else if c == \"[\" || c == \"]\" {\n            return nil\n        } else {\n            result.append(c)\n            rest = rest.dropFirst()\n        }\n    }\n    return result\n}\n"
+ },
+ "origin": "圧縮文字列の展開",
+ "rationale": "入れ子・2桁回数・不正形式nilを固定"
+}
