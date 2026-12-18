@@ -59,26 +59,49 @@ extension BatchExaminerStage {
                 : feedback + "\n\nDiagnosis of the cause (stated before editing; implement this fix plan, "
                     + "and if the code contradicts it, follow the code and the structured finding):\n" + diagnosisText
             record.increment("modelProposalCount")
-            let proposals: [FileChangeProposal]
-            do {
-                proposals = try await RecordedBatchProposal(directory: directory.appendingPathComponent("examiner-proposal" + suffix)).prepare(
-                    root: root, files: files, objective: objective, model: model, protected: protected, appendOnly: [],
-                    maxEdits: maxEdits, maxLines: maxLines, editor: editor) { [fixFeedback] current in
-                    let map = String(decoding: try JSONSerialization.data(withJSONObject: current, options: [.sortedKeys]), as: UTF8.self)
-                    let prompt = """
-                    \(objective)
-                    \(fixFeedback)
-                    Return JSON only: {"edits":[{"operation":"replace_exact","file":"relative path","expected_old_text":"exact source anchor","new_text":"replacement"}]}.
-                    Each expected_old_text must occur exactly once in its file. Preserve indentation. No tools.
-                    EDITABLE: \(map)
-                    """
-                    return try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
-                        messages: SharedContextMessages.messages(for: prompt), maximumOutputTokens: 2048, structuredOutput: .structuredEditBatch))
+            // One anchor-diagnostic retry (2026-12-19 s-122 remeasure): the examiner had
+            // confirmed the bug and the diagnosis was stated, but the fix proposal was
+            // rejected for an ambiguous anchor and the whole repair rolled back. The
+            // proposal stage already re-proposes once with deterministic match counts;
+            // the examiner repair now does the same instead of declining.
+            var proposals: [FileChangeProposal]?, anchorNote = ""
+            for proposalAttempt in 0...1 {
+                let proposalDir = directory.appendingPathComponent(
+                    "examiner-proposal" + suffix + (proposalAttempt == 0 ? "" : "-anchor"))
+                do {
+                    proposals = try await RecordedBatchProposal(directory: proposalDir).prepare(
+                        root: root, files: files, objective: objective, model: model, protected: protected, appendOnly: [],
+                        maxEdits: maxEdits, maxLines: maxLines, editor: editor) { [fixFeedback, anchorNote] current in
+                        let map = String(decoding: try JSONSerialization.data(withJSONObject: current, options: [.sortedKeys]), as: UTF8.self)
+                        let prompt = """
+                        \(objective)
+                        \(fixFeedback)
+                        \(anchorNote)
+                        Return JSON only: {"edits":[{"operation":"replace_exact","file":"relative path","expected_old_text":"exact source anchor","new_text":"replacement"}]}.
+                        Each expected_old_text must occur exactly once in its file. Preserve indentation. No tools.
+                        EDITABLE: \(map)
+                        """
+                        return try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+                            messages: SharedContextMessages.messages(for: prompt), maximumOutputTokens: 2048, structuredOutput: .structuredEditBatch))
+                    }
+                    break
+                } catch {
+                    guard proposalAttempt == 0, case StructuredEditError.ambiguousAnchor = error,
+                          let batch = BatchProposalStage.savedBatch(in: proposalDir) else {
+                        rounds.append(["round": round, "diagnosis": diagnosis, "outcome": "declinedOrUnusable"])
+                        outcome = "builderDeclinedOrUnusable round \(round) (\(error))"; break
+                    }
+                    let current = (try? files.reduce(into: [String: String]()) {
+                        $0[$1] = try String(contentsOf: root.appendingPathComponent($1), encoding: .utf8)
+                    }) ?? [:]
+                    let report = batch.anchorReport(originals: current)
+                    anchorNote = "Your previous edits were rejected because an anchor did not occur exactly once:\n"
+                        + report.joined(separator: "\n") + "\nReturn the complete corrected edit list."
+                    record.append("recoveryActions", "examinerAnchorRepair")
+                    record["examinerAnchorRepair"] = report; try record.save()
                 }
-            } catch {
-                rounds.append(["round": round, "diagnosis": diagnosis, "outcome": "declinedOrUnusable"])
-                outcome = "builderDeclinedOrUnusable round \(round) (\(error))"; break
             }
+            guard let proposals else { break }
             // Same-fix rejection: resubmitting the previous round's change (modulo comments
             // or whitespace) after it already failed is not a new attempt. It is not applied;
             // the repetition itself becomes the next round's feedback.
