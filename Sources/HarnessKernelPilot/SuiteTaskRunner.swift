@@ -66,11 +66,14 @@ enum SuiteTaskRunner {
         }
         let clarifySeconds = Date().timeIntervalSince(clarifyStart)
         let budget = harnessMaxLines(suiteMaxLines: task.maxLines, maxEdits: task.maxEdits)
+        // Examiner on by default, matching the app (postChecks default ON): batch 10 (2026-12-18)
+        // had 3 false successes, 2 because no plan-contract gap was recorded and the examiner
+        // never ran. examiner=off disables it explicitly.
         let manifest: [String: Any] = ["objective": objective, "protectedFiles": task.protectedTests,
                                        "appendOnly": [String](), "maxEdits": task.maxEdits, "maxLines": budget,
                                        "scopeMode": packageScope ? "package" : "selector",
                                        "proposalOutputTokens": Int(options["proposalTokens"] ?? "2048") ?? 2048,
-                                       "examinerCheck": options["examiner"] == "on", "exampleCheck": options["examples"] == "on",
+                                       "examinerCheck": options["examiner"] != "off", "exampleCheck": options["examples"] == "on",
                                        "gatedChecks": options["gated"] == "on"]
         try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
             .write(to: root.appendingPathComponent("task.json"), options: .atomic)

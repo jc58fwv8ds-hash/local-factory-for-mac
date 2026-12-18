@@ -1,0 +1,29 @@
+{
+  "id": "a-03",
+  "objective": "statusLabels の7番目・13番目・19番目・23番目（1始まり）だけを「[重要] 項目」に変えてください。他の要素は「状態: 項目」のままです。要素数は24のまま変えません。",
+  "size": "medium",
+  "category": "behaviour-change",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"LabelArrayKit\", targets: [.target(name: \"LabelArrayKit\"), .testTarget(name: \"LabelArrayKitTests\", dependencies: [\"LabelArrayKit\"])])\n",
+    "Sources/LabelArrayKit/Labels.swift": "import Foundation\n\npublic let statusLabels: [String] = [\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n]\n",
+    "Tests/LabelArrayKitTests/AcceptanceTests.swift": "import Testing\n@testable import LabelArrayKit\n@Test func labelsBasic() {\n    #expect(statusLabels.count == 24)\n    #expect(statusLabels[6] == \"[重要] 項目\")\n    #expect(statusLabels[12] == \"[重要] 項目\")\n    #expect(statusLabels[7] == \"状態: 項目\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/LabelArrayKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 7,
+  "maxLines": 13,
+  "reference": {
+    "Sources/LabelArrayKit/Labels.swift": "import Foundation\n\npublic let statusLabels: [String] = [\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"[重要] 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"[重要] 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"[重要] 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"[重要] 項目\",\n    \"状態: 項目\",\n]\n"
+  },
+  "holdoutTests": {
+    "Tests/LabelArrayKitTests/HoldoutTests.swift": "import Testing\n@testable import LabelArrayKit\n@Test func labelsHold() {\n    #expect(statusLabels[18] == \"[重要] 項目\")\n    #expect(statusLabels[22] == \"[重要] 項目\")\n    #expect(statusLabels[0] == \"状態: 項目\")\n    #expect(statusLabels[11] == \"状態: 項目\")\n    #expect(statusLabels[23] == \"状態: 項目\")\n    #expect(statusLabels.filter { $0 == \"[重要] 項目\" }.count == 4)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/LabelArrayKit/Labels.swift": "import Foundation\n\npublic let statusLabels: [String] = [\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"[重要] 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"[重要] 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n    \"状態: 項目\",\n]\n"
+  },
+  "origin": "anchor-diagnostic probe 2, independently authored",
+  "rationale": "identical array entries; only positions distinguish targets; holdout checks neighbours stay"
+}
