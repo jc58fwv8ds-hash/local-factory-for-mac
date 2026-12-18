@@ -30,3 +30,5 @@
   replanRepeatedでexaminer未到達、2回目は反例テスト3件が生成され
   余り空白の配分方向を突くテストも含まれたが、ブラインド再計算が
   unclearで未確認のまま偽成功が残った。変換は機能し、確認側が弱い。
+- s-171再測3回目もholdout不合格（examiner outcome: failuresNotConfirmed）。
+  反例変換後も確認側が弱く、偽成功は未解消。
