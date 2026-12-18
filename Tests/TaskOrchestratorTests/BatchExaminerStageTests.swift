@@ -65,6 +65,28 @@ struct BatchExaminerStageTests {
         #expect(BatchExaminerStage.blindVerdict(value: #"[ "a" ]"#, expected: ##"[#"a"#]"##, actual: "[]") == "code_wrong")
         #expect(BatchExaminerStage.blindVerdict(value: "5000", expected: "5_000", actual: "2500") == "code_wrong")
         #expect(BatchExaminerStage.blindVerdict(value: "9900", expected: "9_900 }", actual: "throws") == "code_wrong")
+        // Spaces inside string literals are the value itself (s-171 paragraph spacing):
+        // stripping them made expected and actual identical and forced unclear.
+        #expect(BatchExaminerStage.blindVerdict(value: #"["a  b", "c d"]"#, expected: #"["a  b", "c d"]"#,
+                                                actual: #"["a b", "c  d"]"#) == "code_wrong")
+        #expect(BatchExaminerStage.blindVerdict(value: #"[ "a  b" ]"#, expected: #"["a  b"]"#,
+                                                actual: #"["a b"]"#) == "code_wrong")
+    }
+
+    @Test func aCrashedExaminerRunIsIsolatedNotPassed() {
+        let output = """
+        ◇ Test examiner_a() started.
+        ◇ Test examiner_b() started.
+        ✔ Test examiner_a() passed after 0.001 seconds.
+        Swift/StringLegacy.swift:31: Fatal error: Negative count not allowed
+        """
+        #expect(BatchExaminerStage.crashedExaminerTests(in: output) == ["examiner_b"])
+        #expect(BatchExaminerStage.crashedExaminerTests(in: "✔ Test examiner_a() passed").isEmpty)
+        let tests = "@Test func examiner_b() {\n    #expect(justify([\"aa\"], width: 0) == [])\n}"
+        let synthetic = BatchExaminerStage.syntheticCrashFailure(name: "examiner_b", in: tests)
+        let failures = BatchExaminerStage.expectationFailures(of: "examiner_b", in: synthetic)
+        #expect(failures.first?.actual == "throws")
+        #expect(failures.first?.expected == "[]")
     }
 
     @Test func theCautionNamesTheSituationInWordsWithTheMeasuredValues() {

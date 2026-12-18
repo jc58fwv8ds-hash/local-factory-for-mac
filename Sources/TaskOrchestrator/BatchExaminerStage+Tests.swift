@@ -259,9 +259,48 @@ extension BatchExaminerStage {
             value = String(value.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
         }
         if value.filter({ $0 == ")" }).count > value.filter({ $0 == "(" }).count, value.last == ")" { value.removeLast() }
-        return value.replacingOccurrences(of: #"(?<=\d)_(?=\d)"#, with: "", options: .regularExpression)
+        let unrawed = value.replacingOccurrences(of: #"(?<=\d)_(?=\d)"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: "#\"", with: "\"").replacingOccurrences(of: "\"#", with: "\"")
-            .filter { !$0.isWhitespace }
+        // Whitespace inside a string literal is part of the value (2026-12-19 batch 15 s-171:
+        // expected and actual differed only in how spaces were distributed, and stripping every
+        // space made them identical, so the blind recheck could only ever say unclear).
+        var out = "", inString = false, escaped = false
+        for character in unrawed {
+            if inString {
+                out.append(character)
+                if escaped { escaped = false }
+                else if character == "\\" { escaped = true }
+                else if character == "\"" { inString = false }
+            } else if character == "\"" {
+                inString = true; out.append(character)
+            } else if !character.isWhitespace {
+                out.append(character)
+            }
+        }
+        return out
+    }
+
+    /// Examiner tests that started but never finished because the test process crashed
+    /// (2026-12-19 s-171 remeasure: generated code trapped on a negative count, no test
+    /// completed, and the examination was recorded as examinerPassed). A crash is a
+    /// failure to isolate, never a pass.
+    static func crashedExaminerTests(in output: String) -> [String] {
+        guard output.contains("Fatal error") || output.contains("unexpected signal") else { return [] }
+        let started = Set(SecondCandidate.matches(#"◇ Test (examiner_\w+)\(\) started"#, in: output))
+        let finished = Set(SecondCandidate.matches(#"[✔✘] Test (examiner_\w+)\(\)"#, in: output))
+        return started.subtracting(finished).sorted()
+    }
+
+    /// A synthetic failure block for a test that crashed in isolation, in the shape
+    /// expectationFailures parses, so the blind recheck can still confirm the expected
+    /// value from the request before any repair is asked for.
+    static func syntheticCrashFailure(name: String, in tests: String) -> String {
+        let body = testBody(name, in: tests)
+        guard let expression = SecondCandidate.matches(#"#expect\((?:try )?(.+?) == "#, in: body).first,
+              let expected = SecondCandidate.matches(#"(?m)#expect\((?:try )?.+? == (.+?)\)\s*$"#, in: body).first
+        else { return "✘ Test \(name)() failed (crashed)" }
+        return "✘ Test \(name)() recorded an issue: Expectation failed: \(expression) == \(expected)\n"
+            + "↳ \(expression) → throws"
     }
 
     static func failureDetail(_ name: String, in output: String) -> String {

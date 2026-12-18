@@ -32,3 +32,12 @@
   unclearで未確認のまま偽成功が残った。変換は機能し、確認側が弱い。
 - s-171再測3回目もholdout不合格（examiner outcome: failuresNotConfirmed）。
   反例変換後も確認側が弱く、偽成功は未解消。
+- 確認側の真因2件を修正: (1) ブラインド値比較 normalized が文字列内空白まで
+  消し、空白配分だけ違う期待値/実測値が同一化してunclear固定だった。
+  文字列内空白を保持。 (2) examinerテストのクラッシュで全件未完了でも
+  examinerPassedになっていた。1件ずつ隔離再実行し単独クラッシュを
+  合成失敗としてブラインド再計算へ回す。単体15件合格。
+- 修正後s-171再測2回はいずれもholdout不合格（偽成功残存）。1回目は
+  クラッシュでexaminerPassed（修正2の発見）、2回目はexaminer期待値自体が
+  複数誤りでfailuresNotConfirmed（test_wrong 3件はブラインドが正しく棄却）。
+  機構の穴は塞いだが、examiner期待値の正確さは未解消。

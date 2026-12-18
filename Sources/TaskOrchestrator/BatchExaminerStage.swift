@@ -236,6 +236,27 @@ enum BatchExaminerStage {
             tests = prefixingTestFunctions(raw)
             try await runPruning("swift")
         }
+        // A crashed examiner run is not a pass (2026-12-19 s-171: negative-count trap,
+        // no completed test, recorded examinerPassed). Isolate each examiner test in its
+        // own run; a test that crashes alone becomes a synthetic failure for the blind
+        // recheck, the rest report normally.
+        if !crashedExaminerTests(in: output).isEmpty {
+            let header = tests.components(separatedBy: "@Test").first ?? ""
+            let names = Array(Set(SecondCandidate.matches(#"func (examiner_\w+)\("#, in: tests))).sorted().prefix(12)
+            var isolated = ""
+            for name in names {
+                let subset = header + testBody(name, in: tests) + "\n"
+                let single = try await runExam(subset, candidate: candidate, root: root, target: target,
+                                               visibleTests: visibleTests,
+                                               evidence: directory.appendingPathComponent("examiner-isolated-\(name)"))
+                isolated += single + "\n"
+                if !crashedExaminerTests(in: single).isEmpty,
+                   !single.contains("✘ Test \(name)()") {
+                    isolated += syntheticCrashFailure(name: name, in: tests) + "\n"
+                }
+            }
+            output = isolated
+        }
         // Kept for audit (2026-10-10: two alarms on C2 could not be checked by hand because the tests were not saved).
         try? tests.write(to: directory.appendingPathComponent("examiner-tests.swift"), atomically: true, encoding: .utf8)
         try? output.write(to: directory.appendingPathComponent("examiner-output.txt"), atomically: true, encoding: .utf8)
