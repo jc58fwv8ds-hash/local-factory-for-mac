@@ -497,3 +497,77 @@ public enum PracticalTypeContract {
         "RuleMark", "SectorMark",
     ]
 }
+
+// MARK: - Edit anchor diagnostics (rejected-edit repeats)
+
+/// When a find/replace anchor misses (0 or >1 occurrences), the old
+/// feedback only said "make find occur exactly once; re-observe".
+/// A deterministic model then re-guessed a near-identical anchor and
+/// burned the rejection budget (measured 2026-12-17/18). This returns
+/// the concrete evidence instead: occurrence line numbers when the
+/// anchor is ambiguous, and the exact nearest lines (token overlap,
+/// whitespace-normalised) when it is absent, so the next submission
+/// copies a real anchor instead of inventing one. Mechanical only;
+/// it never chooses the edit.
+public enum PracticalAnchorDiagnostics {
+    public static func diagnose(content: String, find: String) -> String {
+        let lines = content.components(separatedBy: "\n")
+        let occurrences = content.components(separatedBy: find).count - 1
+        if occurrences > 1 {
+            var hits: [String] = []
+            var searchFrom = content.startIndex
+            while hits.count < 8,
+                  let range = content.range(of: find, range: searchFrom..<content.endIndex) {
+                let lineNo = content[..<range.lowerBound]
+                    .components(separatedBy: "\n").count
+                let text = lineNo <= lines.count ? lines[lineNo - 1] : ""
+                hits.append("  L\(lineNo): \(String(text.prefix(160)))")
+                searchFrom = range.upperBound
+            }
+            return "find は \(occurrences) 回現れる。出現箇所:\n"
+                + hits.joined(separator: "\n")
+                + "\n前後の行を含めて find を伸ばし、1箇所だけに一致させること。"
+        }
+        // Absent: rank lines by shared word tokens with the anchor.
+        func tokens(_ s: String) -> Set<String> {
+            Set(s.lowercased()
+                .components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { $0.count >= 2 })
+        }
+        let wanted = tokens(find)
+        guard !wanted.isEmpty else {
+            return "find は現在のファイルに無い。対象を観測して正確な文字列を使うこと。"
+        }
+        var scoredAll: [(index: Int, line: String, score: Int)] = []
+        for (index, line) in lines.enumerated() {
+            let score = tokens(line).intersection(wanted).count
+            if score > 0 { scoredAll.append((index, line, score)) }
+        }
+        scoredAll.sort {
+            $0.score != $1.score ? $0.score > $1.score : $0.index < $1.index
+        }
+        let scored = Array(scoredAll.prefix(3))
+        if scored.isEmpty {
+            return "find は現在のファイルに無く、似た行も無い。"
+                + "対象ファイル・対象箇所の取り違えを疑い、観測し直すこと。"
+        }
+        let nearest = scored.map {
+            "  L\($0.index + 1): \(String($0.line.prefix(200)))"
+        }.joined(separator: "\n")
+        return "find は現在のファイルに無い。最も近い実際の行:\n" + nearest
+            + "\n上の正確な文字列（空白・記号含む）を find に使うこと。"
+            + "推測で書き換えた anchor を再提出しないこと。"
+    }
+
+    /// Semantic fingerprint of an edit batch for repeat detection:
+    /// JSON formatting / key order / surrounding prose must not hide
+    /// that the same rejected edits were resubmitted.
+    public static func fingerprint(
+        edits: [(path: String, find: String?, replace: String?, content: String?)]
+    ) -> String {
+        edits.map {
+            [$0.path, $0.find ?? "", $0.replace ?? "",
+             String(($0.content ?? "").prefix(200))].joined(separator: "\u{1}")
+        }.sorted().joined(separator: "\u{2}")
+    }
+}

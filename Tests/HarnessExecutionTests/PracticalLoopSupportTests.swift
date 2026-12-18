@@ -162,4 +162,31 @@ struct PracticalLoopSupportTests {
         #expect(PracticalTypeContract.unknownTypes(
             in: source, declared: []).isEmpty)
     }
+
+    // MARK: Anchor diagnostics
+
+    @Test func absentAnchorShowsNearestExactLine() {
+        let content = "let title = \"在庫\"\nfunc saveInventory() { persist() }\nlet x = 1\n"
+        let d = PracticalAnchorDiagnostics.diagnose(
+            content: content, find: "func saveInventry() { persist() }")
+        #expect(d.contains("L2"))
+        #expect(d.contains("saveInventory"))
+    }
+
+    @Test func ambiguousAnchorListsOccurrenceLines() {
+        let content = "reset()\nfoo()\nreset()\n"
+        let d = PracticalAnchorDiagnostics.diagnose(content: content, find: "reset()")
+        #expect(d.contains("2 回"))
+        #expect(d.contains("L1") && d.contains("L3"))
+    }
+
+    @Test func fingerprintIgnoresBatchOrder() {
+        let a = PracticalAnchorDiagnostics.fingerprint(edits: [
+            (path: "A.swift", find: "x", replace: "y", content: nil),
+            (path: "B.swift", find: "p", replace: "q", content: nil)])
+        let b = PracticalAnchorDiagnostics.fingerprint(edits: [
+            (path: "B.swift", find: "p", replace: "q", content: nil),
+            (path: "A.swift", find: "x", replace: "y", content: nil)])
+        #expect(a == b)
+    }
 }

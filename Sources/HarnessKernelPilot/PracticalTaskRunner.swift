@@ -875,10 +875,15 @@ private final class AgentLoop {
                     lastVerifyPassed = false
                     stateSummary.recordRejection(String(describing: error))
                     persistStateSummary()
-                    if raw == lastRejectedSubmission {
+                    let fingerprint = PracticalAnchorDiagnostics.fingerprint(
+                        edits: edits.map {
+                            (path: $0.path, find: $0.find,
+                             replace: $0.replace, content: $0.content)
+                        })
+                    if fingerprint == lastRejectedSubmission {
                         repeatedRejections += 1
                     } else {
-                        lastRejectedSubmission = raw
+                        lastRejectedSubmission = fingerprint
                         repeatedRejections = 1
                     }
                     var message =
@@ -1214,7 +1219,9 @@ private final class AgentLoop {
                 let occurrences = before.components(separatedBy: find).count - 1
                 guard occurrences == 1 else {
                     throw PracticalTaskRunner.Failure.agent(
-                        "\(path): find が \(occurrences) 回現れる（ちょうど1回でなければならない）")
+                        "\(path): "
+                        + PracticalAnchorDiagnostics.diagnose(
+                            content: before, find: find))
                 }
                 after = before.replacingOccurrences(of: find, with: replace)
             default:
