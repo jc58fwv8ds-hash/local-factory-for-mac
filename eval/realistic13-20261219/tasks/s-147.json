@@ -1,0 +1,29 @@
+{
+ "id": "s-147",
+ "objective": "中央値 median を実装してください。Doubleの配列を受け取り、中央値を返します。要素数が偶数の場合は中央の2つの平均です。空の配列はnilです。入力の順序は問いません。例：median([3, 1, 2]) は2、median([1, 2, 3, 4]) は2.5です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"MedianKit\", targets: [.target(name: \"MedianKit\"), .testTarget(name: \"MedianKitTests\", dependencies: [\"MedianKit\"])])\n",
+  "Sources/MedianKit/Median.swift": "import Foundation\n\npublic func median(_ values: [Double]) -> Double? {\n    return nil\n}\n",
+  "Tests/MedianKitTests/AcceptanceTests.swift": "import Testing\n@testable import MedianKit\n@Test func medianBasic() {\n    #expect(median([3, 1, 2]) == 2)\n    #expect(median([5, 1, 9, 3, 7]) == 5)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/MedianKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 9,
+ "reference": {
+  "Sources/MedianKit/Median.swift": "import Foundation\n\npublic func median(_ values: [Double]) -> Double? {\n    guard !values.isEmpty else { return nil }\n    let sorted = values.sorted()\n    let mid = sorted.count / 2\n    if sorted.count % 2 == 1 { return sorted[mid] }\n    return (sorted[mid - 1] + sorted[mid]) / 2\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/MedianKitTests/HoldoutTests.swift": "import Testing\n@testable import MedianKit\n@Test func medianHold() {\n    #expect(median([1, 2, 3, 4]) == 2.5)\n    #expect(median([]) == nil)\n    #expect(median([5]) == 5)\n    #expect(median([-1, 1]) == 0)\n    #expect(median([10, -10, 0, 20, -20]) == 0)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/MedianKit/Median.swift": "import Foundation\n\npublic func median(_ values: [Double]) -> Double? {\n    guard !values.isEmpty else { return nil }\n    let sorted = values.sorted()\n    return sorted[sorted.count / 2]\n}\n"
+ },
+ "origin": "統計表示",
+ "rationale": "偶数個の平均・空nilを固定"
+}

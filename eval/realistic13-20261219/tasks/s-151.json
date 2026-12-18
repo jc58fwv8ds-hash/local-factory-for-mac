@@ -1,0 +1,29 @@
+{
+ "id": "s-151",
+ "objective": "共通接頭辞 commonPrefix を実装してください。文字列の配列を受け取り、全ての文字列に共通する最も長い接頭辞を返します（Character単位）。空の配列は空文字列、1つだけの場合はその文字列自体です。例：commonPrefix([\"flower\", \"flow\", \"flight\"]) は \"fl\" です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PrefixKit\", targets: [.target(name: \"PrefixKit\"), .testTarget(name: \"PrefixKitTests\", dependencies: [\"PrefixKit\"])])\n",
+  "Sources/PrefixKit/Prefix.swift": "import Foundation\n\npublic func commonPrefix(_ words: [String]) -> String {\n    return \"\"\n}\n",
+  "Tests/PrefixKitTests/AcceptanceTests.swift": "import Testing\n@testable import PrefixKit\n@Test func prefixBasic() {\n    #expect(commonPrefix([\"flower\", \"flow\", \"flight\"]) == \"fl\")\n    #expect(commonPrefix([]) == \"\")\n}\n"
+ },
+ "protectedTests": [
+  "Tests/PrefixKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 12,
+ "reference": {
+  "Sources/PrefixKit/Prefix.swift": "import Foundation\n\npublic func commonPrefix(_ words: [String]) -> String {\n    guard var prefix = words.first else { return \"\" }\n    for word in words.dropFirst() {\n        while !word.hasPrefix(prefix) {\n            prefix = String(prefix.dropLast())\n            if prefix.isEmpty { return \"\" }\n        }\n    }\n    return prefix\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/PrefixKitTests/HoldoutTests.swift": "import Testing\n@testable import PrefixKit\n@Test func prefixHold() {\n    #expect(commonPrefix([\"abc\"]) == \"abc\")\n    #expect(commonPrefix([\"ab\", \"a\"]) == \"a\")\n    #expect(commonPrefix([\"dog\", \"cat\"]) == \"\")\n    #expect(commonPrefix([\"\", \"a\"]) == \"\")\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/PrefixKit/Prefix.swift": "import Foundation\n\npublic func commonPrefix(_ words: [String]) -> String {\n    guard words.count >= 2 else { return \"\" }\n    var prefix = words[0]\n    for word in words.dropFirst() {\n        while !word.hasPrefix(prefix) {\n            prefix = String(prefix.dropLast())\n            if prefix.isEmpty { return \"\" }\n        }\n    }\n    return prefix\n}\n"
+ },
+ "origin": "文字列処理",
+ "rationale": "1要素・空要素の扱いを固定"
+}

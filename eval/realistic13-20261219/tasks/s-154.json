@@ -1,0 +1,29 @@
+{
+ "id": "s-154",
+ "objective": "行番号付け numberLines を実装してください。文字列の配列を受け取り、各行の前に「番号: 」を付けた配列を返します。番号は1から始まり、最大の番号の桁数に合わせて右寄せ（空白埋め）します。空の配列は空の配列です。例：numberLines([\"a\", \"b\"]) は [\"1: a\", \"2: b\"]、10行の場合は最初の行が \" 1: ...\" のように空白で埋まります。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"NumberKit\", targets: [.target(name: \"NumberKit\"), .testTarget(name: \"NumberKitTests\", dependencies: [\"NumberKit\"])])\n",
+  "Sources/NumberKit/Number.swift": "import Foundation\n\npublic func numberLines(_ lines: [String]) -> [String] {\n    return lines\n}\n",
+  "Tests/NumberKitTests/AcceptanceTests.swift": "import Testing\n@testable import NumberKit\n@Test func numberBasic() {\n    #expect(numberLines([\"a\", \"b\"]) == [\"1: a\", \"2: b\"])\n    #expect(numberLines([]) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/NumberKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 9,
+ "reference": {
+  "Sources/NumberKit/Number.swift": "import Foundation\n\npublic func numberLines(_ lines: [String]) -> [String] {\n    let width = String(lines.count).count\n    return lines.enumerated().map { index, line in\n        let number = String(index + 1)\n        return String(repeating: \" \", count: width - number.count) + number + \": \" + line\n    }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/NumberKitTests/HoldoutTests.swift": "import Testing\n@testable import NumberKit\n@Test func numberHold() {\n    let ten = numberLines(Array(repeating: \"x\", count: 10))\n    #expect(ten.first == \" 1: x\")\n    #expect(ten.last == \"10: x\")\n    #expect(numberLines([\"only\"]) == [\"1: only\"])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/NumberKit/Number.swift": "import Foundation\n\npublic func numberLines(_ lines: [String]) -> [String] {\n    lines.enumerated().map { \"\\($0.offset + 1): \\($0.element)\" }\n}\n"
+ },
+ "origin": "テキスト整形",
+ "rationale": "桁数右寄せを固定"
+}

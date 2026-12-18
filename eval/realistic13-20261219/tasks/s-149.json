@@ -1,0 +1,29 @@
+{
+ "id": "s-149",
+ "objective": "括弧の深さ maxParenDepth を実装してください。文字列中の丸括弧 ( ) の入れ子の最大の深さを返します。括弧以外の文字は無視します。括弧が対応していない場合（閉じが先に来る、最後に開いたまま）はnilです。括弧が無い場合は0です。例：maxParenDepth(\"(a(b)c)\") は2、maxParenDepth(\")(\") はnilです。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"DepthKit\", targets: [.target(name: \"DepthKit\"), .testTarget(name: \"DepthKitTests\", dependencies: [\"DepthKit\"])])\n",
+  "Sources/DepthKit/Depth.swift": "import Foundation\n\npublic func maxParenDepth(_ text: String) -> Int? {\n    return nil\n}\n",
+  "Tests/DepthKitTests/AcceptanceTests.swift": "import Testing\n@testable import DepthKit\n@Test func depthBasic() {\n    #expect(maxParenDepth(\"(a(b)c)\") == 2)\n    #expect(maxParenDepth(\"abc\") == 0)\n    #expect(maxParenDepth(\"\") == 0)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/DepthKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 18,
+ "reference": {
+  "Sources/DepthKit/Depth.swift": "import Foundation\n\npublic func maxParenDepth(_ text: String) -> Int? {\n    var depth = 0\n    var best = 0\n    for c in text {\n        if c == \"(\" {\n            depth += 1\n            best = max(best, depth)\n        } else if c == \")\" {\n            depth -= 1\n            if depth < 0 { return nil }\n        }\n    }\n    return depth == 0 ? best : nil\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/DepthKitTests/HoldoutTests.swift": "import Testing\n@testable import DepthKit\n@Test func depthHold() {\n    #expect(maxParenDepth(\")(\") == nil)\n    #expect(maxParenDepth(\"((\") == nil)\n    #expect(maxParenDepth(\"()()\") == 1)\n    #expect(maxParenDepth(\"((()))\") == 3)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/DepthKit/Depth.swift": "import Foundation\n\npublic func maxParenDepth(_ text: String) -> Int? {\n    let opens = text.filter { $0 == \"(\" }.count\n    let closes = text.filter { $0 == \")\" }.count\n    guard opens == closes else { return nil }\n    var depth = 0\n    var best = 0\n    for c in text {\n        if c == \"(\" { depth += 1; best = max(best, depth) }\n        else if c == \")\" { depth -= 1 }\n    }\n    return best\n}\n"
+ },
+ "origin": "構文解析",
+ "rationale": "対応しない括弧nil・最大深さを固定"
+}

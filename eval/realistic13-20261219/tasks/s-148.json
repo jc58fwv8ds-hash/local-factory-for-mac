@@ -1,0 +1,29 @@
+{
+ "id": "s-148",
+ "objective": "日数差 daysBetween を実装してください。2つの日付（年・月・日のタプル）を受け取り、2つ目の日付から1つ目の日付を引いた日数を返します（同じ日は0、2つ目が前なら負）。うるう年は「4で割り切れる年。ただし100で割り切れる年はうるう年ではなく、400で割り切れる年はうるう年」です。存在しない日付が含まれる場合はnilです。例：2024年2月28日から2024年3月1日は2、逆向きは-2です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"DaysKit\", targets: [.target(name: \"DaysKit\"), .testTarget(name: \"DaysKitTests\", dependencies: [\"DaysKit\"])])\n",
+  "Sources/DaysKit/Days.swift": "import Foundation\n\npublic func daysBetween(_ from: (Int, Int, Int), _ to: (Int, Int, Int)) -> Int? {\n    return nil\n}\n",
+  "Tests/DaysKitTests/AcceptanceTests.swift": "import Testing\n@testable import DaysKit\n@Test func daysBasic() {\n    #expect(daysBetween((2024, 2, 28), (2024, 3, 1)) == 2)\n    #expect(daysBetween((2024, 3, 1), (2024, 2, 28)) == -2)\n    #expect(daysBetween((2024, 1, 1), (2024, 1, 1)) == 0)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/DaysKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 24,
+ "reference": {
+  "Sources/DaysKit/Days.swift": "import Foundation\n\npublic func daysBetween(_ from: (Int, Int, Int), _ to: (Int, Int, Int)) -> Int? {\n    func serial(_ date: (Int, Int, Int)) -> Int? {\n        let (year, month, day) = date\n        guard (1...9999).contains(year), (1...12).contains(month) else { return nil }\n        let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)\n        let daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n        guard day >= 1, day <= daysInMonth[month - 1] else { return nil }\n        let y = month <= 2 ? year - 1 : year\n        let era = y / 400\n        let yoe = y - era * 400\n        let mp = (month + 9) % 12\n        let doy = (153 * mp + 2) / 5 + day - 1\n        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy\n        return era * 146097 + doe\n    }\n    guard let a = serial(from), let b = serial(to) else { return nil }\n    return b - a\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/DaysKitTests/HoldoutTests.swift": "import Testing\n@testable import DaysKit\n@Test func daysHold() {\n    #expect(daysBetween((1900, 2, 28), (1900, 3, 1)) == 1)\n    #expect(daysBetween((2000, 2, 28), (2000, 3, 1)) == 2)\n    #expect(daysBetween((2023, 1, 1), (2024, 1, 1)) == 365)\n    #expect(daysBetween((2024, 1, 1), (2025, 1, 1)) == 366)\n    #expect(daysBetween((2023, 2, 29), (2023, 3, 1)) == nil)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/DaysKit/Days.swift": "import Foundation\n\npublic func daysBetween(_ from: (Int, Int, Int), _ to: (Int, Int, Int)) -> Int? {\n    func serial(_ date: (Int, Int, Int)) -> Int? {\n        let (year, month, day) = date\n        guard (1...9999).contains(year), (1...12).contains(month) else { return nil }\n        let leap = year % 4 == 0\n        let daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n        guard day >= 1, day <= daysInMonth[month - 1] else { return nil }\n        var total = 0\n        for y in 1..<year { total += y % 4 == 0 ? 366 : 365 }\n        for m in 1..<month { total += daysInMonth[m - 1] }\n        return total + day\n    }\n    guard let a = serial(from), let b = serial(to) else { return nil }\n    return b - a\n}\n"
+ },
+ "origin": "日付計算",
+ "rationale": "うるう年例外・符号・存在しない日付を固定"
+}

@@ -1,0 +1,29 @@
+{
+ "id": "s-155",
+ "objective": "矩形包含 containsPoint を実装してください。矩形の2つの角 (x1, y1)、(x2, y2) と点 (x, y) を受け取り、点が矩形の内側（境界上を含む）にある場合にtrueを返します。角はどの順序で渡されてもかまいません。例：containsPoint(corner1: (0, 0), corner2: (10, 5), point: (10, 5)) はtrue、containsPoint(corner1: (10, 5), corner2: (0, 0), point: (11, 3)) はfalseです。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RectKit\", targets: [.target(name: \"RectKit\"), .testTarget(name: \"RectKitTests\", dependencies: [\"RectKit\"])])\n",
+  "Sources/RectKit/Rect.swift": "import Foundation\n\npublic func containsPoint(corner1: (Int, Int), corner2: (Int, Int), point: (Int, Int)) -> Bool {\n    return false\n}\n",
+  "Tests/RectKitTests/AcceptanceTests.swift": "import Testing\n@testable import RectKit\n@Test func rectBasic() {\n    #expect(containsPoint(corner1: (0, 0), corner2: (10, 5), point: (10, 5)) == true)\n    #expect(containsPoint(corner1: (0, 0), corner2: (10, 5), point: (5, 3)) == true)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/RectKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 9,
+ "reference": {
+  "Sources/RectKit/Rect.swift": "import Foundation\n\npublic func containsPoint(corner1: (Int, Int), corner2: (Int, Int), point: (Int, Int)) -> Bool {\n    let minX = min(corner1.0, corner2.0)\n    let maxX = max(corner1.0, corner2.0)\n    let minY = min(corner1.1, corner2.1)\n    let maxY = max(corner1.1, corner2.1)\n    return point.0 >= minX && point.0 <= maxX && point.1 >= minY && point.1 <= maxY\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/RectKitTests/HoldoutTests.swift": "import Testing\n@testable import RectKit\n@Test func rectHold() {\n    #expect(containsPoint(corner1: (10, 5), corner2: (0, 0), point: (11, 3)) == false)\n    #expect(containsPoint(corner1: (10, 5), corner2: (0, 0), point: (0, 0)) == true)\n    #expect(containsPoint(corner1: (-5, -5), corner2: (5, 5), point: (-5, 0)) == true)\n    #expect(containsPoint(corner1: (0, 0), corner2: (10, 5), point: (5, 6)) == false)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/RectKit/Rect.swift": "import Foundation\n\npublic func containsPoint(corner1: (Int, Int), corner2: (Int, Int), point: (Int, Int)) -> Bool {\n    point.0 >= corner1.0 && point.0 <= corner2.0 && point.1 >= corner1.1 && point.1 <= corner2.1\n}\n"
+ },
+ "origin": "座標判定",
+ "rationale": "角の順序不問と境界包含を固定"
+}

@@ -1,0 +1,29 @@
+{
+ "id": "s-153",
+ "objective": "貯金目標 monthsToGoal を実装してください。現在の残高、毎月の積立額、目標額（いずれも円、整数）を受け取り、目標に到達するまでの月数を返します。残高が既に目標以上なら0です。積立額が0以下で目標未満の場合はnilです。例：monthsToGoal(balance: 0, monthly: 30000, goal: 100000) は4（3ヶ月で90000円、4ヶ月で120000円）です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"GoalKit\", targets: [.target(name: \"GoalKit\"), .testTarget(name: \"GoalKitTests\", dependencies: [\"GoalKit\"])])\n",
+  "Sources/GoalKit/Goal.swift": "import Foundation\n\npublic func monthsToGoal(balance: Int, monthly: Int, goal: Int) -> Int? {\n    return nil\n}\n",
+  "Tests/GoalKitTests/AcceptanceTests.swift": "import Testing\n@testable import GoalKit\n@Test func goalBasic() {\n    #expect(monthsToGoal(balance: 0, monthly: 30000, goal: 100000) == 4)\n    #expect(monthsToGoal(balance: 100000, monthly: 30000, goal: 100000) == 0)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/GoalKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 8,
+ "reference": {
+  "Sources/GoalKit/Goal.swift": "import Foundation\n\npublic func monthsToGoal(balance: Int, monthly: Int, goal: Int) -> Int? {\n    if balance >= goal { return 0 }\n    guard monthly > 0 else { return nil }\n    let remaining = goal - balance\n    return (remaining + monthly - 1) / monthly\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/GoalKitTests/HoldoutTests.swift": "import Testing\n@testable import GoalKit\n@Test func goalHold() {\n    #expect(monthsToGoal(balance: 90000, monthly: 10000, goal: 100000) == 1)\n    #expect(monthsToGoal(balance: 0, monthly: 0, goal: 100000) == nil)\n    #expect(monthsToGoal(balance: 0, monthly: -5000, goal: 100000) == nil)\n    #expect(monthsToGoal(balance: 200000, monthly: 0, goal: 100000) == 0)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/GoalKit/Goal.swift": "import Foundation\n\npublic func monthsToGoal(balance: Int, monthly: Int, goal: Int) -> Int? {\n    if balance >= goal { return 0 }\n    guard monthly > 0 else { return nil }\n    return (goal - balance) / monthly + 1\n}\n"
+ },
+ "origin": "家計計算",
+ "rationale": "ちょうど到達と到達不能を固定"
+}

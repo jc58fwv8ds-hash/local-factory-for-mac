@@ -1,0 +1,29 @@
+{
+ "id": "s-150",
+ "objective": "税込価格 priceWithTax を実装してください。税抜価格（円、整数）と税率（パーセント、整数）を受け取り、税込価格を返します。税額は1円未満を切り捨てます。価格が負、または税率が負の場合はnilです。例：priceWithTax(price: 198, ratePercent: 10) は217（税額19.8円→19円）、priceWithTax(price: 100, ratePercent: 8) は108です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"TaxKit\", targets: [.target(name: \"TaxKit\"), .testTarget(name: \"TaxKitTests\", dependencies: [\"TaxKit\"])])\n",
+  "Sources/TaxKit/Tax.swift": "import Foundation\n\npublic func priceWithTax(price: Int, ratePercent: Int) -> Int? {\n    return nil\n}\n",
+  "Tests/TaxKitTests/AcceptanceTests.swift": "import Testing\n@testable import TaxKit\n@Test func taxBasic() {\n    #expect(priceWithTax(price: 100, ratePercent: 8) == 108)\n    #expect(priceWithTax(price: 250, ratePercent: 10) == 275)\n    #expect(priceWithTax(price: 0, ratePercent: 10) == 0)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/TaxKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 4,
+ "reference": {
+  "Sources/TaxKit/Tax.swift": "import Foundation\n\npublic func priceWithTax(price: Int, ratePercent: Int) -> Int? {\n    guard price >= 0, ratePercent >= 0 else { return nil }\n    return price + price * ratePercent / 100\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/TaxKitTests/HoldoutTests.swift": "import Testing\n@testable import TaxKit\n@Test func taxHold() {\n    #expect(priceWithTax(price: 198, ratePercent: 10) == 217)\n    #expect(priceWithTax(price: 99, ratePercent: 10) == 108)\n    #expect(priceWithTax(price: -100, ratePercent: 10) == nil)\n    #expect(priceWithTax(price: 100, ratePercent: -8) == nil)\n    #expect(priceWithTax(price: 1000, ratePercent: 0) == 1000)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/TaxKit/Tax.swift": "import Foundation\n\npublic func priceWithTax(price: Int, ratePercent: Int) -> Int? {\n    guard price >= 0, ratePercent >= 0 else { return nil }\n    return Int((Double(price) * (1 + Double(ratePercent) / 100)).rounded())\n}\n"
+ },
+ "origin": "価格計算",
+ "rationale": "税額切り捨て・負nilを固定"
+}
