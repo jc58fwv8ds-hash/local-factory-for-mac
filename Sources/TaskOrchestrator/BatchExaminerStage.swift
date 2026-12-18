@@ -18,20 +18,37 @@ enum BatchExaminerStage {
                          originals: [String: String], visibleTests: [String: String], permitted: [String], protected: Set<String>,
                          maxEdits: Int, maxLines: Int, editor: RecordedProjectFileEditor, isolated: IsolatedPackageExecution,
                          evidence: URL, budget: inout RequirementCoverage.Budget, record: BatchRunRecord) async throws -> [FileChangeProposal] {
-        let finding: Finding
-        do {
-            guard let found = try await examine(candidate: candidate, root: root, directory: directory, model: model,
-                objective: objective, originals: originals, visibleTests: visibleTests, permitted: permitted,
-                allowed: budget.allows(.examinerRepair), record: record) else { return [] }
-            finding = found
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            record["examinerCheck"] = ["outcome": "examinerUnavailable (\(error))"]; try record.save(); return []
+        // Re-examination after an applied repair (2026-12-19 s-122 remeasure): the repair
+        // made the examiner's own tests pass, yet the holdout still failed — passing the
+        // tests that found the bug is not evidence the bug class is gone. One fresh,
+        // independent examination of the repaired code (new scenario tests, blind
+        // recomputation as usual) must also pass, or its confirmed finding gets one
+        // more repair cycle. Bounded at two cycles; rollback still protects the state.
+        var applied: [FileChangeProposal] = []
+        for cycle in 1...2 {
+            let finding: Finding
+            do {
+                guard let found = try await examine(candidate: candidate, root: root, directory: directory, model: model,
+                    objective: objective, originals: originals, visibleTests: visibleTests, permitted: permitted,
+                    allowed: cycle == 1 ? budget.allows(.examinerRepair) : true, record: record) else { return applied }
+                finding = found
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                record["examinerCheck"] = ["outcome": "examinerUnavailable (\(error))", "cycle": cycle]
+                try record.save(); return applied
+            }
+            let repaired = try await repair(finding, root: root, directory: directory, model: model, objective: objective,
+                permitted: permitted, protected: protected, maxEdits: maxEdits, maxLines: maxLines, editor: editor,
+                isolated: isolated, evidence: evidence, budget: &budget, record: record)
+            if let check = record["examinerCheck"] as? [String: Any] {
+                var entry = check; entry["cycle"] = cycle
+                record.append("examinerCycles", entry); try record.save()
+            }
+            guard !repaired.isEmpty else { return applied }
+            applied += repaired
         }
-        return try await repair(finding, root: root, directory: directory, model: model, objective: objective,
-            permitted: permitted, protected: protected, maxEdits: maxEdits, maxLines: maxLines, editor: editor,
-            isolated: isolated, evidence: evidence, budget: &budget, record: record)
+        return applied
     }
 
     struct Finding {
