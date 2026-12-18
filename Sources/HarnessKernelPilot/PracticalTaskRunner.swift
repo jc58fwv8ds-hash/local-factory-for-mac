@@ -89,7 +89,8 @@ enum PracticalTaskRunner {
         let instruction = try readInstruction(arguments[5])
         let model = arguments[6]
         let evidence = try prepareEvidence(arguments[7])
-        let acceptanceTestFile = arguments.count >= 9 ? arguments[8] : nil
+        let acceptanceTestFile = arguments.count >= 9 && !arguments[8].isEmpty
+            ? arguments[8] : nil
         let extraVerifyFile = arguments.count >= 10 ? arguments[9] : nil
 
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
@@ -171,6 +172,7 @@ enum PracticalTaskRunner {
         検証が通ったら、実機へのインストールと起動はハーネスが行います。
         """
         do {
+            let options = loopOptions()
             let outcome = try await AgentLoop(
                 root: root, instruction: instruction, context: context, model: model,
                 evidence: evidence, verifyCommands: verify,
@@ -178,7 +180,12 @@ enum PracticalTaskRunner {
                     allowedPrefixes: ["\(productName)/"],
                     allowedExtensions: ["swift"],
                     protectedPrefixes: [], protectedExact: []
-                )
+                ),
+                stagedAfterFreeze: true,
+                stateSummaryPath: options.stateSummaryPath,
+                baselinePath: options.baselinePath,
+                acceptanceTests: options.acceptanceTests,
+                captureBaseline: options.captureBaseline
             ).run()
             summary.merge(outcome) { _, new in new }
 
@@ -317,6 +324,7 @@ enum PracticalTaskRunner {
         検証コマンドは編集のたびにハーネスが実行します（ビルドとテスト）。既存の振る舞いを壊さないでください。
         """
         do {
+            let options = loopOptions()
             let outcome = try await AgentLoop(
                 root: root, instruction: instruction, context: context, model: model,
                 evidence: evidence, verifyCommands: verify,
@@ -325,7 +333,13 @@ enum PracticalTaskRunner {
                     allowedExtensions: allowedExtensions,
                     protectedPrefixes: protectedPrefixes,
                     protectedExact: protectedExact
-                )
+                ),
+                stagedAfterFreeze: ProcessInfo.processInfo
+                    .environment["PRACTICAL_STAGED"] == "1",
+                stateSummaryPath: options.stateSummaryPath,
+                baselinePath: options.baselinePath,
+                acceptanceTests: options.acceptanceTests,
+                captureBaseline: options.captureBaseline
             ).run()
             summary.merge(outcome) { _, new in new }
             summary["gitDiffStat"] = await gitOutput(
@@ -360,6 +374,32 @@ enum PracticalTaskRunner {
     }
 
     // MARK: - Shared plumbing
+
+    /// Continuation / regression-gate options, all optional and all
+    /// generic: `PRACTICAL_STATE_SUMMARY` points at a previous run's
+    /// state-summary.json to hand settled facts to this run instead of
+    /// re-observing them; `PRACTICAL_BASELINE_FILE` supplies a
+    /// pre-captured {passing, failing} test baseline (otherwise the
+    /// loop captures one by running the verification commands before
+    /// the first edit, unless `PRACTICAL_CAPTURE_BASELINE=0`);
+    /// `PRACTICAL_ACCEPTANCE_TESTS` lists acceptance test names so
+    /// completion can be judged against them plus zero new failures
+    /// when pre-existing failures remain.
+    private static func loopOptions() -> (
+        stateSummaryPath: String?, baselinePath: String?,
+        acceptanceTests: [String], captureBaseline: Bool
+    ) {
+        let environment = ProcessInfo.processInfo.environment
+        return (
+            stateSummaryPath: environment["PRACTICAL_STATE_SUMMARY"],
+            baselinePath: environment["PRACTICAL_BASELINE_FILE"],
+            acceptanceTests: (environment["PRACTICAL_ACCEPTANCE_TESTS"] ?? "")
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty },
+            captureBaseline: environment["PRACTICAL_CAPTURE_BASELINE"] != "0"
+        )
+    }
 
     private static func readInstruction(_ path: String) throws -> String {
         let text = try String(contentsOfFile: path, encoding: .utf8)
@@ -401,6 +441,15 @@ private final class AgentLoop {
     private let verifyCommands: [[String]]
     private let policy: PracticalTaskRunner.EditPolicy
     private let toolbox: ObservationToolbox
+    /// New-app runs stage screen generation: once a non-build
+    /// verification (acceptance) passes, the declared types freeze as
+    /// the contract and later batches are one file at a time, each
+    /// build-checked before the next.
+    private let stagedAfterFreeze: Bool
+    private let stateSummaryPath: String?
+    private let baselinePath: String?
+    private let acceptanceTests: [String]
+    private let captureBaseline: Bool
 
     private var messages: [InferenceMessage] = []
     private var modelCalls = 0
@@ -433,6 +482,17 @@ private final class AgentLoop {
     /// instead of letting it flip between two guesses.
     private var lastFailureSignature = ""
     private var repeatedFailures = 0
+    /// Settled state handed between runs (see PracticalRunStateSummary).
+    private var stateSummary = PracticalRunStateSummary()
+    private var gatedObservations = 0
+    /// Test results before the first edit, and at the last verify.
+    private var baseline = PracticalTestResults.Outcome()
+    private var baselineCaptured = false
+    private var lastOutcome = PracticalTestResults.Outcome()
+    private var lastNewFailures: [String] = []
+    /// Frozen declared-type contract (staged runs), once the core
+    /// passes acceptance. New types defined by later batches join it.
+    private var contractTypes: Set<String>?
 
     /// Output allowance per call; with the prompt budget below this stays
     /// inside the model route's 32,768-token scope guard
@@ -452,7 +512,12 @@ private final class AgentLoop {
 
     init(root: URL, instruction: String, context: String, model: String,
          evidence: URL, verifyCommands: [[String]],
-         policy: PracticalTaskRunner.EditPolicy) {
+         policy: PracticalTaskRunner.EditPolicy,
+         stagedAfterFreeze: Bool = false,
+         stateSummaryPath: String? = nil,
+         baselinePath: String? = nil,
+         acceptanceTests: [String] = [],
+         captureBaseline: Bool = true) {
         self.root = root
         self.instruction = instruction
         self.context = context
@@ -460,6 +525,11 @@ private final class AgentLoop {
         self.evidence = evidence
         self.verifyCommands = verifyCommands
         self.policy = policy
+        self.stagedAfterFreeze = stagedAfterFreeze
+        self.stateSummaryPath = stateSummaryPath
+        self.baselinePath = baselinePath
+        self.acceptanceTests = acceptanceTests
+        self.captureBaseline = captureBaseline
         self.toolbox = ObservationToolbox(root: root)
         self.maximumModelCalls = Self.budget(
             "PRACTICAL_MAX_MODEL_CALLS", default: 48, range: 8...160)
@@ -498,6 +568,42 @@ private final class AgentLoop {
             to: evidence.appendingPathComponent("instruction.txt"),
             atomically: true, encoding: .utf8)
         let listing = await toolbox.perform(ObservationRequest(kind: "list", path: "."))
+        if let stateSummaryPath,
+           let data = try? Data(contentsOf: URL(fileURLWithPath: stateSummaryPath)),
+           let loaded = try? JSONDecoder().decode(
+               PracticalRunStateSummary.self, from: data) {
+            stateSummary = loaded
+            // Summaries written before the fully-described rule may
+            // list huge files whose capped declarations settle
+            // nothing; drop those entries instead of gating them.
+            stateSummary.generatedFiles.removeAll {
+                $0.declarations.count >= 160
+            }
+            appendEvidence(
+                "observations.log",
+                "[state-summary] loaded \(loaded.generatedFiles.count) files, "
+                    + "\(loaded.passingAcceptanceTests.count) passing acceptance tests\n")
+        }
+        if stagedAfterFreeze, contractTypes == nil,
+           !stateSummary.passingAcceptanceTests.isEmpty {
+            contractTypes = declaredTypesInTree()
+            appendEvidence(
+                "observations.log",
+                "[type-contract] frozen at start from state summary "
+                    + "(\((contractTypes ?? []).count) types)\n")
+        }
+        await captureBaselineIfNeeded()
+        let handoff = stateSummary.generatedFiles.isEmpty
+            && stateSummary.passingAcceptanceTests.isEmpty
+            && stateSummary.knownDiagnostics.isEmpty
+            ? ""
+            : "\n\n" + stateSummary.rendered()
+                + "\n要約に載っているファイルは再観測できない（診断が名指しした場合を除く）。"
+                + "宣言は要約のものを使い、編集へ進むこと。"
+        let baselineNote = baselineCaptured
+            ? "\n編集前のテスト基準: 合格\(baseline.passing.count)件・失敗\(baseline.failing.count)件。"
+                + "編集前は合格していたテストを落としたら新規失敗として最優先で直すこと。"
+            : ""
         messages = [
             .init(role: .system, content: Self.protocolText),
             .init(role: .user, content: """
@@ -514,7 +620,7 @@ private final class AgentLoop {
             \(declarationIndex())
 
             観測は最大 \(maximumObservations) 回、編集と検証の往復は最大 \(maximumEditRounds) 回まで。
-            まず当たり前の確認箇所（README、関係するコード、テスト）から読むこと。
+            まず当たり前の確認箇所（README、関係するコード、テスト）から読むこと。\(handoff)\(baselineNote)
             """),
         ]
 
@@ -583,6 +689,33 @@ private final class AgentLoop {
                     messages.append(.init(role: .assistant, content: raw))
                     messages.append(.init(role: .user, content:
                         "observe には request が必要。JSON1つだけを返すこと。"))
+                    continue
+                }
+                // Settled files from the state summary are not
+                // re-observed: the declarations are already pinned in
+                // the prompt, and re-reading them is exactly how
+                // continuation runs burned their budget. The gate is
+                // deterministic and consumes no observation budget;
+                // diagnostics naming the file lift it.
+                if let path = request.path,
+                   ["read", "metadata", "list"].contains(request.kind),
+                   let settled = stateSummary.generatedFiles.first(
+                       where: { $0.path == path }),
+                   !stateSummary.knownDiagnostics.contains(where: {
+                       $0.contains(path)
+                           || $0.contains((path as NSString).lastPathComponent)
+                   }) {
+                    gatedObservations += 1
+                    appendEvidence(
+                        "observations.log",
+                        "[gated] re-observation of settled \(path) refused\n")
+                    messages.append(.init(role: .assistant, content: raw))
+                    messages.append(.init(role: .user, content:
+                        "\(path) は確定済み事項に載っているため再観測できない"
+                            + "（観測予算は消費していない）。宣言は次の通り:\n"
+                            + settled.declarations.joined(separator: "\n")
+                            + "\nこの宣言を使って編集へ進むこと。"
+                            + "診断がこのファイルを名指ししたら観測できる。"))
                     continue
                 }
                 guard observations < maximumObservations else {
@@ -683,6 +816,31 @@ private final class AgentLoop {
                     observationsSinceEdit = 0
                     let verification = await verify(round: editRounds)
                     lastVerifyPassed = verification.passed
+                    // Type-contract freeze: the moment a non-build
+                    // verification (acceptance) passes — or everything
+                    // passes — the declared types become the contract
+                    // later (screen) code may reference, one file at
+                    // a time, each build-checked before the next.
+                    var freezeNote = ""
+                    if stagedAfterFreeze, contractTypes == nil,
+                       verification.passed
+                           || verification.exitCodes.dropFirst().contains(0) {
+                        contractTypes = declaredTypesInTree()
+                        let contractText = (contractTypes ?? []).sorted()
+                            .joined(separator: "\n")
+                        try? contractText.write(
+                            to: evidence.appendingPathComponent("type-contract.txt"),
+                            atomically: true, encoding: .utf8)
+                        freezeNote = "中核が受け入れを合格したため型契約を凍結した"
+                            + "（宣言済み型\((contractTypes ?? []).count)件）。"
+                            + "以後の編集は1ファイルずつ提出し、ビルド確認を通してから次へ進むこと。"
+                            + "宣言に無い型の使用は差し戻される。"
+                    }
+                    updateStateSummary(
+                        applied: applied, verification: verification)
+                    if !freezeNote.isEmpty {
+                        messages.append(.init(role: .user, content: freezeNote))
+                    }
                     var guidance = verification.passed
                         ? "依頼を満たしているか自分で確認し、満たしていれば done を、不足があれば観測・編集を続けること。"
                         : "診断を読んで原因を特定し、必要な箇所だけを直すこと。推測で広範囲を書き換えないこと。"
@@ -715,6 +873,8 @@ private final class AgentLoop {
                 } catch {
                     rejectedEdits += 1
                     lastVerifyPassed = false
+                    stateSummary.recordRejection(String(describing: error))
+                    persistStateSummary()
                     if raw == lastRejectedSubmission {
                         repeatedRejections += 1
                     } else {
@@ -734,8 +894,22 @@ private final class AgentLoop {
                     messages.append(.init(role: .user, content: message))
                 }
             case "done":
-                if lastVerifyPassed, editRounds > 0 {
+                // Completion is verification passing, or — when the
+                // supervisor named the acceptance tests and a baseline
+                // exists — every acceptance test passing with zero new
+                // failures, even if pre-existing failures remain.
+                let acceptanceComplete = baselineCaptured
+                    && !acceptanceTests.isEmpty
+                    && acceptanceTests.allSatisfy {
+                        lastOutcome.passing.contains($0)
+                    }
+                    && lastNewFailures.isEmpty
+                if (lastVerifyPassed || acceptanceComplete), editRounds > 0 {
                     doneSummary = action.summary ?? ""
+                    if let claim = action.summary, !claim.isEmpty {
+                        stateSummary.inferences = [String(claim.prefix(500))]
+                        persistStateSummary()
+                    }
                 } else {
                     messages.append(.init(role: .assistant, content: raw))
                     messages.append(.init(role: .user, content:
@@ -751,6 +925,11 @@ private final class AgentLoop {
             }
             if doneSummary != nil { break }
         }
+        stateSummary.observations = observations
+        stateSummary.editRounds = editRounds
+        stateSummary.rejectedEdits = rejectedEdits
+        stateSummary.gatedObservations = gatedObservations
+        persistStateSummary()
         guard let doneSummary else {
             throw PracticalTaskRunner.Failure.agent(
                 "モデル呼び出し上限（\(maximumModelCalls)）に達し、完了しなかった")
@@ -764,6 +943,16 @@ private final class AgentLoop {
             "observations": observations,
             "editRounds": editRounds,
             "rejectedEdits": rejectedEdits,
+            "gatedObservations": gatedObservations,
+            "baseline": [
+                "captured": baselineCaptured,
+                "passing": baseline.passing.count,
+                "failing": baseline.failing.count,
+            ],
+            "newFailuresFinal": lastNewFailures,
+            "contractFrozen": contractTypes != nil,
+            "stateSummary": evidence
+                .appendingPathComponent("state-summary.json").path,
             "budgets": [
                 "modelCalls": maximumModelCalls,
                 "observations": maximumObservations,
@@ -1035,6 +1224,38 @@ private final class AgentLoop {
             planned.append((path, before, after))
         }
 
+        // Deterministic gates, checked against the planned batch
+        // before anything is written. None of these judge the task;
+        // they protect settled behaviour and the frozen contract.
+        if stagedAfterFreeze, contractTypes != nil, planned.count > 1 {
+            throw PracticalTaskRunner.Failure.agent(
+                "型契約の凍結後は1ファイルずつ提出し、ビルド確認を通してから次へ進むこと"
+                + "（今回は\(planned.count)ファイル）")
+        }
+        for item in planned {
+            if let before = item.before, let after = item.after {
+                let violations = PracticalSettingsSurface.violations(
+                    before: before, after: after,
+                    instruction: instruction, path: item.path)
+                if !violations.isEmpty {
+                    throw PracticalTaskRunner.Failure.agent(
+                        violations.joined(separator: "\n"))
+                }
+            }
+            if let contractTypes, let after = item.after,
+               item.path.hasSuffix(".swift") {
+                let unknown = PracticalTypeContract.unknownTypes(
+                    in: after, declared: contractTypes)
+                if !unknown.isEmpty {
+                    throw PracticalTaskRunner.Failure.agent(
+                        "\(item.path): 宣言一覧（型契約）に無い型を使っている: "
+                            + unknown.joined(separator: ", ")
+                            + "。確定済み事項の宣言にある型を使うか、"
+                            + "その型をこのファイルで定義すること")
+                }
+            }
+        }
+
         let recordDir = evidence.appendingPathComponent("edits-round-\(round)")
         try FileManager.default.createDirectory(at: recordDir, withIntermediateDirectories: true)
         for (index, item) in planned.enumerated() {
@@ -1055,17 +1276,28 @@ private final class AgentLoop {
                 try FileManager.default.removeItem(at: url)
             }
         }
+        if contractTypes != nil {
+            for item in planned {
+                if let after = item.after {
+                    contractTypes?.formUnion(
+                        PracticalDeclarationIndex.declaredTypeNames(in: after))
+                }
+            }
+        }
         return planned.map(\.path)
     }
 
     // MARK: - Verification
 
-    private func verify(round: Int) async -> (passed: Bool, report: String) {
+    private func verify(round: Int) async -> (
+        passed: Bool, report: String, exitCodes: [Int]
+    ) {
         let runner = BoundedCommandRunner(
             timeout: .seconds(900), maximumOutputBytes: 2_000_000)
         var reports: [String] = []
         var exitCodes: [Int] = []
         var passed = true
+        var combinedOutput = ""
         let started = Date()
         for (index, command) in verifyCommands.enumerated() {
             let result: BoundedCommandResult
@@ -1082,6 +1314,7 @@ private final class AgentLoop {
             exitCodes.append(Int(result.exitCode))
             if result.exitCode != 0 { passed = false }
             let clean = result.withoutColorCodes().output
+            combinedOutput += clean + "\n"
             try? clean.write(
                 to: evidence.appendingPathComponent("verify-round-\(round)-\(index + 1).log"),
                 atomically: true, encoding: .utf8)
@@ -1110,13 +1343,167 @@ private final class AgentLoop {
             reports.append(report)
             print("… verify round \(round) command \(index + 1): exit \(result.exitCode)")
         }
+        // Regression gate: tests that passed before the first edit
+        // and fail now are named explicitly and repaired first,
+        // ahead of the task's own remaining work.
+        lastOutcome = PracticalTestResults.parse(combinedOutput)
+        lastNewFailures = baselineCaptured
+            ? PracticalTestResults.newFailures(
+                baseline: baseline, current: lastOutcome)
+            : []
+        if !lastNewFailures.isEmpty {
+            reports.append(
+                "新規失敗（編集前は合格していたテスト）: "
+                    + lastNewFailures.joined(separator: ", ")
+                    + "\nこれらを最優先で直すこと。依頼の残り作業より先に、"
+                    + "既存の振る舞いを戻すこと。")
+        }
         verifyRounds.append([
             "round": round,
             "exitCodes": exitCodes,
             "passed": passed,
+            "newFailures": lastNewFailures,
             "seconds": Date().timeIntervalSince(started),
         ])
-        return (passed, reports.joined(separator: "\n"))
+        return (passed, reports.joined(separator: "\n"), exitCodes)
+    }
+
+    /// Record which tests pass before the first edit, so a later
+    /// failure can be named as a regression the edit introduced
+    /// instead of drowning in the whole suite's output. A supervisor
+    /// may supply the baseline (captured before acceptance tests were
+    /// added, when those would not even compile); otherwise the loop
+    /// runs the verification commands once, before any edit.
+    private func captureBaselineIfNeeded() async {
+        if let baselinePath,
+           let data = try? Data(contentsOf: URL(fileURLWithPath: baselinePath)),
+           let decoded = try? JSONSerialization.jsonObject(with: data)
+               as? [String: Any] {
+            baseline.passing = Set(decoded["passing"] as? [String] ?? [])
+            baseline.failing = Set(decoded["failing"] as? [String] ?? [])
+            baselineCaptured = true
+            appendEvidence(
+                "observations.log",
+                "[baseline] supplied passing=\(baseline.passing.count) "
+                    + "failing=\(baseline.failing.count)\n")
+            return
+        }
+        guard captureBaseline else { return }
+        let runner = BoundedCommandRunner(
+            timeout: .seconds(900), maximumOutputBytes: 2_000_000)
+        var combined = ""
+        for (index, command) in verifyCommands.enumerated() {
+            let result = try? await runner.run(
+                executableURL: URL(fileURLWithPath: "/usr/bin/env"),
+                arguments: command, currentDirectoryURL: root)
+            let clean = result?.withoutColorCodes().output ?? ""
+            combined += clean + "\n"
+            try? clean.write(
+                to: evidence.appendingPathComponent("baseline-\(index + 1).log"),
+                atomically: true, encoding: .utf8)
+            print("… baseline command \(index + 1): exit \(result?.exitCode ?? -1)")
+        }
+        baseline = PracticalTestResults.parse(combined)
+        baselineCaptured = true
+        appendEvidence(
+            "observations.log",
+            "[baseline] captured passing=\(baseline.passing.count) "
+                + "failing=\(baseline.failing.count)\n")
+    }
+
+    private func updateStateSummary(
+        applied: [String],
+        verification: (passed: Bool, report: String, exitCodes: [Int])
+    ) {
+        for path in applied {
+            let url = root.appendingPathComponent(path)
+            if let contents = try? String(contentsOf: url, encoding: .utf8),
+               PracticalDeclarationIndex.fullyDescribes(source: contents) {
+                stateSummary.recordGeneratedFile(
+                    path: path,
+                    declarations: PracticalDeclarationIndex.declarations(
+                        in: contents))
+            } else {
+                stateSummary.recordDeletedFile(path: path)
+            }
+        }
+        stateSummary.passingVerifyCommands = verification.exitCodes
+            .enumerated().compactMap { $0.element == 0 ? $0.offset + 1 : nil }
+        if !acceptanceTests.isEmpty,
+           !lastOutcome.passing.isEmpty || !lastOutcome.failing.isEmpty {
+            stateSummary.passingAcceptanceTests = acceptanceTests.filter {
+                lastOutcome.passing.contains($0)
+            }
+        } else if verification.passed {
+            stateSummary.passingAcceptanceTests = lastOutcome.passing.sorted()
+        }
+        stateSummary.knownDiagnostics = verification.passed
+            ? []
+            : verification.report.components(separatedBy: "\n")
+                .filter { $0.contains("error:") || $0.contains("✘") || $0.contains("FAIL") }
+                .prefix(20).map { String($0.prefix(300)) }
+        stateSummary.remainingTasks = verification.passed
+            ? []
+            : (lastNewFailures.isEmpty
+                ? ["検証診断の解消"]
+                : ["新規失敗の解消: " + lastNewFailures.joined(separator: ", ")])
+        stateSummary.observations = observations
+        stateSummary.editRounds = editRounds
+        stateSummary.rejectedEdits = rejectedEdits
+        stateSummary.gatedObservations = gatedObservations
+        // Facts come only from execution: which commands exited how,
+        // which acceptance tests the output named as passing, and
+        // which paths were applied. Causes stay unconfirmed until a
+        // later verification proves them.
+        var facts: [String] = []
+        for (index, code) in verification.exitCodes.enumerated() {
+            facts.append("検証コマンド\(index + 1)は終了コード\(code)")
+        }
+        if !stateSummary.passingAcceptanceTests.isEmpty {
+            facts.append(
+                "受け入れテスト合格: "
+                    + stateSummary.passingAcceptanceTests.joined(separator: ", "))
+        }
+        if !lastNewFailures.isEmpty {
+            facts.append("新規失敗: " + lastNewFailures.joined(separator: ", "))
+        }
+        facts.append("適用済みファイル: " + applied.joined(separator: ", "))
+        stateSummary.facts = facts
+        stateSummary.unconfirmed = verification.passed
+            ? ["画面の手触り・実機表示は未確認"]
+            : ["診断の原因は未確定（次の検証で確かめること）"]
+                + stateSummary.remainingTasks
+        persistStateSummary()
+    }
+
+    private func persistStateSummary() {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? encoder.encode(stateSummary) {
+            try? data.write(
+                to: evidence.appendingPathComponent("state-summary.json"),
+                options: .atomic)
+        }
+    }
+
+    private func declaredTypesInTree() -> Set<String> {
+        var names: Set<String> = []
+        let fm = FileManager.default
+        guard let walker = fm.enumerator(
+            at: root, includingPropertiesForKeys: [.fileSizeKey],
+            options: [.skipsHiddenFiles]) else { return names }
+        for case let url as URL in walker {
+            let relative = String(url.path.dropFirst(root.path.count + 1))
+            if relative.contains("/.build/") || relative.hasPrefix(".build/")
+                || relative.contains("DerivedData") { continue }
+            guard url.pathExtension == "swift" else { continue }
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            guard size <= 300_000,
+                  let text = try? String(contentsOf: url, encoding: .utf8)
+            else { continue }
+            names.formUnion(PracticalDeclarationIndex.declaredTypeNames(in: text))
+        }
+        return names
     }
 
     private func appendEvidence(_ name: String, _ text: String) {
@@ -1165,7 +1552,10 @@ private final class AgentLoop {
     観測は必要最小限にすること。関係が薄いファイルまで読むと文脈が膨らみ、編集に使える余地が減る。\
     プロジェクト設定ファイル（project.pbxproj、Info.plist、Package.swift等）は診断が指すまで読まないこと。\
     依頼・受け入れテスト・入口と関係コードを読んだら、まず中核ロジックから編集して検証を回し、\
-    その後に画面や接続を足すこと。全部を読み切ってから書き始めないこと。
+    その後に画面や接続を足すこと。全部を読み切ってから書き始めないこと。\
+    確定済み事項が示されたら、そのファイルは再観測せず宣言を使って編集すること。\
+    既存の設定キー・選択肢・既定値は、依頼が名指ししない限り変えないこと（新しい設定は追加する）。\
+    「新規失敗」と示されたテストは、依頼の残り作業より先に直すこと。
     """
 
     /// First balanced JSON object in the reply, decoded as an Action.
