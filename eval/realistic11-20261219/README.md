@@ -21,3 +21,19 @@ Product条件（examiner既定ON）で測る。過去バッチとの比較では
 
 検証: `python3 validate_suite.py --dynamic --candidate ../..`（各課題5変種）。
 初回で課題側欠陥2件（s-127/s-128のplausibleWrongが受け入れ不合格）を修正。
+
+## 実行結果（2026-12-19（土）01:06〜、rem5/Qwen4、examiner既定ON、AC充電56%→80%）
+
+- 成功 7/10（s-126,129,130,132,133,134,135）。累計は75/110=68.2%だが、
+  examiner既定ON化と修理パイプライン変更後のProduct条件であり、
+  第10バッチまでの68/100とは条件が異なる（直接比較しない）。
+- 失敗3件: s-127 failed:compile、s-128 偽成功、s-131 failed:verification。
+- examiner内訳: examinerPassed 2件（s-130,135）、failuresNotConfirmed 4件
+  （s-126,129,133,134、いずれもholdout合格）、検出・確認後の修理適用1件
+  （s-128 cycle1、anchor再試行が発動。ただしholdout不合格のまま）、
+  検出・確認後に修理不成立1件（s-132 invalidInstruction、holdoutは合格）。
+  初回生成で合格しexaminer修理なしが成功の大半で、修理成功による
+  成功率押し上げは本バッチでは未確認。
+- 発見した不具合: s-128の再審査（cycle2）で再び検出・確認したが、修理提案
+  ディレクトリがcycle1と衝突しalreadyStartedで修理できなかった。
+  cycle別ディレクトリに修正（bd9f354）。再測は別実験として行う。
