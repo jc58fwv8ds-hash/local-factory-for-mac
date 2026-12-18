@@ -2,40 +2,62 @@ import Foundation
 import HarnessCore
 import HarnessExecution
 
-/// The builder's one fix after a confirmed examiner finding (split out of BatchExaminerStage.swift, 2026-10-18).
+/// The builder's fix after a confirmed examiner finding (split out of BatchExaminerStage.swift, 2026-10-18).
+/// Structured diagnosis pipeline (2026-12-18, chappy review): the measured finding reaches the builder in
+/// structured form, the builder states CAUSE/LOCATION/FIX_PLAN/RECHECK before editing, a resubmitted
+/// same change is rejected without being applied, and every round (diagnosis, files, similarity to the
+/// previous fix, observed value after) is recorded so round 2 is judged against round 1.
 extension BatchExaminerStage {
-    /// 4. Up to three fixes by the builder (2026-12-18 batch 10 recheck: two confirmed findings
-    /// rolled back after round 2 with the diagnosis still improving; a third round is cheap
-    /// next to a false success, and rollback still protects the tested state), which may decline. A fix is kept only if it builds, the package's tests pass and the
-    /// confirmed examiner tests now pass (b5-04: an off-target fix passed the package's tests and was kept while the examined
-    /// bug remained). After a first fix that leaves them failing, the builder sees the new result once; otherwise every
-    /// examiner fix is rolled back and the tested state stands.
+    /// Up to three fixes by the builder, which may decline. A fix is kept only if it builds, the package's
+    /// tests pass and the confirmed examiner tests now pass; otherwise every examiner fix is rolled back
+    /// and the tested state stands.
     static func repair(_ finding: Finding, root: URL, directory: URL, model: String, objective: String, permitted: [String],
                        protected: Set<String>, maxEdits: Int, maxLines: Int, editor: RecordedProjectFileEditor,
                        isolated: IsolatedPackageExecution, evidence: URL, budget: inout RequirementCoverage.Budget,
                        record: BatchRunRecord) async throws -> [FileChangeProposal] {
         let (confirmed, verdicts, examples) = (finding.confirmed, finding.verdicts, finding.examples)
-        func note(_ values: [String: Any]) throws { record["examinerCheck"] = values; try record.save() }
+        var rounds: [[String: Any]] = []
+        func note(_ values: [String: Any]) throws {
+            var values = values; values["repairRounds"] = rounds
+            record["examinerCheck"] = values; try record.save()
+        }
         let files = permitted.filter { $0.hasPrefix("Sources/") && !protected.contains($0) }
         var feedback = finding.feedback, applied: [RecoverableFileBatch] = [], accepted: [FileChangeProposal] = []
-        var outcome = ""
+        var outcome = "", previousProposals: [FileChangeProposal]?, previousAttempts: [String] = []
         func rollbackAll() async throws { for t in applied.reversed() { _ = try await t.run(root: root, direction: .rollback) } }
         for round in 1...3 {
             let suffix = round == 1 ? "" : "-\(round)"
-            // Diagnose before fixing (b5-04: without it the builder twice "fixed" the trailing '-' the request talked about,
-            // while the failing result "l-eading-spaces" came from the leading one; with it, one fix passed the holdout).
-            let diagnosis: String
+            // Diagnose before fixing, in fixed fields (b5-04 free-text diagnosis helped once;
+            // unstructured, it could not be checked against the next round).
+            var diagnosis: [String: String] = [:]
             do {
                 let current = try files.reduce(into: [String: String]()) { $0[$1] = try String(contentsOf: root.appendingPathComponent($1), encoding: .utf8) }
                 let map = String(decoding: try JSONSerialization.data(withJSONObject: current, options: [.sortedKeys]), as: UTF8.self)
-                let ask = objective + "\n" + feedback.components(separatedBy: "\n\nIf the request asks")[0]
+                let head = feedback.components(separatedBy: "\n\nIf the request asks")[0]
                     .components(separatedBy: "\n\nFind the actual cause")[0]
-                    + "\n\nDo not write code yet. Trace the failing input through the current code step by step and name the exact "
-                    + "line(s) that produce the wrong value, and why. At most 8 short lines.\nEDITABLE: \(map)"
-                diagnosis = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+                let ask = ExaminerRepairDiagnosis.diagnosisAsk(objective: objective, feedbackHead: head,
+                                                               previousAttempts: previousAttempts, map: map)
+                var answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
                     messages: SharedContextMessages.messages(for: ask), maximumOutputTokens: 700))
-            } catch { diagnosis = "" }
-            let fixFeedback = diagnosis.isEmpty ? feedback : feedback + "\n\nDiagnosis of the cause (from tracing the code):\n" + diagnosis
+                diagnosis = ExaminerRepairDiagnosis.parse(answer)
+                if ExaminerRepairDiagnosis.missingFields(diagnosis).count >= 2 {
+                    // One bounded re-ask for the missing fields only; the fix still proceeds
+                    // with whatever was stated, so a format slip never blocks repair.
+                    let missing = ExaminerRepairDiagnosis.missingFields(diagnosis)
+                    answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+                        messages: SharedContextMessages.messages(for: ask + "\n\nYour previous answer missed: "
+                            + missing.joined(separator: ", ") + ". Answer again with exactly the four lines."),
+                        maximumOutputTokens: 400))
+                    let reparsed = ExaminerRepairDiagnosis.parse(answer)
+                    if reparsed.count > diagnosis.count { diagnosis = reparsed }
+                }
+            } catch { diagnosis = [:] }
+            let diagnosisText = ExaminerRepairDiagnosis.fields.compactMap { field in
+                diagnosis[field].map { "\(field): \($0)" }
+            }.joined(separator: "\n")
+            let fixFeedback = diagnosisText.isEmpty ? feedback
+                : feedback + "\n\nDiagnosis of the cause (stated before editing; implement this fix plan, "
+                    + "and if the code contradicts it, follow the code and the structured finding):\n" + diagnosisText
             record.increment("modelProposalCount")
             let proposals: [FileChangeProposal]
             do {
@@ -54,16 +76,44 @@ extension BatchExaminerStage {
                         messages: SharedContextMessages.messages(for: prompt), maximumOutputTokens: 2048, structuredOutput: .structuredEditBatch))
                 }
             } catch {
+                rounds.append(["round": round, "diagnosis": diagnosis, "outcome": "declinedOrUnusable"])
                 outcome = "builderDeclinedOrUnusable round \(round) (\(error))"; break
             }
+            // Same-fix rejection: resubmitting the previous round's change (modulo comments
+            // or whitespace) after it already failed is not a new attempt. It is not applied;
+            // the repetition itself becomes the next round's feedback.
+            if let previousProposals, RuntimeRepair.isNearDuplicate(proposals, previousProposals) {
+                let similarity = RuntimeRepair.changeSimilarity(proposals, previousProposals)
+                rounds.append(["round": round, "diagnosis": diagnosis, "files": proposals.map(\.relativePath),
+                               "similarityToPrevious": similarity, "outcome": "sameFixRejected"])
+                try note(["outcome": "sameFixRejected round \(round)", "confirmed": confirmed,
+                          "verdicts": verdicts, "examples": examples])
+                outcome = "rolledBack round \(round) (same fix resubmitted)"
+                previousAttempts.append(ExaminerRepairDiagnosis.attemptSummary(
+                    round: round, diagnosis: diagnosis, files: proposals.map(\.relativePath),
+                    stillFailing: confirmed, observedAfter: ["unchanged — same change resubmitted, not applied"]))
+                feedback = "Your fix resubmitted the previous round's change (similarity "
+                    + String(format: "%.2f", similarity) + "), which already failed, so it was not applied.\n"
+                    + finding.feedback
+                    + "\n\nFind a different mechanism: state why the previous change left the observed value "
+                    + "wrong, then change that mechanism. If the test expects something the request does not "
+                    + "ask for, return {\"edits\":[]}."
+                continue
+            }
+            let similarity = previousProposals.map { RuntimeRepair.changeSimilarity(proposals, $0) }
+            previousProposals = proposals
             let transaction = RecoverableFileBatch(directory: directory.appendingPathComponent("transaction-examiner" + suffix))
             try await transaction.prepare(root: root, proposals: proposals, allowed: Set(files), protected: protected)
             _ = try await transaction.run(root: root, direction: .resume)
             applied.append(transaction)
             if try await BatchCompilerRepair.compile(isolated, evidence: evidence, root: root) != nil {
+                rounds.append(["round": round, "diagnosis": diagnosis, "files": proposals.map(\.relativePath),
+                               "similarityToPrevious": similarity ?? -1, "outcome": "doesNotCompile"])
                 outcome = "rolledBack round \(round) (does not compile)"; break
             }
             guard case .passed = try await BatchCompilerRepair.test(isolated, evidence: evidence) else {
+                rounds.append(["round": round, "diagnosis": diagnosis, "files": proposals.map(\.relativePath),
+                               "similarityToPrevious": similarity ?? -1, "outcome": "testsFail"])
                 outcome = "rolledBack round \(round) (tests fail)"; break
             }
             accepted += proposals
@@ -72,6 +122,13 @@ extension BatchExaminerStage {
             let stillFailing = confirmed.filter { name in
                 !SecondCandidate.matches(#"✔ Test (examiner_\w+)\(\) passed"#, in: recheck).contains(name)
             }
+            let observedAfter = stillFailing.flatMap { name in
+                expectationFailures(of: name, in: recheck).map { "\(name): expected \($0.expected), observed \($0.actual)" }
+            }
+            rounds.append(["round": round, "diagnosis": diagnosis, "files": proposals.map(\.relativePath),
+                           "similarityToPrevious": similarity ?? -1,
+                           "outcome": stillFailing.isEmpty ? "applied" : "examinerTestsStillFail",
+                           "stillFailing": stillFailing, "observedAfter": observedAfter])
             if stillFailing.isEmpty {
                 _ = budget.consume(.examinerRepair)
                 record.append("recoveryActions", "examinerRepair")
@@ -80,8 +137,15 @@ extension BatchExaminerStage {
                 return accepted
             }
             outcome = "rolledBack round \(round) (examiner tests still fail: \(stillFailing.joined(separator: ", ")))"
+            previousAttempts.append(ExaminerRepairDiagnosis.attemptSummary(
+                round: round, diagnosis: diagnosis, files: proposals.map(\.relativePath),
+                stillFailing: stillFailing, observedAfter: observedAfter))
             feedback = "Your previous fix did not make the reviewer's test pass. After it, the test still fails:\n"
                 + stillFailing.map { testBody($0, in: finding.tests) + "\n" + failureDetail($0, in: recheck) }.joined(separator: "\n\n")
+                + "\n\n" + ExaminerRepairDiagnosis.structuredBlock(
+                    entries: finding.entries.filter { stillFailing.contains($0.test) },
+                    invariantRules: finding.invariantRules.filter { stillFailing.contains($0.test) })
+                + "\n\nPrevious attempts:\n" + previousAttempts.joined(separator: "\n")
                 + "\n\nFind the actual cause in the code and fix it. If the test expects something the request does not ask for, "
                 + "return {\"edits\":[]}."
         }

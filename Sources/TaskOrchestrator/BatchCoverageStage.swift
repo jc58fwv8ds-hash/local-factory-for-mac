@@ -34,8 +34,14 @@ enum BatchCoverageStage {
         // for a different reason than the one before it earns one further round with the new failure
         // shown to the model; the same reason twice still stops (2026-12-15 s-03).
         var replanReasons: Set<String> = []
+        // Plan duplication (2026-12-18 chappy review): a replan that resubmits the same
+        // requirements/targets/examples in new words is the same plan. The similarity is
+        // recorded and named in the next feedback; the bounded loop still stops it.
+        var previousPlanInCall: RequirementCoveragePlan?
+        var duplicateNote: String?
         func accumulate(_ observation: String) {
-            note = [note, observation].compactMap { $0 }.joined(separator: "\n")
+            note = [note, duplicateNote, observation].compactMap { $0 }.joined(separator: "\n")
+            duplicateNote = nil
         }
         func consumeReplan(reason: String, budget: inout RequirementCoverage.Budget) -> Bool {
             guard !replanReasons.contains(reason) else { return false }
@@ -141,6 +147,19 @@ enum BatchCoverageStage {
                 "relatedEvidence": assessment.relatedEvidence, "invalidTargets": assessment.invalidTargets,
                 "planRequestedPromotions": promotions, "editable": scope.editable, "readOnly": scope.readOnly] as [String: Any])
             record["permittedFiles"] = scope.editable; record["readOnlyEvidence"] = scope.readOnly; try record.save()
+            if let previousPlanInCall {
+                let similarity = RequirementCoverage.planSimilarity(plan, previousPlanInCall)
+                record.append("planSimilarities", ["attemptDirectory": directory.lastPathComponent,
+                    "index": index, "similarity": similarity] as [String: Any]); try record.save()
+                if similarity >= RequirementCoverage.planDuplicateThreshold {
+                    duplicateNote = "Your new plan is substantively the same as the previous one (similarity "
+                        + String(format: "%.2f", similarity) + ": same requirements, targets and examples). "
+                        + "Rewording does not count as a replan. Change the substance: which inputs are "
+                        + "included/excluded, ordering or tie-breaking, a boundary case, invalid/empty "
+                        + "handling, or the worked example itself — and say which dimension changed."
+                }
+            }
+            previousPlanInCall = plan
             lastPlan = plan
             switch assessment.status {
             case .ready:

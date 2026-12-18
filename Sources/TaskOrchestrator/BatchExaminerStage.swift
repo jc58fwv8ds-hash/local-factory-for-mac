@@ -37,6 +37,9 @@ enum BatchExaminerStage {
     struct Finding {
         let feedback: String; let confirmed: [String]; let verdicts: [String: String]; let examples: [String]
         let tests: String; let target: String; let visibleTests: [String: String]; let candidate: URL
+        /// Measured failures in structured form for the repair diagnosis (2026-12-18).
+        let entries: [ExaminerRepairDiagnosis.Entry]
+        let invariantRules: [(test: String, rule: String, violations: [String])]
     }
 
     /// Runs the examiner file on a throwaway copy of `root` (OS sandbox); returns the test output.
@@ -217,6 +220,7 @@ enum BatchExaminerStage {
         // when its value equals the test's expectation and differs from what the new code returned. Measured on 112 runs
         // (83 fixed + 29 fresh): alarms 9 of 10 right (27B with the old second opinion: 17 of 30), 1 genuine run in 82 flagged.
         var confirmed: [String] = [], verdicts: [String: String] = [:], examples: [String] = []
+        var entries: [ExaminerRepairDiagnosis.Entry] = []
         var asked = 0, blind: [[String: String]] = []
         for name in failed {
             let body = testBody(name, in: tests)
@@ -280,6 +284,8 @@ enum BatchExaminerStage {
                              .merging(slips.isEmpty ? [:] : ["arithmetic": slips.joined(separator: "; ")]) { $1 })
                 if result == "code_wrong" {
                     verdict = result
+                    entries.append(.init(test: name, kind: "expectation", expression: failure.expression,
+                                         expected: failure.expected, observed: failure.actual))
                     examples.append(plainExample(answer: answer, failure: failure))
                 } else if verdict == "unclear" { verdict = result }
             }
@@ -318,13 +324,20 @@ enum BatchExaminerStage {
         let invariantSection = confirmed.filter { kinds[$0] == "invariant" }.map { name in
             "Violated rule: \(propertyRules[name] ?? name)\n" + failureDetail(name, in: output)
         }.joined(separator: "\n")
+        let invariantRules: [(test: String, rule: String, violations: [String])] =
+            confirmed.filter { kinds[$0] == "invariant" }.map {
+                (test: $0, rule: propertyRules[$0] ?? $0, violations: invariantViolations(of: $0, in: output))
+            }
+        let structured = ExaminerRepairDiagnosis.structuredBlock(entries: entries, invariantRules: invariantRules)
         let feedback = "Your change passed the existing tests, but an independent reviewer's test for the request fails:\n"
             + confirmed.map { testBody($0, in: tests) }.joined(separator: "\n\n")
             + "\n\nWhat your code returned:\n" + confirmed.map { failureDetail($0, in: output) }.joined(separator: "\n")
             + (invariantSection.isEmpty ? "" : "\n\n" + invariantSection)
+            + "\n\n" + structured
             + "\n\nIf the request asks for what this test expects, fix the code. If the test expects something the request does "
             + "not ask for or miscalculates, return {\"edits\":[]}."
         return Finding(feedback: feedback, confirmed: confirmed, verdicts: verdicts, examples: examples, tests: tests,
-                       target: target, visibleTests: visibleTests, candidate: candidate)
+                       target: target, visibleTests: visibleTests, candidate: candidate,
+                       entries: entries, invariantRules: invariantRules)
     }
 }

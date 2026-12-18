@@ -145,6 +145,8 @@ package enum TaskOrchestrator {
         var promotionUsed = false
         var feedback: String?
         var previousDiff: String?
+        var previousProposals: [FileChangeProposal]?
+        var previousPlan: RequirementCoveragePlan?
         var runtimeFeedback: String?
         var runtimePlan: RequirementCoveragePlan?
         var verificationFailures = 0
@@ -206,13 +208,33 @@ package enum TaskOrchestrator {
             // A replan that reproduces the rejected change is not applied or re-tested. Once, the
             // repetition itself is handed back as an observation and the model re-derives with a
             // different approach (2026-12-15 s-12); a second repetition ends the task.
-            if let previousDiff, RuntimeRepair.fingerprint(proposals) == previousDiff {
+            // Near-duplicates count too (2026-12-18 chappy review): the same logic resubmitted
+            // with cosmetic edits, or under a reworded but substantively identical plan, is the
+            // same attempt. Similarity is recorded either way so the stop is auditable.
+            let exactRepeat = previousDiff != nil && RuntimeRepair.fingerprint(proposals) == previousDiff
+            let changeSimilarity = previousProposals.map { RuntimeRepair.changeSimilarity(proposals, $0) }
+            let planSimilarity = previousPlan.map { RequirementCoverage.planSimilarity(plan, $0) }
+            if previousProposals != nil {
+                record.append("replanSimilarities", ["attempt": attempt,
+                    "changeSimilarity": changeSimilarity ?? -1, "planSimilarity": planSimilarity ?? -1,
+                    "exactRepeat": exactRepeat] as [String: Any]); try record.save()
+            }
+            let nearRepeat = previousProposals.map { RuntimeRepair.isNearDuplicate(proposals, $0) } ?? false
+            let planRepeat = (planSimilarity ?? 0) >= RequirementCoverage.planDuplicateThreshold
+                && (changeSimilarity ?? 0) >= 0.85
+            if exactRepeat || nearRepeat || planRepeat {
                 if attempt == 2, budget.consume(.repeatedReplan) {
                     record.append("recoveryActions", "repeatedReplan"); try record.save()
-                    let observation = "Your replan reproduced the rejected change exactly, so it was not applied. "
-                        + "Do not resubmit the same change. Re-derive it from the objective: for every requirement, "
-                        + "walk its example through your planned change step by step, find where the result would "
-                        + "differ from the example, and change the approach there."
+                    let observation = "Your replan reproduced the rejected change"
+                        + (exactRepeat ? " exactly" : " in substance (change similarity "
+                            + String(format: "%.2f", changeSimilarity ?? 0) + ", plan similarity "
+                            + String(format: "%.2f", planSimilarity ?? 0) + ")")
+                        + ", so it was not applied. Do not resubmit the same change or the same plan in new "
+                        + "words. Re-derive it from the objective: for every requirement, walk its example "
+                        + "through your planned change step by step, find where the result would differ, and "
+                        + "change the approach there — which inputs are included/excluded, ordering or "
+                        + "tie-breaking, a boundary, invalid/empty handling, or representation units. State "
+                        + "in the plan which dimension changed."
                     feedback = [feedback, runtimeFeedback, observation].compactMap { $0 }.joined(separator: "\n")
                     runtimeFeedback = nil; runtimePlan = nil
                     try await ledger.end("propose", succeeded: false)
@@ -351,14 +373,14 @@ package enum TaskOrchestrator {
                     if verdict.runtimeRepairEligible && verificationFailures == 1 && budget.consume(.runtimeRepair) {
                         runtimePlan = plan
                         runtimeFeedback = RuntimeRepair.feedback(verdict: verdict, diff: CompilerRepair.renderDiff(changed))
-                        previousDiff = RuntimeRepair.fingerprint(proposals)
+                        previousDiff = RuntimeRepair.fingerprint(proposals); previousProposals = proposals; previousPlan = plan
                         record.append("recoveryActions", "runtimeRepair"); try record.save()
                         continue attempts
                     }
                     if verdict.kind == .assertion, verificationFailures == 1, budget.consume(.requirementReplan) {
                         record.append("recoveryActions", "requirementReplan"); try record.save()
                         feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
-                        previousDiff = RuntimeRepair.fingerprint(proposals)
+                        previousDiff = RuntimeRepair.fingerprint(proposals); previousProposals = proposals; previousPlan = plan
                         continue attempts
                     }
                     // Second verification failure earns one further attempt with boundary
@@ -378,7 +400,7 @@ package enum TaskOrchestrator {
                         + "states (just below, exactly at, and just above each bound; "
                         + "leading/trailing/empty/maximum/minimum positions), "
                         + "walk each case through your planned change, and fix every case whose result would differ."
-                    previousDiff = RuntimeRepair.fingerprint(proposals)
+                    previousDiff = RuntimeRepair.fingerprint(proposals); previousProposals = proposals; previousPlan = plan
                     runtimeFeedback = nil; runtimePlan = nil
                     continue attempts
                 }

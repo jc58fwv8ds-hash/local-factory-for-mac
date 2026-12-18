@@ -414,14 +414,52 @@ public enum RequirementCoverage {
         """
     }
 
+    /// Token similarity (0...1) of two coverage plans over what decides the work:
+    /// requirement text, editable targets, relevant symbols and the worked example.
+    /// Rationale wording is excluded — rewording the same plan is the same plan
+    /// (chappy review 2026-12-18, blind-replan duplication).
+    public static func planSimilarity(_ a: RequirementCoveragePlan, _ b: RequirementCoveragePlan) -> Double {
+        func tokens(_ plan: RequirementCoveragePlan) -> [String: Int] {
+            var counts: [String: Int] = [:]
+            for item in plan.requirements {
+                let text = ([item.requirement, item.example ?? ""] + item.editable_targets + item.relevant_symbols)
+                    .joined(separator: " ")
+                for token in text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "_" }) {
+                    counts[String(token), default: 0] += 1
+                }
+            }
+            return counts
+        }
+        let (x, y) = (tokens(a), tokens(b))
+        if x.isEmpty && y.isEmpty { return 1 }
+        var intersection = 0, union = 0
+        for key in Set(x.keys).union(y.keys) {
+            intersection += min(x[key] ?? 0, y[key] ?? 0)
+            union += max(x[key] ?? 0, y[key] ?? 0)
+        }
+        return union == 0 ? 1 : Double(intersection) / Double(union)
+    }
+
+    public static let planDuplicateThreshold = 0.92
+
     /// Verification-guided replan feedback. Deliberately abstract: never includes test
     /// names, assertions, expected values, hidden sources or diagnostics from tests.
+    /// Staged disclosure (chappy review 2026-12-18): the fact of failure plus the
+    /// abstract dimensions to re-audit, never the failing case itself — with no
+    /// dimensions named the replan was blind and repeated the same logic.
     public static func verificationFeedback(previousPlan: RequirementCoveragePlan, diff: String) -> String {
         let plan = (try? String(decoding: JSONEncoder().encode(previousPlan), as: UTF8.self)) ?? "{}"
         return """
         Your previous change compiled, but verification found that some of the original requirements are not met. \
-        Re-check every requirement's coverage against the objective. Your previous plan: \(plan) \
-        Your previous diff: \(diff)
+        The failing case is not shown. Re-audit every requirement against the objective along each of these \
+        dimensions, and say in the plan which dimension you changed and why: (1) which inputs are included in \
+        and excluded from each count, sum, group or selection; (2) ordering and tie-breaking, and whether \
+        ranking is over the whole set or per group; (3) boundaries — just below, exactly at, and just above \
+        each bound, and leading/trailing/empty positions; (4) invalid or empty input and what it must return; \
+        (5) units and representation (characters vs scalars vs bytes, rounding, sign). Walk one concrete \
+        example per requirement through the new logic step by step; if the walk gives the same result as your \
+        previous change on every dimension, the plan is a repeat and will be rejected. \
+        Your previous plan: \(plan) Your previous diff: \(diff)
         """
     }
 }

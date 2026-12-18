@@ -48,4 +48,46 @@ struct VerificationAdjudicationTests {
         #expect(RuntimeRepair.fingerprint([p("a", "x"), p("b", "y")]) == RuntimeRepair.fingerprint([p("b", "y"), p("a", "x")]))
         #expect(RuntimeRepair.fingerprint([p("a", "x")]) != RuntimeRepair.fingerprint([p("a", "y")]))
     }
+
+    @Test func nearDuplicateIgnoresCosmeticsButNotRealFixes() {
+        func p(_ new: String) -> FileChangeProposal {
+            .init(relativePath: "Sources/A/B.swift",
+                  originalContent: "func f() -> Int {\n    0\n}\n",
+                  proposedContent: new, diffLines: [],
+                  summary: .init(addedLineCount: 1, removedLineCount: 1))
+        }
+        let first = p("func f() -> Int {\n    let xs = [1, 2, 3]\n    return xs.filter { $0 > 1 }.count\n}\n")
+        let cosmetic = p("func f() -> Int {\n    // count the big ones\n    let xs = [1, 2, 3]\n        return xs.filter { $0 > 1 }.count\n}\n")
+        let boundaryFix = p("func f() -> Int {\n    let xs = [1, 2, 3]\n    return xs.filter { $0 >= 1 }.count\n}\n")
+        let different = p("func f() -> Int {\n    return [1, 2, 3].reduce(0, +)\n}\n")
+        #expect(RuntimeRepair.changeSimilarity([first], [first]) == 1)
+        #expect(RuntimeRepair.isNearDuplicate([cosmetic], [first]))
+        #expect(!RuntimeRepair.isNearDuplicate([boundaryFix], [first]))
+        #expect(!RuntimeRepair.isNearDuplicate([different], [first]))
+        #expect(RuntimeRepair.changeSimilarity([different], [first]) < 0.85)
+    }
+
+    @Test func planSimilarityIgnoresRationaleWording() {
+        func plan(_ rationale: String, example: String) -> RequirementCoveragePlan {
+            .init(requirements: [.init(requirement: "count eligible rows", relevant_symbols: ["count"],
+                                       editable_targets: ["Sources/A/B.swift"], read_only_evidence: [],
+                                       rationale: rationale, coverage: "complete", example: example)])
+        }
+        let a = plan("because reasons", example: "rows [a, b] -> 1")
+        let reworded = plan("an entirely different explanation in other words", example: "rows [a, b] -> 1")
+        let changed = plan("because reasons", example: "rows [a, b, c] -> 3 eligible only")
+        #expect(RequirementCoverage.planSimilarity(a, reworded) == 1)
+        #expect(RequirementCoverage.planSimilarity(a, changed) < RequirementCoverage.planDuplicateThreshold)
+    }
+
+    @Test func verificationFeedbackNamesDimensionsWithoutLeakingCases() {
+        let plan = RequirementCoveragePlan(requirements: [
+            .init(requirement: "count eligible rows", relevant_symbols: ["count"],
+                  editable_targets: ["Sources/A/B.swift"], read_only_evidence: [],
+                  rationale: "r", coverage: "complete", example: "rows -> 1")])
+        let feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: "diff")
+        #expect(feedback.contains("included in") && feedback.contains("tie-breaking"))
+        #expect(feedback.contains("invalid or empty") && feedback.contains("representation"))
+        #expect(feedback.contains("will be rejected"))
+    }
 }
