@@ -1,0 +1,29 @@
+{
+ "id": "s-166",
+ "objective": "簡易スプレッドシート evaluateSheet を実装してください。セル名（A1形式の大文字1文字＋数字）と、整数または \"=セル名\" 形式の参照、または \"=セル名+セル名\" 形式の加算を値とする辞書を受け取り、全セルの整数値を辞書で返します。参照先が存在しない場合、循環参照がある場合、値の形式が違う場合はnilです。例：[\"A1\": \"10\", \"B1\": \"=A1\", \"C1\": \"=A1+B1\"] は [\"A1\": 10, \"B1\": 10, \"C1\": 20] です。負の整数も可です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SheetKit\", targets: [.target(name: \"SheetKit\"), .testTarget(name: \"SheetKitTests\", dependencies: [\"SheetKit\"])])\n",
+  "Sources/SheetKit/Sheet.swift": "import Foundation\n\npublic func evaluateSheet(_ cells: [String: String]) -> [String: Int]? {\n    return nil\n}\n",
+  "Tests/SheetKitTests/AcceptanceTests.swift": "import Testing\n@testable import SheetKit\n@Test func sheetBasic() {\n    #expect(evaluateSheet([\"A1\": \"10\", \"B1\": \"20\", \"C1\": \"=A1+B1\"]) == [\"A1\": 10, \"B1\": 20, \"C1\": 30])\n    #expect(evaluateSheet([:]) == [:])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/SheetKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 51,
+ "reference": {
+  "Sources/SheetKit/Sheet.swift": "import Foundation\n\npublic func evaluateSheet(_ cells: [String: String]) -> [String: Int]? {\n    var resolved: [String: Int] = [:]\n    var visiting: Set<String> = []\n    func isCellName(_ s: String) -> Bool {\n        let chars = Array(s)\n        return chars.count >= 2 && chars[0].isUppercase && chars[0].isLetter\n            && chars.dropFirst().allSatisfy { $0.isNumber }\n    }\n    func value(of name: String) -> Int? {\n        if let cached = resolved[name] { return cached }\n        guard let raw = cells[name], !visiting.contains(name) else { return nil }\n        visiting.insert(name)\n        defer { visiting.remove(name) }\n        let result: Int?\n        if raw.hasPrefix(\"=\") {\n            let body = String(raw.dropFirst())\n            let parts = body.split(separator: \"+\", omittingEmptySubsequences: false).map(String.init)\n            if parts.count == 1, isCellName(parts[0]) {\n                result = value(of: parts[0])\n            } else if parts.count == 2, isCellName(parts[0]), isCellName(parts[1]),\n                      let a = value(of: parts[0]), let b = value(of: parts[1]) {\n                result = a + b\n            } else {\n                result = nil\n            }\n        } else {\n            result = Int(raw)\n        }\n        if let result { resolved[name] = result }\n        return result\n    }\n    for name in cells.keys {\n        guard isCellName(name), value(of: name) != nil else { return nil }\n    }\n    return resolved\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/SheetKitTests/HoldoutTests.swift": "import Testing\n@testable import SheetKit\n@Test func sheetHold() {\n    #expect(evaluateSheet([\"A1\": \"10\", \"B1\": \"=A1\", \"C1\": \"=A1+B1\"]) == [\"A1\": 10, \"B1\": 10, \"C1\": 20])\n    #expect(evaluateSheet([\"A1\": \"=B1\", \"B1\": \"=A1\"]) == nil)\n    #expect(evaluateSheet([\"A1\": \"=Z9\"]) == nil)\n    #expect(evaluateSheet([\"A1\": \"abc\"]) == nil)\n    #expect(evaluateSheet([\"A1\": \"-5\", \"B2\": \"=A1+A1\"]) == [\"A1\": -5, \"B2\": -10])\n    #expect(evaluateSheet([\"A1\": \"=A1\"]) == nil)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/SheetKit/Sheet.swift": "import Foundation\n\npublic func evaluateSheet(_ cells: [String: String]) -> [String: Int]? {\n    var resolved: [String: Int] = [:]\n    for (name, raw) in cells {\n        if raw.hasPrefix(\"=\") {\n            let body = String(raw.dropFirst())\n            let parts = body.split(separator: \"+\").map(String.init)\n            var sum = 0\n            for part in parts {\n                guard let v = cells[part], let n = Int(v) else { return nil }\n                sum += n\n            }\n            resolved[name] = sum\n        } else {\n            guard let n = Int(raw) else { return nil }\n            resolved[name] = n\n        }\n    }\n    return resolved\n}\n"
+ },
+ "origin": "表計算",
+ "rationale": "循環参照・多段参照を固定"
+}

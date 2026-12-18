@@ -1,0 +1,32 @@
+{
+ "id": "s-174",
+ "objective": "登録検証を2ファイルで実装してください。Email.swift の isValidEmail は、メールアドレスが次の条件を全て満たす場合にtrueを返します。@ がちょうど1つ、@ の前が空でない、@ の後ろにドットで区切られた2つ以上の部分があり各部分が空でない、空白を含まない。Password.swift の isValidPassword は、8文字以上で、英字と数字を両方含む場合にtrueを返します。例：isValidEmail(\"a@b.co\") はtrue、isValidEmail(\"a@b\") はfalse、isValidPassword(\"abcd1234\") はtrue、isValidPassword(\"abcdefgh\") はfalseです。",
+ "size": "medium",
+ "category": "multi-file feature",
+ "multiFile": true,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SignupKit\", targets: [.target(name: \"SignupKit\"), .testTarget(name: \"SignupKitTests\", dependencies: [\"SignupKit\"])])\n",
+  "Sources/SignupKit/Email.swift": "import Foundation\n\npublic func isValidEmail(_ email: String) -> Bool {\n    return false\n}\n",
+  "Sources/SignupKit/Password.swift": "import Foundation\n\npublic func isValidPassword(_ password: String) -> Bool {\n    return false\n}\n",
+  "Tests/SignupKitTests/AcceptanceTests.swift": "import Testing\n@testable import SignupKit\n@Test func signupBasic() {\n    #expect(isValidEmail(\"a@b.co\") == true)\n    #expect(isValidEmail(\"a@b\") == false)\n    #expect(isValidPassword(\"abcd1234\") == true)\n    #expect(isValidPassword(\"abcdefgh\") == false)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/SignupKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 4,
+ "maxLines": 21,
+ "reference": {
+  "Sources/SignupKit/Email.swift": "import Foundation\n\npublic func isValidEmail(_ email: String) -> Bool {\n    let parts = email.split(separator: \"@\", omittingEmptySubsequences: false)\n    guard parts.count == 2 else { return false }\n    let local = parts[0]\n    let domain = parts[1]\n    guard !local.isEmpty, !domain.isEmpty,\n          !email.contains(\" \") else { return false }\n    let domainParts = domain.split(separator: \".\", omittingEmptySubsequences: false)\n    guard domainParts.count >= 2,\n          domainParts.allSatisfy({ !$0.isEmpty }) else { return false }\n    return true\n}\n",
+  "Sources/SignupKit/Password.swift": "import Foundation\n\npublic func isValidPassword(_ password: String) -> Bool {\n    guard password.count >= 8 else { return false }\n    let hasLetter = password.contains { $0.isLetter }\n    let hasDigit = password.contains { $0.isNumber }\n    return hasLetter && hasDigit\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/SignupKitTests/HoldoutTests.swift": "import Testing\n@testable import SignupKit\n@Test func signupHold() {\n    #expect(isValidEmail(\"a@@b.co\") == false)\n    #expect(isValidEmail(\"@b.co\") == false)\n    #expect(isValidEmail(\"a@.co\") == false)\n    #expect(isValidEmail(\"a b@c.co\") == false)\n    #expect(isValidPassword(\"abc123\") == false)\n    #expect(isValidPassword(\"12345678\") == false)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/SignupKit/Email.swift": "import Foundation\n\npublic func isValidEmail(_ email: String) -> Bool {\n    email.contains(\"@\") && email.contains(\".\")\n}\n",
+  "Sources/SignupKit/Password.swift": "import Foundation\n\npublic func isValidPassword(_ password: String) -> Bool {\n    guard password.count >= 8 else { return false }\n    let hasLetter = password.contains { $0.isLetter }\n    let hasDigit = password.contains { $0.isNumber }\n    return hasLetter && hasDigit\n}\n"
+ },
+ "origin": "登録フォーム",
+ "rationale": "メール形式の各条件を固定"
+}

@@ -1,0 +1,29 @@
+{
+ "id": "s-173",
+ "objective": "空き時間 earliestSlot を実装してください。忙しい区間（開始分、終了分）の配列、勤務開始・終了分、必要な長さ（分）を受け取り、勤務時間内で必要な長さが確保できる最も早い開始分を返します。区間は半開区間 [開始, 終了) で、終了が開始以下の区間は無視します。勤務時間の外にはみ出す区間は勤務時間で切り取ります。確保できない場合はnilです。例：忙しい区間 [(60, 120), (180, 240)]、勤務 0〜480、長さ60なら開始は0です。長さ61なら120です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SlotKit\", targets: [.target(name: \"SlotKit\"), .testTarget(name: \"SlotKitTests\", dependencies: [\"SlotKit\"])])\n",
+  "Sources/SlotKit/Slot.swift": "import Foundation\n\npublic func earliestSlot(busy: [(Int, Int)], workStart: Int, workEnd: Int, duration: Int) -> Int? {\n    return nil\n}\n",
+  "Tests/SlotKitTests/AcceptanceTests.swift": "import Testing\n@testable import SlotKit\n@Test func slotBasic() {\n    #expect(earliestSlot(busy: [(60, 120), (180, 240)], workStart: 0, workEnd: 480, duration: 60) == 0)\n    #expect(earliestSlot(busy: [(60, 120), (180, 240)], workStart: 0, workEnd: 480, duration: 61) == 240)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/SlotKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 18,
+ "reference": {
+  "Sources/SlotKit/Slot.swift": "import Foundation\n\npublic func earliestSlot(busy: [(Int, Int)], workStart: Int, workEnd: Int, duration: Int) -> Int? {\n    guard duration > 0, workEnd > workStart else { return nil }\n    let clipped = busy.compactMap { interval -> (Int, Int)? in\n        let start = max(interval.0, workStart)\n        let end = min(interval.1, workEnd)\n        return end > start ? (start, end) : nil\n    }.sorted { $0.0 < $1.0 }\n    var cursor = workStart\n    for interval in clipped {\n        if interval.0 - cursor >= duration { return cursor }\n        cursor = max(cursor, interval.1)\n    }\n    return workEnd - cursor >= duration ? cursor : nil\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/SlotKitTests/HoldoutTests.swift": "import Testing\n@testable import SlotKit\n@Test func slotHold() {\n    #expect(earliestSlot(busy: [(0, 480)], workStart: 0, workEnd: 480, duration: 1) == nil)\n    #expect(earliestSlot(busy: [(-100, 60), (120, 999)], workStart: 0, workEnd: 480, duration: 60) == 60)\n    #expect(earliestSlot(busy: [(100, 50)], workStart: 0, workEnd: 480, duration: 480) == 0)\n    #expect(earliestSlot(busy: [], workStart: 60, workEnd: 120, duration: 61) == nil)\n    #expect(earliestSlot(busy: [(500, 600)], workStart: 0, workEnd: 480, duration: 481) == nil)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/SlotKit/Slot.swift": "import Foundation\n\npublic func earliestSlot(busy: [(Int, Int)], workStart: Int, workEnd: Int, duration: Int) -> Int? {\n    guard duration > 0, workEnd > workStart else { return nil }\n    let sorted = busy.filter { $0.1 > $0.0 }.sorted { $0.0 < $1.0 }\n    var cursor = workStart\n    for interval in sorted {\n        if interval.0 - cursor >= duration { return cursor }\n        cursor = max(cursor, interval.1)\n    }\n    return workEnd - cursor >= duration ? cursor : nil\n}\n"
+ },
+ "origin": "予定調整",
+ "rationale": "勤務時間での切り取りを固定"
+}

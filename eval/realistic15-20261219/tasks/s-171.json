@@ -1,0 +1,29 @@
+{
+ "id": "s-171",
+ "objective": "段落整形 justify を実装してください。単語の配列と行幅を受け取り、各行がちょうど行幅文字になるよう単語の間の空白を配分した行の配列を返します。単語は順序どおりに詰め、次の単語が空白1つを挟んで入らない場合は改行します。最後の行は左寄せ（単語間は空白1つ、末尾埋めなし）です。単語が1つだけの行は、その単語の後ろを空白で埋めて行幅にします（最後の行を除く）。行幅が1未満、または単語が無い場合は空の配列です。行幅より長い単語はそのまま1行に置きます（分割しません）。例：justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8) は [\"aa bb cc\", \"dd\"] です。余りの空白は左の間隔から順に1つずつ多く配分します。例：justify([\"a\", \"b\", \"c\", \"d\"], width: 7) は [\"a  b  c\", \"d\"] ではなく、詰め方により [\"a b c d\"] が幅7にちょうど入る場合はその1行です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"JustifyKit\", targets: [.target(name: \"JustifyKit\"), .testTarget(name: \"JustifyKitTests\", dependencies: [\"JustifyKit\"])])\n",
+  "Sources/JustifyKit/Justify.swift": "import Foundation\n\npublic func justify(_ words: [String], width: Int) -> [String] {\n    return []\n}\n",
+  "Tests/JustifyKitTests/AcceptanceTests.swift": "import Testing\n@testable import JustifyKit\n@Test func justifyBasic() {\n    #expect(justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8) == [\"aa bb cc\", \"dd\"])\n    #expect(justify([], width: 8) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/JustifyKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 60,
+ "reference": {
+  "Sources/JustifyKit/Justify.swift": "import Foundation\n\npublic func justify(_ words: [String], width: Int) -> [String] {\n    guard width >= 1, !words.isEmpty else { return [] }\n    var lines: [[String]] = []\n    var current: [String] = []\n    var length = 0\n    for word in words {\n        if current.isEmpty {\n            current = [word]\n            length = word.count\n        } else if length + 1 + word.count <= width {\n            current.append(word)\n            length += 1 + word.count\n        } else {\n            lines.append(current)\n            current = [word]\n            length = word.count\n        }\n    }\n    lines.append(current)\n    return lines.enumerated().map { index, line in\n        if index == lines.count - 1 {\n            return line.joined(separator: \" \")\n        }\n        if line.count == 1 {\n            let word = line[0]\n            return word.count >= width ? word : word + String(repeating: \" \", count: width - word.count)\n        }\n        let totalChars = line.reduce(0) { $0 + $1.count }\n        let gaps = line.count - 1\n        let spaces = width - totalChars\n        let base = spaces / gaps\n        let extra = spaces % gaps\n        var result = \"\"\n        for (i, word) in line.enumerated() {\n            result += word\n            if i < gaps {\n                result += String(repeating: \" \", count: base + (i < extra ? 1 : 0))\n            }\n        }\n        return result\n    }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/JustifyKitTests/HoldoutTests.swift": "import Testing\n@testable import JustifyKit\n@Test func justifyHold() {\n    #expect(justify([\"a\", \"b\", \"c\", \"dd\"], width: 6) == [\"a  b c\", \"dd\"])\n    #expect(justify([\"aaa\", \"bb\"], width: 5) == [\"aaa  \", \"bb\"])\n    #expect(justify([\"a\"], width: 0) == [])\n    #expect(justify([\"abcdef\", \"g\"], width: 3) == [\"abcdef\", \"g\"])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/JustifyKit/Justify.swift": "import Foundation\n\npublic func justify(_ words: [String], width: Int) -> [String] {\n    guard width >= 1, !words.isEmpty else { return [] }\n    var lines: [[String]] = []\n    var current: [String] = []\n    var length = 0\n    for word in words {\n        if current.isEmpty {\n            current = [word]\n            length = word.count\n        } else if length + 1 + word.count <= width {\n            current.append(word)\n            length += 1 + word.count\n        } else {\n            lines.append(current)\n            current = [word]\n            length = word.count\n        }\n    }\n    lines.append(current)\n    return lines.enumerated().map { index, line in\n        if index == lines.count - 1 || line.count == 1 {\n            return line.joined(separator: \" \")\n        }\n        let totalChars = line.reduce(0) { $0 + $1.count }\n        let gaps = line.count - 1\n        let spaces = width - totalChars\n        let base = spaces / gaps\n        let extra = spaces % gaps\n        var result = \"\"\n        for (i, word) in line.enumerated() {\n            result += word\n            if i < gaps {\n                result += String(repeating: \" \", count: base + (i < extra ? 1 : 0))\n            }\n        }\n        return result\n    }\n}\n"
+ },
+ "origin": "テキスト整形",
+ "rationale": "余り空白の左優先配分と単独行埋めを固定"
+}

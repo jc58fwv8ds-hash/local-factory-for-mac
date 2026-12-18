@@ -1,0 +1,29 @@
+{
+ "id": "s-168",
+ "objective": "スケジュール schedule を実装してください。タスク（名前、所要分、締切分）の配列を受け取り、締切の早い順（同点は入力順）に1つずつ実行した場合に、締切までに完了できるタスク名だけを、実行順で返します。完了時刻が締切ちょうどの場合は完了できます。所要分が0以下のタスクは実行できません（結果に含めず、時刻も進みません）。例：[(a, 30, 60), (b, 40, 50), (c, 20, 100)] は締切順 b→a→c で、bは40分に完了、aは70分で締切60を超えるため除外、cは60分に完了し、結果は [\"b\", \"c\"] です（除外されたタスクの時間は進みません）。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SchedKit\", targets: [.target(name: \"SchedKit\"), .testTarget(name: \"SchedKitTests\", dependencies: [\"SchedKit\"])])\n",
+  "Sources/SchedKit/Schedule.swift": "import Foundation\n\npublic func schedule(tasks: [(name: String, duration: Int, deadline: Int)]) -> [String] {\n    return []\n}\n",
+  "Tests/SchedKitTests/AcceptanceTests.swift": "import Testing\n@testable import SchedKit\n@Test func schedBasic() {\n    #expect(schedule(tasks: [(\"a\", 30, 60), (\"b\", 40, 50), (\"c\", 20, 100)]) == [\"b\", \"c\"])\n    #expect(schedule(tasks: []) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/SchedKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 24,
+ "reference": {
+  "Sources/SchedKit/Schedule.swift": "import Foundation\n\npublic func schedule(tasks: [(name: String, duration: Int, deadline: Int)]) -> [String] {\n    let sorted = tasks.enumerated().sorted { a, b in\n        a.element.deadline != b.element.deadline\n            ? a.element.deadline < b.element.deadline\n            : a.offset < b.offset\n    }\n    var time = 0\n    var result: [String] = []\n    for entry in sorted {\n        let task = entry.element\n        guard task.duration > 0 else { continue }\n        if time + task.duration <= task.deadline {\n            time += task.duration\n            result.append(task.name)\n        }\n    }\n    return result\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/SchedKitTests/HoldoutTests.swift": "import Testing\n@testable import SchedKit\n@Test func schedHold() {\n    #expect(schedule(tasks: [(\"a\", 60, 60)]) == [\"a\"])\n    #expect(schedule(tasks: [(\"a\", 0, 60), (\"b\", 10, 60)]) == [\"b\"])\n    #expect(schedule(tasks: [(\"b\", 10, 50), (\"a\", 10, 50)]) == [\"b\", \"a\"])\n    #expect(schedule(tasks: [(\"a\", 100, 50)]) == [])\n    #expect(schedule(tasks: [(\"a\", 50, 40), (\"b\", 10, 50)]) == [\"b\"])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/SchedKit/Schedule.swift": "import Foundation\n\npublic func schedule(tasks: [(name: String, duration: Int, deadline: Int)]) -> [String] {\n    let sorted = tasks.enumerated().sorted { a, b in\n        a.element.deadline != b.element.deadline\n            ? a.element.deadline < b.element.deadline\n            : a.offset < b.offset\n    }\n    var time = 0\n    var result: [String] = []\n    for entry in sorted {\n        let task = entry.element\n        guard task.duration > 0 else { continue }\n        time += task.duration\n        if time <= task.deadline {\n            result.append(task.name)\n        }\n    }\n    return result\n}\n"
+ },
+ "origin": "タスク管理",
+ "rationale": "除外タスクで時刻が進まない規則を固定"
+}

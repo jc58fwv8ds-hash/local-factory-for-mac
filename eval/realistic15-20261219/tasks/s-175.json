@@ -1,0 +1,29 @@
+{
+ "id": "s-175",
+ "objective": "迷路経路 mazePath を実装してください。行の配列で表した迷路（\"S\" が開始、\"G\" が目標、\"#\" が壁、\".\" が通路）について、SからGへの最短経路を移動方向の文字列で返します（上 U、下 D、左 L、右 R）。最短経路が複数ある場合は、方向文字列として辞書順で最も小さいものを返します。SやGがちょうど1つずつでない場合、行の長さが揃っていない場合、到達できない場合はnilです。例：[\"S.\", \".G\"] は \"DR\" と \"RD\" のうち辞書順で小さい \"DR\" です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"MazeKit\", targets: [.target(name: \"MazeKit\"), .testTarget(name: \"MazeKitTests\", dependencies: [\"MazeKit\"])])\n",
+  "Sources/MazeKit/Maze.swift": "import Foundation\n\npublic func mazePath(_ grid: [String]) -> String? {\n    return nil\n}\n",
+  "Tests/MazeKitTests/AcceptanceTests.swift": "import Testing\n@testable import MazeKit\n@Test func mazeBasic() {\n    #expect(mazePath([\"SG\"]) == \"R\")\n    #expect(mazePath([\"S\", \".\", \"G\"]) == \"DD\")\n}\n"
+ },
+ "protectedTests": [
+  "Tests/MazeKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 56,
+ "reference": {
+  "Sources/MazeKit/Maze.swift": "import Foundation\n\npublic func mazePath(_ grid: [String]) -> String? {\n    guard let first = grid.first, !first.isEmpty else { return nil }\n    let rows = grid.map { Array($0) }\n    let width = rows[0].count\n    guard rows.allSatisfy({ $0.count == width }) else { return nil }\n    var start: (Int, Int)?\n    var goal: (Int, Int)?\n    for r in rows.indices {\n        for c in 0..<width {\n            if rows[r][c] == \"S\" {\n                guard start == nil else { return nil }\n                start = (r, c)\n            } else if rows[r][c] == \"G\" {\n                guard goal == nil else { return nil }\n                goal = (r, c)\n            }\n        }\n    }\n    guard let start, let goal else { return nil }\n    var best: [String: String] = [\"\\(start.0),\\(start.1)\": \"\"]\n    var queue: [(Int, Int, String)] = [(start.0, start.1, \"\")]\n    let moves: [(Int, Int, Character)] = [(-1, 0, \"U\"), (1, 0, \"D\"), (0, -1, \"L\"), (0, 1, \"R\")]\n    while !queue.isEmpty {\n        queue.sort { $0.2.count != $1.2.count ? $0.2.count < $1.2.count : $0.2 < $1.2 }\n        let (r, c, path) = queue.removeFirst()\n        if r == goal.0, c == goal.1 { return path }\n        for move in moves {\n            let nr = r + move.0\n            let nc = c + move.1\n            guard rows.indices.contains(nr), (0..<width).contains(nc), rows[nr][nc] != \"#\" else { continue }\n            let candidate = path + String(move.2)\n            let key = \"\\(nr),\\(nc)\"\n            if let known = best[key], known.count < candidate.count\n                || (known.count == candidate.count && known <= candidate) { continue }\n            best[key] = candidate\n            queue.append((nr, nc, candidate))\n        }\n    }\n    return nil\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/MazeKitTests/HoldoutTests.swift": "import Testing\n@testable import MazeKit\n@Test func mazeHold() {\n    #expect(mazePath([\"S.\", \".G\"]) == \"DR\")\n    #expect(mazePath([\"S#\", \"#G\"]) == nil)\n    #expect(mazePath([\"SS\", \".G\"]) == nil)\n    #expect(mazePath([\"S..\", \"##.\", \"..G\"]) == \"RRDD\")\n    #expect(mazePath([\"S.\", \".\"]) == nil)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/MazeKit/Maze.swift": "import Foundation\n\npublic func mazePath(_ grid: [String]) -> String? {\n    guard let first = grid.first, !first.isEmpty else { return nil }\n    let rows = grid.map { Array($0) }\n    let width = rows[0].count\n    guard rows.allSatisfy({ $0.count == width }) else { return nil }\n    var start: (Int, Int)?\n    var goal: (Int, Int)?\n    for r in rows.indices {\n        for c in 0..<width {\n            if rows[r][c] == \"S\" {\n                guard start == nil else { return nil }\n                start = (r, c)\n            } else if rows[r][c] == \"G\" {\n                guard goal == nil else { return nil }\n                goal = (r, c)\n            }\n        }\n    }\n    guard let start, let goal else { return nil }\n    var visited: Set<String> = [\"\\(start.0),\\(start.1)\"]\n    var queue: [(Int, Int, String)] = [(start.0, start.1, \"\")]\n    let moves: [(Int, Int, Character)] = [(0, 1, \"R\"), (1, 0, \"D\"), (0, -1, \"L\"), (-1, 0, \"U\")]\n    while !queue.isEmpty {\n        let (r, c, path) = queue.removeFirst()\n        if r == goal.0, c == goal.1 { return path }\n        for move in moves {\n            let nr = r + move.0\n            let nc = c + move.1\n            guard rows.indices.contains(nr), (0..<width).contains(nc), rows[nr][nc] != \"#\" else { continue }\n            let key = \"\\(nr),\\(nc)\"\n            guard !visited.contains(key) else { continue }\n            visited.insert(key)\n            queue.append((nr, nc, path + String(move.2)))\n        }\n    }\n    return nil\n}\n"
+ },
+ "origin": "迷路探索",
+ "rationale": "最短・辞書順同点を固定"
+}

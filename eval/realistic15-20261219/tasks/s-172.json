@@ -1,0 +1,29 @@
+{
+ "id": "s-172",
+ "objective": "集合演算 evaluateSet を実装してください。式は、集合リテラル（{1,2,3} のように整数をカンマで区切る、空集合は {}）と演算子 |（和）、&（積）、-（差）からなります。演算子の優先順位は & が最も高く、次に -、次に | で、同じ優先順位は左結合です。空白は無視します。結果を昇順の配列で返します。形式が違う場合はnilです。例：evaluateSet(\"{1,2} | {2,3} & {3,4}\") は {1,2} と {3} の和で [1, 2, 3] です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SetKit\", targets: [.target(name: \"SetKit\"), .testTarget(name: \"SetKitTests\", dependencies: [\"SetKit\"])])\n",
+  "Sources/SetKit/SetEval.swift": "import Foundation\n\npublic func evaluateSet(_ expression: String) -> [Int]? {\n    return nil\n}\n",
+  "Tests/SetKitTests/AcceptanceTests.swift": "import Testing\n@testable import SetKit\n@Test func setBasic() {\n    #expect(evaluateSet(\"{1,2} | {3}\") == [1, 2, 3])\n    #expect(evaluateSet(\"{}\") == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/SetKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 77,
+ "reference": {
+  "Sources/SetKit/SetEval.swift": "import Foundation\n\npublic func evaluateSet(_ expression: String) -> [Int]? {\n    let chars = Array(expression.filter { $0 != \" \" && $0 != \"\\t\" })\n    var i = 0\n    func parseSet() -> Set<Int>? {\n        guard i < chars.count, chars[i] == \"{\" else { return nil }\n        i += 1\n        var set: Set<Int> = []\n        if i < chars.count, chars[i] == \"}\" {\n            i += 1\n            return set\n        }\n        while true {\n            var number = \"\"\n            if i < chars.count, chars[i] == \"-\" { number.append(\"-\"); i += 1 }\n            var digits = 0\n            while i < chars.count, chars[i].isNumber {\n                number.append(chars[i]); i += 1; digits += 1\n            }\n            guard digits > 0, let value = Int(number) else { return nil }\n            set.insert(value)\n            guard i < chars.count else { return nil }\n            if chars[i] == \",\" { i += 1; continue }\n            if chars[i] == \"}\" { i += 1; return set }\n            return nil\n        }\n    }\n    func parseIntersection() -> Set<Int>? {\n        guard var left = parseSet() else { return nil }\n        while i < chars.count, chars[i] == \"&\" {\n            i += 1\n            guard let right = parseSet() else { return nil }\n            left = left.intersection(right)\n        }\n        return left\n    }\n    func parseDifference() -> Set<Int>? {\n        guard var left = parseIntersection() else { return nil }\n        while i < chars.count, chars[i] == \"-\" {\n            i += 1\n            guard let right = parseIntersection() else { return nil }\n            left = left.subtracting(right)\n        }\n        return left\n    }\n    guard var result = parseDifference() else { return nil }\n    while i < chars.count, chars[i] == \"|\" {\n        i += 1\n        guard let right = parseDifference() else { return nil }\n        result = result.union(right)\n    }\n    guard i == chars.count else { return nil }\n    return result.sorted()\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/SetKitTests/HoldoutTests.swift": "import Testing\n@testable import SetKit\n@Test func setHold() {\n    #expect(evaluateSet(\"{1,2} | {2,3} & {3,4}\") == [1, 2, 3])\n    #expect(evaluateSet(\"{1,2,3} - {2} | {5}\") == [1, 3, 5])\n    #expect(evaluateSet(\"{1,2} & {2,3} - {3}\") == [2])\n    #expect(evaluateSet(\"{1,2\") == nil)\n    #expect(evaluateSet(\"{1} {2}\") == nil)\n    #expect(evaluateSet(\"\") == nil)\n    #expect(evaluateSet(\"{-1,0} | {0,1}\") == [-1, 0, 1])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/SetKit/SetEval.swift": "import Foundation\n\npublic func evaluateSet(_ expression: String) -> [Int]? {\n    let chars = Array(expression.filter { $0 != \" \" && $0 != \"\\t\" })\n    var i = 0\n    func parseSet() -> Set<Int>? {\n        guard i < chars.count, chars[i] == \"{\" else { return nil }\n        i += 1\n        var set: Set<Int> = []\n        if i < chars.count, chars[i] == \"}\" {\n            i += 1\n            return set\n        }\n        while true {\n            var number = \"\"\n            if i < chars.count, chars[i] == \"-\" { number.append(\"-\"); i += 1 }\n            var digits = 0\n            while i < chars.count, chars[i].isNumber {\n                number.append(chars[i]); i += 1; digits += 1\n            }\n            guard digits > 0, let value = Int(number) else { return nil }\n            set.insert(value)\n            guard i < chars.count else { return nil }\n            if chars[i] == \",\" { i += 1; continue }\n            if chars[i] == \"}\" { i += 1; return set }\n            return nil\n        }\n    }\n    guard var result = parseSet() else { return nil }\n    while i < chars.count {\n        let op = chars[i]\n        guard op == \"|\" || op == \"&\" || op == \"-\" else { return nil }\n        i += 1\n        guard let right = parseSet() else { return nil }\n        switch op {\n        case \"|\": result = result.union(right)\n        case \"&\": result = result.intersection(right)\n        default: result = result.subtracting(right)\n        }\n    }\n    return result.sorted()\n}\n"
+ },
+ "origin": "式評価",
+ "rationale": "演算子優先順位を固定"
+}

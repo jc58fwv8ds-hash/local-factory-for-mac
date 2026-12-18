@@ -1,0 +1,29 @@
+{
+ "id": "s-169",
+ "objective": "到達経路 findPath を実装してください。無向辺の配列（ノード名の組）と開始・目標ノードを受け取り、開始から目標への経路をノード名の配列で返します。経路が複数ある場合は、辺数が最も少ないもの、同点の場合は辞書順で最も小さい経路を返します。到達できない場合はnil、開始と目標が同じ場合は [開始] です。例：辺 A-B、B-C、A-D、D-C で A から C は [\"A\", \"B\", \"C\"] です。",
+ "size": "medium",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PathKit\", targets: [.target(name: \"PathKit\"), .testTarget(name: \"PathKitTests\", dependencies: [\"PathKit\"])])\n",
+  "Sources/PathKit/Path.swift": "import Foundation\n\npublic func findPath(edges: [(String, String)], from: String, to: String) -> [String]? {\n    return nil\n}\n",
+  "Tests/PathKitTests/AcceptanceTests.swift": "import Testing\n@testable import PathKit\n@Test func pathBasic() {\n    #expect(findPath(edges: [(\"A\", \"B\"), (\"B\", \"C\"), (\"A\", \"D\"), (\"D\", \"C\")], from: \"A\", to: \"C\") == [\"A\", \"B\", \"C\"])\n    #expect(findPath(edges: [], from: \"A\", to: \"A\") == [\"A\"])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/PathKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 35,
+ "reference": {
+  "Sources/PathKit/Path.swift": "import Foundation\n\npublic func findPath(edges: [(String, String)], from: String, to: String) -> [String]? {\n    if from == to { return [from] }\n    var adjacency: [String: [String]] = [:]\n    for edge in edges {\n        adjacency[edge.0, default: []].append(edge.1)\n        adjacency[edge.1, default: []].append(edge.0)\n    }\n    var best: [String: [String]] = [from: [from]]\n    var queue: [[String]] = [[from]]\n    while !queue.isEmpty {\n        queue.sort { $0.count != $1.count ? $0.count < $1.count : $0.lexicographicallyPrecedes($1) }\n        let path = queue.removeFirst()\n        guard let node = path.last else { continue }\n        if let known = best[node], known.count < path.count\n            || (known.count == path.count && known.lexicographicallyPrecedes(path)) { continue }\n        for next in adjacency[node] ?? [] where !path.contains(next) {\n            let candidate = path + [next]\n            if let known = best[next], known.count < candidate.count\n                || (known.count == candidate.count && !candidate.lexicographicallyPrecedes(known)) { continue }\n            best[next] = candidate\n            queue.append(candidate)\n        }\n    }\n    return best[to]\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/PathKitTests/HoldoutTests.swift": "import Testing\n@testable import PathKit\n@Test func pathHold() {\n    #expect(findPath(edges: [(\"A\", \"C\"), (\"A\", \"B\"), (\"B\", \"C\")], from: \"A\", to: \"C\") == [\"A\", \"C\"])\n    #expect(findPath(edges: [(\"A\", \"B\")], from: \"A\", to: \"Z\") == nil)\n    #expect(findPath(edges: [(\"B\", \"A\"), (\"C\", \"B\")], from: \"A\", to: \"C\") == [\"A\", \"B\", \"C\"])\n    #expect(findPath(edges: [(\"A\", \"D\"), (\"D\", \"C\"), (\"A\", \"B\"), (\"B\", \"C\")], from: \"A\", to: \"C\") == [\"A\", \"B\", \"C\"])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/PathKit/Path.swift": "import Foundation\n\npublic func findPath(edges: [(String, String)], from: String, to: String) -> [String]? {\n    if from == to { return [from] }\n    var adjacency: [String: [String]] = [:]\n    for edge in edges {\n        adjacency[edge.0, default: []].append(edge.1)\n        adjacency[edge.1, default: []].append(edge.0)\n    }\n    var visited: Set<String> = [from]\n    var queue: [[String]] = [[from]]\n    while !queue.isEmpty {\n        let path = queue.removeFirst()\n        guard let node = path.last else { continue }\n        for next in adjacency[node] ?? [] where !visited.contains(next) {\n            let candidate = path + [next]\n            if next == to { return candidate }\n            visited.insert(next)\n            queue.append(candidate)\n        }\n    }\n    return nil\n}\n"
+ },
+ "origin": "経路探索",
+ "rationale": "最短・辞書順同点・到達不能を固定"
+}
