@@ -1,0 +1,29 @@
+{
+  "id": "s-118",
+  "objective": "ポイント消費 spendPoints を直してください。各ロットは points と expiry（期限日）を持ちます。expiry が today より前のロットは期限切れで使えず、結果からも除きます。expiry が today と同じロットは使えます。points が0以下のロットも除きます。消費は expiry が早いロットから先に使い、同点なら入力で先のロットから使います。結果は入力順のままで、0になったロットは除きます。amount が0なら期限切れ等を除いた残りを返します。amount が負、または使える合計が amount 未満なら nil です。例：lots が [(100, 10), (50, 5)]、amount 60、today 1 なら、期限の早い50を全て使い100から10使うので [(90, 10)] です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"PointKit\", targets: [.target(name: \"PointKit\"), .testTarget(name: \"PointKitTests\", dependencies: [\"PointKit\"])])\n",
+    "Sources/PointKit/Points.swift": "import Foundation\n\npublic struct PointLot: Equatable {\n    public var points: Int\n    public var expiry: Int\n    public init(points: Int, expiry: Int) {\n        self.points = points\n        self.expiry = expiry\n    }\n}\n\npublic func spendPoints(_ lots: [PointLot], amount: Int, today: Int) -> [PointLot]? {\n    return lots\n}\n",
+    "Tests/PointKitTests/AcceptanceTests.swift": "import Testing\n@testable import PointKit\n@Test func pointsBasic() {\n    #expect(spendPoints([PointLot(points: 50, expiry: 5), PointLot(points: 100, expiry: 10)], amount: 60, today: 1) == [PointLot(points: 90, expiry: 10)])\n    #expect(spendPoints([PointLot(points: 30, expiry: 3)], amount: 30, today: 3) == [])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PointKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 30,
+  "reference": {
+    "Sources/PointKit/Points.swift": "import Foundation\n\npublic struct PointLot: Equatable {\n    public var points: Int\n    public var expiry: Int\n    public init(points: Int, expiry: Int) {\n        self.points = points\n        self.expiry = expiry\n    }\n}\n\npublic func spendPoints(_ lots: [PointLot], amount: Int, today: Int) -> [PointLot]? {\n    if amount < 0 { return nil }\n    var remaining = lots.map { lot in\n        (lot.points > 0 && lot.expiry >= today) ? lot.points : 0\n    }\n    if remaining.reduce(0, +) < amount { return nil }\n    var left = amount\n    let order = lots.indices.sorted {\n        lots[$0].expiry != lots[$1].expiry ? lots[$0].expiry < lots[$1].expiry : $0 < $1\n    }\n    for idx in order where left > 0 {\n        let take = min(remaining[idx], left)\n        remaining[idx] -= take\n        left -= take\n    }\n    var result: [PointLot] = []\n    for (idx, lot) in lots.enumerated() where remaining[idx] > 0 {\n        result.append(PointLot(points: remaining[idx], expiry: lot.expiry))\n    }\n    return result\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/PointKitTests/HoldoutTests.swift": "import Testing\n@testable import PointKit\n@Test func pointsHold() {\n    #expect(spendPoints([PointLot(points: 100, expiry: 10), PointLot(points: 50, expiry: 5)], amount: 60, today: 1) == [PointLot(points: 90, expiry: 10)])\n    #expect(spendPoints([PointLot(points: 40, expiry: 5), PointLot(points: 40, expiry: 5)], amount: 50, today: 1) == [PointLot(points: 30, expiry: 5)])\n    #expect(spendPoints([PointLot(points: 100, expiry: 2), PointLot(points: 10, expiry: 9)], amount: 50, today: 3) == nil)\n    #expect(spendPoints([PointLot(points: 100, expiry: 2), PointLot(points: 10, expiry: 9)], amount: 0, today: 3) == [PointLot(points: 10, expiry: 9)])\n    #expect(spendPoints([PointLot(points: 10, expiry: 9)], amount: -1, today: 1) == nil)\n    #expect(spendPoints([PointLot(points: 0, expiry: 9), PointLot(points: 10, expiry: 9)], amount: 5, today: 1) == [PointLot(points: 5, expiry: 9)])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/PointKit/Points.swift": "import Foundation\n\npublic struct PointLot: Equatable {\n    public var points: Int\n    public var expiry: Int\n    public init(points: Int, expiry: Int) {\n        self.points = points\n        self.expiry = expiry\n    }\n}\n\npublic func spendPoints(_ lots: [PointLot], amount: Int, today: Int) -> [PointLot]? {\n    if amount < 0 { return nil }\n    var remaining = lots.map { lot in\n        (lot.points > 0 && lot.expiry >= today) ? lot.points : 0\n    }\n    if remaining.reduce(0, +) < amount { return nil }\n    var left = amount\n    let order = Array(lots.indices)\n    for idx in order where left > 0 {\n        let take = min(remaining[idx], left)\n        remaining[idx] -= take\n        left -= take\n    }\n    var result: [PointLot] = []\n    for (idx, lot) in lots.enumerated() where remaining[idx] > 0 {\n        result.append(PointLot(points: remaining[idx], expiry: lot.expiry))\n    }\n    return result\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

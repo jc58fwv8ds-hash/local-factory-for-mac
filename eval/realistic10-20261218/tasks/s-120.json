@@ -1,0 +1,29 @@
+{
+  "id": "s-120",
+  "objective": "ワイルドカード照合 wildcardMatch を実装してください。パターン全体とテキスト全体が一致するか判定します。「*」は0文字以上の任意の文字列、「?」はちょうど1文字（SwiftのCharacter1つ）に一致します。それ以外の文字はそのまま一致し、大文字小文字は区別します。エスケープはありません。例：pattern「a*c」は「abc」にも「ac」にも一致し、pattern「a?c」は「abc」に一致しますが「ac」には一致しません。空のパターンは空のテキストにだけ一致します。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"WildKit\", targets: [.target(name: \"WildKit\"), .testTarget(name: \"WildKitTests\", dependencies: [\"WildKit\"])])\n",
+    "Sources/WildKit/Wildcard.swift": "import Foundation\n\npublic func wildcardMatch(pattern: String, text: String) -> Bool {\n    return pattern == text\n}\n",
+    "Tests/WildKitTests/AcceptanceTests.swift": "import Testing\n@testable import WildKit\n@Test func wildBasic() {\n    #expect(wildcardMatch(pattern: \"a*c\", text: \"abc\"))\n    #expect(wildcardMatch(pattern: \"a?c\", text: \"abc\"))\n    #expect(!wildcardMatch(pattern: \"a?c\", text: \"ac\"))\n    #expect(!wildcardMatch(pattern: \"abc\", text: \"abd\"))\n}\n"
+  },
+  "protectedTests": [
+    "Tests/WildKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 30,
+  "reference": {
+    "Sources/WildKit/Wildcard.swift": "import Foundation\n\npublic func wildcardMatch(pattern: String, text: String) -> Bool {\n    let p = Array(pattern)\n    let t = Array(text)\n    var dp = [[Bool]](repeating: [Bool](repeating: false, count: t.count + 1), count: p.count + 1)\n    dp[0][0] = true\n    for i in 1...max(p.count, 1) where i <= p.count {\n        if p[i - 1] == \"*\" { dp[i][0] = dp[i - 1][0] }\n    }\n    if p.count > 0 && t.count > 0 {\n        for i in 1...p.count {\n            for j in 1...t.count {\n                if p[i - 1] == \"*\" {\n                    dp[i][j] = dp[i - 1][j] || dp[i][j - 1]\n                } else if p[i - 1] == \"?\" || p[i - 1] == t[j - 1] {\n                    dp[i][j] = dp[i - 1][j - 1]\n                }\n            }\n        }\n    }\n    return dp[p.count][t.count]\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/WildKitTests/HoldoutTests.swift": "import Testing\n@testable import WildKit\n@Test func wildHold() {\n    #expect(wildcardMatch(pattern: \"a*c\", text: \"ac\"))\n    #expect(wildcardMatch(pattern: \"*\", text: \"\"))\n    #expect(wildcardMatch(pattern: \"\", text: \"\"))\n    #expect(!wildcardMatch(pattern: \"\", text: \"a\"))\n    #expect(wildcardMatch(pattern: \"*a*b\", text: \"aaab\"))\n    #expect(!wildcardMatch(pattern: \"A*\", text: \"abc\"))\n    #expect(wildcardMatch(pattern: \"あ?う\", text: \"あいう\"))\n    #expect(!wildcardMatch(pattern: \"?\", text: \"\"))\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/WildKit/Wildcard.swift": "import Foundation\n\npublic func wildcardMatch(pattern: String, text: String) -> Bool {\n    let p = Array(pattern)\n    let t = Array(text)\n    var dp = [[Bool]](repeating: [Bool](repeating: false, count: t.count + 1), count: p.count + 1)\n    dp[0][0] = true\n    for i in 1...max(p.count, 1) where i <= p.count {\n        if p[i - 1] == \"*\" { dp[i][0] = false }\n    }\n    if p.count > 0 && t.count > 0 {\n        for i in 1...p.count {\n            for j in 1...t.count {\n                if p[i - 1] == \"*\" {\n                    dp[i][j] = dp[i - 1][j] || dp[i][j - 1]\n                } else if p[i - 1] == \"?\" || p[i - 1] == t[j - 1] {\n                    dp[i][j] = dp[i - 1][j - 1]\n                }\n            }\n        }\n    }\n    return dp[p.count][t.count]\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-116",
+  "objective": "全ての状態ラベルの接頭辞を「状態: 」から「[状態] 」に変えてください。ラベルの文言自体は変えません。例：pendingLabel() は「[状態] 待機中」、doneLabel() は「[状態] 完了」を返します。8つのラベル全てに適用してください。",
+  "size": "medium",
+  "category": "behaviour-change",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"LabelKit\", targets: [.target(name: \"LabelKit\"), .testTarget(name: \"LabelKitTests\", dependencies: [\"LabelKit\"])])\n",
+    "Sources/LabelKit/Labels.swift": "import Foundation\n\npublic func pendingLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"待機中\"\n    return prefix + body\n}\n\npublic func runningLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"実行中\"\n    return prefix + body\n}\n\npublic func pausedLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"一時停止\"\n    return prefix + body\n}\n\npublic func doneLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"完了\"\n    return prefix + body\n}\n\npublic func failedLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"失敗\"\n    return prefix + body\n}\n\npublic func queuedLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"順番待ち\"\n    return prefix + body\n}\n\npublic func reviewLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"確認中\"\n    return prefix + body\n}\n\npublic func archivedLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"保管済み\"\n    return prefix + body\n}\n\n",
+    "Tests/LabelKitTests/AcceptanceTests.swift": "import Testing\n@testable import LabelKit\n@Test func labelsBasic() {\n    #expect(pendingLabel() == \"[状態] 待機中\")\n    #expect(doneLabel() == \"[状態] 完了\")\n    #expect(failedLabel() == \"[状態] 失敗\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/LabelKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 10,
+  "maxLines": 14,
+  "reference": {
+    "Sources/LabelKit/Labels.swift": "import Foundation\n\npublic func pendingLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"待機中\"\n    return prefix + body\n}\n\npublic func runningLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"実行中\"\n    return prefix + body\n}\n\npublic func pausedLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"一時停止\"\n    return prefix + body\n}\n\npublic func doneLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"完了\"\n    return prefix + body\n}\n\npublic func failedLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"失敗\"\n    return prefix + body\n}\n\npublic func queuedLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"順番待ち\"\n    return prefix + body\n}\n\npublic func reviewLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"確認中\"\n    return prefix + body\n}\n\npublic func archivedLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"保管済み\"\n    return prefix + body\n}\n\n"
+  },
+  "holdoutTests": {
+    "Tests/LabelKitTests/HoldoutTests.swift": "import Testing\n@testable import LabelKit\n@Test func labelsHold() {\n    #expect(runningLabel() == \"[状態] 実行中\")\n    #expect(pausedLabel() == \"[状態] 一時停止\")\n    #expect(queuedLabel() == \"[状態] 順番待ち\")\n    #expect(reviewLabel() == \"[状態] 確認中\")\n    #expect(archivedLabel() == \"[状態] 保管済み\")\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/LabelKit/Labels.swift": "import Foundation\n\npublic func pendingLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"待機中\"\n    return prefix + body\n}\n\npublic func runningLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"実行中\"\n    return prefix + body\n}\n\npublic func pausedLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"一時停止\"\n    return prefix + body\n}\n\npublic func doneLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"完了\"\n    return prefix + body\n}\n\npublic func failedLabel() -> String {\n    let prefix = \"[状態] \"\n    let body = \"失敗\"\n    return prefix + body\n}\n\npublic func queuedLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"順番待ち\"\n    return prefix + body\n}\n\npublic func reviewLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"確認中\"\n    return prefix + body\n}\n\npublic func archivedLabel() -> String {\n    let prefix = \"状態: \"\n    let body = \"保管済み\"\n    return prefix + body\n}\n\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

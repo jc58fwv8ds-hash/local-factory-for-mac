@@ -1,0 +1,32 @@
+{
+  "id": "s-122",
+  "objective": "CSV解析 parseCSV と行の幅そろえ normalizeRow を実装してください。parseCSV はカンマ区切りで、フィールド先頭のダブルクォートで囲まれた中ではカンマも改行も文字として扱い、二重のダブルクォートは1つのダブルクォートになります。フィールド途中のダブルクォートはそのままの文字です。行の区切りは改行（LF）と CRLF の両方です。末尾の改行は行を増やしません。空文字は空の配列、空行は空文字1つの行です。閉じていないクォートは残り全部をフィールドの中身とします。空白は取り除きません。normalizeRow は行を指定の幅にそろえ、足りなければ空文字で埋め、多ければ切り捨てます。幅が0以下なら空の配列です。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CSVKit\", targets: [.target(name: \"CSVKit\"), .testTarget(name: \"CSVKitTests\", dependencies: [\"CSVKit\"])])\n",
+    "Sources/CSVKit/Parser.swift": "import Foundation\n\npublic func parseCSV(_ text: String) -> [[String]] {\n    return []\n}\n",
+    "Sources/CSVKit/Normalize.swift": "import Foundation\n\npublic func normalizeRow(_ row: [String], width: Int) -> [String] {\n    return row\n}\n",
+    "Tests/CSVKitTests/AcceptanceTests.swift": "import Testing\n@testable import CSVKit\n@Test func csvBasic() {\n    #expect(parseCSV(\"a,b,c\") == [[\"a\", \"b\", \"c\"]])\n    #expect(parseCSV(\"\\\"a,b\\\",c\") == [[\"a,b\", \"c\"]])\n    #expect(parseCSV(\"\\\"a\\\"\\\"b\\\",c\") == [[\"a\\\"b\", \"c\"]])\n    #expect(normalizeRow([\"a\"], width: 3) == [\"a\", \"\", \"\"])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CSVKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 94,
+  "reference": {
+    "Sources/CSVKit/Parser.swift": "import Foundation\n\npublic func parseCSV(_ text: String) -> [[String]] {\n    if text.isEmpty { return [] }\n    var rows: [[String]] = []\n    var row: [String] = []\n    var field = \"\"\n    var inQuotes = false\n    var fieldStarted = false\n    let chars = Array(text.unicodeScalars).map { Character($0) }\n    var i = 0\n    func endField() {\n        row.append(field)\n        field = \"\"\n        fieldStarted = false\n    }\n    func endRow() {\n        endField()\n        rows.append(row)\n        row = []\n    }\n    while i < chars.count {\n        let c = chars[i]\n        if inQuotes {\n            if c == \"\\\"\" {\n                if i + 1 < chars.count && chars[i + 1] == \"\\\"\" {\n                    field.append(\"\\\"\")\n                    i += 2\n                } else {\n                    inQuotes = false\n                    i += 1\n                }\n            } else {\n                field.append(c)\n                i += 1\n            }\n        } else if c == \"\\\"\" && !fieldStarted {\n            inQuotes = true\n            fieldStarted = true\n            i += 1\n        } else if c == \",\" {\n            endField()\n            i += 1\n        } else if c == \"\\n\" {\n            endRow()\n            i += 1\n        } else if c == \"\\r\" {\n            endRow()\n            i += (i + 1 < chars.count && chars[i + 1] == \"\\n\") ? 2 : 1\n        } else {\n            field.append(c)\n            fieldStarted = true\n            i += 1\n        }\n    }\n    if fieldStarted || !row.isEmpty || !field.isEmpty {\n        endRow()\n    }\n    return rows\n}\n",
+    "Sources/CSVKit/Normalize.swift": "import Foundation\n\npublic func normalizeRow(_ row: [String], width: Int) -> [String] {\n    if width <= 0 { return [] }\n    if row.count >= width { return Array(row.prefix(width)) }\n    return row + [String](repeating: \"\", count: width - row.count)\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CSVKitTests/HoldoutTests.swift": "import Testing\n@testable import CSVKit\n@Test func csvHold() {\n    #expect(parseCSV(\"a,b\\r\\nc,d\\r\\n\") == [[\"a\", \"b\"], [\"c\", \"d\"]])\n    #expect(parseCSV(\"\\\"a\\nb\\\",c\") == [[\"a\\nb\", \"c\"]])\n    #expect(parseCSV(\"a,b\\n\") == [[\"a\", \"b\"]])\n    #expect(parseCSV(\"\") == [])\n    #expect(parseCSV(\"a\\n\\nb\") == [[\"a\"], [\"\"], [\"b\"]])\n    #expect(parseCSV(\"\\\"abc\") == [[\"abc\"]])\n    #expect(parseCSV(\"a\\\"b,c\") == [[\"a\\\"b\", \"c\"]])\n    #expect(normalizeRow([\"a\", \"b\", \"c\"], width: 2) == [\"a\", \"b\"])\n    #expect(normalizeRow([\"a\"], width: 0) == [])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CSVKit/Parser.swift": "import Foundation\n\npublic func parseCSV(_ text: String) -> [[String]] {\n    if text.isEmpty { return [] }\n    var lines = text.components(separatedBy: \"\\n\")\n    if lines.last == \"\" { lines.removeLast() }\n    return lines.map { line in\n        var fields: [String] = []\n        var field = \"\"\n        var inQuotes = false\n        var started = false\n        let chars = Array(line)\n        var i = 0\n        while i < chars.count {\n            let c = chars[i]\n            if inQuotes {\n                if c == \"\\\"\" {\n                    if i + 1 < chars.count && chars[i + 1] == \"\\\"\" {\n                        field.append(\"\\\"\")\n                        i += 2\n                    } else {\n                        inQuotes = false\n                        i += 1\n                    }\n                } else {\n                    field.append(c)\n                    i += 1\n                }\n            } else if c == \"\\\"\" && !started {\n                inQuotes = true\n                started = true\n                i += 1\n            } else if c == \",\" {\n                fields.append(field)\n                field = \"\"\n                started = false\n                i += 1\n            } else {\n                field.append(c)\n                started = true\n                i += 1\n            }\n        }\n        fields.append(field)\n        return fields\n    }\n}\n",
+    "Sources/CSVKit/Normalize.swift": "import Foundation\n\npublic func normalizeRow(_ row: [String], width: Int) -> [String] {\n    if width <= 0 { return [] }\n    if row.count >= width { return Array(row.prefix(width)) }\n    return row + [String](repeating: \"\", count: width - row.count)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-123",
+  "objective": "年齢計算 age を直してください。birth と on は（年, 月, 日）です。誕生日に歳を取ります。例：2000年6月8日生まれは2026年6月7日で25歳、2026年6月8日で26歳です。2月29日生まれは、うるう年でない年は3月1日に歳を取ります。うるう年は、4で割り切れ100で割り切れない年、または400で割り切れる年です。存在しない日付（例：2023年2月29日、4月31日、13月）が birth か on にあれば nil です。on が birth より前なら nil です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"AgeKit\", targets: [.target(name: \"AgeKit\"), .testTarget(name: \"AgeKitTests\", dependencies: [\"AgeKit\"])])\n",
+    "Sources/AgeKit/Age.swift": "import Foundation\n\npublic func age(birth: (Int, Int, Int), on: (Int, Int, Int)) -> Int? {\n    return on.0 - birth.0\n}\n",
+    "Tests/AgeKitTests/AcceptanceTests.swift": "import Testing\n@testable import AgeKit\n@Test func ageBasic() {\n    #expect(age(birth: (2000, 6, 8), on: (2026, 6, 7)) == 25)\n    #expect(age(birth: (2000, 6, 8), on: (2026, 6, 8)) == 26)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/AgeKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 27,
+  "reference": {
+    "Sources/AgeKit/Age.swift": "import Foundation\n\npublic func age(birth: (Int, Int, Int), on: (Int, Int, Int)) -> Int? {\n    func isLeap(_ y: Int) -> Bool {\n        (y % 4 == 0 && y % 100 != 0) || y % 400 == 0\n    }\n    func valid(_ d: (Int, Int, Int)) -> Bool {\n        if d.1 < 1 || d.1 > 12 || d.2 < 1 { return false }\n        let days = [31, isLeap(d.0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n        return d.2 <= days[d.1 - 1]\n    }\n    if !valid(birth) || !valid(on) { return nil }\n    if (on.0, on.1, on.2) < (birth.0, birth.1, birth.2) { return nil }\n    var birthday = (birth.1, birth.2)\n    if birth.1 == 2 && birth.2 == 29 && !isLeap(on.0) {\n        birthday = (3, 1)\n    }\n    var years = on.0 - birth.0\n    if (on.1, on.2) < birthday { years -= 1 }\n    return years\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/AgeKitTests/HoldoutTests.swift": "import Testing\n@testable import AgeKit\n@Test func ageHold() {\n    #expect(age(birth: (2000, 2, 29), on: (2023, 2, 28)) == 22)\n    #expect(age(birth: (2000, 2, 29), on: (2023, 3, 1)) == 23)\n    #expect(age(birth: (2000, 2, 29), on: (2024, 2, 29)) == 24)\n    #expect(age(birth: (2023, 2, 29), on: (2026, 1, 1)) == nil)\n    #expect(age(birth: (2000, 4, 31), on: (2026, 1, 1)) == nil)\n    #expect(age(birth: (2000, 13, 1), on: (2026, 1, 1)) == nil)\n    #expect(age(birth: (2026, 1, 2), on: (2026, 1, 1)) == nil)\n    #expect(age(birth: (2026, 1, 1), on: (2026, 1, 1)) == 0)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/AgeKit/Age.swift": "import Foundation\n\npublic func age(birth: (Int, Int, Int), on: (Int, Int, Int)) -> Int? {\n    func isLeap(_ y: Int) -> Bool {\n        (y % 4 == 0 && y % 100 != 0) || y % 400 == 0\n    }\n    var birthday = (birth.1, birth.2)\n    if birth.1 == 2 && birth.2 == 29 && !isLeap(on.0) {\n        birthday = (3, 1)\n    }\n    var years = on.0 - birth.0\n    if (on.1, on.2) < birthday { years -= 1 }\n    return years\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-119",
+  "objective": "駐車料金 parkingFee を直してください。入庫から最初の30分は無料です。その後は30分ごとに200円で、端数は切り上げます（例：31分は200円、60分は200円、61分は400円、90分は400円）。24時間ごとに区切り、各24時間の料金は最大1500円です。無料の30分は最初の24時間だけです。例：24時間（1440分）は1500円、25時間（1500分）は1500円＋400円で1900円、48時間（2880分）は3000円です。0分以下は0円です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ParkKit\", targets: [.target(name: \"ParkKit\"), .testTarget(name: \"ParkKitTests\", dependencies: [\"ParkKit\"])])\n",
+    "Sources/ParkKit/Parking.swift": "import Foundation\n\npublic func parkingFee(minutes: Int) -> Int {\n    return minutes * 10\n}\n",
+    "Tests/ParkKitTests/AcceptanceTests.swift": "import Testing\n@testable import ParkKit\n@Test func parkBasic() {\n    #expect(parkingFee(minutes: 30) == 0)\n    #expect(parkingFee(minutes: 31) == 200)\n    #expect(parkingFee(minutes: 90) == 400)\n    #expect(parkingFee(minutes: 1440) == 1500)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ParkKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 20,
+  "reference": {
+    "Sources/ParkKit/Parking.swift": "import Foundation\n\npublic func parkingFee(minutes: Int) -> Int {\n    if minutes <= 0 { return 0 }\n    var total = 0\n    var left = minutes\n    var first = true\n    while left > 0 {\n        let block = min(left, 1440)\n        let billable = first ? max(0, block - 30) : block\n        let fee = ((billable + 29) / 30) * 200\n        total += min(fee, 1500)\n        left -= block\n        first = false\n    }\n    return total\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ParkKitTests/HoldoutTests.swift": "import Testing\n@testable import ParkKit\n@Test func parkHold() {\n    #expect(parkingFee(minutes: 0) == 0)\n    #expect(parkingFee(minutes: -5) == 0)\n    #expect(parkingFee(minutes: 60) == 200)\n    #expect(parkingFee(minutes: 61) == 400)\n    #expect(parkingFee(minutes: 1441) == 1700)\n    #expect(parkingFee(minutes: 1500) == 1900)\n    #expect(parkingFee(minutes: 2880) == 3000)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/ParkKit/Parking.swift": "import Foundation\n\npublic func parkingFee(minutes: Int) -> Int {\n    if minutes <= 0 { return 0 }\n    let billable = max(0, minutes - 30)\n    return min(((billable + 29) / 30) * 200, 1500)\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

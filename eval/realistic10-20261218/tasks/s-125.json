@@ -1,0 +1,29 @@
+{
+  "id": "s-125",
+  "objective": "連続した空席を探す findSeats を実装してください。各行は文字列で、「.」が空席、それ以外の文字（「X」や通路「|」など）は空席ではなく、連続もそこで切れます。count 人分の連続空席を探し、前の行（行番号の小さい方）を優先します。同じ行に候補が複数ある場合は、候補ブロックの中心が行の中心に最も近いものを選び、同点なら開始位置が小さい方を選びます。中心は文字位置で測ります。結果は行番号と開始文字位置（どちらも0始まり）です。例：行が「.....」で2人なら開始位置は1です。count が0以下、または入る場所が無ければ nil です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"SeatKit\", targets: [.target(name: \"SeatKit\"), .testTarget(name: \"SeatKitTests\", dependencies: [\"SeatKit\"])])\n",
+    "Sources/SeatKit/Seats.swift": "import Foundation\n\npublic struct SeatPosition: Equatable {\n    public var row: Int\n    public var start: Int\n    public init(row: Int, start: Int) {\n        self.row = row\n        self.start = start\n    }\n}\n\npublic func findSeats(rows: [String], count: Int) -> SeatPosition? {\n    return nil\n}\n",
+    "Tests/SeatKitTests/AcceptanceTests.swift": "import Testing\n@testable import SeatKit\n@Test func seatBasic() {\n    #expect(findSeats(rows: [\"XX...XX\"], count: 3) == SeatPosition(row: 0, start: 2))\n    #expect(findSeats(rows: [\"XXXX\", \"X..X\"], count: 2) == SeatPosition(row: 1, start: 1))\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SeatKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 44,
+  "reference": {
+    "Sources/SeatKit/Seats.swift": "import Foundation\n\npublic struct SeatPosition: Equatable {\n    public var row: Int\n    public var start: Int\n    public init(row: Int, start: Int) {\n        self.row = row\n        self.start = start\n    }\n}\n\npublic func findSeats(rows: [String], count: Int) -> SeatPosition? {\n    if count <= 0 { return nil }\n    for (rowIndex, row) in rows.enumerated() {\n        let chars = Array(row)\n        var best: Int? = nil\n        var bestDiff = Double.greatestFiniteMagnitude\n        var runStart = 0\n        var run = 0\n        for i in 0...chars.count {\n            if i < chars.count && chars[i] == \".\" {\n                if run == 0 { runStart = i }\n                run += 1\n            } else {\n                if run >= count {\n                    for start in runStart...(runStart + run - count) {\n                        let center = Double(start + start + count - 1) / 2.0\n                        let rowCenter = Double(chars.count - 1) / 2.0\n                        let diff = abs(center - rowCenter)\n                        if diff < bestDiff {\n                            bestDiff = diff\n                            best = start\n                        }\n                    }\n                }\n                run = 0\n            }\n        }\n        if let best { return SeatPosition(row: rowIndex, start: best) }\n    }\n    return nil\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SeatKitTests/HoldoutTests.swift": "import Testing\n@testable import SeatKit\n@Test func seatHold() {\n    #expect(findSeats(rows: [\".....\"], count: 2) == SeatPosition(row: 0, start: 1))\n    #expect(findSeats(rows: [\"..|..\"], count: 3) == nil)\n    #expect(findSeats(rows: [\"..|...\"], count: 3) == SeatPosition(row: 0, start: 3))\n    #expect(findSeats(rows: [\".......\"], count: 3) == SeatPosition(row: 0, start: 2))\n    #expect(findSeats(rows: [\"....\"], count: 0) == nil)\n    #expect(findSeats(rows: [], count: 1) == nil)\n    #expect(findSeats(rows: [\"....\", \"....\"], count: 4) == SeatPosition(row: 0, start: 0))\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/SeatKit/Seats.swift": "import Foundation\n\npublic struct SeatPosition: Equatable {\n    public var row: Int\n    public var start: Int\n    public init(row: Int, start: Int) {\n        self.row = row\n        self.start = start\n    }\n}\n\npublic func findSeats(rows: [String], count: Int) -> SeatPosition? {\n    if count <= 0 { return nil }\n    for (rowIndex, row) in rows.enumerated() {\n        let chars = Array(row)\n        var run = 0\n        for i in chars.indices {\n            if chars[i] == \".\" {\n                run += 1\n                if run >= count {\n                    return SeatPosition(row: rowIndex, start: i - count + 1)\n                }\n            } else {\n                run = 0\n            }\n        }\n    }\n    return nil\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

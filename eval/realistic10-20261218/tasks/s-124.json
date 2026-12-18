@@ -1,0 +1,32 @@
+{
+  "id": "s-124",
+  "objective": "まとめ買い割引を直してください。対象カテゴリは「食品」と「日用品」だけで、それ以外（家電・衣類・書籍・玩具・医薬品・酒類・その他）は対象外です。対象商品はカテゴリごとではなく対象全体を価格の高い順に並べ、3個目・6個目・9個目…が無料になります。対象外商品は定価で、個数にも数えません。価格が0以下の商品は合計にも個数にも入れません。例：対象商品が500円・400円・300円なら合計は900円、対象商品500円・400円・300円・200円なら300円が無料で合計1100円です。空なら0円です。",
+  "size": "medium",
+  "category": "multi-file feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ShopKit\", targets: [.target(name: \"ShopKit\"), .testTarget(name: \"ShopKitTests\", dependencies: [\"ShopKit\"])])\n",
+    "Sources/ShopKit/Catalog.swift": "import Foundation\n\npublic func isBundleEligible(category: String) -> Bool {\n    switch category {\n    case \"食品\":\n        return true\n    case \"日用品\":\n        return true\n    case \"家電\":\n        return true\n    case \"衣類\":\n        return true\n    case \"書籍\":\n        return true\n    case \"玩具\":\n        return true\n    case \"医薬品\":\n        return true\n    case \"酒類\":\n        return true\n    default:\n        return true\n    }\n}\n",
+    "Sources/ShopKit/Pricing.swift": "import Foundation\n\npublic func bundleTotal(items: [(Int, String)]) -> Int {\n    return items.reduce(0) { $0 + $1.0 }\n}\n",
+    "Tests/ShopKitTests/AcceptanceTests.swift": "import Testing\n@testable import ShopKit\n@Test func bundleBasic() {\n    #expect(bundleTotal(items: [(500, \"食品\"), (400, \"食品\"), (300, \"日用品\")]) == 900)\n    #expect(bundleTotal(items: [(500, \"食品\"), (400, \"食品\"), (300, \"家電\")]) == 1200)\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ShopKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 10,
+  "maxLines": 36,
+  "reference": {
+    "Sources/ShopKit/Catalog.swift": "import Foundation\n\npublic func isBundleEligible(category: String) -> Bool {\n    switch category {\n    case \"食品\":\n        return true\n    case \"日用品\":\n        return true\n    case \"家電\":\n        return false\n    case \"衣類\":\n        return false\n    case \"書籍\":\n        return false\n    case \"玩具\":\n        return false\n    case \"医薬品\":\n        return false\n    case \"酒類\":\n        return false\n    default:\n        return false\n    }\n}\n",
+    "Sources/ShopKit/Pricing.swift": "import Foundation\n\npublic func bundleTotal(items: [(Int, String)]) -> Int {\n    var total = 0\n    var eligible: [Int] = []\n    for item in items where item.0 > 0 {\n        if isBundleEligible(category: item.1) {\n            eligible.append(item.0)\n        } else {\n            total += item.0\n        }\n    }\n    eligible.sort(by: >)\n    for (index, price) in eligible.enumerated() {\n        if (index + 1) % 3 != 0 {\n            total += price\n        }\n    }\n    return total\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ShopKitTests/HoldoutTests.swift": "import Testing\n@testable import ShopKit\n@Test func bundleHold() {\n    #expect(bundleTotal(items: [(200, \"食品\"), (500, \"食品\"), (300, \"日用品\"), (400, \"食品\")]) == 1100)\n    #expect(bundleTotal(items: [(600, \"食品\"), (500, \"食品\"), (400, \"食品\"), (300, \"食品\"), (200, \"食品\"), (100, \"食品\")]) == 1600)\n    #expect(bundleTotal(items: [(500, \"食品\"), (400, \"食品\"), (0, \"食品\"), (300, \"食品\")]) == 900)\n    #expect(bundleTotal(items: []) == 0)\n    #expect(!isBundleEligible(category: \"その他\"))\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/ShopKit/Catalog.swift": "import Foundation\n\npublic func isBundleEligible(category: String) -> Bool {\n    switch category {\n    case \"食品\":\n        return true\n    case \"日用品\":\n        return true\n    case \"家電\":\n        return false\n    case \"衣類\":\n        return false\n    case \"書籍\":\n        return false\n    case \"玩具\":\n        return false\n    case \"医薬品\":\n        return false\n    case \"酒類\":\n        return false\n    default:\n        return false\n    }\n}\n",
+    "Sources/ShopKit/Pricing.swift": "import Foundation\n\npublic func bundleTotal(items: [(Int, String)]) -> Int {\n    var total = 0\n    var eligible: [Int] = []\n    for item in items where item.0 > 0 {\n        if isBundleEligible(category: item.1) {\n            eligible.append(item.0)\n        } else {\n            total += item.0\n        }\n    }\n    eligible.sort()\n    let freeCount = eligible.count / 3\n    for (index, price) in eligible.enumerated() {\n        if index >= freeCount {\n            total += price\n        }\n    }\n    return total\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}

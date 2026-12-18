@@ -1,0 +1,29 @@
+{
+  "id": "s-121",
+  "objective": "点が多角形の内側にあるか判定する pointInPolygon を実装してください。多角形は頂点の列で、最後の頂点から最初の頂点へ辺が閉じます。頂点の並びは時計回りでも反時計回りでも構いません。辺の上や頂点ちょうどの点は内側とみなします。凹んだ多角形でも正しく判定してください。頂点が3つ未満なら false です。例：正方形 [(0,0),(10,0),(10,10),(0,10)] に対して (5,5) は true、(15,5) は false、(0,5) は true です。",
+  "size": "medium",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"GeoKit\", targets: [.target(name: \"GeoKit\"), .testTarget(name: \"GeoKitTests\", dependencies: [\"GeoKit\"])])\n",
+    "Sources/GeoKit/Polygon.swift": "import Foundation\n\npublic func pointInPolygon(_ point: (Double, Double), polygon: [(Double, Double)]) -> Bool {\n    return false\n}\n",
+    "Tests/GeoKitTests/AcceptanceTests.swift": "import Testing\n@testable import GeoKit\n@Test func polyBasic() {\n    let square: [(Double, Double)] = [(0, 0), (10, 0), (10, 10), (0, 10)]\n    #expect(pointInPolygon((5, 5), polygon: square))\n    #expect(!pointInPolygon((15, 5), polygon: square))\n    #expect(pointInPolygon((0, 5), polygon: square))\n}\n"
+  },
+  "protectedTests": [
+    "Tests/GeoKitTests/AcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 30,
+  "reference": {
+    "Sources/GeoKit/Polygon.swift": "import Foundation\n\npublic func pointInPolygon(_ point: (Double, Double), polygon: [(Double, Double)]) -> Bool {\n    if polygon.count < 3 { return false }\n    let (x, y) = point\n    func onSegment(_ a: (Double, Double), _ b: (Double, Double)) -> Bool {\n        let cross = (x - a.0) * (b.1 - a.1) - (y - a.1) * (b.0 - a.0)\n        if abs(cross) > 1e-9 { return false }\n        return x >= min(a.0, b.0) - 1e-9 && x <= max(a.0, b.0) + 1e-9\n            && y >= min(a.1, b.1) - 1e-9 && y <= max(a.1, b.1) + 1e-9\n    }\n    var inside = false\n    for i in polygon.indices {\n        let a = polygon[i]\n        let b = polygon[(i + 1) % polygon.count]\n        if onSegment(a, b) { return true }\n        if (a.1 > y) != (b.1 > y) {\n            let xCross = a.0 + (y - a.1) / (b.1 - a.1) * (b.0 - a.0)\n            if x < xCross { inside.toggle() }\n        }\n    }\n    return inside\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/GeoKitTests/HoldoutTests.swift": "import Testing\n@testable import GeoKit\n@Test func polyHold() {\n    let concave: [(Double, Double)] = [(0, 0), (10, 0), (10, 10), (5, 5), (0, 10)]\n    #expect(!pointInPolygon((5, 8), polygon: concave))\n    #expect(pointInPolygon((2, 2), polygon: concave))\n    #expect(pointInPolygon((5, 5), polygon: concave))\n    let reversed: [(Double, Double)] = [(0, 0), (0, 10), (10, 10), (10, 0)]\n    #expect(pointInPolygon((5, 5), polygon: reversed))\n    #expect(!pointInPolygon((5, 5), polygon: [(0, 0), (10, 10)]))\n    let triangle: [(Double, Double)] = [(0, 0), (10, 0), (0, 10)]\n    #expect(pointInPolygon((1, 1), polygon: triangle))\n    #expect(!pointInPolygon((9, 9), polygon: triangle))\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/GeoKit/Polygon.swift": "import Foundation\n\npublic func pointInPolygon(_ point: (Double, Double), polygon: [(Double, Double)]) -> Bool {\n    if polygon.count < 3 { return false }\n    let xs = polygon.map { $0.0 }\n    let ys = polygon.map { $0.1 }\n    return point.0 >= xs.min()! && point.0 <= xs.max()!\n        && point.1 >= ys.min()! && point.1 <= ys.max()!\n}\n"
+  },
+  "origin": "SWE-bench-style realistic task, independently authored (no upstream code copied)",
+  "rationale": "objective states every format/boundary holdout requires; acceptance=FAIL_TO_PASS, holdout includes PASS_TO_PASS regression cases"
+}
