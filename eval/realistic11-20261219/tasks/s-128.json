@@ -1,0 +1,29 @@
+{
+ "id": "s-128",
+ "objective": "ランレングス圧縮の encodeRLE と decodeRLE を実装してください。encodeは同じ文字の連続を「文字＋個数」にします（個数は1でも付けます。例：aaab は a3b1、空文字は空文字）。入力は英字だけを想定します。decodeはその逆で、個数が無い・0・先行ゼロ（a01など）・数字から始まる形式はnilを返します。空文字は空文字です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"TextKit\", targets: [.target(name: \"TextKit\"), .testTarget(name: \"TextKitTests\", dependencies: [\"TextKit\"])])\n",
+  "Sources/TextKit/RLE.swift": "import Foundation\n\npublic func encodeRLE(_ s: String) -> String { return s }\n\npublic func decodeRLE(_ s: String) -> String? { return s }\n",
+  "Tests/TextKitTests/AcceptanceTests.swift": "import Testing\n@testable import TextKit\n@Test func rleBasic() {\n    #expect(encodeRLE(\"aaabb\") == \"a3b2\")\n    #expect(decodeRLE(\"a3b2\") == \"aaabb\")\n    #expect(encodeRLE(\"\") == \"\")\n}\n"
+ },
+ "protectedTests": [
+  "Tests/TextKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 4,
+ "maxLines": 49,
+ "reference": {
+  "Sources/TextKit/RLE.swift": "import Foundation\n\npublic func encodeRLE(_ s: String) -> String {\n    var result = \"\"\n    var previous: Character?\n    var count = 0\n    for character in s {\n        if character == previous {\n            count += 1\n        } else {\n            if let previous { result += \"\\(previous)\\(count)\" }\n            previous = character\n            count = 1\n        }\n    }\n    if let previous { result += \"\\(previous)\\(count)\" }\n    return result\n}\n\npublic func decodeRLE(_ s: String) -> String? {\n    var result = \"\"\n    var index = s.startIndex\n    while index < s.endIndex {\n        let character = s[index]\n        guard character.isLetter else { return nil }\n        index = s.index(after: index)\n        var digits = \"\"\n        while index < s.endIndex, s[index].isNumber {\n            digits.append(s[index])\n            index = s.index(after: index)\n        }\n        guard !digits.isEmpty, !digits.hasPrefix(\"0\"), let count = Int(digits), count > 0 else { return nil }\n        result += String(repeating: character, count: count)\n    }\n    return result\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/TextKitTests/HoldoutTests.swift": "import Testing\n@testable import TextKit\n@Test func rleHold() {\n    #expect(encodeRLE(\"aaaaaaaaaaaa\") == \"a12\")\n    #expect(decodeRLE(\"a12b1\") == \"aaaaaaaaaaaab\")\n    #expect(decodeRLE(\"a0\") == nil)\n    #expect(decodeRLE(\"a\") == nil)\n    #expect(decodeRLE(\"3a\") == nil)\n    #expect(decodeRLE(\"a01\") == nil)\n    #expect(decodeRLE(\"\") == \"\")\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/TextKit/RLE.swift": "import Foundation\n\npublic func encodeRLE(_ s: String) -> String {\n    var result = \"\"\n    var previous: Character?\n    var count = 0\n    for character in s {\n        if character == previous {\n            count += 1\n        } else {\n            if let previous { result += count == 1 ? \"\\(previous)\" : \"\\(previous)\\(count)\" }\n            previous = character\n            count = 1\n        }\n    }\n    if let previous { result += count == 1 ? \"\\(previous)\" : \"\\(previous)\\(count)\" }\n    return result\n}\n\npublic func decodeRLE(_ s: String) -> String? {\n    var result = \"\"\n    var index = s.startIndex\n    while index < s.endIndex {\n        let character = s[index]\n        guard character.isLetter else { return nil }\n        index = s.index(after: index)\n        var digits = \"\"\n        while index < s.endIndex, s[index].isNumber {\n            digits.append(s[index])\n            index = s.index(after: index)\n        }\n        let count = Int(digits) ?? 1\n        result += String(repeating: character, count: count)\n    }\n    return result\n}\n"
+ },
+ "origin": "圧縮形式の往復",
+ "rationale": "個数1・2桁個数・不正形式を固定"
+}

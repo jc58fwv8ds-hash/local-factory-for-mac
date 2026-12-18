@@ -1,0 +1,29 @@
+{
+ "id": "s-131",
+ "objective": "テキスト折り返し wrapText を実装してください。単語は空白で区切り、連続した空白は1つとして扱います。各行がwidth文字以内になるよう単語を詰め、行内の単語は空白1つでつなぎます。widthより長い単語はwidth文字ごとに分割して各行に置きます（最後の断片には後続の単語を続けられます）。widthが0以下、または単語が無い場合は空配列です。例：wrapText(\"aa bb cc\", width: 5) は [\"aa bb\", \"cc\"] です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"WrapKit\", targets: [.target(name: \"WrapKit\"), .testTarget(name: \"WrapKitTests\", dependencies: [\"WrapKit\"])])\n",
+  "Sources/WrapKit/Wrap.swift": "import Foundation\n\npublic func wrapText(_ text: String, width: Int) -> [String] {\n    return text.isEmpty ? [] : [text]\n}\n",
+  "Tests/WrapKitTests/AcceptanceTests.swift": "import Testing\n@testable import WrapKit\n@Test func wrapBasic() {\n    #expect(wrapText(\"aa bb cc\", width: 5) == [\"aa bb\", \"cc\"])\n    #expect(wrapText(\"\", width: 5) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/WrapKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 45,
+ "reference": {
+  "Sources/WrapKit/Wrap.swift": "import Foundation\n\npublic func wrapText(_ text: String, width: Int) -> [String] {\n    guard width > 0 else { return [] }\n    let words = text.split(separator: \" \").map(String.init)\n    guard !words.isEmpty else { return [] }\n    var lines: [String] = []\n    var current = \"\"\n    func place(_ piece: String) {\n        if current.isEmpty {\n            current = piece\n        } else if current.count + 1 + piece.count <= width {\n            current += \" \" + piece\n        } else {\n            lines.append(current)\n            current = piece\n        }\n    }\n    for word in words {\n        if word.count <= width {\n            place(word)\n        } else {\n            if !current.isEmpty { lines.append(current); current = \"\" }\n            var rest = word\n            while rest.count > width {\n                lines.append(String(rest.prefix(width)))\n                rest = String(rest.dropFirst(width))\n            }\n            current = rest\n        }\n    }\n    if !current.isEmpty { lines.append(current) }\n    return lines\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/WrapKitTests/HoldoutTests.swift": "import Testing\n@testable import WrapKit\n@Test func wrapHold() {\n    #expect(wrapText(\"abcdefghij kl\", width: 4) == [\"abcd\", \"efgh\", \"ij\", \"kl\"])\n    #expect(wrapText(\"aa  bb\", width: 5) == [\"aa bb\"])\n    #expect(wrapText(\"aa bb\", width: 0) == [])\n    #expect(wrapText(\"abcde f\", width: 5) == [\"abcde\", \"f\"])\n    #expect(wrapText(\"a abcdefgh b\", width: 3) == [\"a\", \"abc\", \"def\", \"gh\", \"b\"])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/WrapKit/Wrap.swift": "import Foundation\n\npublic func wrapText(_ text: String, width: Int) -> [String] {\n    guard width > 0 else { return [] }\n    let words = text.split(separator: \" \").map(String.init)\n    guard !words.isEmpty else { return [] }\n    var lines: [String] = []\n    var current = \"\"\n    for word in words {\n        if current.isEmpty {\n            current = word\n        } else if current.count + 1 + word.count <= width {\n            current += \" \" + word\n        } else {\n            lines.append(current)\n            current = word\n        }\n    }\n    if !current.isEmpty { lines.append(current) }\n    return lines\n}\n"
+ },
+ "origin": "表示折り返し",
+ "rationale": "長単語分割・連続空白・境界を固定"
+}

@@ -1,0 +1,29 @@
+{
+ "id": "s-127",
+ "objective": "最短経路 shortestPath を実装してください。edgesは無向辺（始点、終点、重み）で、重みが0以下の辺は無視します。fromからtoへの重み合計が最小の経路をノード名の配列で返し、到達できない場合はnilです。合計が同点の経路が複数ある場合は、ノード名を順に比べた辞書順で小さい経路を返します。fromとtoが同じ場合は[from]を返します。例：辺A-B(1)、B-C(1)、A-D(1)、D-E(1)、E-C(1)でAからCは[A, B, C]です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RouteKit\", targets: [.target(name: \"RouteKit\"), .testTarget(name: \"RouteKitTests\", dependencies: [\"RouteKit\"])])\n",
+  "Sources/RouteKit/Route.swift": "import Foundation\n\npublic func shortestPath(edges: [(String, String, Int)], from: String, to: String) -> [String]? {\n    return from == to ? [from] : nil\n}\n",
+  "Tests/RouteKitTests/AcceptanceTests.swift": "import Testing\n@testable import RouteKit\n@Test func routeBasic() {\n    #expect(shortestPath(edges: [(\"A\", \"B\", 1), (\"B\", \"C\", 1), (\"A\", \"D\", 1), (\"D\", \"E\", 1), (\"E\", \"C\", 1)], from: \"A\", to: \"C\") == [\"A\", \"B\", \"C\"])\n    #expect(shortestPath(edges: [], from: \"A\", to: \"A\") == [\"A\"])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/RouteKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 34,
+ "reference": {
+  "Sources/RouteKit/Route.swift": "import Foundation\n\npublic func shortestPath(edges: [(String, String, Int)], from: String, to: String) -> [String]? {\n    if from == to { return [from] }\n    var adjacency: [String: [(String, Int)]] = [:]\n    for edge in edges where edge.2 > 0 {\n        adjacency[edge.0, default: []].append((edge.1, edge.2))\n        adjacency[edge.1, default: []].append((edge.0, edge.2))\n    }\n    var best: [String: (cost: Int, path: [String])] = [from: (0, [from])]\n    var queue: [(cost: Int, path: [String])] = [(0, [from])]\n    while !queue.isEmpty {\n        queue.sort { $0.cost != $1.cost ? $0.cost < $1.cost : $0.path.lexicographicallyPrecedes($1.path) }\n        let current = queue.removeFirst()\n        guard let node = current.path.last else { continue }\n        if let known = best[node], known.cost < current.cost\n            || (known.cost == current.cost && known.path.lexicographicallyPrecedes(current.path)) { continue }\n        for (next, weight) in adjacency[node] ?? [] where !current.path.contains(next) {\n            let candidate = (cost: current.cost + weight, path: current.path + [next])\n            if let known = best[next], known.cost < candidate.cost\n                || (known.cost == candidate.cost && !candidate.path.lexicographicallyPrecedes(known.path)) { continue }\n            best[next] = candidate\n            queue.append(candidate)\n        }\n    }\n    return best[to]?.path\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/RouteKitTests/HoldoutTests.swift": "import Testing\n@testable import RouteKit\n@Test func routeHold() {\n    #expect(shortestPath(edges: [(\"A\", \"C\", 1), (\"C\", \"D\", 1), (\"A\", \"B\", 1), (\"B\", \"D\", 1)], from: \"A\", to: \"D\") == [\"A\", \"B\", \"D\"])\n    #expect(shortestPath(edges: [(\"A\", \"B\", 0), (\"A\", \"C\", 2), (\"C\", \"B\", 2)], from: \"A\", to: \"B\") == [\"A\", \"C\", \"B\"])\n    #expect(shortestPath(edges: [(\"A\", \"B\", 1)], from: \"A\", to: \"Z\") == nil)\n    #expect(shortestPath(edges: [(\"B\", \"A\", 3), (\"C\", \"B\", 1), (\"A\", \"C\", 10)], from: \"A\", to: \"C\") == [\"A\", \"B\", \"C\"])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/RouteKit/Route.swift": "import Foundation\n\npublic func shortestPath(edges: [(String, String, Int)], from: String, to: String) -> [String]? {\n    if from == to { return [from] }\n    var adjacency: [String: [String]] = [:]\n    for edge in edges where edge.2 > 0 {\n        adjacency[edge.0, default: []].append(edge.1)\n        adjacency[edge.1, default: []].append(edge.0)\n    }\n    var visited: Set<String> = [from]\n    var queue: [[String]] = [[from]]\n    while !queue.isEmpty {\n        let path = queue.removeFirst()\n        guard let node = path.last else { continue }\n        for next in (adjacency[node] ?? []).sorted() where !visited.contains(next) {\n            let candidate = path + [next]\n            if next == to { return candidate }\n            visited.insert(next)\n            queue.append(candidate)\n        }\n    }\n    return nil\n}\n"
+ },
+ "origin": "経路探索",
+ "rationale": "重み・同点辞書順・無効辺・到達不能を固定"
+}

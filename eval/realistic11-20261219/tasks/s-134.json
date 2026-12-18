@@ -1,0 +1,29 @@
+{
+ "id": "s-134",
+ "objective": "パスワード強度 passwordScore を実装してください。次の各条件で1点ずつ、最大6点です：8文字以上、12文字以上、小文字を含む、大文字を含む、数字を含む、記号（英数字以外）を含む。同じ文字が3つ以上連続する場合は1点引きます（0点未満にはしません）。空白を含む場合は0点です。空文字は0点です。例：\"Abcdef1!\" は5点（8文字以上・小文字・大文字・数字・記号）です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"AuthKit\", targets: [.target(name: \"AuthKit\"), .testTarget(name: \"AuthKitTests\", dependencies: [\"AuthKit\"])])\n",
+  "Sources/AuthKit/Password.swift": "import Foundation\n\npublic func passwordScore(_ s: String) -> Int {\n    return s.count >= 8 ? 1 : 0\n}\n",
+  "Tests/AuthKitTests/AcceptanceTests.swift": "import Testing\n@testable import AuthKit\n@Test func pwBasic() {\n    #expect(passwordScore(\"Abcdef1!\") == 5)\n    #expect(passwordScore(\"\") == 0)\n    #expect(passwordScore(\"abcdefgh\") == 2)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/AuthKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 30,
+ "reference": {
+  "Sources/AuthKit/Password.swift": "import Foundation\n\npublic func passwordScore(_ s: String) -> Int {\n    if s.contains(\" \") { return 0 }\n    var score = 0\n    if s.count >= 8 { score += 1 }\n    if s.count >= 12 { score += 1 }\n    if s.contains(where: { $0.isLowercase }) { score += 1 }\n    if s.contains(where: { $0.isUppercase }) { score += 1 }\n    if s.contains(where: { $0.isNumber }) { score += 1 }\n    if s.contains(where: { !$0.isLetter && !$0.isNumber }) { score += 1 }\n    var run = 1\n    var previous: Character?\n    for character in s {\n        if character == previous {\n            run += 1\n            if run >= 3 { score -= 1; break }\n        } else {\n            run = 1\n            previous = character\n        }\n    }\n    return max(0, score)\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/AuthKitTests/HoldoutTests.swift": "import Testing\n@testable import AuthKit\n@Test func pwHold() {\n    #expect(passwordScore(\"Abcdefgh1!xy\") == 6)\n    #expect(passwordScore(\"Abc1111!x\") == 4)\n    #expect(passwordScore(\"Abcd ef1!\") == 0)\n    #expect(passwordScore(\"Abcdef1\") == 3)\n    #expect(passwordScore(\"aaa\") == 0)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/AuthKit/Password.swift": "import Foundation\n\npublic func passwordScore(_ s: String) -> Int {\n    var score = 0\n    if s.count >= 8 { score += 1 }\n    if s.count >= 12 { score += 1 }\n    if s.contains(where: { $0.isLowercase }) { score += 1 }\n    if s.contains(where: { $0.isUppercase }) { score += 1 }\n    if s.contains(where: { $0.isNumber }) { score += 1 }\n    if s.contains(where: { !$0.isLetter && !$0.isNumber }) { score += 1 }\n    return score\n}\n"
+ },
+ "origin": "登録フォーム検証",
+ "rationale": "連続ペナルティ・空白・長さ境界を固定"
+}

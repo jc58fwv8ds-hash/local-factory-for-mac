@@ -1,0 +1,29 @@
+{
+ "id": "s-130",
+ "objective": "作業の実行順 schedule を実装してください。itemsは（名前、優先度）で、優先度の高い順に名前を返します。優先度が同点の場合は入力順を保ちます。優先度が0以下の作業は対象外です。capacityは実行できる件数の上限で、上限を超えた分は返しません。capacityが0以下なら空です。例：[(A,1),(B,3),(C,3)] をcapacity 10で実行すると [B, C, A] です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"QueueKit\", targets: [.target(name: \"QueueKit\"), .testTarget(name: \"QueueKitTests\", dependencies: [\"QueueKit\"])])\n",
+  "Sources/QueueKit/Schedule.swift": "import Foundation\n\npublic func schedule(items: [(String, Int)], capacity: Int) -> [String] {\n    return items.map { $0.0 }\n}\n",
+  "Tests/QueueKitTests/AcceptanceTests.swift": "import Testing\n@testable import QueueKit\n@Test func schedBasic() {\n    #expect(schedule(items: [(\"A\", 1), (\"B\", 3), (\"C\", 3)], capacity: 10) == [\"B\", \"C\", \"A\"])\n    #expect(schedule(items: [], capacity: 3) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/QueueKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 10,
+ "reference": {
+  "Sources/QueueKit/Schedule.swift": "import Foundation\n\npublic func schedule(items: [(String, Int)], capacity: Int) -> [String] {\n    guard capacity > 0 else { return [] }\n    let eligible = items.enumerated().filter { $0.element.1 > 0 }\n    let ordered = eligible.sorted {\n        $0.element.1 != $1.element.1 ? $0.element.1 > $1.element.1 : $0.offset < $1.offset\n    }\n    return ordered.prefix(capacity).map { $0.element.0 }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/QueueKitTests/HoldoutTests.swift": "import Testing\n@testable import QueueKit\n@Test func schedHold() {\n    #expect(schedule(items: [(\"Z\", 2), (\"A\", 2), (\"M\", 2)], capacity: 2) == [\"Z\", \"A\"])\n    #expect(schedule(items: [(\"A\", 0), (\"B\", -1), (\"C\", 1)], capacity: 10) == [\"C\"])\n    #expect(schedule(items: [(\"A\", 5)], capacity: 0) == [])\n    #expect(schedule(items: [(\"A\", 5), (\"B\", 5)], capacity: -1) == [])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/QueueKit/Schedule.swift": "import Foundation\n\npublic func schedule(items: [(String, Int)], capacity: Int) -> [String] {\n    guard capacity > 0 else { return [] }\n    let eligible = items.filter { $0.1 > 0 }\n    let ordered = eligible.sorted {\n        $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0\n    }\n    return ordered.prefix(capacity).map { $0.0 }\n}\n"
+ },
+ "origin": "優先度キュー",
+ "rationale": "同点入力順・上限境界・対象外を固定"
+}

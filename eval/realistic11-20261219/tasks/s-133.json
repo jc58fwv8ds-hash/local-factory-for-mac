@@ -1,0 +1,29 @@
+{
+ "id": "s-133",
+ "objective": "移動平均 movingAverage を実装してください。結果は入力と同じ件数で、各位置ではその位置を含む直近window件の平均を返します。直近window件に満たない位置と、window内にnil（欠損）が含まれる位置はnilです。windowが0以下なら空配列です。例：values [1, 2, 3]、window 2 なら [nil, 1.5, 2.5] です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"StatKit\", targets: [.target(name: \"StatKit\"), .testTarget(name: \"StatKitTests\", dependencies: [\"StatKit\"])])\n",
+  "Sources/StatKit/Average.swift": "import Foundation\n\npublic func movingAverage(values: [Double?], window: Int) -> [Double?] {\n    return values\n}\n",
+  "Tests/StatKitTests/AcceptanceTests.swift": "import Testing\n@testable import StatKit\n@Test func avgBasic() {\n    #expect(movingAverage(values: [1, 2, 3], window: 2) == [nil, 1.5, 2.5])\n    #expect(movingAverage(values: [], window: 2) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/StatKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 11,
+ "reference": {
+  "Sources/StatKit/Average.swift": "import Foundation\n\npublic func movingAverage(values: [Double?], window: Int) -> [Double?] {\n    guard window > 0 else { return [] }\n    return values.indices.map { index in\n        guard index + 1 >= window else { return nil }\n        let slice = values[(index + 1 - window)...index]\n        guard slice.allSatisfy({ $0 != nil }) else { return nil }\n        return slice.compactMap { $0 }.reduce(0, +) / Double(window)\n    }\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/StatKitTests/HoldoutTests.swift": "import Testing\n@testable import StatKit\n@Test func avgHold() {\n    #expect(movingAverage(values: [1, nil, 3, 4], window: 2) == [nil, nil, nil, 3.5])\n    #expect(movingAverage(values: [2, 4], window: 1) == [2, 4])\n    #expect(movingAverage(values: [2, 4], window: 3) == [nil, nil])\n    #expect(movingAverage(values: [2, 4], window: 0) == [])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/StatKit/Average.swift": "import Foundation\n\npublic func movingAverage(values: [Double?], window: Int) -> [Double?] {\n    guard window > 0 else { return [] }\n    return values.indices.map { index in\n        guard index + 1 >= window else { return nil }\n        let present = values[(index + 1 - window)...index].compactMap { $0 }\n        guard !present.isEmpty else { return nil }\n        return present.reduce(0, +) / Double(present.count)\n    }\n}\n"
+ },
+ "origin": "時系列集計",
+ "rationale": "欠損nil・窓不足・window境界を固定"
+}

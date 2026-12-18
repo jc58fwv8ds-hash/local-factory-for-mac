@@ -1,0 +1,29 @@
+{
+ "id": "s-135",
+ "objective": "区間の統合 mergeIntervals を実装してください。各区間は [開始, 終了]（両端含む）で、重なる区間と、隣り合う区間（前の終了+1が次の開始以上）も1つに統合します。開始が終了より大きい区間は無視します。結果は開始の小さい順に並べます。例：[[1,3],[2,5],[7,9]] は [[1,5],[7,9]]、[[1,2],[3,4]] は [[1,4]] です。空なら空です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"RangeKit\", targets: [.target(name: \"RangeKit\"), .testTarget(name: \"RangeKitTests\", dependencies: [\"RangeKit\"])])\n",
+  "Sources/RangeKit/Merge.swift": "import Foundation\n\npublic func mergeIntervals(_ xs: [[Int]]) -> [[Int]] {\n    return xs\n}\n",
+  "Tests/RangeKitTests/AcceptanceTests.swift": "import Testing\n@testable import RangeKit\n@Test func mergeBasic() {\n    #expect(mergeIntervals([[1, 3], [2, 5], [7, 9]]) == [[1, 5], [7, 9]])\n    #expect(mergeIntervals([]) == [])\n}\n"
+ },
+ "protectedTests": [
+  "Tests/RangeKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 15,
+ "reference": {
+  "Sources/RangeKit/Merge.swift": "import Foundation\n\npublic func mergeIntervals(_ xs: [[Int]]) -> [[Int]] {\n    let valid = xs.filter { $0.count == 2 && $0[0] <= $0[1] }.sorted { $0[0] < $1[0] }\n    var result: [[Int]] = []\n    for interval in valid {\n        if let last = result.last, interval[0] <= last[1] + 1 {\n            result[result.count - 1][1] = max(last[1], interval[1])\n        } else {\n            result.append(interval)\n        }\n    }\n    return result\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/RangeKitTests/HoldoutTests.swift": "import Testing\n@testable import RangeKit\n@Test func mergeHold() {\n    #expect(mergeIntervals([[1, 2], [3, 4]]) == [[1, 4]])\n    #expect(mergeIntervals([[5, 2], [1, 1]]) == [[1, 1]])\n    #expect(mergeIntervals([[1, 10], [2, 3], [4, 5]]) == [[1, 10]])\n    #expect(mergeIntervals([[7, 9], [1, 3]]) == [[1, 3], [7, 9]])\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/RangeKit/Merge.swift": "import Foundation\n\npublic func mergeIntervals(_ xs: [[Int]]) -> [[Int]] {\n    let valid = xs.filter { $0.count == 2 && $0[0] <= $0[1] }.sorted { $0[0] < $1[0] }\n    var result: [[Int]] = []\n    for interval in valid {\n        if let last = result.last, interval[0] <= last[1] {\n            result[result.count - 1][1] = max(last[1], interval[1])\n        } else {\n            result.append(interval)\n        }\n    }\n    return result\n}\n"
+ },
+ "origin": "予約区間の統合",
+ "rationale": "隣接統合・不正区間・入れ子を固定"
+}

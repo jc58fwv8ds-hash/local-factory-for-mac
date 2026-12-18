@@ -1,0 +1,29 @@
+{
+ "id": "s-129",
+ "objective": "営業日計算 addBusinessDays を実装してください。startは日番号で、曜日は ((start % 7) + 7) % 7 が0=月曜、1=火曜、2=水曜、3=木曜、4=金曜、5=土曜、6=日曜です。土日とholidaysに含まれる日は営業日ではありません。daysが正なら未来へ、負なら過去へ、営業日を数えながら進んだ先の日番号を返します（出発日自体は数えません）。daysが0ならstartをそのまま返します。例：金曜（4）から1営業日後は翌月曜（7）です。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"CalKit\", targets: [.target(name: \"CalKit\"), .testTarget(name: \"CalKitTests\", dependencies: [\"CalKit\"])])\n",
+  "Sources/CalKit/Biz.swift": "import Foundation\n\npublic func addBusinessDays(start: Int, days: Int, holidays: Set<Int>) -> Int {\n    return start + days\n}\n",
+  "Tests/CalKitTests/AcceptanceTests.swift": "import Testing\n@testable import CalKit\n@Test func bizBasic() {\n    #expect(addBusinessDays(start: 4, days: 1, holidays: []) == 7)\n    #expect(addBusinessDays(start: 0, days: 0, holidays: []) == 0)\n    #expect(addBusinessDays(start: 0, days: 5, holidays: []) == 7)\n}\n"
+ },
+ "protectedTests": [
+  "Tests/CalKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 18,
+ "reference": {
+  "Sources/CalKit/Biz.swift": "import Foundation\n\npublic func addBusinessDays(start: Int, days: Int, holidays: Set<Int>) -> Int {\n    func isBusinessDay(_ day: Int) -> Bool {\n        let weekday = ((day % 7) + 7) % 7\n        return weekday < 5 && !holidays.contains(day)\n    }\n    var remaining = abs(days)\n    var current = start\n    let step = days > 0 ? 1 : -1\n    while remaining > 0 {\n        current += step\n        if isBusinessDay(current) { remaining -= 1 }\n    }\n    return current\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/CalKitTests/HoldoutTests.swift": "import Testing\n@testable import CalKit\n@Test func bizHold() {\n    #expect(addBusinessDays(start: 7, days: -1, holidays: []) == 4)\n    #expect(addBusinessDays(start: 4, days: 1, holidays: [7]) == 8)\n    #expect(addBusinessDays(start: 5, days: 1, holidays: []) == 7)\n    #expect(addBusinessDays(start: 5, days: 0, holidays: [5]) == 5)\n    #expect(addBusinessDays(start: 0, days: -5, holidays: []) == -7)\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/CalKit/Biz.swift": "import Foundation\n\npublic func addBusinessDays(start: Int, days: Int, holidays: Set<Int>) -> Int {\n    func isBusinessDay(_ day: Int) -> Bool {\n        let weekday = ((day % 7) + 7) % 7\n        return weekday < 5\n    }\n    var remaining = abs(days)\n    var current = start\n    let step = days > 0 ? 1 : -1\n    while remaining > 0 {\n        current += step\n        if isBusinessDay(current) { remaining -= 1 }\n    }\n    return current\n}\n"
+ },
+ "origin": "納期計算",
+ "rationale": "週末・祝日・負方向・0日を固定"
+}

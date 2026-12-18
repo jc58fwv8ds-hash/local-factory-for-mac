@@ -1,0 +1,29 @@
+{
+ "id": "s-126",
+ "objective": "ISBN-13の検証 isValidISBN13 を実装してください。ハイフンと空白は取り除いて判定します。数字13桁で、978または979で始まり、チェックデジットが合うものだけtrueです。チェックデジットは1桁目から奇数位置を1倍・偶数位置を3倍して合計し、10で割り切れることで判定します。例：978-4-06-123456-7 はtrue、978-4-06-123456-8 はfalseです。空文字や数字以外を含むものはfalseです。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"BookKit\", targets: [.target(name: \"BookKit\"), .testTarget(name: \"BookKitTests\", dependencies: [\"BookKit\"])])\n",
+  "Sources/BookKit/ISBN.swift": "import Foundation\n\npublic func isValidISBN13(_ s: String) -> Bool {\n    return s.count == 13\n}\n",
+  "Tests/BookKitTests/AcceptanceTests.swift": "import Testing\n@testable import BookKit\n@Test func isbnBasic() {\n    #expect(isValidISBN13(\"978-4-06-123456-7\"))\n    #expect(!isValidISBN13(\"978-4-06-123456-8\"))\n    #expect(!isValidISBN13(\"\"))\n}\n"
+ },
+ "protectedTests": [
+  "Tests/BookKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 13,
+ "reference": {
+  "Sources/BookKit/ISBN.swift": "import Foundation\n\npublic func isValidISBN13(_ s: String) -> Bool {\n    let digits = s.filter { $0 != \"-\" && $0 != \" \" }\n    guard digits.count == 13, digits.allSatisfy({ $0.isNumber && $0.isASCII }),\n          digits.hasPrefix(\"978\") || digits.hasPrefix(\"979\") else { return false }\n    var sum = 0\n    for (index, character) in digits.enumerated() {\n        let value = character.wholeNumberValue ?? 0\n        sum += index % 2 == 0 ? value : value * 3\n    }\n    return sum % 10 == 0\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/BookKitTests/HoldoutTests.swift": "import Testing\n@testable import BookKit\n@Test func isbnHold() {\n    #expect(isValidISBN13(\"9791234567896\"))\n    #expect(isValidISBN13(\"978 4 06 123456 7\"))\n    #expect(!isValidISBN13(\"9774061234568\"))\n    #expect(!isValidISBN13(\"97840612345a7\"))\n    #expect(!isValidISBN13(\"978406123456\"))\n    #expect(!isValidISBN13(\"97840612345677\"))\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/BookKit/ISBN.swift": "import Foundation\n\npublic func isValidISBN13(_ s: String) -> Bool {\n    let digits = s.filter { $0 != \"-\" && $0 != \" \" }\n    guard digits.count == 13, digits.allSatisfy({ $0.isNumber && $0.isASCII }) else { return false }\n    var sum = 0\n    for (index, character) in digits.enumerated() {\n        let value = character.wholeNumberValue ?? 0\n        sum += index % 2 == 0 ? value : value * 3\n    }\n    return sum % 10 == 0\n}\n"
+ },
+ "origin": "書籍登録の入力検証",
+ "rationale": "接頭辞・チェックデジット・区切り文字・不正入力を固定"
+}

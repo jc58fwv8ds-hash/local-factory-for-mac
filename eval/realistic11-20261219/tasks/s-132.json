@@ -1,0 +1,29 @@
+{
+ "id": "s-132",
+ "objective": "括弧の対応 isBalanced を実装してください。括弧は () [] {} の3種で、正しく入れ子になっている場合だけtrueです。二重引用符で囲まれた範囲の中の括弧は無視し、引用符の中のバックスラッシュは次の1文字をエスケープします。引用符が閉じていない場合はfalseです。空文字はtrueです。例：\"(a[b])\" はtrue、\"([)]\" はfalseです。",
+ "size": "small",
+ "category": "feature",
+ "multiFile": false,
+ "unfamiliar": false,
+ "initialFiles": {
+  "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"ParseKit\", targets: [.target(name: \"ParseKit\"), .testTarget(name: \"ParseKitTests\", dependencies: [\"ParseKit\"])])\n",
+  "Sources/ParseKit/Bracket.swift": "import Foundation\n\npublic func isBalanced(_ s: String) -> Bool {\n    return true\n}\n",
+  "Tests/ParseKitTests/AcceptanceTests.swift": "import Testing\n@testable import ParseKit\n@Test func bracketBasic() {\n    #expect(isBalanced(\"(a[b])\"))\n    #expect(!isBalanced(\"([)]\"))\n    #expect(isBalanced(\"\"))\n}\n"
+ },
+ "protectedTests": [
+  "Tests/ParseKitTests/AcceptanceTests.swift"
+ ],
+ "maxEdits": 2,
+ "maxLines": 42,
+ "reference": {
+  "Sources/ParseKit/Bracket.swift": "import Foundation\n\npublic func isBalanced(_ s: String) -> Bool {\n    let pairs: [Character: Character] = [\")\": \"(\", \"]\": \"[\", \"}\": \"{\"]\n    var stack: [Character] = []\n    var inQuote = false\n    var escaped = false\n    for character in s {\n        if inQuote {\n            if escaped {\n                escaped = false\n            } else if character == \"\\\\\" {\n                escaped = true\n            } else if character == \"\\\"\" {\n                inQuote = false\n            }\n            continue\n        }\n        switch character {\n        case \"\\\"\":\n            inQuote = true\n        case \"(\", \"[\", \"{\":\n            stack.append(character)\n        case \")\", \"]\", \"}\":\n            guard stack.last == pairs[character] else { return false }\n            stack.removeLast()\n        default:\n            break\n        }\n    }\n    return !inQuote && stack.isEmpty\n}\n"
+ },
+ "holdoutTests": {
+  "Tests/ParseKitTests/HoldoutTests.swift": "import Testing\n@testable import ParseKit\n@Test func bracketHold() {\n    #expect(isBalanced(\"\\\"(\\\"\"))\n    #expect(!isBalanced(\"\\\"abc\"))\n    #expect(isBalanced(\"\\\"a\\\\\\\"b\\\"()\"))\n    #expect(!isBalanced(\")\"))\n    #expect(!isBalanced(\"(()\"))\n    #expect(isBalanced(\"{[()]}\"))\n}\n"
+ },
+ "plausibleWrong": {
+  "Sources/ParseKit/Bracket.swift": "import Foundation\n\npublic func isBalanced(_ s: String) -> Bool {\n    let pairs: [Character: Character] = [\")\": \"(\", \"]\": \"[\", \"}\": \"{\"]\n    var stack: [Character] = []\n    for character in s {\n        switch character {\n        case \"(\", \"[\", \"{\":\n            stack.append(character)\n        case \")\", \"]\", \"}\":\n            guard stack.last == pairs[character] else { return false }\n            stack.removeLast()\n        default:\n            break\n        }\n    }\n    return stack.isEmpty\n}\n"
+ },
+ "origin": "構文チェック",
+ "rationale": "引用符内無視・エスケープ・未閉じ引用符を固定"
+}
