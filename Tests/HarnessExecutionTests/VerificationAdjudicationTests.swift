@@ -89,5 +89,7 @@ struct VerificationAdjudicationTests {
         #expect(feedback.contains("included in") && feedback.contains("tie-breaking"))
         #expect(feedback.contains("invalid or empty") && feedback.contains("representation"))
         #expect(feedback.contains("will be rejected"))
+        #expect(feedback.contains("rolled back") && feedback.contains("never from your"))
+        #expect(feedback.contains("misremembered formula"))
     }
 }

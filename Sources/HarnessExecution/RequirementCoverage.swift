@@ -451,12 +451,19 @@ public enum RequirementCoverage {
         let plan = (try? String(decoding: JSONEncoder().encode(previousPlan), as: UTF8.self)) ?? "{}"
         return """
         Your previous change compiled, but verification found that some of the original requirements are not met. \
-        The failing case is not shown. Re-audit every requirement against the objective along each of these \
+        The failing case is not shown. Your previous change has been rolled back: the files contain their \
+        original contents again, and your previous diff below is NOT in the files. Every anchor text \
+        must be copied exactly from the current file contents shown in the edit request, never from your \
+        previous diff; return a complete new edit against the original code. \
+        Re-audit every requirement against the objective along each of these \
         dimensions, and say in the plan which dimension you changed and why: (1) which inputs are included in \
         and excluded from each count, sum, group or selection; (2) ordering and tie-breaking, and whether \
         ranking is over the whole set or per group; (3) boundaries — just below, exactly at, and just above \
         each bound, and leading/trailing/empty positions; (4) invalid or empty input and what it must return; \
-        (5) units and representation (characters vs scalars vs bytes, rounding, sign). Walk one concrete \
+        (5) units and representation (characters vs scalars vs bytes, rounding, sign); \
+        (6) any remembered formula, algorithm or constant — re-derive it and check it against a known \
+        reference case stated in the objective, because a misremembered formula fails every case, \
+        not one boundary. Walk one concrete \
         example per requirement through the new logic step by step; if the walk gives the same result as your \
         previous change on every dimension, the plan is a repeat and will be rejected. \
         Your previous plan: \(plan) Your previous diff: \(diff)
