@@ -37,3 +37,5 @@ Product条件（examiner既定ON）で測る。過去バッチとの比較では
 - 発見した不具合: s-128の再審査（cycle2）で再び検出・確認したが、修理提案
   ディレクトリがcycle1と衝突しalreadyStartedで修理できなかった。
   cycle別ディレクトリに修正（bd9f354）。再測は別実験として行う。
+- s-128再測（bd9f354、別実験）: holdout合格（105秒、examinerPassed、修理なし）。
+  分散の範囲で、cycle衝突修正の効果自体は未実証。
