@@ -129,15 +129,48 @@ extension BatchExaminerStage {
             try await transaction.prepare(root: root, proposals: proposals, allowed: Set(files), protected: protected)
             _ = try await transaction.run(root: root, direction: .resume)
             applied.append(transaction)
-            if try await BatchCompilerRepair.compile(isolated, evidence: evidence, root: root) != nil {
+            // A fix that breaks the build or the previously passing package tests
+            // is one failed round, not the end of repair (batch 11 s-131: round 1
+            // chased a wrong examiner expectation, broke visible tests, and the
+            // remaining rounds never ran). Roll back only this round, hand the
+            // observation to the next round, and keep the tested state intact.
+            if let compileFailure = try await BatchCompilerRepair.compile(isolated, evidence: evidence, root: root) {
                 rounds.append(["round": round, "diagnosis": diagnosis, "files": proposals.map(\.relativePath),
-                               "similarityToPrevious": similarity ?? -1, "outcome": "doesNotCompile"])
-                outcome = "rolledBack round \(round) (does not compile)"; break
+                               "similarityToPrevious": similarity ?? -1, "outcome": "doesNotCompile",
+                               "observedAfter": compileFailure.diagnostics.prefix(4).map { "\($0.path):\($0.line): \($0.message)" }])
+                outcome = "rolledBack round \(round) (does not compile)"
+                _ = try await transaction.run(root: root, direction: .rollback)
+                applied.removeAll { $0 === transaction }
+                previousAttempts.append(ExaminerRepairDiagnosis.attemptSummary(
+                    round: round, diagnosis: diagnosis, files: proposals.map(\.relativePath),
+                    stillFailing: confirmed,
+                    observedAfter: compileFailure.diagnostics.prefix(4).map { "compile error \($0.path):\($0.line): \($0.message)" }))
+                let hints = CompilerRepair.idiomHints(diagnostics: compileFailure.diagnostics)
+                feedback = "Your previous fix did not compile and was rolled back. Compiler errors:\n"
+                    + compileFailure.diagnostics.prefix(8).map { "\($0.path):\($0.line):\($0.column): \($0.message)" }.joined(separator: "\n")
+                    + (hints.isEmpty ? "" : "\nSwift facts for these errors:\n" + hints.map { "- " + $0 }.joined(separator: "\n"))
+                    + "\n\n" + finding.feedback
+                    + "\n\nPrevious attempts:\n" + previousAttempts.joined(separator: "\n")
+                    + "\n\nFix the reviewer's finding with code that compiles. If the test expects something the request does not ask for, return {\"edits\":[]}."
+                continue
             }
             guard case .passed = try await BatchCompilerRepair.test(isolated, evidence: evidence) else {
                 rounds.append(["round": round, "diagnosis": diagnosis, "files": proposals.map(\.relativePath),
                                "similarityToPrevious": similarity ?? -1, "outcome": "testsFail"])
-                outcome = "rolledBack round \(round) (tests fail)"; break
+                outcome = "rolledBack round \(round) (tests fail)"
+                _ = try await transaction.run(root: root, direction: .rollback)
+                applied.removeAll { $0 === transaction }
+                previousAttempts.append(ExaminerRepairDiagnosis.attemptSummary(
+                    round: round, diagnosis: diagnosis, files: proposals.map(\.relativePath),
+                    stillFailing: confirmed,
+                    observedAfter: ["existing package tests that passed before the fix now fail"]))
+                feedback = "Your previous fix broke existing package tests that passed before it, so it was rolled back. "
+                    + "The reviewer's finding still stands, but the fix must keep every previously passing behaviour. "
+                    + "In particular, re-check whether the reviewer's expected value actually follows from the request; "
+                    + "do not change correct behaviour to match a wrong expectation.\n\n" + finding.feedback
+                    + "\n\nPrevious attempts:\n" + previousAttempts.joined(separator: "\n")
+                    + "\n\nFind a fix that satisfies both. If the test expects something the request does not ask for, return {\"edits\":[]}."
+                continue
             }
             accepted += proposals
             let recheck = try await runExam(finding.tests, candidate: finding.candidate, root: root, target: finding.target,

@@ -46,7 +46,8 @@ enum BatchCompilerRepair {
                         permitted: [String], protected: Set<String>, maxEdits: Int, maxLines: Int,
                         editor: RecordedProjectFileEditor, transaction: RecoverableFileBatch,
                         budget: inout RequirementCoverage.Budget, record: BatchRunRecord? = nil,
-                        proposalName: String = "repair-proposal") async throws -> [FileChangeProposal] {
+                        proposalName: String = "repair-proposal",
+                        previousAttempts: [String] = []) async throws -> [FileChangeProposal] {
         let files = CompilerRepair.repairFiles(diagnostics: failure.diagnostics,
             firstPass: firstPass.map(\.relativePath), editable: Set(permitted))
         var packageSources: [String: String] = [:]
@@ -59,7 +60,8 @@ enum BatchCompilerRepair {
                 objective: objective, model: model, protected: protected, appendOnly: [], maxEdits: maxEdits, maxLines: maxLines,
                 editor: editor) { current in
                 let prompt = CompilerRepair.prompt(objective: objective, proposals: firstPass, current: current,
-                    diagnostics: failure.diagnostics, maxEdits: maxEdits, maxLines: maxLines, declarations: declarations)
+                    diagnostics: failure.diagnostics, maxEdits: maxEdits, maxLines: maxLines, declarations: declarations,
+                    previousAttempts: previousAttempts)
                     + (note.map { "\n" + $0 } ?? "")
                 return try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
                     messages: [.init(role: .user, content: prompt)], maximumOutputTokens: 2048, structuredOutput: .structuredEditBatch))
@@ -95,19 +97,25 @@ enum BatchCompilerRepair {
     /// follow-ups are used. Throws `repairDidNotCompile` when it does not compile in the end.
     static func followUps(after failure: CompileFailure, isolated: IsolatedPackageExecution, evidence: URL, root: URL, output: URL, model: String,
                           objective: String, earlier: [FileChangeProposal], permitted: [String], protected: Set<String>, maxEdits: Int, maxLines: Int,
-                          editor: RecordedProjectFileEditor, budget: inout RequirementCoverage.Budget, record: BatchRunRecord) async throws -> [FileChangeProposal] {
-        var made: [FileChangeProposal] = [], current = failure, last = [CompilerRepair.Diagnostic]()
+                          editor: RecordedProjectFileEditor, budget: inout RequirementCoverage.Budget, record: BatchRunRecord,
+                          history: [String] = []) async throws -> [FileChangeProposal] {
+        // Repair history rides into every follow-up prompt: without it the model
+        // oscillates between two failed mechanisms (batch 11 s-127 flipped an
+        // array comparison, invented an API, then flipped back).
+        var made: [FileChangeProposal] = [], current = failure, last = [CompilerRepair.Diagnostic](), history = history
         for (index, kind) in [RequirementCoverage.Recovery.compilerFollowUp1, .compilerFollowUp2].enumerated() {
             guard madeProgress(from: last, to: current.diagnostics), budget.consume(kind) else { throw Stop.repairDidNotCompile }
             let number = index + 2
             record.append("recoveryActions", "compilerRepairFollowUp(\(number))"); try record.save()
-            made += try await attempt(root: root, output: output, model: model, objective: objective, firstPass: earlier + made, failure: current,
+            let attemptProposals = try await attempt(root: root, output: output, model: model, objective: objective, firstPass: earlier + made, failure: current,
                 permitted: permitted, protected: protected, maxEdits: maxEdits, maxLines: maxLines, editor: editor,
                 transaction: RecoverableFileBatch(directory: output.appendingPathComponent("transaction-repair-\(number)")),
-                budget: &budget, record: record, proposalName: "repair-proposal-\(number)")
+                budget: &budget, record: record, proposalName: "repair-proposal-\(number)", previousAttempts: history)
+            made += attemptProposals
             record.increment("modelProposalCount")
             last = current.diagnostics
             guard let again = try await compile(isolated, evidence: evidence, root: root) else { return made }
+            history.append(CompilerRepair.attemptSummary(proposals: attemptProposals, diagnostics: again.diagnostics))
             current = again
         }
         throw Stop.repairDidNotCompile

@@ -13,7 +13,7 @@ public enum CompilerRepair {
     }
 
     public enum FailureClass: String, Codable, Sendable {
-        case typeMismatch, missingMember, undefinedSymbol, syntax, other
+        case typeMismatch, missingMember, undefinedSymbol, syntax, operatorMismatch, other
     }
 
     public enum Eligibility: String, Codable, Sendable {
@@ -48,6 +48,7 @@ public enum CompilerRepair {
             message.contains("argument type") || message.contains("mismatch") { return .typeMismatch }
         if message.contains("cannot find") || message.contains("unresolved") { return .undefinedSymbol }
         if message.hasPrefix("expected") || message.contains("consecutive statements") { return .syntax }
+        if message.contains("binary operator") && message.contains("cannot be applied") { return .operatorMismatch }
         return .other
     }
 
@@ -78,7 +79,8 @@ public enum CompilerRepair {
     /// and numbered windows of the current file around each error. Nothing else.
     public static func prompt(objective: String, proposals: [FileChangeProposal],
                               current: [String: String], diagnostics: [Diagnostic],
-                              window: Int = 10, maxEdits: Int, maxLines: Int, declarations: String = "") -> String {
+                              window: Int = 10, maxEdits: Int, maxLines: Int, declarations: String = "",
+                              previousAttempts: [String] = []) -> String {
         let diff = proposals.map { p in
             "--- \(p.relativePath)\n" + p.diffLines.filter { $0.kind != .context }
                 .map { ($0.kind == .addition ? "+" : "-") + $0.text }.joined(separator: "\n")
@@ -94,6 +96,7 @@ public enum CompilerRepair {
             let body = keep.sorted().prefix(80).map { "\($0): \(lines[$0 - 1])" }.joined(separator: "\n")
             snippets.append("=== \(path) (current, numbered excerpt)\n\(body)")
         }
+        let hints = idiomHints(diagnostics: diagnostics)
         return """
         Your previous edit for this objective does not compile. Fix only the compile errors.
         Objective: \(objective)
@@ -101,11 +104,55 @@ public enum CompilerRepair {
         \(diff)
         Compiler errors:
         \(shown.map { "\($0.path):\($0.line):\($0.column): \($0.message)" }.joined(separator: "\n"))
+        \(hints.isEmpty ? "" : "Swift facts for these errors:\n" + hints.map { "- " + $0 }.joined(separator: "\n"))
+        \(previousAttempts.isEmpty ? "" : "Repair attempts already tried and the errors they left (do not repeat them; a different mechanism is required — reversing an operator or renaming a call is not a different mechanism):\n" + previousAttempts.joined(separator: "\n"))
         \(snippets.joined(separator: "\n"))
         \(declarations.isEmpty ? "" : "Declarations of the types named in the errors (read-only; use their real members):\n" + declarations)
         Return JSON only: {"edits":[{"operation":"replace_exact","file":"relative path","expected_old_text":"exact current text without line numbers","new_text":"replacement"}]}.
         Edit only the files listed above. At most \(maxEdits) edits and \(maxLines) total old+new lines. Preserve indentation.
         """
+    }
+
+    /// Generic Swift language facts for diagnostic shapes a small model repeatedly
+    /// guesses wrong (batch 11 s-127: array comparison flipped, then an invented
+    /// `lexicographicCompare`, then back). Language knowledge only — nothing about
+    /// the task, its tests or its expected values.
+    public static func idiomHints(diagnostics: [Diagnostic]) -> [String] {
+        var hints: [String] = []
+        func add(_ hint: String) { if !hints.contains(hint) { hints.append(hint) } }
+        for d in diagnostics {
+            let m = d.message
+            if m.contains("binary operator") && m.contains("cannot be applied")
+                && (m.contains("Array<") || m.contains("'[") || m.contains("two '[")) {
+                add("Swift arrays are not Comparable: `<`, `>`, `<=`, `>=` do not exist for arrays in either direction. For lexicographic (dictionary) order use `a.lexicographicallyPrecedes(b)`, which returns true when a comes first.")
+            } else if m.contains("binary operator") && m.contains("cannot be applied") && m.contains("Optional") {
+                add("Comparison operators do not apply to Optional values directly; unwrap first (guard let / if let) or compare the unwrapped values with a nil case handled explicitly.")
+            }
+            if m.contains("is a 'let' constant") && (m.contains("cannot assign") || m.contains("immutable")) {
+                add("The value being assigned is declared with `let`; change its declaration to `var` (or build a new value) instead of assigning through it.")
+            }
+            if m.contains("must be unwrapped") || m.contains("value of optional type") {
+                add("An Optional must be unwrapped before use: guard let / if let for the present case, or `??` with a deliberate default; do not force-unwrap unless non-nil is guaranteed by the logic above.")
+            }
+            if m.contains("cannot convert value of type 'Substring'") {
+                add("A Substring is not a String; wrap it with String(...) where a String is required.")
+            }
+            if m.contains("inaccessible due to") && m.contains("protection level") {
+                add("The member exists but is not accessible from here; use a public/internal API of the type instead of reaching for the private one.")
+            }
+            if m.contains("has no member") {
+                add("The named member does not exist on that type; do not invent a similar-sounding API. Use only members shown in the declarations below or standard library members you are certain of.")
+            }
+        }
+        return hints
+    }
+
+    /// One line of repair history for the next attempt's prompt: what was changed
+    /// and which errors remained, so a failed mechanism is not retried blind.
+    public static func attemptSummary(proposals: [FileChangeProposal], diagnostics: [Diagnostic]) -> String {
+        let diff = renderDiff(proposals)
+        let errors = diagnostics.prefix(4).map { "\($0.path):\($0.line): \($0.message)" }.joined(separator: "; ")
+        return "Tried:\n" + diff + "\nStill failing: " + errors
     }
 
     /// Full declarations (struct/enum/class/actor/protocol/extension, up to 60 lines each) of the package types quoted in the

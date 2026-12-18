@@ -62,4 +62,31 @@ struct CompilerRepairTests {
         #expect(!prompt.contains("150: line 150"))
         #expect(!prompt.contains("SECRET_UNRELATED") && !prompt.contains("UNCHANGED CONTEXT"))
     }
+
+    @Test func idiomHintsCoverRepeatedModelGuesses() {
+        func d(_ m: String) -> [CompilerRepair.Diagnostic] { [.init(path: "a", line: 1, column: 1, message: m)] }
+        let arrayHints = CompilerRepair.idiomHints(diagnostics: d("binary operator '>' cannot be applied to two '[String]' operands"))
+        #expect(arrayHints.count == 1 && arrayHints[0].contains("lexicographicallyPrecedes"))
+        #expect(CompilerRepair.classify(d("binary operator '<' cannot be applied to two 'Array<String>' operands")) == .operatorMismatch)
+        #expect(CompilerRepair.idiomHints(diagnostics: d("cannot assign through subscript: 'words' is a 'let' constant"))
+            .contains { $0.contains("var") })
+        #expect(CompilerRepair.idiomHints(diagnostics: d("value of type '[String]' has no member 'lexicographicCompare'"))
+            .contains { $0.contains("do not invent") })
+        #expect(CompilerRepair.idiomHints(diagnostics: d("some unrelated error")).isEmpty)
+    }
+
+    @Test func promptCarriesHintsAndRepairHistory() {
+        let proposal = FileChangeProposal(relativePath: "Sources/A/Route.swift", originalContent: "old",
+            proposedContent: "new", diffLines: [.init(kind: .addition, oldLineNumber: nil, newLineNumber: 1, text: "if a > b {}")],
+            summary: .init(addedLineCount: 1, removedLineCount: 0))
+        let diagnostics: [CompilerRepair.Diagnostic] = [.init(path: "Sources/A/Route.swift", line: 1, column: 5,
+            message: "binary operator '<' cannot be applied to two 'Array<String>' operands")]
+        let prompt = CompilerRepair.prompt(objective: "Sort paths", proposals: [proposal],
+            current: ["Sources/A/Route.swift": "if a < b {}"], diagnostics: diagnostics,
+            maxEdits: 2, maxLines: 20,
+            previousAttempts: [CompilerRepair.attemptSummary(proposals: [proposal], diagnostics: diagnostics)])
+        #expect(prompt.contains("lexicographicallyPrecedes"))
+        #expect(prompt.contains("Repair attempts already tried"))
+        #expect(prompt.contains("Still failing"))
+    }
 }

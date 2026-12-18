@@ -303,7 +303,8 @@ package enum TaskOrchestrator {
                     if let again = try await BatchCompilerRepair.compile(isolated, evidence: isolation, root: root) {
                         attemptRecord["repairCompile"] = "FAIL"; attemptRecord["repairDiagnostics"] = BatchCompilerRepair.encode(again.diagnostics)
                         attemptRecord["sameFailureClassRecurred"] = again.failureClass == failure.failureClass
-                        changed += try await BatchCompilerRepair.followUps(after: again, isolated: isolated, evidence: isolation, root: root, output: dir, model: model, objective: task.objective, earlier: changed, permitted: scope.editable, protected: protected, maxEdits: task.maxEdits, maxLines: task.maxLines, editor: editor, budget: &budget, record: record)
+                        changed += try await BatchCompilerRepair.followUps(after: again, isolated: isolated, evidence: isolation, root: root, output: dir, model: model, objective: task.objective, earlier: changed, permitted: scope.editable, protected: protected, maxEdits: task.maxEdits, maxLines: task.maxLines, editor: editor, budget: &budget, record: record,
+                            history: [CompilerRepair.attemptSummary(proposals: repair, diagnostics: again.diagnostics)])
                     }
                     attemptRecord["repairCompile"] = "PASS"
                 } else { attemptRecord["firstCompile"] = "PASS" }
