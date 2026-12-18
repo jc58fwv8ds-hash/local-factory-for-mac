@@ -18,3 +18,15 @@
 | s-165 | 頻出n-gram | 同点は初出順 |
 
 検証: `python3 validate_suite.py --dynamic --candidate ../..`（各課題5変種）。
+
+## 実行結果（2026-12-19（土）04:17〜05:00、rem5/Qwen4、examiner既定ON、AC充電100%）
+
+- 成功 10/10。累計は104/140=74.3%だが条件差あり・難易度未統一のため
+  改善の証明にしない。
+- examiner内訳: examinerPassed 5、failuresNotConfirmed 3、
+  検出・確認後の修理適用2（s-158 cycle1、s-161 cycle1）、
+  修理3巡でも不合格でロールバック2（s-158 cycle2、s-159。
+  いずれもholdout合格で誤検出の可能性）。
+- s-161はexaminerが同点入力順の不具合を検出・確認し修理が適用され
+  holdout合格。修理が成功に寄与した可能性がある初の事例だが、
+  修理前コードがholdoutで落ちるかは未確認（反事実未検証）。
