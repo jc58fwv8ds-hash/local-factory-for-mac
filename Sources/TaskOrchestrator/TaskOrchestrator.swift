@@ -220,9 +220,11 @@ package enum TaskOrchestrator {
                     "exactRepeat": exactRepeat] as [String: Any]); try record.save()
             }
             let nearRepeat = previousProposals.map { RuntimeRepair.isNearDuplicate(proposals, $0) } ?? false
-            let planRepeat = (planSimilarity ?? 0) >= RequirementCoverage.planDuplicateThreshold
-                && (changeSimilarity ?? 0) >= 0.85
-            if exactRepeat || nearRepeat || planRepeat {
+            // Plan similarity alone never blocks: a substantively identical plan can still
+            // carry a genuine small fix (2026-12-19 s-117 remeasure: plan 0.92 / change 0.98
+            // blocked attempt 2 and the task died on execution budget). It is recorded above
+            // and named in the observation when the change itself is a repeat.
+            if exactRepeat || nearRepeat {
                 if attempt == 2, budget.consume(.repeatedReplan) {
                     record.append("recoveryActions", "repeatedReplan"); try record.save()
                     let observation = "Your replan reproduced the rejected change"
