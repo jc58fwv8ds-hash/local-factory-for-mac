@@ -70,8 +70,45 @@
   確認・修理・適用（examinerRepair、ロールバックされず）、サイクル2の
   再examinationはexaminerPassed（新たな不具合なし）。
   結果：**holdout PASS、falseSuccess: false、proxySuccess: true**。
-  s-171の偽成功は解消。
-- 未検証: この修正が他の未見課題（s-166・s-172〜s-175等）を退行させないか
-  の広域再測は今夜は未実施（時間制約）。examiner発動条件の価値測定
-  （偽陽性率・修理退行率の集計、低リスク群サンプリング）も設計のみで
-  未実装。実機・GUIの動作確認は一切していない。
+  s-171について、Product条件での再測v2において偽成功状態の解消を確認した
+  （一般的な解決宣言はしない。チャッピーレビュー2026-12-19(b)の表現に訂正）。
+
+## 追記8（2026-12-19（土）夜〜12-20（日）未明、batch15残り9件の回帰再測＋チャッピーレビュー対応）
+- チャッピー（ChatGPT Classic）のレビュー全文を監督経由で取り込み。詳細な
+  取り込み・見送りの判断理由は `~/factory-claude-resume-report-20261219.md`
+  の3c節参照。ここでは結果のみ記す。
+- **実データで2件の実バグを発見・修正**（いずれも batch15 回帰再測の実行結果
+  を監査して判明。仮説ではなく実測）:
+  1. `expectationLiterals`の行アンカー正規表現が、invariant形式の
+     `#expect(cond ? result == a : result <= b, "message")`のternary内の
+     `==`を誤認識し、無関係なinvariantテストを誤ってdropしていた
+     （s-167で確認）。balanced paren/bracket/brace/string-literal走査の
+     パーサへ置換。
+  2. reverifyExpectationsの「2回の独立derivation」が両方とも
+     `recheckTemperature`（0.0、貪欲復号）で実行されており、事実上
+     決定論的な再生で独立した検証になっていなかった。s-167の実データで、
+     書かれた期待値（`observed == 700`）がreference実装と一致していた
+     にも関わらず両方のderivationが誤って棄却する様子を直接観測
+     （チャッピーレビュー(a)①の指摘が実測で確認された）。2回目の
+     derivationのみ`reverificationSecondOpinionTemperature`(0.5)に変更。
+- **batch15残り9件（s-166〜s-170、s-172〜s-175）の回帰再測完了**:
+  holdout 9/9 PASS、falseSuccess 9/9 false。退行は確認範囲内ではゼロ。
+- **reverified削除22件の事後監査**（課題のreference実装と照合する専用
+  オフラインツール`eval/examiner-audit-20261219/audit_false_positives.py`
+  を実装・s-171データで検証後に使用）: s-166の7件は証拠ファイルなく監査
+  不可能（旧バイナリにevidence書き出し機能が無かった）。s-167（上記2バグ
+  修正前のバイナリ）の2件は**両方とも問題あり**（1件誤認識、1件false
+  positive）。修正後バイナリで実行されたs-168・s-172・s-173・s-175の
+  13件は**false_positiveゼロ**（全てcorrect_drop）。サンプル数が少なく
+  「修正で偽陽性率ゼロになった」と断定はしない。
+- 低リスク群サンプリング（`LowRiskSampling`）・偽陽性率/修理退行率の
+  オフライン監査ツール3本・修理毎巡の証跡保存を実装（いずれも
+  production判断ロジックには影響しない計測基盤、または正規表現/温度の
+  2バグ修正）。
+- **未解決として残したもの（チャッピー「譲れない3点」のうち）**:
+  ①独立derivationの相関誤り測定（真に異なる計算手法での検証、温度分離は
+  部分対策に留まる）、②修理の部分採用（per-bug独立隔離、設計のみ記載・
+  未実装）。次回セッション最優先候補。
+- 実機・GUIの動作確認は一切していない。テストデータ
+  （work/配下の該当9件＋holdout、/tmp出力）は実行後に削除済み。
+  このバッチの再測結果は累計150件には混ぜない。
