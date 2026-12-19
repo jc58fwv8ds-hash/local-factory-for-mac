@@ -48,6 +48,33 @@ struct BatchExaminerStageTests {
         #expect(literals[1].written == #"["ab", "cdefgh"]"#)
     }
 
+    /// 2026-12-19 batch15 regression, s-167 live: an invariant block's #expect call has a
+    /// ternary with its OWN nested `==` plus a second (message) argument — not a bare equality
+    /// at all. A flat line-anchored regex misread it as `a == b`, which would have dropped the
+    /// invariant test entirely as an unrelated side effect of reverification.
+    @Test func ternaryInsideAnInvariantMessageExpectIsNotMistakenForABareEquality() {
+        let invariant = """
+        @Test func examiner_CanFulfillOrderTotalInvariant() throws {
+            for input in [[(name: "apple", price: 100, quantity: 3)]] {
+                do {
+                    let result = try (orderTotal(items: input))
+                    #expect(input.allSatisfy({ $0.price > 0 }) ? result == input.reduce(0) { $0 + $1.price } : result <= 0, "invariant violated for input \\(input): result \\(result)")
+                } catch {
+                    #expect(false, "threw for input \\(input): \\(error)")
+                }
+            }
+        }
+        """
+        #expect(BatchExaminerStage.expectationLiterals(in: invariant).isEmpty)
+    }
+
+    @Test func splitBareEqualityRejectsATopLevelCommaButAcceptsNestedOnes() {
+        #expect(BatchExaminerStage.splitBareEquality("observed == 0") != nil)
+        #expect(BatchExaminerStage.splitBareEquality(#"observed == ["a", "b"]"#) != nil)
+        #expect(BatchExaminerStage.splitBareEquality(#"cond, "message with == inside""#) == nil)
+        #expect(BatchExaminerStage.splitBareEquality("result >= 0") == nil)
+    }
+
     @Test func privateTopLevelHelpersOfVisibleTestsAreOpenedButNestedOnesStay() {
         let source = "private func loc(_ s: String) -> Int { 1 }\nfileprivate let sample = 2\nprivate struct Fixture {\n    private var x = 1\n}\n"
         #expect(BatchExaminerStage.openingPrivateHelpers(source)

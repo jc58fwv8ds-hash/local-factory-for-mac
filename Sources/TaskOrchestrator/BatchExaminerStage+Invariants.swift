@@ -22,6 +22,16 @@ extension BatchExaminerStage {
     /// and every recomputation/confirmation call runs cold.
     static let examinerTemperature = 0.7
     static let recheckTemperature = 0.0
+    /// reverifyExpectations' SECOND derivation only (chappy review 2026-12-19 (a)#1, confirmed
+    /// in live data the same day: a real s-167 drop had both derivations agree on a WRONG value
+    /// for `observed == 700`, where the written literal was actually correct per the task's own
+    /// reference — a textbook correlated error, not an independent second opinion). Both
+    /// derivations previously ran at `recheckTemperature` (0.0): at greedy decoding, the same
+    /// prompt to the same model is not a meaningfully independent check, it is close to a
+    /// replay of the first call. The first derivation stays cold (matches the proven single-call
+    /// blind recheck below); only the confirmatory second one, which exists specifically to
+    /// catch a wrong first reading, samples with real diversity.
+    static let reverificationSecondOpinionTemperature = 0.5
 
     /// The dangerous assumptions and counterexamples the examiner must state before its
     /// test blocks (kept in the record; the blocks are expected to cover them).

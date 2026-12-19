@@ -309,7 +309,8 @@ extension BatchExaminerStage {
     /// post-run blind recheck and the pre-run reverse verification of `expect:` tests below, so
     /// a tightened confirmation prompt improves both without being written twice.
     static func deriveValueOnce(expression: String, masked: String, objective: String, before: String,
-                                visibleTests: [String: String], model: String) async throws -> String {
+                                visibleTests: [String: String], model: String,
+                                temperature: Double = recheckTemperature) async throws -> String {
         let check = """
         A developer was asked to change a Swift package:
         \(objective)
@@ -335,11 +336,11 @@ extension BatchExaminerStage {
         VALUE: <the value as a Swift literal, or throws if it throws an error>
         """
         var answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
-            messages: SharedContextMessages.messages(for: check), maximumOutputTokens: 3000, temperature: recheckTemperature))
+            messages: SharedContextMessages.messages(for: check), maximumOutputTokens: 3000, temperature: temperature))
         if SecondCandidate.matches(#"(?m)VALUE:\s*`?(.+?)`?\s*$"#, in: answer).isEmpty {
             answer += "\n" + (try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
                 messages: SharedContextMessages.messages(for: check + "\n\nYour working so far:\n" + String(answer.suffix(3000))
-                    + "\n\nNow give only the final line `VALUE: <the value as a Swift literal>`."), maximumOutputTokens: 200, temperature: recheckTemperature)))
+                    + "\n\nNow give only the final line `VALUE: <the value as a Swift literal>`."), maximumOutputTokens: 200, temperature: temperature)))
         }
         return SecondCandidate.matches(#"(?m)VALUE:\s*`?(.+?)`?\s*$"#, in: answer).last ?? ""
     }
@@ -348,15 +349,107 @@ extension BatchExaminerStage {
     /// which generation path wrote it (compact, its counterexample conversion, or the free-form
     /// Swift fallback). A function with several `#expect` lines yields one entry per line, which
     /// is what let one wrong fallback literal hide next to a correct one in the same function.
+    /// Not a flat line-anchored regex (2026-12-19 batch15 regression, s-167 live: an invariant
+    /// block's `#expect(cond ? result == a : result <= b, "message")` has its own nested `==`
+    /// inside the ternary; a regex ending at the line's last `)` swallowed the whole thing as if
+    /// it were one bare equality, and the invariant test — unrelated to any written literal —
+    /// was dropped as a side effect). Each `#expect(...)`'s argument list is extracted by
+    /// balanced-paren/bracket/brace/string scanning, then accepted as a bare equality only when
+    /// it has no TOP-LEVEL comma (a second, message argument means property/invariant/throws,
+    /// not `a == b`) and exactly one top-level ` == `.
     static func expectationLiterals(in tests: String) -> [(name: String, literals: [(expression: String, written: String)])] {
         var out: [(name: String, literals: [(expression: String, written: String)])] = []
         for name in Set(SecondCandidate.matches(#"func (examiner_\w+)\("#, in: tests)).sorted() {
-            let groups = SecondCandidate.matchGroups(#"(?m)#expect\((?:try )?(.+?) == (.+?)\)\s*$"#, in: testBody(name, in: tests))
+            let body = testBody(name, in: tests)
             var literals: [(expression: String, written: String)] = []
-            for group in groups where group.count == 2 { literals.append((expression: group[0], written: group[1])) }
+            var searchStart = body.startIndex
+            while let openRange = body.range(of: "#expect(", range: searchStart..<body.endIndex) {
+                guard let (args, end) = balancedParenContents(in: body, openAt: openRange.upperBound) else { break }
+                if let pair = splitBareEquality(args) { literals.append(pair) }
+                searchStart = end
+            }
             if !literals.isEmpty { out.append((name: name, literals: literals)) }
         }
         return out
+    }
+
+    /// From just after a call's opening `(`, the text up to its matching `)` and the index past
+    /// it — tracking `()`/`[]`/`{}` depth and skipping string-literal contents (escapes included)
+    /// so a nested call, collection literal or string cannot end the scan early. nil if unbalanced.
+    static func balancedParenContents(in text: String, openAt start: String.Index) -> (text: String, end: String.Index)? {
+        var depth = 1, index = start, inString = false, escaped = false
+        while index < text.endIndex {
+            let ch = text[index]
+            if inString {
+                if escaped { escaped = false } else if ch == "\\" { escaped = true } else if ch == "\"" { inString = false }
+            } else {
+                switch ch {
+                case "\"": inString = true
+                case "(", "[", "{": depth += 1
+                case ")":
+                    depth -= 1
+                    if depth == 0 { return (String(text[start..<index]), text.index(after: index)) }
+                case "]", "}": depth -= 1
+                default: break
+                }
+            }
+            index = text.index(after: index)
+        }
+        return nil
+    }
+
+    /// True for a comma at nesting depth 0 only (ignores one inside `()`/`[]`/`{}` or a string).
+    static func hasTopLevelComma(_ text: String) -> Bool {
+        var depth = 0, inString = false, escaped = false
+        for ch in text {
+            if inString {
+                if escaped { escaped = false } else if ch == "\\" { escaped = true } else if ch == "\"" { inString = false }
+                continue
+            }
+            switch ch {
+            case "\"": inString = true
+            case "(", "[", "{": depth += 1
+            case ")", "]", "}": depth -= 1
+            case ",": if depth == 0 { return true }
+            default: break
+            }
+        }
+        return false
+    }
+
+    /// The top-level ` == ` split of a `#expect(...)` call's argument text — a bare `a == b`,
+    /// never `boolExpr, "message"` (one top-level comma means property/invariant/throws, not an
+    /// equality literal, regardless of any `==` nested inside `boolExpr`). nil when there is no
+    /// such split.
+    static func splitBareEquality(_ argsRaw: String) -> (expression: String, written: String)? {
+        var args = argsRaw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if args.hasPrefix("try ") { args.removeFirst(4) }
+        guard !hasTopLevelComma(args) else { return nil }
+        var depth = 0, inString = false, escaped = false
+        var index = args.startIndex
+        while index < args.endIndex {
+            let ch = args[index]
+            if inString {
+                if escaped { escaped = false } else if ch == "\\" { escaped = true } else if ch == "\"" { inString = false }
+                index = args.index(after: index); continue
+            }
+            switch ch {
+            case "\"": inString = true
+            case "(", "[", "{": depth += 1
+            case ")", "]", "}": depth -= 1
+            case "=" where depth == 0:
+                let next = args.index(after: index)
+                if next < args.endIndex, args[next] == "=", index > args.startIndex, args[args.index(before: index)] == " ",
+                   args.index(after: next) < args.endIndex, args[args.index(after: next)] == " " {
+                    let expression = String(args[args.startIndex..<args.index(before: index)]).trimmingCharacters(in: .whitespaces)
+                    let written = String(args[args.index(after: next)...]).trimmingCharacters(in: .whitespaces)
+                    return (expression, written)
+                }
+            default: break
+            }
+            index = args.index(after: index)
+        }
+        return nil
     }
 
     /// Reverse-verifies every assertion `expectationLiterals` finds before anything runs
@@ -384,8 +477,12 @@ extension BatchExaminerStage {
                 var value = try await deriveValueOnce(expression: expression, masked: masked, objective: objective,
                                                       before: before, visibleTests: visibleTests, model: model)
                 if normalized(value) == normalized(written) { continue }
+                // Genuinely a second opinion, not a replay of the first (see
+                // reverificationSecondOpinionTemperature): a cold retry of the identical prompt
+                // is not independent verification.
                 value = try await deriveValueOnce(expression: expression, masked: masked, objective: objective,
-                                                  before: before, visibleTests: visibleTests, model: model)
+                                                  before: before, visibleTests: visibleTests, model: model,
+                                                  temperature: reverificationSecondOpinionTemperature)
                 guard normalized(value) == normalized(written) else {
                     dropped[name] = "written \(written); independently derived \(value.isEmpty ? "unclear" : value)"
                     if let evidence {

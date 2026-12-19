@@ -31,8 +31,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-EXPECT_RE = re.compile(r"#expect\((?:try )?(.+?) == (.+?)\)\s*$", re.M)
-
 
 def normalized(text: str) -> str:
     """Port of BatchExaminerStage+Tests.swift's `normalized`: same value, same text modulo
@@ -67,26 +65,147 @@ def normalized(text: str) -> str:
     return "".join(out)
 
 
-def transform_all_expects(body: str):
-    """Every `#expect(expr == literal)` line becomes a printed, indexed VALUE/THREW line (no
-    `Testing` import needed); any other `#expect(...)` shape (property/invariant/throws — no
-    written literal to audit) is commented out. Returns (transformed_body, [(expr, written)])."""
-    out, targets = [], []
-    for line in body.split("\n"):
-        m = EXPECT_RE.search(line)
-        if m:
-            idx = len(targets)
-            indent = line[: len(line) - len(line.lstrip())]
-            out.append(
-                f'{indent}do {{ print("VALUE[{idx}]: " + String(describing: try ({m.group(1)}))) }} '
-                f'catch {{ print("THREW[{idx}]: \\(error)") }}'
-            )
-            targets.append((m.group(1).strip(), m.group(2).strip()))
-        elif "#expect" in line:
-            out.append("// " + line)
+def balanced_paren_contents(text: str, start: int):
+    """From just after a call's opening '(' (index `start`), the text up to its matching ')'
+    and the index past it — tracking ()/[]/{} depth and skipping string-literal contents
+    (escapes included), so a nested call, collection literal or string cannot end the scan
+    early. None if unbalanced. Port of BatchExaminerStage+Tests.swift's balancedParenContents."""
+    depth, i, in_string, escaped = 1, start, False, False
+    while i < len(text):
+        ch = text[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
         else:
-            out.append(line)
-    return "\n".join(out), targets
+            if ch == '"':
+                in_string = True
+            elif ch in "([{":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return text[start:i], i + 1
+            elif ch in "]}":
+                depth -= 1
+        i += 1
+    return None
+
+
+def has_top_level_comma(text: str) -> bool:
+    depth, in_string, escaped = 0, False, False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            return True
+    return False
+
+
+def split_bare_equality(args_raw: str):
+    """The top-level ' == ' split of a #expect(...) call's argument text — a bare `a == b`,
+    never `boolExpr, "message"` (2026-12-19 batch15 regression, s-167 live: a line-anchored
+    regex misread an invariant's `cond ? result == a : result <= b` ternary, nested inside a
+    #expect(..., "message") call, as if it were a bare equality, and would have dropped a
+    valid invariant test as an unrelated side effect). None when there is no such split."""
+    args = args_raw.strip()
+    if args.startswith("try "):
+        args = args[4:]
+    if has_top_level_comma(args):
+        return None
+    depth, in_string, escaped = 0, False, False
+    i = 0
+    while i < len(args):
+        ch = args[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "=" and depth == 0 and i + 1 < len(args) and args[i + 1] == "=" \
+                and i > 0 and args[i - 1] == " " and i + 2 < len(args) and args[i + 2] == " ":
+            return args[:i - 1].strip(), args[i + 2:].strip()
+        i += 1
+    return None
+
+
+def expectation_calls(body: str):
+    """Every `#expect(...)` call's (open_at, args, end) in order, by a single balanced-paren
+    scan — open_at is the index of '#', end is just past the matching ')'."""
+    calls, search_start = [], 0
+    while True:
+        open_at = body.find("#expect(", search_start)
+        if open_at == -1:
+            break
+        result = balanced_paren_contents(body, open_at + len("#expect("))
+        if result is None:
+            break
+        args, end = result
+        calls.append((open_at, args, end))
+        search_start = end
+    return calls
+
+
+def expectation_literals(body: str):
+    """Every bare `== <literal>` assertion in the body, in order — see split_bare_equality."""
+    targets = []
+    for _, args, _ in expectation_calls(body):
+        pair = split_bare_equality(args)
+        if pair:
+            targets.append(pair)
+    return targets
+
+
+def transform_all_expects(body: str):
+    """Every bare-equality #expect call becomes a printed, indexed VALUE/THREW statement (no
+    `Testing` import needed); every other #expect call (property/invariant/throws — no written
+    literal to audit, including one with a nested `==` inside a non-equality expression, e.g. a
+    ternary in an invariant's boolean argument) is replaced with a no-op, by exact character
+    offset rather than line-counting (so a call spanning several lines cannot misalign the two).
+    Returns (transformed_body, [(expr, written)])."""
+    targets, pieces, cursor = [], [], 0
+    for open_at, args, end in expectation_calls(body):
+        pieces.append(body[cursor:open_at])
+        pair = split_bare_equality(args)
+        if pair:
+            idx = len(targets)
+            targets.append(pair)
+            # #expect(...) is always a standalone statement in Swift Testing usage (never a
+            # sub-expression), so the whole call text is replaced with a statement, not another
+            # expression — wrapping it as `{ ... }()` hit "cannot call value of non-function
+            # type '()'" (closure type inference needs more context than a bare statement gives it).
+            pieces.append(f'do {{ print("VALUE[{idx}]: " + String(describing: try ({pair[0]}))) }} '
+                           f'catch {{ print("THREW[{idx}]: \\(error)") }}')
+        else:
+            pieces.append('_ = ()')  # no-op statement
+        cursor = end
+    pieces.append(body[cursor:])
+    return "".join(pieces), targets
 
 
 def build_script(reference_sources: str, body: str):
