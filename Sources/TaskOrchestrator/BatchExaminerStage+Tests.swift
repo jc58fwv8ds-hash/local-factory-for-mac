@@ -509,6 +509,13 @@ extension BatchExaminerStage {
     /// "written X; independently derived Y" reason survives, which has no call expression or
     /// setup left to re-execute: an offline false-positive audit (does the task's own reference
     /// implementation actually agree with the written value this dropped?) needs the real body.
+    /// It also writes one JSON event per literal where Derivation A's FIRST try disagreed with
+    /// the written value, whatever the eventual outcome (chappy review 2026-12-20 07:32 (b)
+    /// stage 1: a correlated-error study needs every input that actually produced a disagreement,
+    /// not just the ones that survived to become a drop — a disagreement A2 happens to rescue is
+    /// just as informative as one it doesn't, and rescues are the common case so far, so without
+    /// this they were being thrown away unrecorded). This harvests real disagreement cases for
+    /// free from every production run instead of needing more synthetic rem5 experiments.
     static func reverifyExpectations(tests: String, objective: String, before: String,
                                      visibleTests: [String: String], model: String,
                                      evidence: URL? = nil) async throws -> (String, [String: String]) {
@@ -517,17 +524,29 @@ extension BatchExaminerStage {
             let masked = maskingExpectations(testBody(name, in: tests))
             for literal in literals {
                 let (expression, written) = (literal.expression, literal.written)
-                var value = try await deriveValueOnce(expression: expression, masked: masked, objective: objective,
-                                                      before: before, visibleTests: visibleTests, model: model)
-                if normalized(value) == normalized(written) { continue }
+                let firstTry = try await deriveValueOnce(expression: expression, masked: masked, objective: objective,
+                                                         before: before, visibleTests: visibleTests, model: model)
+                if normalized(firstTry) == normalized(written) { continue }
                 // Genuinely a second opinion, not a replay of the first (see
                 // reverificationSecondOpinionTemperature): a cold retry of the identical prompt
                 // is not independent verification.
-                value = try await deriveValueOnce(expression: expression, masked: masked, objective: objective,
+                let secondTry = try await deriveValueOnce(expression: expression, masked: masked, objective: objective,
                                                   before: before, visibleTests: visibleTests, model: model,
                                                   temperature: reverificationSecondOpinionTemperature)
-                guard normalized(value) == normalized(written) else {
-                    dropped[name] = "written \(written); independently derived \(value.isEmpty ? "unclear" : value)"
+                let secondTryAgreed = normalized(secondTry) == normalized(written)
+                if let evidence {
+                    let event: [String: Any] = ["testName": name, "expression": expression, "written": written,
+                        "derivationAFirstTry": firstTry, "derivationASecondTry": secondTry,
+                        "secondTryAgreedWithWritten": secondTryAgreed,
+                        "finalOutcome": secondTryAgreed ? "keptAfterSecondOpinionAgreed" : "droppedAfterSecondOpinionAlsoDisagreed",
+                        "maskedTestBody": masked, "model": model, "objective": objective,
+                        "capturedAt": ISO8601DateFormatter().string(from: Date())]
+                    let safeName = (name + "-" + expression).replacingOccurrences(of: #"[^A-Za-z0-9_-]"#, with: "_", options: .regularExpression)
+                    try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys, .prettyPrinted])
+                        .write(to: evidence.appendingPathComponent("examiner-reverification-disagreement-\(safeName.prefix(80)).json"))
+                }
+                guard secondTryAgreed else {
+                    dropped[name] = "written \(written); independently derived \(secondTry.isEmpty ? "unclear" : secondTry)"
                     if let evidence {
                         try? testBody(name, in: tests).write(
                             to: evidence.appendingPathComponent("examiner-reverified-dropped-\(name).swift"),
