@@ -326,7 +326,19 @@ package enum TaskOrchestrator {
                     }
                     let risky = !(task.gatedChecks ?? false) || !RiskSignals.reasons(repaired: attempt > 1 || !budget.used.isEmpty,
                         mandatoryClauses: record["mandatoryClauseCount"] as? Int, objective: task.objective).isEmpty
-                    if !risky { record["gatedChecks"] = "skipped (no risk signal)" }
+                    // Examiner activation-value measurement (2026-12-19): a fixed, deterministic fraction of the
+                    // gate-skipped group still runs the examiner for measurement only (LowRiskSampling), so the
+                    // gate's own miss rate can eventually be counted instead of assumed from its past hit rate.
+                    let sampledForMeasurement = !risky && (task.examinerCheck ?? false)
+                        && LowRiskSampling.included(taskID: task.taskID ?? "", rate: task.lowRiskSampleRate ?? 0)
+                    if !risky {
+                        record["gatedChecks"] = sampledForMeasurement ? "skipped (no risk signal) — sampled for measurement" : "skipped (no risk signal)"
+                    }
+                    if sampledForMeasurement {
+                        try await BatchExaminerStage.measureOnly(candidate: candidate, root: root, directory: dir,
+                            model: model, objective: task.objective, originals: sourcesAtStart.filter { production.contains($0.key) },
+                            visibleTests: visibleTests, permitted: scope.editable, record: record)
+                    }
                     // A recorded plan-contract gap (a stated boundary the plan's examples
                     // never exercised) is a measured false-success risk on its own:
                     // run the examiner even when the manifest did not ask for it

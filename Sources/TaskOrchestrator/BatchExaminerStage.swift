@@ -59,6 +59,29 @@ enum BatchExaminerStage {
         return applied
     }
 
+    /// Examiner activation-value measurement (2026-12-19, review follow-up): one examination of
+    /// a gate-skipped low-risk change, exactly as the real examiner would run it, but never
+    /// repaired — the production code, and the record aside from the measurement itself, end up
+    /// exactly as they would with LowRiskSampling off. Recorded under "examinerLowRiskSample",
+    /// never under "examinerCheck" (left absent, matching the gate-skip baseline), so this never
+    /// looks like the real examiner ran for a task where the gate skipped it.
+    static func measureOnly(candidate: URL, root: URL, directory: URL, model: String, objective: String,
+                            originals: [String: String], visibleTests: [String: String], permitted: [String],
+                            record: BatchRunRecord) async throws {
+        do {
+            _ = try await examine(candidate: candidate, root: root, directory: directory, model: model,
+                objective: objective, originals: originals, visibleTests: visibleTests, permitted: permitted,
+                allowed: true, record: record)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            record["examinerCheck"] = ["outcome": "examinerUnavailable (\(error))"]
+        }
+        record["examinerLowRiskSample"] = record["examinerCheck"]
+        record["examinerCheck"] = nil
+        try record.save()
+    }
+
     struct Finding {
         let feedback: String; let confirmed: [String]; let verdicts: [String: String]; let examples: [String]
         let tests: String; let target: String; let visibleTests: [String: String]; let candidate: URL
@@ -259,7 +282,7 @@ enum BatchExaminerStage {
         // paths but before crash isolation, so a refreshed `output` (one more exam run, only
         // when something was actually dropped) is what crash isolation and the blind recheck see.
         let (reverifiedTests, reverified) = try await reverifyExpectations(tests: tests, objective: objective,
-            before: before, visibleTests: visibleTests, model: model)
+            before: before, visibleTests: visibleTests, model: model, evidence: directory)
         if !reverified.isEmpty {
             tests = reverifiedTests
             try await runPruning("reverified")

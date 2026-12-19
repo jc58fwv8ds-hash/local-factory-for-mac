@@ -368,8 +368,14 @@ extension BatchExaminerStage {
     /// independent reads disagreeing with the written value drop the whole test before it is
     /// ever run, rather than let a wrong expectation stand as the one chance to confirm a real
     /// defect (or falsely confirm a correct one).
+    /// `evidence`, when given, keeps the full body of every dropped test on disk — one file per
+    /// test, named by it — before it is removed from `tests`. Without this, only the terse
+    /// "written X; independently derived Y" reason survives, which has no call expression or
+    /// setup left to re-execute: an offline false-positive audit (does the task's own reference
+    /// implementation actually agree with the written value this dropped?) needs the real body.
     static func reverifyExpectations(tests: String, objective: String, before: String,
-                                     visibleTests: [String: String], model: String) async throws -> (String, [String: String]) {
+                                     visibleTests: [String: String], model: String,
+                                     evidence: URL? = nil) async throws -> (String, [String: String]) {
         var dropped: [String: String] = [:]
         for (name, literals) in expectationLiterals(in: tests) {
             let masked = maskingExpectations(testBody(name, in: tests))
@@ -382,6 +388,11 @@ extension BatchExaminerStage {
                                                   before: before, visibleTests: visibleTests, model: model)
                 guard normalized(value) == normalized(written) else {
                     dropped[name] = "written \(written); independently derived \(value.isEmpty ? "unclear" : value)"
+                    if let evidence {
+                        try? testBody(name, in: tests).write(
+                            to: evidence.appendingPathComponent("examiner-reverified-dropped-\(name).swift"),
+                            atomically: true, encoding: .utf8)
+                    }
                     break
                 }
             }

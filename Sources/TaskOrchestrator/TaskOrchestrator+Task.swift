@@ -25,6 +25,12 @@ extension TaskOrchestrator {
         var gatedChecks: Bool?
         /// Output-token limit of the proposal call (default 2048); larger edits from verbose models are not truncated.
         var proposalOutputTokens: Int?
+        /// The suite's own task id (e.g. "s-171"), stable across reruns and timestamps — unlike `key`, which embeds a
+        /// timestamp. Used only by `lowRiskSampleRate`'s deterministic sampling (LowRiskSampling).
+        var taskID: String?
+        /// Fraction (0...1) of the gate-skipped low-risk group that still runs the examiner for measurement only
+        /// (2026-12-19, examiner activation-value measurement). 0/nil: no sampling, matches existing behaviour exactly.
+        var lowRiskSampleRate: Double?
     }
     /// Package scope applies only while the whole production source fits the prompt budget.
     static let packageScopeLimitBytes = 40 * 1024

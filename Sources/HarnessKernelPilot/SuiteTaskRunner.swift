@@ -31,11 +31,12 @@ enum SuiteTaskRunner {
             let parts = arg.split(separator: "=", maxSplits: 1).map(String.init); return parts.count == 2 ? (parts[0], parts[1]) : nil },
             uniquingKeysWith: { _, last in last })
         guard arguments.count >= 6, options.count == arguments.count - 6,
-              Set(options.keys).isSubset(of: ["scope", "proposalTokens", "secondary", "examiner", "examples", "gated", "clarify"]),
+              Set(options.keys).isSubset(of: ["scope", "proposalTokens", "secondary", "examiner", "examples", "gated", "clarify", "lowRiskSample"]),
               options["clarify"].map({ ["self", "oracle"].contains($0) }) ?? true,
               ["examiner", "examples", "gated"].allSatisfy({ options[$0].map { ["on", "off"].contains($0) } ?? true }),
               options["scope"].map({ ["package", "selector"].contains($0) }) ?? true,
-              options["proposalTokens"].map({ Int($0) != nil }) ?? true else { throw Failure.arguments }
+              options["proposalTokens"].map({ Int($0) != nil }) ?? true,
+              options["lowRiskSample"].map({ Double($0).map { $0 >= 0 && $0 <= 1 } ?? false }) ?? true else { throw Failure.arguments }
         let packageScope = (options["scope"] ?? "package") == "package"
         let candidate = URL(fileURLWithPath: arguments[2]).standardizedFileURL.resolvingSymlinksInPath()
         let task = try JSONDecoder().decode(SuiteTask.self, from: Data(contentsOf: URL(fileURLWithPath: arguments[3])))
@@ -74,7 +75,8 @@ enum SuiteTaskRunner {
                                        "scopeMode": packageScope ? "package" : "selector",
                                        "proposalOutputTokens": Int(options["proposalTokens"] ?? "2048") ?? 2048,
                                        "examinerCheck": options["examiner"] != "off", "exampleCheck": options["examples"] == "on",
-                                       "gatedChecks": options["gated"] == "on"]
+                                       "gatedChecks": options["gated"] == "on", "taskID": task.id,
+                                       "lowRiskSampleRate": Double(options["lowRiskSample"] ?? "0") ?? 0]
         try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
             .write(to: root.appendingPathComponent("task.json"), options: .atomic)
 

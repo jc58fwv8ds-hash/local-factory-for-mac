@@ -32,6 +32,15 @@ extension BatchExaminerStage {
             var diagnosis: [String: String] = [:]
             do {
                 let current = try files.reduce(into: [String: String]()) { $0[$1] = try String(contentsOf: root.appendingPathComponent($1), encoding: .utf8) }
+                // Repair-regression-rate measurement (2026-12-19, chappy review (b)/(e): the
+                // full repair history, not just the final recoveryActions flag, is what an
+                // audit needs): the file state right before THIS round, for every round, so an
+                // offline audit can later rebuild any round with the task's held-out holdout
+                // tests and ask the counterfactual the production harness never can here (it
+                // must not see holdout tests itself): would this round's fix have turned a
+                // real PASS into a FAIL, or a real FAIL into a PASS?
+                try? JSONSerialization.data(withJSONObject: current, options: [.sortedKeys])
+                    .write(to: directory.appendingPathComponent("examiner-repair-prerepair\(suffix).json"), options: .atomic)
                 let map = String(decoding: try JSONSerialization.data(withJSONObject: current, options: [.sortedKeys]), as: UTF8.self)
                 let head = feedback.components(separatedBy: "\n\nIf the request asks")[0]
                     .components(separatedBy: "\n\nFind the actual cause")[0]
@@ -189,7 +198,7 @@ extension BatchExaminerStage {
                 _ = budget.consume(.examinerRepair)
                 record.append("recoveryActions", "examinerRepair")
                 try note(["outcome": "applied round \(round)", "confirmed": confirmed, "verdicts": verdicts, "examples": examples,
-                          "files": accepted.map(\.relativePath)])
+                          "files": accepted.map(\.relativePath), "preRepairEvidence": "examiner-repair-prerepair\(suffix).json"])
                 return accepted
             }
             outcome = "rolledBack round \(round) (examiner tests still fail: \(stillFailing.joined(separator: ", ")))"
