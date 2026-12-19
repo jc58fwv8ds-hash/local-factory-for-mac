@@ -18,6 +18,36 @@ struct BatchExaminerStageTests {
         #expect(BatchExaminerStage.failureDetail("examiner_a", in: output).contains("Expectation failed: 1 == 2"))
     }
 
+    @Test func removingNamedTestsDropsOnlyThoseBlocksWholeAndLeavesTheRest() {
+        let removed = BatchExaminerStage.removingTests(named: ["examiner_b"], from: tests)
+        #expect(!removed.contains("broken") && !removed.contains("examiner_b"))
+        #expect(removed.contains("examiner_a") && removed.contains("examiner_c"))
+        #expect(BatchExaminerStage.removingTests(named: ["examiner_nonexistent"], from: tests) == tests)
+    }
+
+    /// 2026-12-19 s-171 remeasure: a free-form Swift-fallback test bundled one correct and one
+    /// wrong expectation in the SAME function; the extraction must see both lines, by name,
+    /// regardless of format (no `call:`/`expect:` compact fields here at all).
+    @Test func expectationLiteralsFindsEveryExpectLineEvenSeveralPerFunctionAndSkipsNonEqualityOnes() {
+        let swiftFallback = """
+        @Test func examiner_justifyLongWordNotSplit() {
+            #expect(justify(["abcdefghij", "bb"], width: 5) == ["abcdefghij", "bb"])
+            #expect(justify(["ab", "cdefgh"], width: 5) == ["ab", "cdefgh"])
+        }
+        @Test func examiner_rule() {
+            let result = try (f())
+            #expect(result >= 0)
+        }
+        """
+        let found = Dictionary(uniqueKeysWithValues: BatchExaminerStage.expectationLiterals(in: swiftFallback))
+        #expect(found.keys.sorted() == ["examiner_justifyLongWordNotSplit"])   // no bare == in examiner_rule
+        let literals = found["examiner_justifyLongWordNotSplit"] ?? []
+        #expect(literals.count == 2)
+        #expect(literals[0].expression == #"justify(["abcdefghij", "bb"], width: 5)"#)
+        #expect(literals[0].written == #"["abcdefghij", "bb"]"#)
+        #expect(literals[1].written == #"["ab", "cdefgh"]"#)
+    }
+
     @Test func privateTopLevelHelpersOfVisibleTestsAreOpenedButNestedOnesStay() {
         let source = "private func loc(_ s: String) -> Int { 1 }\nfileprivate let sample = 2\nprivate struct Fixture {\n    private var x = 1\n}\n"
         #expect(BatchExaminerStage.openingPrivateHelpers(source)

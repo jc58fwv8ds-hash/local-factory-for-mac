@@ -38,6 +38,14 @@ enum BatchExaminerStage {
                 record["examinerCheck"] = ["outcome": "examinerUnavailable (\(error))", "cycle": cycle]
                 try record.save(); return applied
             }
+            // repair() below overwrites "examinerCheck" with its own narrower dict (outcome,
+            // confirmed, verdicts, examples, repairRounds), so the examination's own diagnostics
+            // (assumptions, reverified expectation drops, elapsedSeconds, etc.) would otherwise
+            // never reach the saved record. Snapshot them here, one entry per cycle.
+            if let examination = record["examinerCheck"] as? [String: Any] {
+                record.append("examinerExaminations", examination.merging(["cycle": cycle]) { _, new in new })
+                try record.save()
+            }
             let repaired = try await repair(finding, root: root, directory: directory, model: model, objective: objective,
                 permitted: permitted, protected: protected, maxEdits: maxEdits, maxLines: maxLines, editor: editor,
                 isolated: isolated, evidence: evidence, budget: &budget, record: record, cycle: cycle)
@@ -112,7 +120,14 @@ enum BatchExaminerStage {
         let map = String(decoding: try JSONSerialization.data(withJSONObject: originals, options: [.sortedKeys]), as: UTF8.self)
         let before = "The production code BEFORE the change is the EDITABLE file map in the system message (complete; the "
             + "request may change parts of it; nothing is edited in this step).\nEDITABLE: \(map)\nREAD-ONLY: {}"
-        func note(_ values: [String: Any]) throws { record["examinerCheck"] = values; try record.save() }
+        // Foundation for measuring whether always-on examination earns its added time (2026-12-19
+        // review: activation-condition value is unmeasured). elapsedSeconds is wall time for this
+        // examination only, not the whole batch run.
+        let examineStart = InferenceEnvironment.continuousSeconds()
+        func note(_ values: [String: Any]) throws {
+            var values = values; values["elapsedSeconds"] = InferenceEnvironment.continuousSeconds() - examineStart
+            record["examinerCheck"] = values; try record.save()
+        }
 
         // 1. Examiner tests. First in the compact format (2026-10-10, backlog #33): the examiner writes only calls and expected
         // values or rules, and the harness writes the Swift. Measured on 112 runs with the blind recheck: alarms 8 of 8 right
@@ -236,6 +251,19 @@ enum BatchExaminerStage {
             tests = prefixingTestFunctions(raw)
             try await runPruning("swift")
         }
+        // Reverse-verification of every `== <literal>` assertion (2026-12-19 s-171 remeasure):
+        // a test that fails after running is only as trustworthy as the expectation it was built
+        // on, whichever path produced it (compact, counterexample-converted, or this free-form
+        // Swift fallback — a remeasure found the wrong expectation specifically in the fallback,
+        // bundled with a correct one in the same test function). Runs after both generation
+        // paths but before crash isolation, so a refreshed `output` (one more exam run, only
+        // when something was actually dropped) is what crash isolation and the blind recheck see.
+        let (reverifiedTests, reverified) = try await reverifyExpectations(tests: tests, objective: objective,
+            before: before, visibleTests: visibleTests, model: model)
+        if !reverified.isEmpty {
+            tests = reverifiedTests
+            try await runPruning("reverified")
+        }
         // A crashed examiner run is not a pass (2026-12-19 s-171: negative-count trap,
         // no completed test, recorded examinerPassed). Isolate each examiner test in its
         // own run; a test that crashes alone becomes a synthetic failure for the blind
@@ -273,7 +301,7 @@ enum BatchExaminerStage {
         let failed = failing.filter { kinds[$0] != "property" && kinds[$0] != "invariant" }
         guard !failed.isEmpty || !invariantFailures.isEmpty else {
             try note(["outcome": "examinerPassed", "pruned": pruned, "format": format, "properties": properties, "weak": weak,
-                      "assumptions": statedAssumptions]); return nil
+                      "assumptions": statedAssumptions, "reverified": reverified]); return nil
         }
 
         // 3. Blind recomputation (2026-10-09). The old second opinion saw the test's expected value and the new code's value
@@ -378,11 +406,11 @@ enum BatchExaminerStage {
         guard !confirmed.isEmpty else {
             try note(["outcome": "failuresNotConfirmed", "verdicts": verdicts, "pruned": pruned, "blind": blind,
                       "format": format, "properties": properties, "weak": weak,
-                      "invariants": invariantVerdicts, "assumptions": statedAssumptions]); return nil
+                      "invariants": invariantVerdicts, "assumptions": statedAssumptions, "reverified": reverified]); return nil
         }
         try note(["outcome": "confirmed", "confirmed": confirmed, "verdicts": verdicts, "examples": examples, "blind": blind,
                   "format": format, "properties": properties, "weak": weak,
-                  "invariants": invariantVerdicts, "assumptions": statedAssumptions])
+                  "invariants": invariantVerdicts, "assumptions": statedAssumptions, "reverified": reverified])
 
         let invariantSection = confirmed.filter { kinds[$0] == "invariant" }.map { name in
             "Violated rule: \(propertyRules[name] ?? name)\n" + failureDetail(name, in: output)

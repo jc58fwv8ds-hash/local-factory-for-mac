@@ -303,6 +303,103 @@ extension BatchExaminerStage {
             + "↳ \(expression) → throws"
     }
 
+    /// One independent derivation of a masked expression's value, from the request and the code
+    /// before the change: quote the affecting rules word for word first, work it out step by
+    /// step, then end with VALUE. Retries once if the VALUE line is missing. Shared by the
+    /// post-run blind recheck and the pre-run reverse verification of `expect:` tests below, so
+    /// a tightened confirmation prompt improves both without being written twice.
+    static func deriveValueOnce(expression: String, masked: String, objective: String, before: String,
+                                visibleTests: [String: String], model: String) async throws -> String {
+        let check = """
+        A developer was asked to change a Swift package:
+        \(objective)
+
+        \(before)
+
+        Existing tests (fixtures and helpers used below are defined here):
+        \(visibleTests.sorted { $0.key < $1.key }.map { "// \($0.key)\n\($0.value)" }.joined(separator: "\n"))
+
+        A test (its expected values are hidden):
+        \(masked)
+
+        If the request is implemented correctly, what does this Swift expression return in that test?
+        \(expression)
+
+        First, under the heading RULES, quote word for word every comment, constant and condition in the code before \
+        the change that affects this value (including the ones that look unrelated to the request, such as grace periods, \
+        rounding and what counts toward a limit). Mark each one KEPT or CHANGED BY THE REQUEST; a rule is changed only \
+        when the request says so. Then work it out step by step from the request and the code before the change, using \
+        every KEPT rule (change only what the request asks). Then end with three lines:
+        CASE: <in Japanese, one short sentence without code: the situation this test sets up, in the words of the request>
+        WHAT: <in Japanese, a few words without code: what this value is, e.g. 各人の源泉徴収額>
+        VALUE: <the value as a Swift literal, or throws if it throws an error>
+        """
+        var answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+            messages: SharedContextMessages.messages(for: check), maximumOutputTokens: 3000, temperature: recheckTemperature))
+        if SecondCandidate.matches(#"(?m)VALUE:\s*`?(.+?)`?\s*$"#, in: answer).isEmpty {
+            answer += "\n" + (try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+                messages: SharedContextMessages.messages(for: check + "\n\nYour working so far:\n" + String(answer.suffix(3000))
+                    + "\n\nNow give only the final line `VALUE: <the value as a Swift literal>`."), maximumOutputTokens: 200, temperature: recheckTemperature)))
+        }
+        return SecondCandidate.matches(#"(?m)VALUE:\s*`?(.+?)`?\s*$"#, in: answer).last ?? ""
+    }
+
+    /// Every bare `== <literal>` assertion in each `@Test` function, by name — regardless of
+    /// which generation path wrote it (compact, its counterexample conversion, or the free-form
+    /// Swift fallback). A function with several `#expect` lines yields one entry per line, which
+    /// is what let one wrong fallback literal hide next to a correct one in the same function.
+    static func expectationLiterals(in tests: String) -> [(name: String, literals: [(expression: String, written: String)])] {
+        var out: [(name: String, literals: [(expression: String, written: String)])] = []
+        for name in Set(SecondCandidate.matches(#"func (examiner_\w+)\("#, in: tests)).sorted() {
+            let groups = SecondCandidate.matchGroups(#"(?m)#expect\((?:try )?(.+?) == (.+?)\)\s*$"#, in: testBody(name, in: tests))
+            var literals: [(expression: String, written: String)] = []
+            for group in groups where group.count == 2 { literals.append((expression: group[0], written: group[1])) }
+            if !literals.isEmpty { out.append((name: name, literals: literals)) }
+        }
+        return out
+    }
+
+    /// Reverse-verifies every assertion `expectationLiterals` finds before anything runs
+    /// (2026-12-19 s-171: the examiner's hypothesis named the exact defect, but every expected
+    /// value it wrote for it was wrong, so the confirmed failure the blind recheck needs never
+    /// existed to find — the gap was upstream of confirmation, in how the expectation was
+    /// generated). The written value is never trusted from the single call that wrote it: one
+    /// independent derivation, blind to that literal, must agree; if not, a second decides. Two
+    /// independent reads disagreeing with the written value drop the whole test before it is
+    /// ever run, rather than let a wrong expectation stand as the one chance to confirm a real
+    /// defect (or falsely confirm a correct one).
+    static func reverifyExpectations(tests: String, objective: String, before: String,
+                                     visibleTests: [String: String], model: String) async throws -> (String, [String: String]) {
+        var dropped: [String: String] = [:]
+        for (name, literals) in expectationLiterals(in: tests) {
+            let masked = maskingExpectations(testBody(name, in: tests))
+            for literal in literals {
+                let (expression, written) = (literal.expression, literal.written)
+                var value = try await deriveValueOnce(expression: expression, masked: masked, objective: objective,
+                                                      before: before, visibleTests: visibleTests, model: model)
+                if normalized(value) == normalized(written) { continue }
+                value = try await deriveValueOnce(expression: expression, masked: masked, objective: objective,
+                                                  before: before, visibleTests: visibleTests, model: model)
+                guard normalized(value) == normalized(written) else {
+                    dropped[name] = "written \(written); independently derived \(value.isEmpty ? "unclear" : value)"
+                    break
+                }
+            }
+        }
+        guard !dropped.isEmpty else { return (tests, [:]) }
+        return (removingTests(named: Set(dropped.keys), from: tests), dropped)
+    }
+
+    /// Drops the named `@Test` blocks entirely (reuses `prune`'s brace-depth block scan by
+    /// converting each name to the line it starts on, so the two never drift apart).
+    static func removingTests(named names: Set<String>, from tests: String) -> String {
+        let lines = names.compactMap { name -> Int? in
+            guard let range = tests.range(of: "func \(name)(") else { return nil }
+            return tests[..<range.lowerBound].filter { $0 == "\n" }.count + 1
+        }
+        return prune(tests, errorLines: Set(lines)).0
+    }
+
     static func failureDetail(_ name: String, in output: String) -> String {
         let lines = output.components(separatedBy: "\n")
         guard let start = lines.firstIndex(where: { $0.contains("Test \(name)()") && $0.contains("recorded an issue") }) else {

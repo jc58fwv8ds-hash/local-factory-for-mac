@@ -41,3 +41,37 @@
   クラッシュでexaminerPassed（修正2の発見）、2回目はexaminer期待値自体が
   複数誤りでfailuresNotConfirmed（test_wrong 3件はブラインドが正しく棄却）。
   機構の穴は塞いだが、examiner期待値の正確さは未解消。
+
+## 追記7（2026-12-19（土）夜、examiner期待値の逆算検証）
+- 残る穴は確認側ではなくexaminerが書くexpect:の期待値そのものの正確さと
+  特定。`reverifyExpectations`を追加：examinerが書いた各`#expect(x == y)`の
+  yを、書いた本人とは独立な呼び出しで（既存ブラインド再計算と同じ手法で）
+  もう一度導出し、一致しなければ2回目を試し、2回とも不一致ならそのテスト
+  関数ごと実行前に削除する。課題固有分岐なし、単一生成で期待値を確定しない
+  二段構え。単体テスト追加、`swift test --filter TaskOrchestratorTests`合格。
+- 実機再測1回目（`HarnessKernelPilot --suite-task`、Product条件、rem5/Qwen4）：
+  examinerが初めて本物の不具合（2件）を確認し修理に進んだ（過去は
+  failuresNotConfirmedで修理未発動）。しかしholdoutはFAIL継続
+  （falseSuccess: true）。原因を特定：reverifyExpectationsがcompact形式の
+  構造化フィールド（`compactTests`の`expect:`）だけをフックしており、
+  compactのテストが尽きて自由形式Swiftフォールバックに落ちた際は素通し
+  だった。フォールバックが生成した1関数内に2つの`#expect`（1つ正しい・
+  1つ誤り）が同居し、誤った方が3巡の修理を空費させ、3巡目で本物の不具合
+  （オーバーロング単語でのnegative count trap）を正しく直していたにも
+  関わらず、誤expectationのテストだけが残り続けて全体がロールバックされ、
+  正しい修正も巻き添えで失われた。
+- 汎用能力として再実装：`reverifyExpectations`を`compactTests`の構造化
+  フィールドから切り離し、組み立て済みSwiftソースを直接正規表現で走査する
+  `expectationLiterals`に変更。compact・反例変換・自由形式Swiftのどの生成
+  経路でも、1関数内の複数`#expect`すべてを拾う。この穴の形を再現する単体
+  テストを追加。
+- 実機再測2回目：examinerが2サイクルで合計6件の誤expectationを検出・削除
+  （書いた値と独立導出値の両方を記録）しつつ、サイクル1で本物の不具合を
+  確認・修理・適用（examinerRepair、ロールバックされず）、サイクル2の
+  再examinationはexaminerPassed（新たな不具合なし）。
+  結果：**holdout PASS、falseSuccess: false、proxySuccess: true**。
+  s-171の偽成功は解消。
+- 未検証: この修正が他の未見課題（s-166・s-172〜s-175等）を退行させないか
+  の広域再測は今夜は未実施（時間制約）。examiner発動条件の価値測定
+  （偽陽性率・修理退行率の集計、低リスク群サンプリング）も設計のみで
+  未実装。実機・GUIの動作確認は一切していない。
