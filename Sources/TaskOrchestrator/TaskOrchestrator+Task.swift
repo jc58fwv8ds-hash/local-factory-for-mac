@@ -31,6 +31,10 @@ extension TaskOrchestrator {
         /// Fraction (0...1) of the gate-skipped low-risk group that still runs the examiner for measurement only
         /// (2026-12-19, examiner activation-value measurement). 0/nil: no sampling, matches existing behaviour exactly.
         var lowRiskSampleRate: Double?
+        /// Examiner activation-value measurement, condition B vs C (chappy review 2026-12-20 (d)4): false runs the
+        /// examiner (if examinerCheck is on) WITHOUT reverifyExpectations, to measure reverification's own marginal
+        /// effect. nil/true: reverification on, matching existing behaviour exactly.
+        var reverificationCheck: Bool?
     }
     /// Package scope applies only while the whole production source fits the prompt budget.
     static let packageScopeLimitBytes = 40 * 1024

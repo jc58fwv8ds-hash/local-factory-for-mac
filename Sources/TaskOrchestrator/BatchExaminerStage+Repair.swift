@@ -24,6 +24,12 @@ extension BatchExaminerStage {
         let files = permitted.filter { $0.hasPrefix("Sources/") && !protected.contains($0) }
         var feedback = finding.feedback, applied: [RecoverableFileBatch] = [], accepted: [FileChangeProposal] = []
         var outcome = "", previousProposals: [FileChangeProposal]?, previousAttempts: [String] = []
+        // Partial adoption (chappy review 2026-12-20 (c)3/(d)3): when confirmed has more than
+        // one test and 3 rounds end with SOME resolved and some not, the default below is still
+        // "roll back everything" unless the still-failing test(s) and the resolved test(s) are
+        // shown independent first. Tracks the last round's stillFailing so that check can run
+        // once after the loop, instead of guessing mid-loop.
+        var lastStillFailing = confirmed
         func rollbackAll() async throws { for t in applied.reversed() { _ = try await t.run(root: root, direction: .rollback) } }
         for round in 1...3 {
             let suffix = (cycle == 1 ? "" : "-c\(cycle)") + (round == 1 ? "" : "-\(round)")
@@ -195,6 +201,7 @@ extension BatchExaminerStage {
             let stillFailing = confirmed.filter { name in
                 !SecondCandidate.matches(#"✔ Test (examiner_\w+)\(\) passed"#, in: recheck).contains(name)
             }
+            lastStillFailing = stillFailing
             let observedAfter = stillFailing.flatMap { name in
                 expectationFailures(of: name, in: recheck).map { "\(name): expected \($0.expected), observed \($0.actual)" }
             }
@@ -222,8 +229,52 @@ extension BatchExaminerStage {
                 + "\n\nFind the actual cause in the code and fix it. If the test expects something the request does not ask for, "
                 + "return {\"edits\":[]}."
         }
+        // Partial adoption (chappy review 2026-12-20 (c)3/(d)3): the default above is "any one
+        // confirmed test still failing after 3 rounds rolls back everything" — including a
+        // genuinely fixed, unrelated bug (s-171 v1 remeasure: a real crash fix was discarded
+        // this way because an unrelated wrong expectation never cleared). Only resolved tests
+        // whose own production files are completely disjoint from the still-failing test(s)'
+        // files are kept; this is deliberately conservative (file-level, not a call-graph or
+        // shared-state analysis — chappy's own caution that "not sharing a file" does not prove
+        // independence) and is a safe no-op whenever everything lives in one file, which most of
+        // this suite's tasks do. It only ever keeps accepted, never changes what gets rolled back.
+        let resolvedTests = Set(confirmed).subtracting(lastStillFailing)
+        if !resolvedTests.isEmpty, !lastStillFailing.isEmpty {
+            let currentFiles = (try? files.reduce(into: [String: String]()) {
+                $0[$1] = try String(contentsOf: root.appendingPathComponent($1), encoding: .utf8)
+            }) ?? [:]
+            let stillFailingFiles = Set(lastStillFailing.flatMap { filesLikelyRelevant(to: $0, in: finding.tests, candidateFiles: currentFiles) })
+            let resolvedFiles = Set(resolvedTests.flatMap { filesLikelyRelevant(to: $0, in: finding.tests, candidateFiles: currentFiles) })
+            if !stillFailingFiles.isEmpty, !resolvedFiles.isEmpty, stillFailingFiles.isDisjoint(with: resolvedFiles) {
+                record.append("recoveryActions", "examinerRepairPartial")
+                try note(["outcome": "partiallyApplied: \(resolvedTests.sorted().joined(separator: ", ")) kept, "
+                          + "\(lastStillFailing.joined(separator: ", ")) declined (independent files)",
+                          "confirmed": confirmed, "verdicts": verdicts, "examples": examples,
+                          "resolvedTests": resolvedTests.sorted(), "declinedTests": lastStillFailing,
+                          "files": accepted.map(\.relativePath)])
+                return accepted
+            }
+        }
         try await rollbackAll()
         try note(["outcome": outcome, "confirmed": confirmed, "verdicts": verdicts, "examples": examples])
         return []
+    }
+
+    /// A conservative proxy for "which production file(s) this examiner test actually
+    /// exercises": every file in `candidateFiles` that defines a function the test's body calls
+    /// by name. Used only to decide whether a partial repair is safe to keep — never to decide
+    /// scope for the builder's own edits. Deliberately coarse (file-level, not a true call-graph
+    /// or shared-state analysis — chappy review 2026-12-20 (c)3: "同じ関数に触れていなくても
+    /// ...影響する場合がある"); it only ever calls two tests independent when they call into
+    /// completely different files, which is a safe no-op for a single-file task (nothing is ever
+    /// disjoint from itself) and meaningful for this suite's multi-file ones.
+    static func filesLikelyRelevant(to testName: String, in tests: String, candidateFiles: [String: String]) -> Set<String> {
+        let body = testBody(testName, in: tests)
+        let calledNames = Set(SecondCandidate.matches(#"\b([a-zA-Z_]\w*)\("#, in: body))
+        var relevant: Set<String> = []
+        for (path, content) in candidateFiles where calledNames.contains(where: { content.contains("func \($0)(") }) {
+            relevant.insert(path)
+        }
+        return relevant
     }
 }

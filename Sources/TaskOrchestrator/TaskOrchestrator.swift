@@ -347,7 +347,8 @@ package enum TaskOrchestrator {
                         changed += try await BatchExaminerStage.followUp(candidate: candidate, root: root, directory: dir,
                             model: model, objective: task.objective, originals: sourcesAtStart.filter { production.contains($0.key) }, visibleTests: visibleTests,
                             permitted: scope.editable, protected: protected, maxEdits: task.maxEdits, maxLines: task.maxLines,
-                            editor: editor, isolated: isolated, evidence: isolation, budget: &budget, record: record)
+                            editor: editor, isolated: isolated, evidence: isolation, budget: &budget, record: record,
+                            reverificationEnabled: task.reverificationCheck ?? true)
                     }
                     if (task.exampleCheck ?? false) && risky {
                         await ExampleCheckStage.run(candidate: candidate, root: root, directory: dir, model: model,

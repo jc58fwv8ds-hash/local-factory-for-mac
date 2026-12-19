@@ -17,7 +17,8 @@ enum BatchExaminerStage {
     static func followUp(candidate: URL, root: URL, directory: URL, model: String, objective: String,
                          originals: [String: String], visibleTests: [String: String], permitted: [String], protected: Set<String>,
                          maxEdits: Int, maxLines: Int, editor: RecordedProjectFileEditor, isolated: IsolatedPackageExecution,
-                         evidence: URL, budget: inout RequirementCoverage.Budget, record: BatchRunRecord) async throws -> [FileChangeProposal] {
+                         evidence: URL, budget: inout RequirementCoverage.Budget, record: BatchRunRecord,
+                         reverificationEnabled: Bool = true) async throws -> [FileChangeProposal] {
         // Re-examination after an applied repair (2026-12-19 s-122 remeasure): the repair
         // made the examiner's own tests pass, yet the holdout still failed — passing the
         // tests that found the bug is not evidence the bug class is gone. One fresh,
@@ -30,7 +31,8 @@ enum BatchExaminerStage {
             do {
                 guard let found = try await examine(candidate: candidate, root: root, directory: directory, model: model,
                     objective: objective, originals: originals, visibleTests: visibleTests, permitted: permitted,
-                    allowed: cycle == 1 ? budget.allows(.examinerRepair) : true, record: record) else { return applied }
+                    allowed: cycle == 1 ? budget.allows(.examinerRepair) : true, record: record,
+                    reverificationEnabled: reverificationEnabled) else { return applied }
                 finding = found
             } catch is CancellationError {
                 throw CancellationError()
@@ -130,7 +132,7 @@ enum BatchExaminerStage {
 
     static func examine(candidate: URL, root: URL, directory: URL, model: String, objective: String,
                         originals: [String: String], visibleTests: [String: String], permitted: [String], allowed: Bool,
-                        record: BatchRunRecord) async throws -> Finding? {
+                        record: BatchRunRecord, reverificationEnabled: Bool = true) async throws -> Finding? {
         guard allowed, let testPath = visibleTests.keys.sorted().first else { return nil }
         let target = String(testPath.split(separator: "/")[1])
         let module = target.hasSuffix("Tests") ? String(target.dropLast(5)) : target
@@ -281,11 +283,18 @@ enum BatchExaminerStage {
         // bundled with a correct one in the same test function). Runs after both generation
         // paths but before crash isolation, so a refreshed `output` (one more exam run, only
         // when something was actually dropped) is what crash isolation and the blind recheck see.
-        let (reverifiedTests, reverified) = try await reverifyExpectations(tests: tests, objective: objective,
-            before: before, visibleTests: visibleTests, model: model, evidence: directory)
-        if !reverified.isEmpty {
-            tests = reverifiedTests
-            try await runPruning("reverified")
+        // Examiner activation-value measurement (chappy review 2026-12-20 (d)4, condition B:
+        // examiner+repair, reverification off) — a toggle to measure reverification's own
+        // marginal effect, never a production default change (reverificationEnabled: Bool = true).
+        var reverified: [String: String] = [:]
+        if reverificationEnabled {
+            let (reverifiedTests, drops) = try await reverifyExpectations(tests: tests, objective: objective,
+                before: before, visibleTests: visibleTests, model: model, evidence: directory)
+            reverified = drops
+            if !drops.isEmpty {
+                tests = reverifiedTests
+                try await runPruning("reverified")
+            }
         }
         // A crashed examiner run is not a pass (2026-12-19 s-171: negative-count trap,
         // no completed test, recorded examinerPassed). Isolate each examiner test in its
