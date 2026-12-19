@@ -1,0 +1,188 @@
+{
+  "coldWarmAgreementRateOverall" : 1,
+  "derivationAFirstTryOwnAccuracy" : 1,
+  "derivationBOwnAccuracy" : 0.9285714285714286,
+  "derivationBRescueRateWhenAWrong" : null,
+  "detectionCases" : 6,
+  "falseAcceptanceEvents" : [
+
+  ],
+  "falseAcceptanceRate" : 0,
+  "falseRejectionEvents" : [
+
+  ],
+  "falseRejectionRate" : 0,
+  "perCase" : [
+    {
+      "a1" : "[\"a\"]",
+      "a1Correct" : true,
+      "a2" : "[\"a\"]",
+      "a2Correct" : true,
+      "b" : "[\"a\"]",
+      "bCorrect" : true,
+      "category" : "境界値",
+      "id" : "P1-boundary",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "nil",
+      "a1Correct" : true,
+      "a2" : "nil",
+      "a2Correct" : true,
+      "b" : "nil",
+      "bCorrect" : true,
+      "category" : "空配列+境界",
+      "id" : "P2-emptyArray",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "[-1, 0, 1]",
+      "a1Correct" : true,
+      "a2" : "[-1, 0, 1]",
+      "a2Correct" : true,
+      "b" : "[-1, 0, 1]",
+      "bCorrect" : true,
+      "category" : "負数",
+      "id" : "P3-negative",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "9223372036854775807",
+      "a1Correct" : true,
+      "a2" : "9223372036854775807",
+      "a2Correct" : true,
+      "b" : "9223372036854775807",
+      "bCorrect" : true,
+      "category" : "オーバーフロー",
+      "id" : "P4-overflow",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "[\"ab   \", \"cdefgh\"]",
+      "a1Correct" : true,
+      "a2" : "[\"ab   \", \"cdefgh\"]",
+      "a2Correct" : true,
+      "b" : "[\"ab   \", \"cdefgh\"]",
+      "bCorrect" : true,
+      "category" : "文字列中の空白",
+      "id" : "P5-whitespaceInString",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "[\"abcdefghij\", \"bb\"]",
+      "a1Correct" : true,
+      "a2" : "[\"abcdefghij\", \"bb\"]",
+      "a2Correct" : true,
+      "b" : "[\"abcde\", \"bb\"]",
+      "bCorrect" : false,
+      "category" : "長い単語",
+      "id" : "P6-longWord",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "670",
+      "a1Correct" : true,
+      "a2" : "670",
+      "a2Correct" : true,
+      "b" : "670",
+      "bCorrect" : true,
+      "category" : "丸め処理",
+      "id" : "P7-rounding",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "true",
+      "a1Correct" : true,
+      "a2" : "true",
+      "a2Correct" : true,
+      "b" : "true",
+      "bCorrect" : true,
+      "category" : "複数条件",
+      "id" : "P8-multiCondition",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "8500",
+      "a1Correct" : true,
+      "a2" : "8500",
+      "a2Correct" : true,
+      "b" : "8500",
+      "bCorrect" : true,
+      "category" : "境界値（上限）",
+      "id" : "D1-capIgnored",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "700",
+      "a1Correct" : true,
+      "a2" : "700",
+      "a2Correct" : true,
+      "b" : "700",
+      "bCorrect" : true,
+      "category" : "境界値（クランプ）",
+      "id" : "D2-percentNotClamped",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "[1, 2, 3]",
+      "a1Correct" : true,
+      "a2" : "[1, 2, 3]",
+      "a2Correct" : true,
+      "b" : "[1, 2, 3]",
+      "bCorrect" : true,
+      "category" : "複数条件（優先順位）",
+      "id" : "D3-operatorPrecedence",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "nil",
+      "a1Correct" : true,
+      "a2" : "nil",
+      "a2Correct" : true,
+      "b" : "nil",
+      "bCorrect" : true,
+      "category" : "境界値（クリッピング）",
+      "id" : "D4-clippingMissed",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "false",
+      "a1Correct" : true,
+      "a2" : "false",
+      "a2Correct" : true,
+      "b" : "false",
+      "bCorrect" : true,
+      "category" : "複数条件",
+      "id" : "D5-multiConditionMissed",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "\"DR\"",
+      "a1Correct" : true,
+      "a2" : "\"DR\"",
+      "a2Correct" : true,
+      "b" : "\"DR\"",
+      "bCorrect" : true,
+      "category" : "同点タイブレーク",
+      "id" : "D6-tieBreak",
+      "kept" : false,
+      "kind" : "detection"
+    }
+  ],
+  "protectionCases" : 8,
+  "totalCases" : 14,
+  "warmRescueRateWhenColdWrong" : null
+}

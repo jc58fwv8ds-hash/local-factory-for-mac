@@ -345,6 +345,49 @@ extension BatchExaminerStage {
         return SecondCandidate.matches(#"(?m)VALUE:\s*`?(.+?)`?\s*$"#, in: answer).last ?? ""
     }
 
+    /// A genuinely different derivation method (chappy review 2026-12-19 (a): "別の計算順序・
+    /// 説明形式による逆算" — Derivation B in their table), not just a different temperature.
+    /// Where `deriveValueOnce` quotes the rules first and then reasons forward from this test's
+    /// actual numbers, this restates the rule as a standalone algorithm BEFORE looking at the
+    /// test's concrete inputs at all, then substitutes them in as an explicit trace table, not
+    /// prose. A misreading specific to "reason forward from this test's own numbers" has a real
+    /// chance of not recurring under a different order and format. Measured (not yet wired into
+    /// production reverification) by ReverificationCorrelationLiveTests before any decision to
+    /// replace or add to the temperature-only second opinion.
+    static func deriveValueAlternateMethod(expression: String, masked: String, objective: String, before: String,
+                                           visibleTests: [String: String], model: String) async throws -> String {
+        let check = """
+        A developer was asked to change a Swift package:
+        \(objective)
+
+        \(before)
+
+        Existing tests (fixtures and helpers used below are defined here):
+        \(visibleTests.sorted { $0.key < $1.key }.map { "// \($0.key)\n\($0.value)" }.joined(separator: "\n"))
+
+        A test (its expected values are hidden):
+        \(masked)
+
+        If the request is implemented correctly, what does this Swift expression return in that test?
+        \(expression)
+
+        Do this in two separate passes.
+        PASS 1 — write the complete rule as a numbered, general algorithm in plain words, using variable names, \
+        not this test's actual numbers (e.g. "1. Compute X as ...", "2. If X exceeds the limit, ..."). Do this \
+        from the request and the code before the change alone, before looking at the test's concrete inputs at all.
+        PASS 2 — a line-by-line TRACE table, substituting this test's actual inputs into your PASS 1 algorithm \
+        one step at a time. Each line: the step number, the substituted expression, and its computed result — \
+        no prose, just the substitution and arithmetic.
+        Then end with three lines:
+        CASE: <in Japanese, one short sentence without code: the situation this test sets up, in the words of the request>
+        WHAT: <in Japanese, a few words without code: what this value is>
+        VALUE: <the value as a Swift literal, or throws if it throws an error>
+        """
+        let answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+            messages: SharedContextMessages.messages(for: check), maximumOutputTokens: 3000, temperature: recheckTemperature))
+        return SecondCandidate.matches(#"(?m)VALUE:\s*`?(.+?)`?\s*$"#, in: answer).last ?? ""
+    }
+
     /// Every bare `== <literal>` assertion in each `@Test` function, by name — regardless of
     /// which generation path wrote it (compact, its counterexample conversion, or the free-form
     /// Swift fallback). A function with several `#expect` lines yields one entry per line, which

@@ -111,6 +111,14 @@ extension BatchExaminerStage {
                 }
             }
             guard let proposals else { break }
+            // The diff itself, alongside the pre-round snapshot already written above (chappy
+            // review 2026-12-20 (e)4: a snapshot of the state BEFORE a round is not the same as
+            // recording what that round actually changed — both are needed to reconstruct a
+            // round's pre-state, post-state and diff together, regardless of what the round's
+            // outcome ends up being below).
+            try? JSONSerialization.data(withJSONObject: proposals.map { ["path": $0.relativePath,
+                "originalContent": $0.originalContent, "proposedContent": $0.proposedContent] }, options: [.sortedKeys])
+                .write(to: directory.appendingPathComponent("examiner-repair-diff\(suffix).json"), options: .atomic)
             // Same-fix rejection: resubmitting the previous round's change (modulo comments
             // or whitespace) after it already failed is not a new attempt. It is not applied;
             // the repetition itself becomes the next round's feedback.
