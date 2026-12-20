@@ -347,7 +347,7 @@ enum BatchExaminerStage {
         var reverified: [String: String] = [:]
         if reverificationEnabled {
             let (reverifiedTests, drops) = try await reverifyExpectations(tests: tests, objective: objective,
-                before: before, visibleTests: visibleTests, model: model, evidence: directory)
+                before: before, visibleTests: visibleTests, model: model, output: output, evidence: directory)
             reverified = drops
             if !drops.isEmpty {
                 tests = reverifiedTests
@@ -482,17 +482,32 @@ enum BatchExaminerStage {
         // left is whether the request requires the rule. One cold, counterexample-framed
         // re-ask per violated invariant (at most two); unconfirmed ones are only shown.
         var invariantVerdicts: [String: String] = [:]
+        var invariantChecks: [String: [String: String]] = [:]
         for name in invariantFailures.prefix(2) {
             let rule = propertyRules[name] ?? name
+            let violationDetail = invariantViolations(of: name, in: output).joined(separator: "\n")
             let answer = (try? await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
                 messages: SharedContextMessages.messages(for: invariantConfirmationPrompt(
-                    objective: objective, before: before, rule: rule,
-                    failureDetail: invariantViolations(of: name, in: output).joined(separator: "\n"))),
+                    objective: objective, before: before, rule: rule, failureDetail: violationDetail)),
                 maximumOutputTokens: 700, temperature: recheckTemperature))) ?? ""
-            let verdict = invariantVerdict(answer)
-            invariantVerdicts[name] = verdict
-            verdicts[name] = verdict
-            if verdict == "invariant_confirmed" {
+            let ruleVerdict = invariantVerdict(answer)
+            // Second, orthogonal re-ask only when the rule is required (chappy 2026-12-20 11:26
+            // (b)): does the concrete input/result pair actually violate it, judged independently
+            // of the examiner's own comparison code? Catches a buggy invariant expression (s-171)
+            // that the "is the rule required" question alone cannot.
+            var violationVerdict = "unclear"
+            if ruleVerdict == "invariant_confirmed" {
+                let violationAnswer = (try? await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+                    messages: SharedContextMessages.messages(for: invariantViolationIndependentCheckPrompt(
+                        rule: rule, violationDetail: violationDetail)),
+                    maximumOutputTokens: 400, temperature: recheckTemperature))) ?? ""
+                violationVerdict = invariantViolationVerdict(violationAnswer)
+            }
+            let status = combinedInvariantStatus(ruleVerdict: ruleVerdict, violationVerdict: violationVerdict)
+            invariantVerdicts[name] = status
+            invariantChecks[name] = ["ruleVerdict": ruleVerdict, "violationVerdict": violationVerdict, "status": status]
+            verdicts[name] = status
+            if status == "independentlyConfirmed" {
                 confirmed.append(name)
                 examples.append(rule)
             }
@@ -500,11 +515,13 @@ enum BatchExaminerStage {
         guard !confirmed.isEmpty else {
             try note(["outcome": "failuresNotConfirmed", "verdicts": verdicts, "pruned": pruned, "blind": blind,
                       "format": format, "properties": properties, "weak": weak,
-                      "invariants": invariantVerdicts, "assumptions": statedAssumptions, "reverified": reverified]); return nil
+                      "invariants": invariantVerdicts, "invariantChecks": invariantChecks,
+                      "assumptions": statedAssumptions, "reverified": reverified]); return nil
         }
         try note(["outcome": "confirmed", "confirmed": confirmed, "verdicts": verdicts, "examples": examples, "blind": blind,
                   "format": format, "properties": properties, "weak": weak,
-                  "invariants": invariantVerdicts, "assumptions": statedAssumptions, "reverified": reverified])
+                  "invariants": invariantVerdicts, "invariantChecks": invariantChecks,
+                  "assumptions": statedAssumptions, "reverified": reverified])
 
         let invariantSection = confirmed.filter { kinds[$0] == "invariant" }.map { name in
             "Violated rule: \(propertyRules[name] ?? name)\n" + failureDetail(name, in: output)

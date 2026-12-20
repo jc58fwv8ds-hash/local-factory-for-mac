@@ -547,13 +547,26 @@ extension BatchExaminerStage {
     /// just as informative as one it doesn't, and rescues are the common case so far, so without
     /// this they were being thrown away unrecorded). This harvests real disagreement cases for
     /// free from every production run instead of needing more synthetic rem5 experiments.
+    /// `output` is the real exam run already completed before this is called (generation's own
+    /// pruning pass) — used to restrict dropping to literals whose test is ACTUALLY failing
+    /// against the real candidate (chappy review 2026-12-20 11:26 (b)#2, over-deletion
+    /// countermeasure): a literal that is not failing already has independent corroboration —
+    /// the real execution agrees with what was written — so auditing it buys nothing and can
+    /// only lose a correct test for free if the two derivations happen to share a correlated
+    /// misreading. Live, 2026-12-20 (s-171 run2): `examiner_singleWordLineIsPaddedToWidth`
+    /// (written "a    ", not failing against the reference implementation) was wrongly dropped
+    /// because both derivations independently settled on the same wrong value ("a bb") — two
+    /// agreeing derivations are not independent verification when their errors are correlated,
+    /// and the fix is not a third retry (chappy explicitly rejected more retries as the answer)
+    /// but never putting a non-failing, already-corroborated literal at risk in the first place.
     static func reverifyExpectations(tests: String, objective: String, before: String,
-                                     visibleTests: [String: String], model: String,
+                                     visibleTests: [String: String], model: String, output: String,
                                      evidence: URL? = nil) async throws -> (String, [String: String]) {
         var dropped: [String: String] = [:]
         for (name, literals) in expectationLiterals(in: tests) {
             let body = testBody(name, in: tests)
-            for literal in literals {
+            let failingExpressions = Set(expectationFailures(of: name, in: output).map { normalized($0.expression) })
+            for literal in literals where failingExpressions.contains(normalized(literal.expression)) {
                 let (expression, written) = (literal.expression, literal.written)
                 // Only THIS literal is hidden; a function with several `#expect` lines would
                 // otherwise leave the model guessing which `<hidden>` the question refers to

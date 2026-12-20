@@ -139,6 +139,58 @@ extension BatchExaminerStage {
         if answer.contains("VERDICT: RULE_NOT_REQUIRED") { return "invariant_not_required" }
         return "unclear"
     }
+
+    /// Second, orthogonal re-ask (chappy review 2026-12-20 11:26 (b)): the harness-mechanical
+    /// violation above only proves the EXAMINER'S OWN Swift boolean expression evaluated false
+    /// for this input; it does not prove that expression correctly implements the rule it claims
+    /// to check. Live, 2026-12-20 (s-171): the examiner wrote
+    /// `result == input.joined(separator: " ").replacingOccurrences(of: "  ", with: " ")`, a
+    /// single-pass whitespace collapse that does not fully fold 3+ run-together spaces back to
+    /// one; `justify()` itself kept word order correct, but the examiner's own comparison did
+    /// not, and `invariantConfirmationPrompt` above only asks "is the rule required" — which was
+    /// trivially yes, so the broken comparison passed through as a real violation. This prompt
+    /// asks the orthogonal question, generically for any rule: judging directly from the concrete
+    /// input/result values shown (never from the examiner's code, the same blindness the
+    /// equality-side recheck already uses), is this pair actually a violation?
+    static func invariantViolationIndependentCheckPrompt(rule: String, violationDetail: String) -> String {
+        """
+        A rule that a program's output must satisfy:
+        RULE: \(rule)
+
+        An automated check reported this input/result pair as a violation of the rule:
+        \(violationDetail)
+
+        Do not assume the check's own comparison logic is correct -- it may normalize or compare the values in a way \
+        that does not match the rule as stated. Judge directly and only from the rule's words and the concrete \
+        input/result values shown above: does this result actually violate the rule for this input? End with \
+        exactly one line:
+        VERDICT: ACTUALLY_VIOLATED
+        or
+        VERDICT: NOT_ACTUALLY_VIOLATED
+        """
+    }
+
+    static func invariantViolationVerdict(_ answer: String) -> String {
+        if answer.contains("VERDICT: ACTUALLY_VIOLATED") { return "violation_confirmed" }
+        if answer.contains("VERDICT: NOT_ACTUALLY_VIOLATED") { return "violation_not_confirmed" }
+        return "unclear"
+    }
+
+    /// The combined status recorded and acted on (chappy 2026-12-20 11:26 (b)#3: a rule-required
+    /// verdict alone must never again reach the same confirmed status that used to send a Finding
+    /// to the builder -- only required AND independently reconfirmed violations may escalate).
+    /// `independentlyConfirmed` is the only status that escalates; the other three are recorded
+    /// for audit but never add to `confirmed`, so an invariant whose own check code cannot be
+    /// independently reconfirmed is never silently trusted on the model's say-so alone.
+    static func combinedInvariantStatus(ruleVerdict: String, violationVerdict: String) -> String {
+        switch (ruleVerdict, violationVerdict) {
+        case ("invariant_confirmed", "violation_confirmed"): return "independentlyConfirmed"
+        case ("invariant_confirmed", "violation_not_confirmed"): return "modelOnlyConfirmed"
+        case ("invariant_confirmed", _): return "unverified"
+        case ("invariant_not_required", _): return "rejected"
+        default: return "unclear"
+        }
+    }
 }
 
 extension BatchExaminerStage {

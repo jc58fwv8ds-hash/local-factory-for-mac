@@ -301,4 +301,73 @@ struct BatchExaminerStageTests {
         #expect(BatchExaminerStage.invariantViolations(of: "examiner_x", in: output)
                 == ["invariant violated for input : result", "invariant violated for input ..a: result . (1).a"])
     }
+
+    /// chappy review 2026-12-20 11:26 (b): the s-171 live false positive, frozen as a regression.
+    /// `examiner_justifyAllWordsPreservedInOrder` compared results after a single-pass
+    /// `.replacingOccurrences(of: "  ", with: " ")`, which does not fully collapse 3+ run-together
+    /// spaces -- the rule (word order preserved) WAS required, but the reported violation was an
+    /// artifact of that broken comparison, not a real defect in `justify()`. Before this fix, a
+    /// required rule alone reached "invariant_confirmed" and escalated to the builder. After this
+    /// fix, the independent violation recheck must be able to veto it: required-but-not-
+    /// independently-confirmed must land on "modelOnlyConfirmed", never on the status
+    /// ("independentlyConfirmed") that BatchExaminerStage.swift appends to `confirmed`.
+    @Test func invariantRequiredAloneNeverEscalatesWithoutIndependentViolationConfirmation() {
+        #expect(BatchExaminerStage.invariantViolationVerdict("...\nVERDICT: ACTUALLY_VIOLATED") == "violation_confirmed")
+        #expect(BatchExaminerStage.invariantViolationVerdict("VERDICT: NOT_ACTUALLY_VIOLATED") == "violation_not_confirmed")
+        #expect(BatchExaminerStage.invariantViolationVerdict("maybe") == "unclear")
+
+        // s-171 itself: rule required, but the independent recheck (blind to the examiner's own
+        // comparison code) correctly judges the words are in fact still in order.
+        #expect(BatchExaminerStage.combinedInvariantStatus(ruleVerdict: "invariant_confirmed",
+                                                            violationVerdict: "violation_not_confirmed") == "modelOnlyConfirmed")
+        // Only this combination may escalate.
+        #expect(BatchExaminerStage.combinedInvariantStatus(ruleVerdict: "invariant_confirmed",
+                                                            violationVerdict: "violation_confirmed") == "independentlyConfirmed")
+        // Required but the independent recheck itself came back unparseable: still withheld.
+        #expect(BatchExaminerStage.combinedInvariantStatus(ruleVerdict: "invariant_confirmed",
+                                                            violationVerdict: "unclear") == "unverified")
+        // Not required at all: unchanged from before this fix.
+        #expect(BatchExaminerStage.combinedInvariantStatus(ruleVerdict: "invariant_not_required",
+                                                            violationVerdict: "violation_confirmed") == "rejected")
+        #expect(BatchExaminerStage.combinedInvariantStatus(ruleVerdict: "unclear", violationVerdict: "unclear") == "unclear")
+    }
+
+    /// chappy review 2026-12-20 11:26 (b)#2, over-deletion countermeasure, frozen as a regression.
+    /// Live, s-171 run2: `examiner_singleWordLineIsPaddedToWidth` (written "a    ") was NOT
+    /// failing against the reference implementation, yet both of reverifyExpectations' independent
+    /// derivations agreed on the same wrong value ("a bb") and dropped it anyway -- a correlated
+    /// error, not independent verification. The fix restricts which literals are even offered to
+    /// the drop decision to those whose expression is CURRENTLY FAILING in the real exam output
+    /// (reverifyExpectations' own filter, exercised here at the pure-function level it is built
+    /// from): a literal from a passing test must never reach the derivation/drop logic at all,
+    /// so a correlated-error pair of derivations can no longer discard it for free.
+    @Test func onlyLiteralsFromCurrentlyFailingTestsAreOfferedToReverification() {
+        let tests = """
+        @Test func examiner_singleWordLineIsPaddedToWidth() throws {
+            let observed = try (justify(["a"], width: 5).first!)
+            #expect(observed == "a    ")
+        }
+        @Test func examiner_otherCaseIsWrong() throws {
+            let observed = try (justify(["x"], width: 3).first!)
+            #expect(observed == "xx ")
+        }
+        """
+        // Only examiner_otherCaseIsWrong appears as a recorded issue: the reference
+        // implementation agrees with "a    " for the other test, so it never failed.
+        let output = """
+        ◇ Test examiner_singleWordLineIsPaddedToWidth() started.
+        ✔ Test examiner_singleWordLineIsPaddedToWidth() passed.
+        ✘ Test examiner_otherCaseIsWrong() recorded an issue at ExaminerScenarioTests.swift:7:5: Expectation failed: observed == "xx "
+        ↳ observed == "xx " → false
+        ↳   observed → "x  "
+        """
+        let offered = BatchExaminerStage.expectationLiterals(in: tests).flatMap { name, literals in
+            let failingExpressions = Set(BatchExaminerStage.expectationFailures(of: name, in: output)
+                .map { BatchExaminerStage.normalized($0.expression) })
+            return literals.filter { failingExpressions.contains(BatchExaminerStage.normalized($0.expression)) }
+                .map { (name, $0.written) }
+        }
+        #expect(offered.map(\.0) == ["examiner_otherCaseIsWrong"])
+        #expect(offered.map(\.1) == [#""xx ""#])
+    }
 }
