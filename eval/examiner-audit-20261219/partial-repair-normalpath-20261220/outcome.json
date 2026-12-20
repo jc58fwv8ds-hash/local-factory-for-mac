@@ -1,0 +1,53 @@
+{
+  "confirmed" : [
+    "examiner_alphaDoubleCase"
+  ],
+  "confirmOutcome" : "confirmed",
+  "examinerCheck" : {
+    "assumptions" : [
+
+    ],
+    "blind" : [
+      {
+        "actual" : "6",
+        "expected" : "10",
+        "expression" : "observed",
+        "tail" : "は入力を2倍にして返します\" (alphaDouble doubles the input and returns it).\n2. The current code returns `x + 1`. This is **changed** to `x * 2`.\n3. The test calls `alphaDouble(5)`.\n4. With the corrected implementation: `5 * 2 = 10`.\n\n---\n\nCASE: alphaDoubleを5に適用したとき、入力を2倍にして返す。\nWHAT: alphaDouble(5) の戻り値\nVALUE: 10",
+        "test" : "examiner_alphaDoubleCase",
+        "value" : "10"
+      }
+    ],
+    "confirmed" : [
+      "examiner_alphaDoubleCase"
+    ],
+    "elapsedSeconds" : 54.072570917021949,
+    "examples" : [
+      "observed: 依頼から計算すると 10、今回の修正では 6"
+    ],
+    "format" : "swift",
+    "invariantChecks" : {
+
+    },
+    "invariants" : {
+
+    },
+    "outcome" : "confirmed",
+    "properties" : [
+
+    ],
+    "reverified" : {
+      "examiner_betaMysteryCase" : "written observed + 1; independently derived 5"
+    },
+    "verdicts" : {
+      "examiner_alphaDoubleCase" : "code_wrong"
+    },
+    "weak" : [
+
+    ]
+  },
+  "repairRan" : false,
+  "verdicts" : {
+    "examiner_alphaDoubleCase" : "code_wrong"
+  }
+}
+

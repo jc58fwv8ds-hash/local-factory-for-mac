@@ -96,6 +96,7 @@ struct HarnessKernelPilot {
     }
     if arguments.dropFirst().first?.hasPrefix("--suite-") == true
         || arguments.dropFirst().first == "--partial-repair-livefire"
+        || arguments.dropFirst().first == "--partial-repair-normalpath"
         || arguments.dropFirst().first == "--reverification-value-livefire" {
       try await SuiteCommand.run(arguments)
       return
