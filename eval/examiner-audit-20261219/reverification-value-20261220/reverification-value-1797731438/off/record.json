@@ -1,0 +1,76 @@
+{
+  "completionSeconds" : 73.424386024475098,
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: A developer might treat the last line as justified (padding with spaces to width) instead of left-aligned with single spaces.",
+      "COUNTEREXAMPLE: `justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8)` — if the last line \"dd\" were justified it would become \"dd      \" instead of \"dd\".",
+      "ASSUMPTION: A developer might use uniform gap distribution (all gaps equal) instead of distributing remainder spaces left-to-right with +1 each.",
+      "COUNTEREXAMPLE: `justify([\"a\", \"b\", \"c\", \"d\"], width: 8)` — words occupy 4 chars, 4 spaces remain, 3 gaps: correct is base=1, extra=1 giving gaps [2,1,1] → \"a  b c d\"; uniform would give non-integer gaps.",
+      "ASSUMPTION: A developer might greedily fill lines without first checking if all words fit on a single line, or might not handle the case where a single word alone on a line gets padded to width.",
+      "COUNTEREXAMPLE: `justify([\"hello\"], width: 10)` — a single word on the only (last) line should be left-aligned as \"hello\" not padded to \"hello     \"."
+    ],
+    "blind" : [
+      {
+        "actual" : "[\"a b c d\"]",
+        "expected" : "[\"a  b c d\"]",
+        "expression" : "observed",
+        "tail" : "** `[\"a b c d\"]`\n\nThis matches the request's own example: *\"justify([\"a\", \"b\", \"c\", \"d\"], width: 7) は [\"a b c d\"] が幅7にちょうど入る場合はその1行です\"* — and with width 8, it still fits on one line (7 ≤ 8), so it remains the last line.\n\n---\n\nCASE: 単語4つが1行に収まる場合、最後の行として左寄せで結合される\nWHAT: 整形済みの各行の配列\nVALUE: `[\"a b c d\"]`",
+        "test" : "examiner_counterexampleRemainderDistributedLeftToRight",
+        "value" : "[\"a b c d\"]"
+      },
+      {
+        "actual" : "[\"aa bb\", \"cc dd\"]",
+        "expected" : "[\"aa   \", \"bb   \", \"cc   \", \"dd\"]",
+        "expression" : "observed",
+        "tail" : "a\" + \"bb\" = 4 chars\n- Extra spaces to distribute: 5 − 4 = 1\n- 1 gap between 2 words → 1 extra space goes to that gap\n- Result: `\"aa bb\"` (length 5)\n\n**Result:** `[\"aa bb\", \"cc dd\"]`\n\n---\n\nCASE: 単語4つと行幅5で、各行に2単語ずつ収まるように詰められた状態\nWHAT: justify関数の戻り値（各行がちょうど行幅になるよう整形された文字列の配列）\nVALUE: `[\"aa bb\", \"cc dd\"]`",
+        "test" : "examiner_justifySingleWordOnLinePaddedExceptLast",
+        "value" : "[\"aa bb\", \"cc dd\"]"
+      },
+      {
+        "actual" : "[\"a b c d\"]",
+        "expected" : "[\"a  b c d\"]",
+        "expression" : "observed",
+        "tail" : "th 7, which is ≤ 8 — correct for a last line).\n\nThe request's own example confirms: *\"justify([\"a\", \"b\", \"c\", \"d\"], width: 7) は [\"a b c d\"] が幅7にちょうど入る\"* — with width 8, it still fits on one line.\n\n---\n\nCASE: 単語4つが1行に収まる幅8で、最後の行は左寄せになる状況。\nWHAT: justifyの戻り値（各行がちょうど幅になるよう整形された行の配列）\nVALUE: `[\"a b c d\"]`",
+        "test" : "examiner_remainderSpacesDistributedLeftToRight",
+        "value" : "[\"a b c d\"]"
+      },
+      {
+        "actual" : "\"a b c\"",
+        "expected" : "\"a    \"",
+        "expression" : "observed",
+        "tail" : "]` — this is the **last line** → left-justified, single space between words, no trailing padding. Result: `\"d e\"`.\n\n**Final result:** `[\"a b c\", \"d e\"]`\n\nThe test evaluates `result.first!`, which is `\"a b c\"`.\n\n---\n\nCASE: 単語5つと行幅5で、最初の3単語がちょうど行幅に入り、残り2単語が最後の行になる状況。\nWHAT: 整形結果の最初の行の文字列\nVALUE: \"a b c\"",
+        "test" : "examiner_singleWordLinePaddedToWidth",
+        "value" : "\"a b c\""
+      }
+    ],
+    "elapsedSeconds" : 73.423899624991463,
+    "format" : "compact",
+    "invariants" : {
+
+    },
+    "outcome" : "failuresNotConfirmed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+      "examiner_wordCountPreservedAcrossLines",
+      "examiner_wordsInOrderInvariant",
+      "examiner_nonLastLineLengthInvariant",
+      "examiner_lastLineNotJustifiedInvariant",
+      "examiner_invariantNonLastLinesHaveExactWidth",
+      "examiner_invariantWordOrderPreservedInLines"
+    ],
+    "reverified" : {
+
+    },
+    "verdicts" : {
+      "examiner_counterexampleRemainderDistributedLeftToRight" : "test_wrong",
+      "examiner_justifySingleWordOnLinePaddedExceptLast" : "test_wrong",
+      "examiner_remainderSpacesDistributedLeftToRight" : "test_wrong",
+      "examiner_singleWordLinePaddedToWidth" : "test_wrong"
+    },
+    "weak" : [
+
+    ]
+  }
+}

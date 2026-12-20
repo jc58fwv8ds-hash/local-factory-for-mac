@@ -1,0 +1,124 @@
+warning: 'reverification-value-1797730589-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/.harness-execution/build/arm64-apple-macosx/debug/JustifyKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Emitting module JustifyKit
+[7/9] Compiling JustifyKit Justify.swift
+[8/12] Compiling JustifyKitTests AcceptanceTests.swift
+[9/12] Emitting module JustifyKitTests
+[10/12] Compiling JustifyKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:7:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:14:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:20:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:26:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:37:21: warning: '#expect(_:_:)' will always fail here; use 'Bool(false)' to silence this warning (from macro 'expect')
+            #expect(false, "threw for input \(input): \(error)")
+                    ^~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:34:26: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+            let result = try (justify(input, width: 6).joined(separator: " ").replacingOccurrences(of: "  ", with: " "))
+                         ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:36:11: warning: 'catch' block is unreachable because no errors are thrown in 'do' block
+        } catch {
+          ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:48:21: warning: '#expect(_:_:)' will always fail here; use 'Bool(false)' to silence this warning (from macro 'expect')
+            #expect(false, "threw for input \(input): \(error)")
+                    ^~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:45:26: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+            let result = try (justify(input, width: 8).dropLast().allSatisfy { $0.count == 8 })
+                         ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:47:11: warning: 'catch' block is unreachable because no errors are thrown in 'do' block
+        } catch {
+          ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:56:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result.last)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:63:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:69:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:76:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result.last!)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:82:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:92:21: warning: '#expect(_:_:)' will always fail here; use 'Bool(false)' to silence this warning (from macro 'expect')
+            #expect(false, "threw for input \(input): \(error)")
+                    ^~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:89:26: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+            let result = try (justify(input, width: 8).joined(separator: " ").split(separator: " ").map(String.init))
+                         ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:91:11: warning: 'catch' block is unreachable because no errors are thrown in 'do' block
+        } catch {
+          ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:100:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result.first!)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:107:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/reverification-value-1797730589-exam/Tests/JustifyKitTests/ExaminerScenarioTests.swift:113:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+[11/14] Emitting module JustifyKitPackageTests
+[12/14] Compiling JustifyKitPackageTests runner.swift
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking JustifyKitPackageTests
+Build complete! (7.02s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_justifyNegativeWidthReturnsEmpty() started.
+◇ Test justifyBasic() started.
+◇ Test examiner_justifyTwoWordsSingleGapFitsExactly() started.
+◇ Test examiner_justifyNonLastLinesHaveExactlyWidthChars() started.
+◇ Test examiner_justifyLastLineIsLeftAligned() started.
+◇ Test examiner_widthZeroReturnsEmpty() started.
+◇ Test examiner_counterexampleLastLineNotJustified() started.
+◇ Test examiner_justifyWidthZeroReturnsEmpty() started.
+◇ Test examiner_invariantPreservesWordOrder() started.
+◇ Test examiner_counterexampleLongWordNotSplit() started.
+◇ Test examiner_justifyAllWordsPreservedInOrder() started.
+◇ Test examiner_justifyWordLongerThanWidthStaysWhole() started.
+◇ Test examiner_singleWordLinePadded() started.
+◇ Test examiner_justifyWidthOneTwoWords() started.
+◇ Test examiner_justifyWordLongerThanWidthNotSplit() started.
+◇ Test examiner_wordsExactlyFitInOneLine() started.
+✔ Test examiner_justifyTwoWordsSingleGapFitsExactly() passed after 0.001 seconds.
+✔ Test examiner_widthZeroReturnsEmpty() passed after 0.001 seconds.
+✔ Test examiner_counterexampleLastLineNotJustified() passed after 0.001 seconds.
+✔ Test examiner_invariantPreservesWordOrder() passed after 0.001 seconds.
+✔ Test examiner_wordsExactlyFitInOneLine() passed after 0.001 seconds.
+✔ Test examiner_justifyWordLongerThanWidthNotSplit() passed after 0.001 seconds.
+✔ Test examiner_justifyNegativeWidthReturnsEmpty() passed after 0.001 seconds.
+✔ Test examiner_justifyWordLongerThanWidthStaysWhole() passed after 0.001 seconds.
+✔ Test examiner_justifyLastLineIsLeftAligned() passed after 0.001 seconds.
+✔ Test examiner_justifyWidthOneTwoWords() passed after 0.001 seconds.
+✔ Test justifyBasic() passed after 0.001 seconds.
+✔ Test examiner_counterexampleLongWordNotSplit() passed after 0.001 seconds.
+✔ Test examiner_singleWordLinePadded() passed after 0.001 seconds.
+✔ Test examiner_justifyWidthZeroReturnsEmpty() passed after 0.001 seconds.
+✔ Test examiner_justifyNonLastLinesHaveExactlyWidthChars() passed after 0.001 seconds.
+✘ Test examiner_justifyAllWordsPreservedInOrder() recorded an issue at ExaminerScenarioTests.swift:35:13: Expectation failed: result == input.joined(separator: " ")
+↳ invariant violated for input ["a", "bb", "ccc"]: result a  bb ccc
+↳ result == input.joined(separator: " ") → false
+↳   result → "a  bb ccc"
+↳   input.joined(separator: " ") → "a bb ccc"
+✘ Test examiner_justifyAllWordsPreservedInOrder() failed after 0.002 seconds with 1 issue.
+✘ Test run with 16 tests in 0 suites failed after 0.003 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - JustifyKitPackageTests (Swift Testing)

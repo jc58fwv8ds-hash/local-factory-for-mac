@@ -1,0 +1,13 @@
+{
+  "capturedAt" : "2026-12-20T01:55:18Z",
+  "derivationAFirstTry" : "[\"aa  bb\", \"cc dd\"]",
+  "derivationASecondTry" : "[\"aa bb\", \"cc dd\"]",
+  "expression" : "observed",
+  "finalOutcome" : "droppedAfterSecondOpinionAlsoDisagreed",
+  "maskedTestBody" : "@Test func examiner_justifySingleWordOnLinePaddedExceptLast() throws {\n    let result = justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 5)\n    let observed = try (result)\n    #expect(observed == <hidden>)\n}",
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "objective" : "段落整形 justify を実装してください。単語の配列と行幅を受け取り、各行がちょうど行幅文字になるよう単語の間の空白を配分した行の配列を返します。単語は順序どおりに詰め、次の単語が空白1つを挟んで入らない場合は改行します。最後の行は左寄せ（単語間は空白1つ、末尾埋めなし）です。単語が1つだけの行は、その単語の後ろを空白で埋めて行幅にします（最後の行を除く）。行幅が1未満、または単語が無い場合は空の配列です。行幅より長い単語はそのまま1行に置きます（分割しません）。例：justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8) は [\"aa bb cc\", \"dd\"] です。余りの空白は左の間隔から順に1つずつ多く配分します。例：justify([\"a\", \"b\", \"c\", \"d\"], width: 7) は [\"a  b  c\", \"d\"] ではなく、詰め方により [\"a b c d\"] が幅7にちょうど入る場合はその1行です。",
+  "secondTryAgreedWithWritten" : false,
+  "testName" : "examiner_justifySingleWordOnLinePaddedExceptLast",
+  "written" : "[\"aa   \", \"bb   \", \"cc   \", \"dd\"]"
+}

@@ -1,0 +1,221 @@
+{
+  "generatedTestNames" : [
+    "examiner_allWordsFitOnOneJustifiedLine",
+    "examiner_allWordsFitOnOneLine",
+    "examiner_counterexampleLastLineNotPadded",
+    "examiner_counterexampleLeftDistributionOfExtraSpaces",
+    "examiner_counterexampleSingleWordNonLastLinePadded",
+    "examiner_emptyWordsReturnsEmpty",
+    "examiner_extraSpacesDistributedToLeftGapsFirst",
+    "examiner_lastLineIsLeftAligned",
+    "examiner_negativeWidthReturnsEmpty",
+    "examiner_singleWordLastLineLeftAligned",
+    "examiner_singleWordNonLastLineIsPaddedToWidth",
+    "examiner_widthLessThanOneReturnsEmpty",
+    "examiner_wordLongerThanWidthStaysOnOwnLine"
+  ],
+  "groundTruthCorrectTestCount" : 9,
+  "groundTruthWrongTestCount" : 4,
+  "literals" : [
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_allWordsFitOnOneJustifiedLine",
+      "written" : "[\"a b c d\"]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_allWordsFitOnOneLine",
+      "written" : "[\"a b c d\"]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_counterexampleLastLineNotPadded",
+      "written" : "\"dd\""
+    },
+    {
+      "actualCorrectValue" : "\"a b c\"",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_counterexampleLeftDistributionOfExtraSpaces",
+      "written" : "\"a    b    c\""
+    },
+    {
+      "actualCorrectValue" : "\"ab cd\"",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_counterexampleSingleWordNonLastLinePadded",
+      "written" : "\"ab    \""
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_emptyWordsReturnsEmpty",
+      "written" : "[]"
+    },
+    {
+      "actualCorrectValue" : "\"a b c\"",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_extraSpacesDistributedToLeftGapsFirst",
+      "written" : "\"a    b    c\""
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_lastLineIsLeftAligned",
+      "written" : "\"dd\""
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_negativeWidthReturnsEmpty",
+      "written" : "true"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_singleWordLastLineLeftAligned",
+      "written" : "\"hello\""
+    },
+    {
+      "actualCorrectValue" : "\"ab cd\"",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_singleWordNonLastLineIsPaddedToWidth",
+      "written" : "\"ab    \""
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_widthLessThanOneReturnsEmpty",
+      "written" : "true"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_wordLongerThanWidthStaysOnOwnLine",
+      "written" : "[\"abcdefg\", \"x\"]"
+    }
+  ],
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "off" : {
+    "examinerCheck" : {
+      "assumptions" : [
+        "ASSUMPTION: A developer might treat the last line as also needing justification padding (filling to width), rather than left-aligned with single spaces.",
+        "COUNTEREXAMPLE: `justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8)` — the last line \"dd\" should be \"dd\" (no trailing spaces), not \"dd      \".",
+        "ASSUMPTION: A developer might use `right` rounding (ceiling) instead of `left` rounding (floor) when distributing extra spaces among gaps, giving the extra spaces to the rightmost gaps instead of the leftmost.",
+        "COUNTEREXAMPLE: `justify([\"a\", \"b\", \"c\"], width: 9)` — with 2 gaps and 7 spaces, left distribution gives base=3, extra=1 → first gap gets 4 spaces: \"a    b    c\"; right distribution would give \"a    b    c\" reversed → \"a    b     c\" is wrong.",
+        "ASSUMPTION: A developer might not handle the single-word non-last line specially, distributing spaces as if there were gaps (division by zero) or padding only with one space.",
+        "COUNTEREXAMPLE: `justify([\"ab\", \"cd\"], width: 6)` — first line has one word \"ab\" that must be padded to width 6 → \"ab    \"."
+      ],
+      "blind" : [
+        {
+          "actual" : "\"a b c\"",
+          "expected" : "\"a    b    c\"",
+          "expression" : "observed",
+          "tail" : ").\n\n4. **Result:** `[\"a b c\"]`\n\n5. **Test expression:** `result[0]` → `\"a b c\"`\n\nThe \"余りの空白は左の間隔から順に1つずつ多く配分します\" rule would apply to non-last lines, but here there is only one line (the last), so it is left-justified.\n\n---\n\nCASE: 単語3つが幅9の1行に収まるため、最後の行として左寄せになる\nWHAT: 整形後の最初の行（唯一の行）の文字列\nVALUE: \"a b c\"",
+          "test" : "examiner_counterexampleLeftDistributionOfExtraSpaces",
+          "value" : "\"a b c\""
+        },
+        {
+          "actual" : "\"ab cd\"",
+          "expected" : "\"ab    \"",
+          "expression" : "observed",
+          "tail" : "\"cd\"]`.\n\n**Is this the last line?** Yes — all words are consumed.\n\n**Last line rule (rule 3):** 左寄せ、単語間は空白1つ、末尾埋めなし。\n\nResult: `\"ab cd\"` (length 5, no padding).\n\nSo `result = [\"ab cd\"]`, and `result[0] = \"ab cd\"`.\n\n---\n\nCASE: 単語2つで幅6の行に両方入り、最後の行になるため左寄せで並べる状況。\nWHAT: 整形後の最初の行（＝最後の行）の文字列\nVALUE: \"ab cd\"",
+          "test" : "examiner_counterexampleSingleWordNonLastLinePadded",
+          "value" : "\"ab cd\""
+        },
+        {
+          "actual" : "\"a b c\"",
+          "expected" : "\"a    b    c\"",
+          "expression" : "observed",
+          "tail" : " the **last line**.\n\n**Step 4:** The last line is left-justified: words separated by single spaces, no trailing padding.\n\nResult: `\"a b c\"` (5 characters).\n\n**Step 5:** `result[0]` = `\"a b c\"`\n\n## CASE\n単語3つが幅9の1行にすべて収まる場合、最後の行として左寄せで整形した行の最初の要素。\n\n## WHAT\n整形後の最初の行の文字列\n\n## VALUE\n\"a b c\"\nVALUE: \"a b c\"",
+          "test" : "examiner_extraSpacesDistributedToLeftGapsFirst",
+          "value" : "\"a b c\""
+        },
+        {
+          "actual" : "\"ab cd\"",
+          "expected" : "\"ab    \"",
+          "expression" : "observed",
+          "tail" : ").\n\nWait — but the last line is left-aligned with no padding. The line `\"ab cd\"` has length 5, which is less than 6. That's fine for the last line.\n\nSo `result = [\"ab cd\"]`, and `result[0]` = `\"ab cd\"`.\n\n---\n\nCASE: 単語2つが空白1つを挟んで行幅6に収まるため1行になり、最後の行として左寄せで結合される。\nWHAT: 整形後の最初の行（最後の行）の文字列\nVALUE: \"ab cd\"",
+          "test" : "examiner_singleWordNonLastLineIsPaddedToWidth",
+          "value" : "\"ab cd\""
+        }
+      ],
+      "elapsedSeconds" : 71.800979209016077,
+      "format" : "compact",
+      "invariants" : {
+
+      },
+      "outcome" : "failuresNotConfirmed",
+      "properties" : [
+
+      ],
+      "pruned" : [
+        "examiner_invariantNonLastLinesReachWidth",
+        "examiner_invariantWordsPreservedInOrder"
+      ],
+      "reverified" : {
+
+      },
+      "verdicts" : {
+        "examiner_counterexampleLeftDistributionOfExtraSpaces" : "test_wrong",
+        "examiner_counterexampleSingleWordNonLastLinePadded" : "test_wrong",
+        "examiner_extraSpacesDistributedToLeftGapsFirst" : "test_wrong",
+        "examiner_singleWordNonLastLineIsPaddedToWidth" : "test_wrong"
+      },
+      "weak" : [
+
+      ]
+    },
+    "runError" : "Error Domain=NSCocoaErrorDomain Code=4 \"The folder “record.json” doesn’t exist.\" UserInfo={NSUserStringVariant=(\n    Folder\n), NSFilePath=\/Users\/yuta\/Tools\/local-factory-for-mac\/eval\/examiner-audit-20261219\/reverification-value-20261220\/reverification-value-1797730069\/off\/record.json, NSURL=file:\/\/\/Users\/yuta\/Tools\/local-factory-for-mac\/eval\/examiner-audit-20261219\/reverification-value-20261220\/reverification-value-1797730069\/off\/record.json, NSUnderlyingError=0x74d2c94f30 {Error Domain=NSPOSIXErrorDomain Code=2 \"No such file or directory\"}}"
+  },
+  "on" : {
+    "confirmed" : [
+
+    ],
+    "examinerCheck" : {
+      "assumptions" : [
+        "ASSUMPTION: A developer might treat the last line as also needing justification padding (filling to width), rather than left-aligned with single spaces.",
+        "COUNTEREXAMPLE: `justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8)` — the last line \"dd\" should be \"dd\" (no trailing spaces), not \"dd      \".",
+        "ASSUMPTION: A developer might use `right` rounding (ceiling) instead of `left` rounding (floor) when distributing extra spaces among gaps, giving the extra spaces to the rightmost gaps instead of the leftmost.",
+        "COUNTEREXAMPLE: `justify([\"a\", \"b\", \"c\"], width: 9)` — with 2 gaps and 7 spaces, left distribution gives base=3, extra=1 → first gap gets 4 spaces: \"a    b    c\"; right distribution would give \"a    b    c\" reversed → \"a    b     c\" is wrong.",
+        "ASSUMPTION: A developer might not handle the single-word non-last line specially, distributing spaces as if there were gaps (division by zero) or padding only with one space.",
+        "COUNTEREXAMPLE: `justify([\"ab\", \"cd\"], width: 6)` — first line has one word \"ab\" that must be padded to width 6 → \"ab    \"."
+      ],
+      "elapsedSeconds" : 272.76438499998767,
+      "format" : "compact",
+      "outcome" : "examinerPassed",
+      "properties" : [
+
+      ],
+      "pruned" : [
+        "examiner_invariantNonLastLinesReachWidth",
+        "examiner_invariantWordsPreservedInOrder"
+      ],
+      "reverified" : {
+        "examiner_counterexampleLeftDistributionOfExtraSpaces" : "written \"a    b    c\"; independently derived \"a b c\"",
+        "examiner_counterexampleSingleWordNonLastLinePadded" : "written \"ab    \"; independently derived \"ab cd\"",
+        "examiner_extraSpacesDistributedToLeftGapsFirst" : "written \"a    b    c\"; independently derived \"a b c\"",
+        "examiner_singleWordNonLastLineIsPaddedToWidth" : "written \"ab    \"; independently derived \"ab cd\""
+      },
+      "weak" : [
+
+      ]
+    },
+    "hasFinding" : false
+  },
+  "taskID" : "s-171"
+}

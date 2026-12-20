@@ -1,0 +1,293 @@
+{
+  "generatedTestNames" : [
+    "examiner_counterexampleExtraSpacesFromLeft",
+    "examiner_counterexampleLastLineNotJustified",
+    "examiner_counterexampleLongWordNotSplit",
+    "examiner_justifyExtraSpacesFromLeft",
+    "examiner_justifyExtraSpacesGoFromLeftGaps",
+    "examiner_justifyLastLineIsLeftAligned",
+    "examiner_justifyNegativeWidthReturnsEmpty",
+    "examiner_justifyNonLastSingleWordLineIsPadded",
+    "examiner_justifySingleWordLineIsPadded",
+    "examiner_justifyTwoWordsSingleGapFitsExactly",
+    "examiner_justifyWidthOneTwoWords",
+    "examiner_justifyWidthZeroReturnsEmpty",
+    "examiner_justifyWordLongerThanWidthNotSplit",
+    "examiner_justifyWordLongerThanWidthStaysWhole",
+    "examiner_singleWordLineIsPaddedToWidth",
+    "examiner_singleWordLinePadded",
+    "examiner_widthOneReturnsEmpty",
+    "examiner_widthZeroReturnsEmpty",
+    "examiner_wordsExactlyFitInOneLine"
+  ],
+  "groundTruthCorrectTestCount" : 13,
+  "groundTruthWrongTestCount" : 6,
+  "literals" : [
+    {
+      "actualCorrectValue" : "\"a b c d\"",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_counterexampleExtraSpacesFromLeft",
+      "written" : "\"a   b  c  d\""
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_counterexampleLastLineNotJustified",
+      "written" : "\"dd\""
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_counterexampleLongWordNotSplit",
+      "written" : "[\"abcdefg\", \"x\"]"
+    },
+    {
+      "actualCorrectValue" : "[\"a b c d\"]",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_justifyExtraSpacesFromLeft",
+      "written" : "[\"a  b  c d\"]"
+    },
+    {
+      "actualCorrectValue" : "[\"a b c d\"]",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_justifyExtraSpacesGoFromLeftGaps",
+      "written" : "[\"a  b  c  d\"]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_justifyLastLineIsLeftAligned",
+      "written" : "\"dd\""
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_justifyNegativeWidthReturnsEmpty",
+      "written" : "[]"
+    },
+    {
+      "actualCorrectValue" : "[\"aa bb cc\"]",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_justifyNonLastSingleWordLineIsPadded",
+      "written" : "[\"aa      \", \"cc\"]"
+    },
+    {
+      "actualCorrectValue" : "[\"a b c\"]",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_justifySingleWordLineIsPadded",
+      "written" : "[\"a b \", \"c\"]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_justifyTwoWordsSingleGapFitsExactly",
+      "written" : "[\"aa bb\"]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_justifyWidthOneTwoWords",
+      "written" : "[\"a\", \"b\"]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_justifyWidthZeroReturnsEmpty",
+      "written" : "[]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_justifyWordLongerThanWidthNotSplit",
+      "written" : "[\"abcde\", \"f\"]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_justifyWordLongerThanWidthStaysWhole",
+      "written" : "[\"abcdefg\", \"x\"]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_singleWordLineIsPaddedToWidth",
+      "written" : "\"a    \""
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_singleWordLinePadded",
+      "written" : "\"aa bb cc\""
+    },
+    {
+      "actualCorrectValue" : "[\"a\", \"b\"]",
+      "expression" : "observed",
+      "groundTruthWrong" : true,
+      "test" : "examiner_widthOneReturnsEmpty",
+      "written" : "[]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_widthZeroReturnsEmpty",
+      "written" : "[]"
+    },
+    {
+      "actualCorrectValue" : "",
+      "expression" : "observed",
+      "groundTruthWrong" : false,
+      "test" : "examiner_wordsExactlyFitInOneLine",
+      "written" : "[\"a b c d\"]"
+    }
+  ],
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "off" : {
+    "examinerCheck" : {
+      "assumptions" : [
+        "ASSUMPTION: A developer might think the last line should also be justified (padded to full width) instead of left-aligned with single spaces between words.",
+        "COUNTEREXAMPLE: `justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8)` — if the developer justifies every line, `\"dd\"` becomes `\"dd      \"` instead of `\"dd\"`.",
+        "ASSUMPTION: A developer might distribute extra spaces evenly across all gaps, or from right to left, instead of giving extra spaces to gaps from the left side first.",
+        "COUNTEREXAMPLE: `justify([\"a\", \"b\", \"c\", \"d\"], width: 9)` — 4 gaps, 6 extra spaces; correct is `\"a  b  c  d\"` (2,2,2,0) but right-to-left or even distribution gives `\"a  b  c d\"` or `\"a  b  c  d\"` with different pattern.",
+        "ASSUMPTION: A developer might split words longer than the width across multiple lines instead of placing them on their own line as-is.",
+        "COUNTEREXAMPLE: `justify([\"abcdefg\", \"x\"], width: 3)` — correct is `[\"abcdefg\", \"x\"]` but a splitting implementation might produce `[\"abc\", \"defg\", \"x\"]`."
+      ],
+      "blind" : [
+        {
+          "actual" : "\"a b c d\"",
+          "expected" : "\"a   b  c  d\"",
+          "expression" : "observed",
+          "tail" : "e **last line** → left-justified (single spaces between words, no trailing padding).\n\n**Step 4 — Result:** `[\"a b c d\"]`\n\n**Step 5 — Test evaluation:**\n- `result.first!` → `\"a b c d\"`\n- `observed` → `\"a b c d\"`\n\n---\n\nCASE: 単語が4つあり、すべて1行に収まる幅11で整形する。最後の行なので左寄せになる。\nWHAT: 整形結果の最初の行の文字列\nVALUE: \"a b c d\"",
+          "test" : "examiner_counterexampleExtraSpacesFromLeft",
+          "value" : "\"a b c d\""
+        },
+        {
+          "actual" : "[\"a b c d\"]",
+          "expected" : "[\"a  b  c d\"]",
+          "expression" : "observed",
+          "tail" : " `\"a b c d\"` (7 characters).\n\n**Step 3 — Return:**\n- `[\"a b c d\"]`\n\nThis matches the request's own example: *\"詰め方により [\"a b c d\"] が幅7にちょうど入る場合はその1行です\"* — and here width=9, so it certainly fits.\n\n---\n\nCASE: 単語4つが空白1つ挟んで行幅9にちょうど収まる1行に収まる場合\nWHAT: justify関数の戻り値（各行がちょうど行幅になるよう整形された行の配列）\nVALUE: [\"a b c d\"]",
+          "test" : "examiner_justifyExtraSpacesFromLeft",
+          "value" : "[\"a b c d\"]"
+        },
+        {
+          "actual" : "[\"a b c d\"]",
+          "expected" : "[\"a  b  c  d\"]",
+          "expression" : "observed",
+          "tail" : "方により [\"a b c d\"] が幅7にちょうど入る場合はその1行です\" — meaning if all words fit on one line at width 7, that's the result. Here width is 9, and the line is 7 chars, so all words still fit on one line. It's the last line → left-justified.\n\nCASE: 単語4つが1行に収まる幅9で整形しようとしている（最後の行は左寄せ）\nWHAT: 整形後の行の配列\nVALUE: `[\"a b c d\"]`",
+          "test" : "examiner_justifyExtraSpacesGoFromLeftGaps",
+          "value" : "[\"a b c d\"]"
+        },
+        {
+          "actual" : "[\"aa bb cc\"]",
+          "expected" : "[\"aa      \", \"cc\"]",
+          "expression" : "observed",
+          "tail" : "ne?** Yes (it's the only line).\n\n**Last line formatting:** left-justified, single spaces between words, no trailing padding.\n\nResult: `\"aa bb cc\"`\n\n**Verification:** \"aa bb cc\" = 2 + 1 + 2 + 1 + 2 = 8 = width ✓.\n\n---\n\nCASE: 単語3つを幅8で整形する。全単語が1行に収まり、最後の行として左寄せになる。\nWHAT: 整形結果の行の配列\nVALUE: `[\"aa bb cc\"]`",
+          "test" : "examiner_justifyNonLastSingleWordLineIsPadded",
+          "value" : "[\"aa bb cc\"]"
+        },
+        {
+          "parsed" : "no failed expectation",
+          "test" : "examiner_singleWordLineIsPaddedToWidth"
+        }
+      ],
+      "confirmed" : [
+        "examiner_justifyAllWordsPreservedInOrder"
+      ],
+      "elapsedSeconds" : 72.396867542003747,
+      "examples" : [
+        "整形された各行から空白を除去して単語を連結すると、入力の単語が順序どおりすべて現れる"
+      ],
+      "format" : "compact",
+      "invariants" : {
+        "examiner_justifyAllWordsPreservedInOrder" : "invariant_confirmed"
+      },
+      "outcome" : "confirmed",
+      "properties" : [
+
+      ],
+      "reverified" : {
+
+      },
+      "verdicts" : {
+        "examiner_counterexampleExtraSpacesFromLeft" : "test_wrong",
+        "examiner_justifyAllWordsPreservedInOrder" : "invariant_confirmed",
+        "examiner_justifyExtraSpacesFromLeft" : "test_wrong",
+        "examiner_justifyExtraSpacesGoFromLeftGaps" : "test_wrong",
+        "examiner_justifyNonLastSingleWordLineIsPadded" : "test_wrong",
+        "examiner_justifySingleWordLineIsPadded" : "unclear",
+        "examiner_singleWordLineIsPaddedToWidth" : "unclear",
+        "examiner_widthOneReturnsEmpty" : "unclear"
+      },
+      "weak" : [
+        "examiner_justifyNonLastLinesHaveExactlyWidthChars"
+      ]
+    },
+    "runError" : "Error Domain=NSCocoaErrorDomain Code=4 \"The folder “record.json” doesn’t exist.\" UserInfo={NSUserStringVariant=(\n    Folder\n), NSFilePath=\/Users\/yuta\/Tools\/local-factory-for-mac\/eval\/examiner-audit-20261219\/reverification-value-20261220\/reverification-value-1797730589\/off\/record.json, NSURL=file:\/\/\/Users\/yuta\/Tools\/local-factory-for-mac\/eval\/examiner-audit-20261219\/reverification-value-20261220\/reverification-value-1797730589\/off\/record.json, NSUnderlyingError=0x752ac94e70 {Error Domain=NSPOSIXErrorDomain Code=2 \"No such file or directory\"}}"
+  },
+  "on" : {
+    "confirmed" : [
+      "examiner_justifyAllWordsPreservedInOrder"
+    ],
+    "examinerCheck" : {
+      "assumptions" : [
+        "ASSUMPTION: A developer might think the last line should also be justified (padded to full width) instead of left-aligned with single spaces between words.",
+        "COUNTEREXAMPLE: `justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8)` — if the developer justifies every line, `\"dd\"` becomes `\"dd      \"` instead of `\"dd\"`.",
+        "ASSUMPTION: A developer might distribute extra spaces evenly across all gaps, or from right to left, instead of giving extra spaces to gaps from the left side first.",
+        "COUNTEREXAMPLE: `justify([\"a\", \"b\", \"c\", \"d\"], width: 9)` — 4 gaps, 6 extra spaces; correct is `\"a  b  c  d\"` (2,2,2,0) but right-to-left or even distribution gives `\"a  b  c d\"` or `\"a  b  c  d\"` with different pattern.",
+        "ASSUMPTION: A developer might split words longer than the width across multiple lines instead of placing them on their own line as-is.",
+        "COUNTEREXAMPLE: `justify([\"abcdefg\", \"x\"], width: 3)` — correct is `[\"abcdefg\", \"x\"]` but a splitting implementation might produce `[\"abc\", \"defg\", \"x\"]`."
+      ],
+      "blind" : [
+
+      ],
+      "confirmed" : [
+        "examiner_justifyAllWordsPreservedInOrder"
+      ],
+      "elapsedSeconds" : 460.04460220801411,
+      "examples" : [
+        "整形された各行から空白を除去して単語を連結すると、入力の単語が順序どおりすべて現れる"
+      ],
+      "format" : "compact",
+      "invariants" : {
+        "examiner_justifyAllWordsPreservedInOrder" : "invariant_confirmed"
+      },
+      "outcome" : "confirmed",
+      "properties" : [
+
+      ],
+      "reverified" : {
+        "examiner_counterexampleExtraSpacesFromLeft" : "written \"a   b  c  d\"; independently derived \"a b c d\"",
+        "examiner_justifyExtraSpacesFromLeft" : "written [\"a  b  c d\"]; independently derived [\"a b c d\"]",
+        "examiner_justifyExtraSpacesGoFromLeftGaps" : "written [\"a  b  c  d\"]; independently derived [\"a b c d\"]",
+        "examiner_justifyNonLastSingleWordLineIsPadded" : "written [\"aa      \", \"cc\"]; independently derived [\"aa bb cc\"]",
+        "examiner_justifySingleWordLineIsPadded" : "written [\"a b \", \"c\"]; independently derived ``swift",
+        "examiner_singleWordLineIsPaddedToWidth" : "written \"a    \"; independently derived \"a bb\"",
+        "examiner_widthOneReturnsEmpty" : "written []; independently derived [\"a\", \"b\"]"
+      },
+      "verdicts" : {
+        "examiner_justifyAllWordsPreservedInOrder" : "invariant_confirmed"
+      },
+      "weak" : [
+        "examiner_justifyNonLastLinesHaveExactlyWidthChars"
+      ]
+    },
+    "hasFinding" : true
+  },
+  "taskID" : "s-171"
+}

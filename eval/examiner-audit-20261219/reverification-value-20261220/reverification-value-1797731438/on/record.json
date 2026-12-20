@@ -1,0 +1,36 @@
+{
+  "completionSeconds" : 269.9526070356369,
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: A developer might treat the last line as justified (padding with spaces to width) instead of left-aligned with single spaces.",
+      "COUNTEREXAMPLE: `justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8)` — if the last line \"dd\" were justified it would become \"dd      \" instead of \"dd\".",
+      "ASSUMPTION: A developer might use uniform gap distribution (all gaps equal) instead of distributing remainder spaces left-to-right with +1 each.",
+      "COUNTEREXAMPLE: `justify([\"a\", \"b\", \"c\", \"d\"], width: 8)` — words occupy 4 chars, 4 spaces remain, 3 gaps: correct is base=1, extra=1 giving gaps [2,1,1] → \"a  b c d\"; uniform would give non-integer gaps.",
+      "ASSUMPTION: A developer might greedily fill lines without first checking if all words fit on a single line, or might not handle the case where a single word alone on a line gets padded to width.",
+      "COUNTEREXAMPLE: `justify([\"hello\"], width: 10)` — a single word on the only (last) line should be left-aligned as \"hello\" not padded to \"hello     \"."
+    ],
+    "elapsedSeconds" : 269.95205674998579,
+    "format" : "compact",
+    "outcome" : "examinerPassed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+      "examiner_wordCountPreservedAcrossLines",
+      "examiner_wordsInOrderInvariant",
+      "examiner_nonLastLineLengthInvariant",
+      "examiner_lastLineNotJustifiedInvariant",
+      "examiner_invariantNonLastLinesHaveExactWidth",
+      "examiner_invariantWordOrderPreservedInLines"
+    ],
+    "reverified" : {
+      "examiner_counterexampleRemainderDistributedLeftToRight" : "written [\"a  b c d\"]; independently derived [\"a b c d\"]",
+      "examiner_justifySingleWordOnLinePaddedExceptLast" : "written [\"aa   \", \"bb   \", \"cc   \", \"dd\"]; independently derived [\"aa bb\", \"cc dd\"]",
+      "examiner_remainderSpacesDistributedLeftToRight" : "written [\"a  b c d\"]; independently derived [\"a b c d\"]",
+      "examiner_singleWordLinePaddedToWidth" : "written \"a    \"; independently derived \"a b c\""
+    },
+    "weak" : [
+
+    ]
+  }
+}

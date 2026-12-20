@@ -13,8 +13,22 @@ enum SuiteCommand {
         case "--suite-task": try await SuiteTaskRunner.run(arguments)
         case "--analysis-task": try await AnalysisTaskRunner.run(arguments)
         case "--partial-repair-livefire": try await partialRepairLiveFire(arguments)
+        case "--reverification-value-livefire": try await reverificationValueLiveFire(arguments)
         default: throw Failure.arguments
         }
+    }
+
+    /// `--reverification-value-livefire <candidate> <model> <outputRoot> <taskJsonPath>`: runs
+    /// ReverificationValueScenario and prints its outcome JSON.
+    static func reverificationValueLiveFire(_ arguments: [String]) async throws {
+        guard arguments.count == 6 else { throw Failure.arguments }
+        let candidate = URL(fileURLWithPath: arguments[2]).standardizedFileURL.resolvingSymlinksInPath()
+        let model = arguments[3]
+        let outputRoot = URL(fileURLWithPath: arguments[4]).standardizedFileURL
+        let taskPath = URL(fileURLWithPath: arguments[5]).standardizedFileURL
+        let result = try await ReverificationValueScenario.run(candidate: candidate, model: model, outputRoot: outputRoot, taskPath: taskPath)
+        let data = try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+        print(String(decoding: data, as: UTF8.self))
     }
 
     /// `--partial-repair-livefire <candidate> <model> <outputRoot>`: runs

@@ -130,10 +130,42 @@ enum BatchExaminerStage {
             + examples.map { "- " + $0 }.joined(separator: "\n")
     }
 
+    /// Everything `generateExaminerTests` produces, frozen (chappy review 2026-12-20 (d)1: a
+    /// 4-condition comparison that calls the generator once per condition cannot isolate
+    /// reverification's own value, because the generator's own randomness, not reverification,
+    /// can account for any difference between conditions). `confirmFindings` can be replayed on
+    /// the same `GeneratedTests` value as many times as needed, from byte-identical input.
+    struct GeneratedTests {
+        let tests: String; let kinds: [String: String]; let propertyRules: [String: String]
+        let output: String; let format: String; let statedAssumptions: [String]
+        let weak: [String]; let pruned: [String]; let target: String; let before: String
+    }
+
     static func examine(candidate: URL, root: URL, directory: URL, model: String, objective: String,
                         originals: [String: String], visibleTests: [String: String], permitted: [String], allowed: Bool,
                         record: BatchRunRecord, reverificationEnabled: Bool = true) async throws -> Finding? {
-        guard allowed, let testPath = visibleTests.keys.sorted().first else { return nil }
+        guard allowed else { return nil }
+        // Foundation for measuring whether always-on examination earns its added time (2026-12-19
+        // review: activation-condition value is unmeasured). elapsedSeconds is wall time for this
+        // examination only, not the whole batch run.
+        let examineStart = InferenceEnvironment.continuousSeconds()
+        guard let generated = try await generateExaminerTests(candidate: candidate, root: root, directory: directory,
+            model: model, objective: objective, originals: originals, visibleTests: visibleTests, permitted: permitted,
+            record: record, examineStart: examineStart) else { return nil }
+        return try await confirmFindings(generated, reverificationEnabled: reverificationEnabled, candidate: candidate,
+            root: root, directory: directory, model: model, objective: objective, visibleTests: visibleTests,
+            record: record, examineStart: examineStart)
+    }
+
+    /// Test generation only, split out of `examine()` (chappy review 2026-12-20 (d)1) so the
+    /// reverification-value experiment can freeze one `GeneratedTests` and replay
+    /// `confirmFindings` on it twice, reverification on and off, with no generation call in
+    /// between. Production behaviour is unchanged: `examine()` still calls this once, then
+    /// `confirmFindings` once, in the same order as before the split.
+    static func generateExaminerTests(candidate: URL, root: URL, directory: URL, model: String, objective: String,
+                        originals: [String: String], visibleTests: [String: String], permitted: [String],
+                        record: BatchRunRecord, examineStart: Double) async throws -> GeneratedTests? {
+        guard let testPath = visibleTests.keys.sorted().first else { return nil }
         let target = String(testPath.split(separator: "/")[1])
         let module = target.hasSuffix("Tests") ? String(target.dropLast(5)) : target
         var final: [String: String] = [:]
@@ -145,10 +177,6 @@ enum BatchExaminerStage {
         let map = String(decoding: try JSONSerialization.data(withJSONObject: originals, options: [.sortedKeys]), as: UTF8.self)
         let before = "The production code BEFORE the change is the EDITABLE file map in the system message (complete; the "
             + "request may change parts of it; nothing is edited in this step).\nEDITABLE: \(map)\nREAD-ONLY: {}"
-        // Foundation for measuring whether always-on examination earns its added time (2026-12-19
-        // review: activation-condition value is unmeasured). elapsedSeconds is wall time for this
-        // examination only, not the whole batch run.
-        let examineStart = InferenceEnvironment.continuousSeconds()
         func note(_ values: [String: Any]) throws {
             var values = values; values["elapsedSeconds"] = InferenceEnvironment.continuousSeconds() - examineStart
             record["examinerCheck"] = values; try record.save()
@@ -275,6 +303,36 @@ enum BatchExaminerStage {
             }
             tests = prefixingTestFunctions(raw)
             try await runPruning("swift")
+        }
+        return GeneratedTests(tests: tests, kinds: kinds, propertyRules: propertyRules, output: output, format: format,
+                              statedAssumptions: statedAssumptions, weak: weak, pruned: pruned, target: target, before: before)
+    }
+
+    /// Reverse-verification, crash isolation and blind-recomputation confirmation, split out of
+    /// `examine()` (chappy review 2026-12-20 (d)1) to take a frozen `GeneratedTests` instead of
+    /// generating its own. Called once from `examine()` in normal production use, and twice (on
+    /// the same frozen input, reverification on and off) by the reverification-value experiment.
+    static func confirmFindings(_ generated: GeneratedTests, reverificationEnabled: Bool, candidate: URL, root: URL,
+                        directory: URL, model: String, objective: String, visibleTests: [String: String],
+                        record: BatchRunRecord, examineStart: Double) async throws -> Finding? {
+        let target = generated.target, before = generated.before
+        var tests = generated.tests, output = generated.output, pruned = generated.pruned
+        let kinds = generated.kinds, propertyRules = generated.propertyRules
+        let format = generated.format, statedAssumptions = generated.statedAssumptions, weak = generated.weak
+        func note(_ values: [String: Any]) throws {
+            var values = values; values["elapsedSeconds"] = InferenceEnvironment.continuousSeconds() - examineStart
+            record["examinerCheck"] = values; try record.save()
+        }
+        func runPruning(_ label: String) async throws {
+            for round in 0..<3 {
+                output = try await runExam(tests, candidate: candidate, root: root, target: target, visibleTests: visibleTests,
+                                           evidence: directory.appendingPathComponent("examiner-\(label)-\(round)"))
+                let bad = Set(SecondCandidate.matches(#"ExaminerScenarioTests\.swift:(\d+):\d+: error:"#, in: output).compactMap(Int.init))
+                guard !bad.isEmpty else { break }
+                let (kept, removed) = prune(tests, errorLines: bad)
+                guard !removed.isEmpty else { break }
+                tests = kept; pruned += removed
+            }
         }
         // Reverse-verification of every `== <literal>` assertion (2026-12-19 s-171 remeasure):
         // a test that fails after running is only as trustworthy as the expectation it was built
