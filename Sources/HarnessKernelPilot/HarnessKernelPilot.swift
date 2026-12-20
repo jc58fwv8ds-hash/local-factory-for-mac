@@ -94,7 +94,8 @@ struct HarnessKernelPilot {
       try await RepairTaskRunner.run(arguments)
       return
     }
-    if arguments.dropFirst().first?.hasPrefix("--suite-") == true {
+    if arguments.dropFirst().first?.hasPrefix("--suite-") == true
+        || arguments.dropFirst().first == "--partial-repair-livefire" {
       try await SuiteCommand.run(arguments)
       return
     }

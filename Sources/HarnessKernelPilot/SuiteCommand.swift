@@ -1,6 +1,7 @@
 import Foundation
 import HarnessCore
 import HarnessExecution
+import TaskOrchestrator
 
 /// Phase B.5 task-suite commands. `--suite-check <candidate> <package> <evidence>`: isolated (OS-sandboxed,
 /// network-denied) `swift build` then `swift test` of one package inside `candidate/work/`; prints one JSON line.
@@ -11,8 +12,21 @@ enum SuiteCommand {
         case "--suite-check": try await check(arguments)
         case "--suite-task": try await SuiteTaskRunner.run(arguments)
         case "--analysis-task": try await AnalysisTaskRunner.run(arguments)
+        case "--partial-repair-livefire": try await partialRepairLiveFire(arguments)
         default: throw Failure.arguments
         }
+    }
+
+    /// `--partial-repair-livefire <candidate> <model> <outputRoot>`: runs
+    /// PartialRepairLiveFireScenario and prints its outcome JSON.
+    static func partialRepairLiveFire(_ arguments: [String]) async throws {
+        guard arguments.count == 5 else { throw Failure.arguments }
+        let candidate = URL(fileURLWithPath: arguments[2]).standardizedFileURL.resolvingSymlinksInPath()
+        let model = arguments[3]
+        let outputRoot = URL(fileURLWithPath: arguments[4]).standardizedFileURL
+        let result = try await PartialRepairLiveFireScenario.run(candidate: candidate, model: model, outputRoot: outputRoot)
+        let data = try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+        print(String(decoding: data, as: UTF8.self))
     }
 
     static func check(_ arguments: [String]) async throws {
