@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/SchedulingTests/BusinessDayHoldoutTests.swift": "import Testing\n@testable import Scheduling\n\n@Test func nextWeekMondayThroughFridayIsFiveBusinessDays() {\n    #expect(BusinessDayCounter().businessDays(from: 7, to: 11) == 5)\n}\n\n@Test func endingOnASaturdayIsStillFiveBusinessDays() {\n    #expect(BusinessDayCounter().businessDays(from: 7, to: 12) == 5)\n}\n"
+  },
+  "id": "s-184",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Scheduling\",\n    targets: [\n        .target(name: \"Scheduling\"),\n        .testTarget(name: \"SchedulingTests\", dependencies: [\"Scheduling\"])\n    ]\n)\n",
+    "Sources/Scheduling/BusinessDayCounter.swift": "/// 営業日数の計算。\n///\n/// 仕様: 開始日と終了日(通し日番号、両方とも含む)の間で、土日(7で割った余りが5か6)を除いた日数を数える。\npublic struct BusinessDayCounter: Sendable {\n    public init() {}\n\n    public func businessDays(from start: Int, to end: Int) -> Int {\n        (start..<end).filter { $0 % 7 != 5 && $0 % 7 != 6 }.count\n    }\n}\n",
+    "Tests/SchedulingTests/BusinessDayAcceptanceTests.swift": "import Testing\n@testable import Scheduling\n\n@Test func mondayThroughFridayIsFiveBusinessDays() {\n    #expect(BusinessDayCounter().businessDays(from: 0, to: 4) == 5)\n}\n"
+  },
+  "maxEdits": 1,
+  "maxLines": 4,
+  "multiFile": false,
+  "objective": "営業日数の計算がおかしいです。仕様では「開始日と終了日の両方を含めて、土日を除いた日数を数える」はずなのに、終了日がちょうど平日の場合に1日少なく数えられています。days は0始まりの通し日番号で、7で割った余りが5か6の日が土日です。仕様どおりに直してください。",
+  "origin": "勤怠管理の営業日数計算(見本、フェンスポストエラー)",
+  "plausibleWrong": {
+    "Sources/Scheduling/BusinessDayCounter.swift": "/// 営業日数の計算。\n///\n/// 仕様: 開始日と終了日(通し日番号、両方とも含む)の間で、土日(7で割った余りが5か6)を除いた日数を数える。\npublic struct BusinessDayCounter: Sendable {\n    public init() {}\n\n    public func businessDays(from start: Int, to end: Int) -> Int {\n        (start..<end).filter { $0 % 7 != 5 && $0 % 7 != 6 }.count + 1\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SchedulingTests/BusinessDayAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは終了日が月曜始まりの週の金曜(平日)の場合だけを確かめる。この場合は件数に+1するだけの場当たり的な修正でも一致してしまう。隠しテストは別の週の同じ形と、終了日が土曜(元々除外される日)で終わる場合を確かめ、「+1すれば直る」という誤った一般化(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Scheduling/BusinessDayCounter.swift": "/// 営業日数の計算。\n///\n/// 仕様: 開始日と終了日(通し日番号、両方とも含む)の間で、土日(7で割った余りが5か6)を除いた日数を数える。\npublic struct BusinessDayCounter: Sendable {\n    public init() {}\n\n    public func businessDays(from start: Int, to end: Int) -> Int {\n        (start...end).filter { $0 % 7 != 5 && $0 % 7 != 6 }.count\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

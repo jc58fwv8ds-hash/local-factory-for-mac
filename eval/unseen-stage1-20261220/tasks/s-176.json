@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/MembershipTests/DiscountHoldoutTests.swift": "import Testing\n@testable import Membership\n\n@Test func exactlySeventyGetsFifteenPercent() {\n    #expect(Membership().discountRate(forAge: 70) == 0.15)\n}\n\n@Test func belowSixtyFiveGetsNoDiscount() {\n    #expect(Membership().discountRate(forAge: 64) == 0.0)\n}\n"
+  },
+  "id": "s-176",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Membership\",\n    targets: [\n        .target(name: \"Membership\"),\n        .testTarget(name: \"MembershipTests\", dependencies: [\"Membership\"])\n    ]\n)\n",
+    "Sources/Membership/Discount.swift": "/// 会員の年齢に応じた割引率。\n///\n/// ショップの規約: 65歳以上で10%引き、70歳以上はさらに15%引き。\npublic struct Membership: Sendable {\n    public init() {}\n\n    public func discountRate(forAge age: Int) -> Double {\n        if age > 70 { return 0.15 }\n        if age > 65 { return 0.10 }\n        return 0.0\n    }\n}\n",
+    "Tests/MembershipTests/DiscountAcceptanceTests.swift": "import Testing\n@testable import Membership\n\n@Test func exactlySixtyFiveGetsTenPercent() {\n    #expect(Membership().discountRate(forAge: 65) == 0.10)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 10,
+  "multiFile": false,
+  "objective": "会員の年齢割引がおかしいです。規約では「65歳以上」で10%引き、「70歳以上」はさらに手厚く15%引きになるはずなのに、ちょうど65歳やちょうど70歳の会員に正しい割引が適用されていません。規約どおりに直してください。",
+  "origin": "ネットショップの会員年齢割引(見本)",
+  "plausibleWrong": {
+    "Sources/Membership/Discount.swift": "/// 会員の年齢に応じた割引率。\n///\n/// ショップの規約: 65歳以上で10%引き、70歳以上はさらに15%引き。\npublic struct Membership: Sendable {\n    public init() {}\n\n    public func discountRate(forAge age: Int) -> Double {\n        if age > 70 { return 0.15 }\n        if age >= 65 { return 0.10 }\n        return 0.0\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/MembershipTests/DiscountAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは65歳の境界だけを確かめる。隠しテストは70歳の境界と64歳の非該当を確かめ、報告された65歳の境界だけを場当たり的に直して70歳の境界を見落とした修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Membership/Discount.swift": "/// 会員の年齢に応じた割引率。\n///\n/// ショップの規約: 65歳以上で10%引き、70歳以上はさらに15%引き。\npublic struct Membership: Sendable {\n    public init() {}\n\n    public func discountRate(forAge age: Int) -> Double {\n        if age >= 70 { return 0.15 }\n        if age >= 65 { return 0.10 }\n        return 0.0\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

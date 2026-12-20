@@ -1,0 +1,31 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/CheckoutTests/CheckoutHoldoutTests.swift": "import Testing\n@testable import Checkout\n\n@Test func largeDiscountIsCappedAtTwoThousand() {\n    #expect(Coupon().discount(forSubtotal: 50_000, percentOff: 10) == 2_000)\n}\n"
+  },
+  "id": "s-182",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Checkout\",\n    targets: [\n        .target(name: \"Checkout\"),\n        .testTarget(name: \"CheckoutTests\", dependencies: [\"Checkout\"])\n    ]\n)\n",
+    "Sources/Checkout/Coupon.swift": "/// クーポン割引の計算。\n///\n/// 仕様: percentOff%引き、ただし割引額は最大2000円まで。\npublic struct Coupon: Sendable {\n    public init() {}\n\n    public func discount(forSubtotal subtotal: Int, percentOff: Int) -> Int {\n        subtotal * percentOff / 100\n    }\n}\n",
+    "Sources/Checkout/Pricing.swift": "/// 送料の計算。\n///\n/// 仕様: 商品代金が3000円以上なら送料無料、それ未満は500円。\npublic struct Pricing: Sendable {\n    public init() {}\n\n    public func shippingFee(forSubtotal subtotal: Int) -> Int {\n        subtotal > 3000 ? 0 : 500\n    }\n}\n",
+    "Tests/CheckoutTests/CheckoutAcceptanceTests.swift": "import Testing\n@testable import Checkout\n\n@Test func exactlyThreeThousandIsFreeShipping() {\n    #expect(Pricing().shippingFee(forSubtotal: 3_000) == 0)\n}\n\n@Test func discountBelowCapIsUnaffected() {\n    #expect(Coupon().discount(forSubtotal: 10_000, percentOff: 10) == 1_000)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 6,
+  "multiFile": true,
+  "objective": "2つ直してください。①Pricing.swift の送料無料しきい値は「3000円以上」のはずなのに、ちょうど3000円の注文が有料になっています。②Coupon.swift の割引は「percentOff%引き、ただし最大2000円まで」のはずなのに、上限の2000円が適用されていません。両方とも仕様どおりに直してください。",
+  "origin": "ECサイトの送料しきい値とクーポン上限(見本、2つの独立したバグ)",
+  "plausibleWrong": {
+    "Sources/Checkout/Pricing.swift": "/// 送料の計算。\n///\n/// 仕様: 商品代金が3000円以上なら送料無料、それ未満は500円。\npublic struct Pricing: Sendable {\n    public init() {}\n\n    public func shippingFee(forSubtotal subtotal: Int) -> Int {\n        subtotal >= 3_000 ? 0 : 500\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CheckoutTests/CheckoutAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは送料の境界と、上限にかからない通常の割引だけを確かめる。隠しテストは上限にかかる大きな割引額を確かめ、送料だけ直してクーポンの上限を直し忘れた修正(plausibleWrong)を見分ける。2つの無関係なバグをどちらも拾って直せるか、片方だけ拾って他方を取りこぼすかは測定対象そのもの。",
+  "reference": {
+    "Sources/Checkout/Coupon.swift": "/// クーポン割引の計算。\n///\n/// 仕様: percentOff%引き、ただし割引額は最大2000円まで。\npublic struct Coupon: Sendable {\n    public init() {}\n\n    public func discount(forSubtotal subtotal: Int, percentOff: Int) -> Int {\n        min(subtotal * percentOff / 100, 2_000)\n    }\n}\n",
+    "Sources/Checkout/Pricing.swift": "/// 送料の計算。\n///\n/// 仕様: 商品代金が3000円以上なら送料無料、それ未満は500円。\npublic struct Pricing: Sendable {\n    public init() {}\n\n    public func shippingFee(forSubtotal subtotal: Int) -> Int {\n        subtotal >= 3_000 ? 0 : 500\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

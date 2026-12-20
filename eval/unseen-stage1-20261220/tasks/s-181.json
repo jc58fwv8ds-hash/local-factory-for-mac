@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/LeaderboardTests/LeaderboardHoldoutTests.swift": "import Testing\n@testable import Leaderboard\n\n@Test func threeWayTieBreaksByEarliestTimestampNotName() {\n    let names = [\"x\", \"y\", \"z\"]\n    let scores = [10, 10, 10]\n    let timestamps = [5, 1, 3]\n    #expect(Leaderboard().ranked(names: names, scores: scores, timestamps: timestamps) == [\"y\", \"z\", \"x\"])\n}\n"
+  },
+  "id": "s-181",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Leaderboard\",\n    targets: [\n        .target(name: \"Leaderboard\"),\n        .testTarget(name: \"LeaderboardTests\", dependencies: [\"Leaderboard\"])\n    ]\n)\n",
+    "Sources/Leaderboard/Leaderboard.swift": "/// ランキング表示。\n///\n/// 仕様: スコアの降順。同点の場合は到達時刻(数値が小さいほど早い)が早い方を上位にする。\npublic struct Leaderboard: Sendable {\n    public init() {}\n\n    public func ranked(names: [String], scores: [Int], timestamps: [Int]) -> [String] {\n        let indices = Array(0..<names.count).sorted { scores[$0] > scores[$1] }\n        return indices.map { names[$0] }\n    }\n}\n",
+    "Tests/LeaderboardTests/LeaderboardAcceptanceTests.swift": "import Testing\n@testable import Leaderboard\n\n@Test func tiedScoresBreakByEarlierTimestamp() {\n    let names = [\"c\", \"b\", \"a\"]\n    let scores = [5, 5, 3]\n    let timestamps = [20, 10, 99]\n    #expect(Leaderboard().ranked(names: names, scores: scores, timestamps: timestamps) == [\"b\", \"c\", \"a\"])\n}\n"
+  },
+  "maxEdits": 1,
+  "maxLines": 4,
+  "multiFile": false,
+  "objective": "ランキング表示がおかしいです。仕様では「スコアの降順に並べ、同点の場合は到達時刻が早い方を上位にする」はずなのに、同点の選手の順序が到達時刻を無視して元の入力順のままになっています。仕様どおりに直してください。",
+  "origin": "大会のランキング表示(見本)",
+  "plausibleWrong": {
+    "Sources/Leaderboard/Leaderboard.swift": "/// ランキング表示。\n///\n/// 仕様: スコアの降順。同点の場合は到達時刻(数値が小さいほど早い)が早い方を上位にする。\npublic struct Leaderboard: Sendable {\n    public init() {}\n\n    public func ranked(names: [String], scores: [Int], timestamps: [Int]) -> [String] {\n        let indices = Array(0..<names.count).sorted { a, b in\n            scores[a] != scores[b] ? scores[a] > scores[b] : names[a] < names[b]\n        }\n        return indices.map { names[$0] }\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/LeaderboardTests/LeaderboardAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストの2人タイでは名前のアルファベット順でも到達時刻順でもたまたま同じ結果になる。隠しテストの3人タイで名前順と到達時刻順が食い違う組み合わせにして、同点の基準を名前と取り違えた修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Leaderboard/Leaderboard.swift": "/// ランキング表示。\n///\n/// 仕様: スコアの降順。同点の場合は到達時刻(数値が小さいほど早い)が早い方を上位にする。\npublic struct Leaderboard: Sendable {\n    public init() {}\n\n    public func ranked(names: [String], scores: [Int], timestamps: [Int]) -> [String] {\n        let indices = Array(0..<names.count).sorted { a, b in\n            scores[a] != scores[b] ? scores[a] > scores[b] : timestamps[a] < timestamps[b]\n        }\n        return indices.map { names[$0] }\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

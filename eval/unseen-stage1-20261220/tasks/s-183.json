@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/ContactsTests/PhoneNormalizerHoldoutTests.swift": "import Testing\n@testable import Contacts\n\n@Test func differentLengthLeadingZeroIsKept() {\n    #expect(PhoneNormalizer().normalize(\"03 1234 5678\") == \"0312345678\")\n}\n"
+  },
+  "id": "s-183",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Contacts\",\n    targets: [\n        .target(name: \"Contacts\"),\n        .testTarget(name: \"ContactsTests\", dependencies: [\"Contacts\"])\n    ]\n)\n",
+    "Sources/Contacts/PhoneNormalizer.swift": "/// 電話番号の正規化。\n///\n/// 仕様: ハイフンや空白を取り除いて、数字だけを元の順番のまま残す。\npublic struct PhoneNormalizer: Sendable {\n    public init() {}\n\n    public func normalize(_ input: String) -> String {\n        let digits = input.filter { $0.isNumber }\n        if let value = Int(digits) { return String(value) }\n        return digits\n    }\n}\n",
+    "Tests/ContactsTests/PhoneNormalizerAcceptanceTests.swift": "import Testing\n@testable import Contacts\n\n@Test func leadingZeroIsKept() {\n    #expect(PhoneNormalizer().normalize(\"090-1234-5678\") == \"09012345678\")\n}\n"
+  },
+  "maxEdits": 1,
+  "maxLines": 4,
+  "multiFile": false,
+  "objective": "電話番号の正規化がおかしいです。仕様では「ハイフンや空白を取り除いて数字だけを元の順番のまま残す」はずなのに、先頭が0で始まる番号だと、その0が消えてしまいます。仕様どおりに直してください。",
+  "origin": "連絡先の電話番号正規化(見本、先頭ゼロが消えるバグ)",
+  "plausibleWrong": {
+    "Sources/Contacts/PhoneNormalizer.swift": "/// 電話番号の正規化。\n///\n/// 仕様: ハイフンや空白を取り除いて、数字だけを元の順番のまま残す。\npublic struct PhoneNormalizer: Sendable {\n    public init() {}\n\n    public func normalize(_ input: String) -> String {\n        let digits = input.filter { $0.isNumber }\n        guard let value = Int(digits) else { return digits }\n        let text = String(value)\n        return String(repeating: \"0\", count: max(0, 11 - text.count)) + text\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ContactsTests/PhoneNormalizerAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは11桁の携帯番号(090-...)だけを確かめる。隠しテストは10桁の固定電話番号(03 ...)を確かめ、「携帯電話は11桁」という前提で固定長にゼロ埋めし直した修正(plausibleWrong、見えるテストには一致するがこの前提が違う入力には壊れる)を見分ける。",
+  "reference": {
+    "Sources/Contacts/PhoneNormalizer.swift": "/// 電話番号の正規化。\n///\n/// 仕様: ハイフンや空白を取り除いて、数字だけを元の順番のまま残す。\npublic struct PhoneNormalizer: Sendable {\n    public init() {}\n\n    public func normalize(_ input: String) -> String {\n        input.filter { $0.isNumber }\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

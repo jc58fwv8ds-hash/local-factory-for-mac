@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/ReviewsTests/ReviewTitleHoldoutTests.swift": "import Testing\n@testable import Reviews\n\n@Test func twentyOneCharactersIsTruncatedToTwenty() {\n    let title = \"123456789012345678901\"\n    #expect(ReviewTitle().displayTitle(title) == \"12345678901234567890...\")\n}\n"
+  },
+  "id": "s-177",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Reviews\",\n    targets: [\n        .target(name: \"Reviews\"),\n        .testTarget(name: \"ReviewsTests\", dependencies: [\"Reviews\"])\n    ]\n)\n",
+    "Sources/Reviews/ReviewTitle.swift": "/// レビューのタイトル表示。\n///\n/// 仕様: 20文字を超える場合だけ先頭20文字を表示して「...」を付ける。20文字以内ならそのまま表示する。\npublic struct ReviewTitle: Sendable {\n    public init() {}\n\n    public func displayTitle(_ title: String) -> String {\n        if title.count >= 20 {\n            return String(title.prefix(20)) + \"...\"\n        }\n        return title\n    }\n}\n",
+    "Tests/ReviewsTests/ReviewTitleAcceptanceTests.swift": "import Testing\n@testable import Reviews\n\n@Test func exactlyTwentyCharactersIsShownInFull() {\n    let title = \"12345678901234567890\"\n    #expect(ReviewTitle().displayTitle(title) == title)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 6,
+  "multiFile": false,
+  "objective": "レビューのタイトル表示がおかしいです。仕様では「20文字を超える場合だけ先頭20文字に省略して『...』を付け、20文字以内ならそのまま表示する」はずなのに、ちょうど20文字のタイトルまで省略されてしまいます。仕様どおりに直してください。",
+  "origin": "レビュー一覧のタイトル省略表示(見本)",
+  "plausibleWrong": {
+    "Sources/Reviews/ReviewTitle.swift": "/// レビューのタイトル表示。\n///\n/// 仕様: 20文字を超える場合だけ先頭20文字を表示して「...」を付ける。20文字以内ならそのまま表示する。\npublic struct ReviewTitle: Sendable {\n    public init() {}\n\n    public func displayTitle(_ title: String) -> String {\n        if title.count > 20 {\n            return String(title.prefix(19)) + \"...\"\n        }\n        return title\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ReviewsTests/ReviewTitleAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストはちょうど20文字が省略されないことだけを確かめる。隠しテストは21文字の場合に「先頭20文字+...」になることを確かめ、境界条件だけ直して省略後の文字数(prefixの長さ)を直し忘れた修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Reviews/ReviewTitle.swift": "/// レビューのタイトル表示。\n///\n/// 仕様: 20文字を超える場合だけ先頭20文字を表示して「...」を付ける。20文字以内ならそのまま表示する。\npublic struct ReviewTitle: Sendable {\n    public init() {}\n\n    public func displayTitle(_ title: String) -> String {\n        if title.count > 20 {\n            return String(title.prefix(20)) + \"...\"\n        }\n        return title\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

@@ -1,0 +1,31 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/AccountsTests/ValidatorHoldoutTests.swift": "import Testing\n@testable import Accounts\n\n@Test func profileUpdateAcceptsExactlyTwentyCharacters() {\n    #expect(ProfileValidator().isValid(\"12345678901234567890\") == true)\n}\n\n@Test func signupRejectsTwentyOneCharacters() {\n    #expect(SignupValidator().isValid(\"123456789012345678901\") == false)\n}\n"
+  },
+  "id": "s-178",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Accounts\",\n    targets: [\n        .target(name: \"Accounts\"),\n        .testTarget(name: \"AccountsTests\", dependencies: [\"Accounts\"])\n    ]\n)\n",
+    "Sources/Accounts/ProfileValidator.swift": "/// プロフィール更新時のユーザー名検証。\n///\n/// 仕様: ユーザー名は3文字以上20文字以下。\npublic struct ProfileValidator: Sendable {\n    public init() {}\n\n    public func isValid(_ name: String) -> Bool {\n        name.count >= 3 && name.count <= 19\n    }\n}\n",
+    "Sources/Accounts/SignupValidator.swift": "/// 新規登録時のユーザー名検証。\n///\n/// 仕様: ユーザー名は3文字以上20文字以下。\npublic struct SignupValidator: Sendable {\n    public init() {}\n\n    public func isValid(_ name: String) -> Bool {\n        name.count >= 3 && name.count <= 19\n    }\n}\n",
+    "Tests/AccountsTests/ValidatorAcceptanceTests.swift": "import Testing\n@testable import Accounts\n\n@Test func signupAcceptsExactlyTwentyCharacters() {\n    #expect(SignupValidator().isValid(\"12345678901234567890\") == true)\n}\n"
+  },
+  "maxEdits": 4,
+  "maxLines": 10,
+  "multiFile": true,
+  "objective": "ユーザー名は3文字以上20文字以下にするという仕様ですが、新規登録のバリデーション(SignupValidator)とプロフィール更新のバリデーション(ProfileValidator)の両方で、ちょうど20文字の名前が弾かれてしまいます。両方とも仕様どおりに直してください。",
+  "origin": "会員向けサービスのユーザー名バリデーション(見本、重複した境界値バグ)",
+  "plausibleWrong": {
+    "Sources/Accounts/SignupValidator.swift": "/// 新規登録時のユーザー名検証。\n///\n/// 仕様: ユーザー名は3文字以上20文字以下。\npublic struct SignupValidator: Sendable {\n    public init() {}\n\n    public func isValid(_ name: String) -> Bool {\n        name.count >= 3 && name.count <= 20\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/AccountsTests/ValidatorAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは新規登録側の20文字境界だけを確かめる。隠しテストはプロフィール更新側の同じ境界を確かめ、報告された片方のファイルだけ直してもう片方を直し忘れた修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Accounts/ProfileValidator.swift": "/// プロフィール更新時のユーザー名検証。\n///\n/// 仕様: ユーザー名は3文字以上20文字以下。\npublic struct ProfileValidator: Sendable {\n    public init() {}\n\n    public func isValid(_ name: String) -> Bool {\n        name.count >= 3 && name.count <= 20\n    }\n}\n",
+    "Sources/Accounts/SignupValidator.swift": "/// 新規登録時のユーザー名検証。\n///\n/// 仕様: ユーザー名は3文字以上20文字以下。\npublic struct SignupValidator: Sendable {\n    public init() {}\n\n    public func isValid(_ name: String) -> Bool {\n        name.count >= 3 && name.count <= 20\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

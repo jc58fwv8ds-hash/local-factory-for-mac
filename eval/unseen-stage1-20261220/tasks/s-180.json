@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/PointsTests/PointsHoldoutTests.swift": "import Testing\n@testable import Points\n\n@Test func twoFiftyRoundsUpToThreePoints() {\n    #expect(PointsCalculator().points(forSubtotal: 250) == 3)\n}\n\n@Test func fourFiftyRoundsUpToFivePoints() {\n    #expect(PointsCalculator().points(forSubtotal: 450) == 5)\n}\n"
+  },
+  "id": "s-180",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Points\",\n    targets: [\n        .target(name: \"Points\"),\n        .testTarget(name: \"PointsTests\", dependencies: [\"Points\"])\n    ]\n)\n",
+    "Sources/Points/PointsCalculator.swift": "/// 購入金額に対するポイント還元。\n///\n/// 仕様: 購入金額の1%を四捨五入してポイントとして付与する。\npublic struct PointsCalculator: Sendable {\n    public init() {}\n\n    public func points(forSubtotal subtotal: Int) -> Int {\n        subtotal / 100\n    }\n}\n",
+    "Tests/PointsTests/PointsAcceptanceTests.swift": "import Testing\n@testable import Points\n\n@Test func oneFiftyRoundsUpToTwoPoints() {\n    #expect(PointsCalculator().points(forSubtotal: 150) == 2)\n}\n"
+  },
+  "maxEdits": 1,
+  "maxLines": 4,
+  "multiFile": false,
+  "objective": "ポイント還元の計算がおかしいです。仕様では「購入金額の1%を四捨五入してポイントを付与する」はずなのに、今は端数を切り捨てた数しか付与されていません。仕様どおり四捨五入に直してください。",
+  "origin": "ポイント還元の端数処理(見本)",
+  "plausibleWrong": {
+    "Sources/Points/PointsCalculator.swift": "/// 購入金額に対するポイント還元。\n///\n/// 仕様: 購入金額の1%を四捨五入してポイントとして付与する。\npublic struct PointsCalculator: Sendable {\n    public init() {}\n\n    public func points(forSubtotal subtotal: Int) -> Int {\n        Int((Double(subtotal) / 100).rounded(.toNearestOrEven))\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PointsTests/PointsAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは150円(1.5点)の四捨五入だけを確かめる。隠しテストは250円(2.5点)と450円(4.5点)を確かめ、銀行丸め(偶数への丸め)で「たまたま一致した」修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Points/PointsCalculator.swift": "/// 購入金額に対するポイント還元。\n///\n/// 仕様: 購入金額の1%を四捨五入してポイントとして付与する。\npublic struct PointsCalculator: Sendable {\n    public init() {}\n\n    public func points(forSubtotal subtotal: Int) -> Int {\n        Int((Double(subtotal) / 100).rounded())\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

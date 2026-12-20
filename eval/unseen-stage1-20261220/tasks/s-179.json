@@ -1,0 +1,31 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/ShippingTests/FormattingHoldoutTests.swift": "import Testing\n@testable import Shipping\n\n@Test func orderEmailUsesThreeAndFourDigits() {\n    #expect(OrderEmail().formatted(\"1234567\") == \"123-4567\")\n}\n"
+  },
+  "id": "s-179",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Shipping\",\n    targets: [\n        .target(name: \"Shipping\"),\n        .testTarget(name: \"ShippingTests\", dependencies: [\"Shipping\"])\n    ]\n)\n",
+    "Sources/Shipping/OrderEmail.swift": "/// 注文確認メールの郵便番号表示。\n///\n/// 仕様: 郵便番号(数字7桁)は3桁-4桁(NNN-NNNN)で表示する。\npublic struct OrderEmail: Sendable {\n    public init() {}\n\n    public func formatted(_ postalCode: String) -> String {\n        let idx = postalCode.index(postalCode.startIndex, offsetBy: 4)\n        return postalCode[..<idx] + \"-\" + postalCode[idx...]\n    }\n}\n",
+    "Sources/Shipping/ShippingLabel.swift": "/// 配送ラベルの郵便番号表示。\n///\n/// 仕様: 郵便番号(数字7桁)は3桁-4桁(NNN-NNNN)で表示する。\npublic struct ShippingLabel: Sendable {\n    public init() {}\n\n    public func formatted(_ postalCode: String) -> String {\n        let idx = postalCode.index(postalCode.startIndex, offsetBy: 4)\n        return postalCode[..<idx] + \"-\" + postalCode[idx...]\n    }\n}\n",
+    "Tests/ShippingTests/FormattingAcceptanceTests.swift": "import Testing\n@testable import Shipping\n\n@Test func shippingLabelUsesThreeAndFourDigits() {\n    #expect(ShippingLabel().formatted(\"1234567\") == \"123-4567\")\n}\n"
+  },
+  "maxEdits": 4,
+  "maxLines": 10,
+  "multiFile": true,
+  "objective": "郵便番号は3桁-4桁(NNN-NNNN)で表示する仕様ですが、配送ラベル(ShippingLabel)と注文確認メール(OrderEmail)の両方で、ハイフンの位置が1桁ずれて4桁-3桁になってしまっています。両方とも仕様どおりに直してください。",
+  "origin": "配送まわりの郵便番号表示(見本、重複したフォーマットバグ)",
+  "plausibleWrong": {
+    "Sources/Shipping/ShippingLabel.swift": "/// 配送ラベルの郵便番号表示。\n///\n/// 仕様: 郵便番号(数字7桁)は3桁-4桁(NNN-NNNN)で表示する。\npublic struct ShippingLabel: Sendable {\n    public init() {}\n\n    public func formatted(_ postalCode: String) -> String {\n        let idx = postalCode.index(postalCode.startIndex, offsetBy: 3)\n        return postalCode[..<idx] + \"-\" + postalCode[idx...]\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ShippingTests/FormattingAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは配送ラベル側だけを確かめる。隠しテストは注文確認メール側の同じ書式を確かめ、片方のファイルだけ直してもう片方を直し忘れた修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Shipping/OrderEmail.swift": "/// 注文確認メールの郵便番号表示。\n///\n/// 仕様: 郵便番号(数字7桁)は3桁-4桁(NNN-NNNN)で表示する。\npublic struct OrderEmail: Sendable {\n    public init() {}\n\n    public func formatted(_ postalCode: String) -> String {\n        let idx = postalCode.index(postalCode.startIndex, offsetBy: 3)\n        return postalCode[..<idx] + \"-\" + postalCode[idx...]\n    }\n}\n",
+    "Sources/Shipping/ShippingLabel.swift": "/// 配送ラベルの郵便番号表示。\n///\n/// 仕様: 郵便番号(数字7桁)は3桁-4桁(NNN-NNNN)で表示する。\npublic struct ShippingLabel: Sendable {\n    public init() {}\n\n    public func formatted(_ postalCode: String) -> String {\n        let idx = postalCode.index(postalCode.startIndex, offsetBy: 3)\n        return postalCode[..<idx] + \"-\" + postalCode[idx...]\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}
