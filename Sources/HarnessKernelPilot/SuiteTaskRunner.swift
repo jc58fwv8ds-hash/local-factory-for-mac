@@ -106,7 +106,13 @@ enum SuiteTaskRunner {
         let record = (try? JSONSerialization.jsonObject(with: Data(contentsOf: selectedOutput.appendingPathComponent("result.json")))) as? [String: Any] ?? [:]
         for field in ["phase", "harnessResult", "testsPassedHarnessResult", "modelFirstPass", "modelCompilerRepair",
                       "modelRequirementReplan", "modelRuntimeRepair", "failureClass", "recoveryActions", "rollbackResult",
-                      "permittedFiles", "environmentClassification", "scopeSource", "scopeModeFallback"] {
+                      "permittedFiles", "environmentClassification", "scopeSource", "scopeModeFallback",
+                      // 2026-12-20: these were missing, so no kpi.json row could ever show whether the examiner/repair
+                      // pipeline engaged -- its absence from every row of a past run was indistinguishable from the
+                      // pipeline never firing (see eval/unseen-stage1-20261220/RESULTS.md's "examiner never engaged"
+                      // finding, which this gap makes unverifiable from kpi rows alone).
+                      "examinerCheck", "examinerExaminations", "examinerLowRiskSample", "examinerAnchorRepair",
+                      "gatedChecks", "planContractGaps"] {
             kpi[field] = record[field]
         }
         let testsPassed = record["phase"] as? String == "testsPassedRequirementVerificationPending"

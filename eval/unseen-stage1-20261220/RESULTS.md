@@ -87,3 +87,36 @@ fixes live in, and only then will a current-vs-baseline comparison carry any sig
 those fixes help. Candidates: reuse the harder shape from this session's Alpha/Gamma attempts (a
 second bug that plausibly resists the first pass), or task difficulty closer to the real corpus's
 ~75% first-pass rate rather than tasks pinned to a single clean boundary fix.
+
+## Correction (2026-12-20, session 5): "examiner never engaged" was partly a measurement artifact
+
+Before designing Stage 2, a live one-task smoke re-check (s-176 only, current HEAD, not a re-run of
+this suite's reported numbers) found that `SuiteTaskRunner.swift`'s kpi.json field-copy list
+(`run()`, the loop building `kpi` from `result.json`) never included `examinerCheck` or any other
+examiner-stage field (`examinerExaminations`, `examinerLowRiskSample`, `examinerAnchorRepair`,
+`gatedChecks`, `planContractGaps`). This means **no kpi.json row, from this run or any earlier one
+using this runner, could ever show whether the examiner engaged** — its absence from a row was
+structurally guaranteed regardless of what actually happened inside `TaskOrchestrator.runTask`.
+
+Re-running s-176 after adding those fields to the copy list (`HarnessKernelPilot` rebuilt from the
+current branch) shows `examinerCheck` populated with a real examination: `outcome: "examinerPassed"`,
+six assumption/counterexample pairs generated and tested, ten examiner-authored probe tests pruned
+after not confirming a defect. **The examiner pipeline did run on this task** — TaskOrchestrator's own
+gating (`risky = !(task.gatedChecks ?? false) || ...`) is unconditionally `true` whenever
+`--gated` is not passed (the configuration both Stage 1 variants used), so `BatchExaminerStage.followUp`
+runs on every task that reaches `testsPassed`, not only risk-flagged ones.
+
+What this changes and what it does not:
+- It does **not** change any reported number above (proxySuccess, falseSuccess, firstPass, the
+  stratified table) — those came from holdout-test pass/fail, which this kpi-field gap never touched.
+- It **does** retract the literal claim "the harness never escalated into the independent-examiner
+  ... pipeline at all." The examiner stage executed on these tasks; it correctly found nothing to
+  flag, which is a different (and weaker) statement than never running.
+- The underlying Stage 2 recommendation still holds, for a narrower reason than originally stated:
+  Stage 1's tasks gave the examiner nothing to *confirm as a real defect*, not nothing to *examine*.
+  Stage 2 still needs tasks where the model's first proposal is actually wrong in a way the visible
+  tests miss, so the examiner's follow-up/repair path (not just its harmless pass-through) is
+  exercised and measurable.
+- The instrumentation fix (`Sources/HarnessKernelPilot/SuiteTaskRunner.swift`) is committed separately,
+  before Stage 2, so Stage 2's own results can actually show examiner engagement instead of repeating
+  this gap.
