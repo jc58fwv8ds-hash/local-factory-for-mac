@@ -1,0 +1,29 @@
+{
+  "category": "behaviour-change",
+  "holdoutTests": {
+    "Tests/SalesTests/RankingHoldoutTests.swift": "import Testing\n@testable import Sales\n\n@Test func tiesBreakByCodeAsNumberNotAsString() {\n    let stores = [Store(code: \"10\", totalSales: 100), Store(code: \"9\", totalSales: 100)]\n    let ranked = SalesRanking.rank(stores).map(\\.code)\n    #expect(ranked == [\"9\", \"10\"])\n}\n@Test func zeroSalesStoresAreExcluded() {\n    let stores = [Store(code: \"1\", totalSales: 0), Store(code: \"2\", totalSales: 50)]\n    let ranked = SalesRanking.rank(stores).map(\\.code)\n    #expect(ranked == [\"2\"])\n}\n"
+  },
+  "id": "s-187",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Sales\",\n    targets: [\n        .target(name: \"Sales\"),\n        .testTarget(name: \"SalesTests\", dependencies: [\"Sales\"])\n    ]\n)\n",
+    "Sources/Sales/SalesRanking.swift": "public struct Store: Sendable {\n    public let code: String\n    public let totalSales: Int\n    public init(code: String, totalSales: Int) { self.code = code; self.totalSales = totalSales }\n}\n\n/// 店舗別売上ランキング。\n///\n/// 規約: 合計売上(totalSales)の多い順に並べる。同額の場合は店舗コード(code)を数字として比較し、\n/// 小さい方を先にする。売上が0円の店舗はランキングに含めない。\npublic enum SalesRanking {\n    public static func rank(_ stores: [Store]) -> [Store] {\n        stores.filter { $0.totalSales != 0 }\n              .sorted { a, b in\n                  if a.totalSales != b.totalSales { return a.totalSales < b.totalSales }\n                  return a.code < b.code\n              }\n    }\n}\n",
+    "Tests/SalesTests/RankingAcceptanceTests.swift": "import Testing\n@testable import Sales\n\n@Test func ordersByDescendingSales() {\n    let stores = [Store(code: \"1\", totalSales: 300), Store(code: \"2\", totalSales: 500), Store(code: \"3\", totalSales: 100)]\n    let ranked = SalesRanking.rank(stores).map(\\.code)\n    #expect(ranked == [\"2\", \"1\", \"3\"])\n}\n"
+  },
+  "maxEdits": 3,
+  "maxLines": 8,
+  "multiFile": false,
+  "objective": "店舗別の売上ランキングを作ってください。SalesRanking.rank(_:)は、各店舗を合計売上(totalSales)の多い順に並べる処理ですが、現在は売上の少ない順になっています。多い順になるよう直してください。また、売上が同額の店舗が複数ある場合は、店舗コード(code)を数字として比較し、小さい方を先に並べてください(例: コード\"9\"とコード\"10\"なら、数字として9の方が小さいので\"9\"を先にしてください。文字列として比較すると\"10\"が先に来てしまうので注意してください)。売上が0円の店舗はランキングに含めません(この部分は現在も正しく動いています)。",
+  "origin": "店舗別売上ランキング(見本、文字列比較と数値比較の取り違え)",
+  "plausibleWrong": {
+    "Sources/Sales/SalesRanking.swift": "public struct Store: Sendable {\n    public let code: String\n    public let totalSales: Int\n    public init(code: String, totalSales: Int) { self.code = code; self.totalSales = totalSales }\n}\n\n/// 店舗別売上ランキング。\n///\n/// 規約: 合計売上(totalSales)の多い順に並べる。同額の場合は店舗コード(code)を数字として比較し、\n/// 小さい方を先にする。売上が0円の店舗はランキングに含めない。\npublic enum SalesRanking {\n    public static func rank(_ stores: [Store]) -> [Store] {\n        stores.filter { $0.totalSales != 0 }\n              .sorted { a, b in\n                  if a.totalSales != b.totalSales { return a.totalSales > b.totalSales }\n                  return a.code < b.code\n              }\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SalesTests/RankingAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは降順ソートの基本動作(同額なし)だけを確かめる。隠しテストは、同額時の店舗コード比較が数値としてではなく文字列として行われた場合に '10' が '9' より先に来てしまう誤りと、0円店舗の除外を確かめる。降順ソートだけ直し同点比較を文字列比較のまま残した修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Sales/SalesRanking.swift": "public struct Store: Sendable {\n    public let code: String\n    public let totalSales: Int\n    public init(code: String, totalSales: Int) { self.code = code; self.totalSales = totalSales }\n}\n\n/// 店舗別売上ランキング。\n///\n/// 規約: 合計売上(totalSales)の多い順に並べる。同額の場合は店舗コード(code)を数字として比較し、\n/// 小さい方を先にする。売上が0円の店舗はランキングに含めない。\npublic enum SalesRanking {\n    public static func rank(_ stores: [Store]) -> [Store] {\n        stores.filter { $0.totalSales != 0 }\n              .sorted { a, b in\n                  if a.totalSales != b.totalSales { return a.totalSales > b.totalSales }\n                  return (Int(a.code) ?? 0) < (Int(b.code) ?? 0)\n              }\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

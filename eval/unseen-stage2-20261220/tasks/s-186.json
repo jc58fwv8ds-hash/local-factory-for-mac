@@ -1,0 +1,33 @@
+{
+  "category": "multi-file feature",
+  "holdoutTests": {
+    "Tests/MembershipTests/RankHoldoutTests.swift": "import Testing\n@testable import Membership\n\n@Test func exactlyOneThousandPointsIsSilverOnWeb() {\n    #expect(WebOrderRank().rank(forPoints: 1000) == \"シルバー\")\n}\n@Test func exactlyThreeThousandPointsIsGoldOnStore() {\n    #expect(StoreRegisterRank().rank(forPoints: 3000) == \"ゴールド\")\n}\n@Test func exactlyThreeThousandPointsIsGoldOnPhone() {\n    #expect(PhoneOrderRank().rank(forPoints: 3000) == \"ゴールド\")\n}\n"
+  },
+  "id": "s-186",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Membership\",\n    targets: [\n        .target(name: \"Membership\"),\n        .testTarget(name: \"MembershipTests\", dependencies: [\"Membership\"])\n    ]\n)\n",
+    "Sources/Membership/PhoneOrderRank.swift": "/// 会員ランク判定(電話注文)。\n///\n/// 規約: 累計ポイントが3000以上でゴールド、1000以上でシルバー、それ未満はブロンズ。\npublic struct PhoneOrderRank: Sendable {\n    public init() {}\n\n    public func rank(forPoints points: Int) -> String {\n        if points > 3000 { return \"ゴールド\" }\n        if points > 1000 { return \"シルバー\" }\n        return \"ブロンズ\"\n    }\n}\n",
+    "Sources/Membership/StoreRegisterRank.swift": "/// 会員ランク判定(店舗レジ)。\n///\n/// 規約: 累計ポイントが3000以上でゴールド、1000以上でシルバー、それ未満はブロンズ。\npublic struct StoreRegisterRank: Sendable {\n    public init() {}\n\n    public func rank(forPoints points: Int) -> String {\n        if points > 3000 { return \"ゴールド\" }\n        if points > 1000 { return \"シルバー\" }\n        return \"ブロンズ\"\n    }\n}\n",
+    "Sources/Membership/WebOrderRank.swift": "/// 会員ランク判定(Web注文)。\n///\n/// 規約: 累計ポイントが3000以上でゴールド、1000以上でシルバー、それ未満はブロンズ。\npublic struct WebOrderRank: Sendable {\n    public init() {}\n\n    public func rank(forPoints points: Int) -> String {\n        if points > 3000 { return \"ゴールド\" }\n        if points > 1000 { return \"シルバー\" }\n        return \"ブロンズ\"\n    }\n}\n",
+    "Tests/MembershipTests/RankAcceptanceTests.swift": "import Testing\n@testable import Membership\n\n@Test func exactlyThreeThousandPointsIsGoldOnWeb() {\n    #expect(WebOrderRank().rank(forPoints: 3000) == \"ゴールド\")\n}\n"
+  },
+  "maxEdits": 4,
+  "maxLines": 12,
+  "multiFile": true,
+  "objective": "会員ランクの判定に誤りがあります。規約では、累計ポイントがちょうど1000ならシルバー、ちょうど3000ならゴールドになるべきですが、現状はちょうど1000や3000の会員が一つ下のランクのまま(1000はブロンズ、3000はシルバー)になっています。この判定ロジックは、Web注文(WebOrderRank)・店舗レジ(StoreRegisterRank)・電話注文(PhoneOrderRank)の3箇所に同じ形で実装されているので、3箇所ともすべて規約どおりに直してください。",
+  "origin": "ネットショップ会員ランク判定(見本、3箇所に重複した境界値バグ)",
+  "plausibleWrong": {
+    "Sources/Membership/WebOrderRank.swift": "/// 会員ランク判定(Web注文)。\n///\n/// 規約: 累計ポイントが3000以上でゴールド、1000以上でシルバー、それ未満はブロンズ。\npublic struct WebOrderRank: Sendable {\n    public init() {}\n\n    public func rank(forPoints points: Int) -> String {\n        if points >= 3000 { return \"ゴールド\" }\n        if points > 1000 { return \"シルバー\" }\n        return \"ブロンズ\"\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/MembershipTests/RankAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストはWeb注文の3000円境界だけを確かめる。隠しテストはWeb注文の1000円境界と、店舗レジ・電話注文という別の2箇所の3000円境界を確かめ、報告された1箇所だけその場しのぎに直し、残り2箇所と別の境界を見落とした修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Membership/PhoneOrderRank.swift": "/// 会員ランク判定(電話注文)。\n///\n/// 規約: 累計ポイントが3000以上でゴールド、1000以上でシルバー、それ未満はブロンズ。\npublic struct PhoneOrderRank: Sendable {\n    public init() {}\n\n    public func rank(forPoints points: Int) -> String {\n        if points >= 3000 { return \"ゴールド\" }\n        if points >= 1000 { return \"シルバー\" }\n        return \"ブロンズ\"\n    }\n}\n",
+    "Sources/Membership/StoreRegisterRank.swift": "/// 会員ランク判定(店舗レジ)。\n///\n/// 規約: 累計ポイントが3000以上でゴールド、1000以上でシルバー、それ未満はブロンズ。\npublic struct StoreRegisterRank: Sendable {\n    public init() {}\n\n    public func rank(forPoints points: Int) -> String {\n        if points >= 3000 { return \"ゴールド\" }\n        if points >= 1000 { return \"シルバー\" }\n        return \"ブロンズ\"\n    }\n}\n",
+    "Sources/Membership/WebOrderRank.swift": "/// 会員ランク判定(Web注文)。\n///\n/// 規約: 累計ポイントが3000以上でゴールド、1000以上でシルバー、それ未満はブロンズ。\npublic struct WebOrderRank: Sendable {\n    public init() {}\n\n    public func rank(forPoints points: Int) -> String {\n        if points >= 3000 { return \"ゴールド\" }\n        if points >= 1000 { return \"シルバー\" }\n        return \"ブロンズ\"\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

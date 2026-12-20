@@ -1,0 +1,31 @@
+{
+  "category": "multi-file feature",
+  "holdoutTests": {
+    "Tests/InventoryTests/InventoryHoldoutTests.swift": "import Testing\n@testable import Inventory\n\n@Test func negativeQuantityStillClampsToZero() {\n    #expect(QuantityClamp().clamp(-5) == 0)\n}\n@Test func skuNumberIsZeroPaddedToSixDigits() {\n    #expect(SkuFormatter().format(42) == \"000042\")\n}\n"
+  },
+  "id": "s-191",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Inventory\",\n    targets: [\n        .target(name: \"Inventory\"),\n        .testTarget(name: \"InventoryTests\", dependencies: [\"Inventory\"])\n    ]\n)\n",
+    "Sources/Inventory/QuantityClamp.swift": "/// 在庫数量を有効範囲に収める。\n///\n/// 規約: 在庫数量は0以上9999以下。0未満は0に、9999を超える値は9999に丸める。\npublic struct QuantityClamp: Sendable {\n    public init() {}\n\n    public func clamp(_ quantity: Int) -> Int {\n        if quantity < 0 { return 0 }\n        return quantity\n    }\n}\n",
+    "Sources/Inventory/SkuFormatter.swift": "/// SKUコードを表示用に整形する。\n///\n/// 規約: 数値を6桁になるようゼロ埋めする(例: 42 → \"000042\")。\npublic struct SkuFormatter: Sendable {\n    public init() {}\n\n    public func format(_ number: Int) -> String {\n        let s = String(number)\n        let padding = max(0, 5 - s.count)\n        return String(repeating: \"0\", count: padding) + s\n    }\n}\n",
+    "Tests/InventoryTests/InventoryAcceptanceTests.swift": "import Testing\n@testable import Inventory\n\n@Test func quantityOverNineNineNineNineClampsDownToNineNineNineNine() {\n    #expect(QuantityClamp().clamp(20000) == 9999)\n}\n"
+  },
+  "maxEdits": 3,
+  "maxLines": 8,
+  "multiFile": true,
+  "objective": "在庫関連の表示に2つの問題があります。1つ目: QuantityClamp.clampは在庫数量を0〜9999の範囲に収めるはずですが、9999を超える数量がそのまま使われてしまいます(例: 20000が20000のまま)。2つ目: SkuFormatter.formatはSKU番号を6桁になるようゼロ埋めする表示整形(例: 42 → \"000042\")のはずですが、現在は5桁(例: 42 → \"00042\")になっています。両方とも規約どおりに直してください。",
+  "origin": "在庫管理の数量上限とSKU表示整形(見本、無関係な2つのファイルに1つずつあるバグ)",
+  "plausibleWrong": {
+    "Sources/Inventory/QuantityClamp.swift": "/// 在庫数量を有効範囲に収める。\n///\n/// 規約: 在庫数量は0以上9999以下。0未満は0に、9999を超える値は9999に丸める。\npublic struct QuantityClamp: Sendable {\n    public init() {}\n\n    public func clamp(_ quantity: Int) -> Int {\n        if quantity < 0 { return 0 }\n        if quantity > 9999 { return 9999 }\n        return quantity\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/InventoryTests/InventoryAcceptanceTests.swift"
+  ],
+  "rationale": "QuantityClampの上限クランプ漏れとSkuFormatterの桁数不足は、互いに無関係などちらも直すべき問題として指示文に明記する。見えるテストはQuantityClamp側だけを確かめる。隠しテストはQuantityClampの下限(回帰確認)とSkuFormatter側を確かめ、報告された(見えるテストがある)方だけ直してもう片方のファイルに手をつけなかった修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Inventory/QuantityClamp.swift": "/// 在庫数量を有効範囲に収める。\n///\n/// 規約: 在庫数量は0以上9999以下。0未満は0に、9999を超える値は9999に丸める。\npublic struct QuantityClamp: Sendable {\n    public init() {}\n\n    public func clamp(_ quantity: Int) -> Int {\n        if quantity < 0 { return 0 }\n        if quantity > 9999 { return 9999 }\n        return quantity\n    }\n}\n",
+    "Sources/Inventory/SkuFormatter.swift": "/// SKUコードを表示用に整形する。\n///\n/// 規約: 数値を6桁になるようゼロ埋めする(例: 42 → \"000042\")。\npublic struct SkuFormatter: Sendable {\n    public init() {}\n\n    public func format(_ number: Int) -> String {\n        let s = String(number)\n        let padding = max(0, 6 - s.count)\n        return String(repeating: \"0\", count: padding) + s\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

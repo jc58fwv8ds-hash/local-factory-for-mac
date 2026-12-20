@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/ShippingTests/FeeHoldoutTests.swift": "import Testing\n@testable import Shipping\n\n@Test func pointTwoKgOverTwoKgStillRoundsUpToOneExtraKg() {\n    #expect(Shipping().fee(forWeightKg: 3.2) == 1400)\n}\n@Test func exactlyTwoKgHasNoExtraCharge() {\n    #expect(Shipping().fee(forWeightKg: 2.0) == 800)\n}\n@Test func barelyOverTwoKgStillChargesOneFullExtraKg() {\n    #expect(Shipping().fee(forWeightKg: 2.0001) == 1100)\n}\n"
+  },
+  "id": "s-188",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Shipping\",\n    targets: [\n        .target(name: \"Shipping\"),\n        .testTarget(name: \"ShippingTests\", dependencies: [\"Shipping\"])\n    ]\n)\n",
+    "Sources/Shipping/Shipping.swift": "/// 配送料金。\n///\n/// 規約: 最初の2kgまでは800円。2kgを超えた分は、1kg未満の端数も1kg分として切り上げて、\n/// 1kgごとに300円を加算する(例: 3.2kgなら超過分は1.2kgだが2kg扱いになるので 800 + 300*2 = 1400円)。\npublic struct Shipping: Sendable {\n    public init() {}\n\n    public func fee(forWeightKg weight: Double) -> Int {\n        guard weight > 2 else { return 800 }\n        let extraKg = Int((weight - 2).rounded(.down))\n        return 800 + extraKg * 300\n    }\n}\n",
+    "Tests/ShippingTests/FeeAcceptanceTests.swift": "import Testing\n@testable import Shipping\n\n@Test func pointNineKgOverTwoKgRoundsUpToTwoExtraKg() {\n    #expect(Shipping().fee(forWeightKg: 3.9) == 1400)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 6,
+  "multiFile": false,
+  "objective": "配送料金の計算(Shipping.fee)を直してください。規約では、最初の2kgまでは800円、2kgを超えた分は1kg未満の端数も1kg分として切り上げて1kgごとに300円を加算するはずです(例: 3.2kgなら超過分は1.2kgですが2kg扱いになるので 800 + 300*2 = 1400円になります)。現在は端数を切り捨てて計算しているため、料金が安く計算されすぎています。",
+  "origin": "配送料金の超過重量切り上げ計算(見本、切り捨て/四捨五入/切り上げの取り違え)",
+  "plausibleWrong": {
+    "Sources/Shipping/Shipping.swift": "/// 配送料金。\n///\n/// 規約: 最初の2kgまでは800円。2kgを超えた分は、1kg未満の端数も1kg分として切り上げて、\n/// 1kgごとに300円を加算する(例: 3.2kgなら超過分は1.2kgだが2kg扱いになるので 800 + 300*2 = 1400円)。\npublic struct Shipping: Sendable {\n    public init() {}\n\n    public func fee(forWeightKg weight: Double) -> Int {\n        guard weight > 2 else { return 800 }\n        let extraKg = Int((weight - 2).rounded())\n        return 800 + extraKg * 300\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ShippingTests/FeeAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは1.9kg超過(四捨五入でも切り上げでも2kg扱いになる)だけを確かめるので、四捨五入で『たまたま正しく見える』誤答を見分けられない。隠しテストは1.2kg超過(四捨五入だと1kg扱いになってしまう)と0.0001kgのようなごく僅かな超過(四捨五入・切り捨てどちらも0kg扱いになってしまう)を確かめる。",
+  "reference": {
+    "Sources/Shipping/Shipping.swift": "/// 配送料金。\n///\n/// 規約: 最初の2kgまでは800円。2kgを超えた分は、1kg未満の端数も1kg分として切り上げて、\n/// 1kgごとに300円を加算する(例: 3.2kgなら超過分は1.2kgだが2kg扱いになるので 800 + 300*2 = 1400円)。\npublic struct Shipping: Sendable {\n    public init() {}\n\n    public func fee(forWeightKg weight: Double) -> Int {\n        guard weight > 2 else { return 800 }\n        let extraKg = Int((weight - 2).rounded(.up))\n        return 800 + extraKg * 300\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

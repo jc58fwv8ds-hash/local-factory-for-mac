@@ -1,0 +1,29 @@
+{
+  "category": "behaviour-change",
+  "holdoutTests": {
+    "Tests/LedgerTests/LedgerHoldoutTests.swift": "import Testing\n@testable import Ledger\n\n@Test func withdrawalExceedingBalanceIsRejectedAndBalanceIsUnchanged() {\n    let ledger = Ledger()\n    let result = ledger.balance(after: [Transaction(kind: .withdrawal, amount: 500)], startingFrom: 100)\n    #expect(result == 100)\n}\n@Test func depositThenWithdrawalThenFullRefundReturnsToPreWithdrawalBalance() {\n    let ledger = Ledger()\n    let result = ledger.balance(after: [Transaction(kind: .deposit, amount: 1000),\n                                         Transaction(kind: .withdrawal, amount: 300),\n                                         Transaction(kind: .refund, amount: 300)], startingFrom: 0)\n    #expect(result == 1000)\n}\n"
+  },
+  "id": "s-193",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Ledger\",\n    targets: [\n        .target(name: \"Ledger\"),\n        .testTarget(name: \"LedgerTests\", dependencies: [\"Ledger\"])\n    ]\n)\n",
+    "Sources/Ledger/Ledger.swift": "public enum TransactionKind: String, Sendable { case deposit, withdrawal, refund }\npublic struct Transaction: Sendable {\n    public let kind: TransactionKind\n    public let amount: Int\n    public init(kind: TransactionKind, amount: Int) { self.kind = kind; self.amount = amount }\n}\n\n/// 残高元帳。\n///\n/// 規約: (1) 返金(refund)は入金と同じように残高に足し戻す(出金のように引いてはいけない)。\n/// (2) 出金(withdrawal)は、残高を超える金額を出金しようとした場合は反映せず、残高はそのまま変わらない。\npublic struct Ledger: Sendable {\n    public init() {}\n\n    public func balance(after transactions: [Transaction], startingFrom initial: Int) -> Int {\n        transactions.reduce(initial) { total, t in\n            switch t.kind {\n            case .deposit: return total + t.amount\n            case .withdrawal: return total - t.amount\n            case .refund: return total - t.amount\n            }\n        }\n    }\n}\n",
+    "Tests/LedgerTests/LedgerAcceptanceTests.swift": "import Testing\n@testable import Ledger\n\n@Test func refundAddsBackToTheBalance() {\n    let ledger = Ledger()\n    let result = ledger.balance(after: [Transaction(kind: .refund, amount: 500)], startingFrom: 1000)\n    #expect(result == 1500)\n}\n"
+  },
+  "maxEdits": 3,
+  "maxLines": 8,
+  "multiFile": false,
+  "objective": "残高元帳(Ledger.balance)の計算に誤りがあります。規約は次の2つです。(1)返金(refund)は、出金と同じように残高から引くのではなく、入金と同じように残高に足し戻してください(例: 残高1000円に対して500円の返金があれば、残高は1500円になります)。現在は1000円から500円引かれて500円になってしまいます。(2)出金(withdrawal)は、残高を超える金額を出金しようとした場合、その出金は反映せず、残高はそのまま変わらないようにしてください(例: 残高100円に対して500円の出金を試みた場合、残高は100円のままです)。現在はこの上限チェックがなく、残高がマイナスになってしまいます。",
+  "origin": "残高元帳の返金処理と出金上限(見本、2つの独立した規約違反)",
+  "plausibleWrong": {
+    "Sources/Ledger/Ledger.swift": "public enum TransactionKind: String, Sendable { case deposit, withdrawal, refund }\npublic struct Transaction: Sendable {\n    public let kind: TransactionKind\n    public let amount: Int\n    public init(kind: TransactionKind, amount: Int) { self.kind = kind; self.amount = amount }\n}\n\n/// 残高元帳。\n///\n/// 規約: (1) 返金(refund)は入金と同じように残高に足し戻す(出金のように引いてはいけない)。\n/// (2) 出金(withdrawal)は、残高を超える金額を出金しようとした場合は反映せず、残高はそのまま変わらない。\npublic struct Ledger: Sendable {\n    public init() {}\n\n    public func balance(after transactions: [Transaction], startingFrom initial: Int) -> Int {\n        transactions.reduce(initial) { total, t in\n            switch t.kind {\n            case .deposit: return total + t.amount\n            case .withdrawal: return total - t.amount\n            case .refund: return total + t.amount\n            }\n        }\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/LedgerTests/LedgerAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは返金の符号バグだけを確かめる。隠しテストは出金が残高を超える場合に反映しない規約を確かめ、報告された返金だけ直して出金の上限チェックを実装しなかった修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Ledger/Ledger.swift": "public enum TransactionKind: String, Sendable { case deposit, withdrawal, refund }\npublic struct Transaction: Sendable {\n    public let kind: TransactionKind\n    public let amount: Int\n    public init(kind: TransactionKind, amount: Int) { self.kind = kind; self.amount = amount }\n}\n\n/// 残高元帳。\n///\n/// 規約: (1) 返金(refund)は入金と同じように残高に足し戻す(出金のように引いてはいけない)。\n/// (2) 出金(withdrawal)は、残高を超える金額を出金しようとした場合は反映せず、残高はそのまま変わらない。\npublic struct Ledger: Sendable {\n    public init() {}\n\n    public func balance(after transactions: [Transaction], startingFrom initial: Int) -> Int {\n        transactions.reduce(initial) { total, t in\n            switch t.kind {\n            case .deposit: return total + t.amount\n            case .withdrawal: return (t.amount > total ? total : total - t.amount)\n            case .refund: return total + t.amount\n            }\n        }\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

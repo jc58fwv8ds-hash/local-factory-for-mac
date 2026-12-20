@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/BillSplitTests/SplitterHoldoutTests.swift": "import Testing\n@testable import BillSplit\n\n@Test func singleYenRemainderGoesToTheFirstPersonOnly() {\n    #expect(BillSplitter().amounts(total: 10, people: 3) == [4, 3, 3])\n}\n@Test func exactDivisionNeedsNoExtraYen() {\n    #expect(BillSplitter().amounts(total: 1000, people: 4) == [250, 250, 250, 250])\n}\n"
+  },
+  "id": "s-194",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"BillSplit\",\n    targets: [\n        .target(name: \"BillSplit\"),\n        .testTarget(name: \"BillSplitTests\", dependencies: [\"BillSplit\"])\n    ]\n)\n",
+    "Sources/BillSplit/BillSplitter.swift": "/// 割り勘の金額配分。\n///\n/// 規約: 合計金額をpeople人で均等に割る。割り切れない端数(1円単位)は、配列の先頭の人(先に並んでいる人)\n/// から順に1円多く払うようにする(例: 1001円を3人で割ると、1人333円ずつ+端数2円なので、先頭から2人が334円、\n/// 残り1人が333円になる)。\npublic struct BillSplitter: Sendable {\n    public init() {}\n\n    public func amounts(total: Int, people: Int) -> [Int] {\n        let base = total / people\n        let remainder = total % people\n        return (0..<people).map { i in i >= people - remainder ? base + 1 : base }\n    }\n}\n",
+    "Tests/BillSplitTests/SplitterAcceptanceTests.swift": "import Testing\n@testable import BillSplit\n\n@Test func remainderGoesToTheFirstPeopleInOrder() {\n    #expect(BillSplitter().amounts(total: 1001, people: 3) == [334, 334, 333])\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 6,
+  "multiFile": false,
+  "objective": "割り勘の金額配分(BillSplitter.amounts)を直してください。合計金額をpeople人で均等に割り、割り切れない端数(1円単位)は、配列の先頭の人(先に並んでいる人)から順に1円多く払うようにするのが規約です(例: 1001円を3人で割ると、1人333円ずつ+端数2円なので、先頭から2人が334円、残り1人が333円になります)。現在は端数が逆に、後ろの人から多く割り当てられてしまっています。",
+  "origin": "割り勘の端数配分(見本、端数をどちらの端から配分するかの取り違え)",
+  "plausibleWrong": {
+    "Sources/BillSplit/BillSplitter.swift": "/// 割り勘の金額配分。\n///\n/// 規約: 合計金額をpeople人で均等に割る。割り切れない端数(1円単位)は、配列の先頭の人(先に並んでいる人)\n/// から順に1円多く払うようにする(例: 1001円を3人で割ると、1人333円ずつ+端数2円なので、先頭から2人が334円、\n/// 残り1人が333円になる)。\npublic struct BillSplitter: Sendable {\n    public init() {}\n\n    public func amounts(total: Int, people: Int) -> [Int] {\n        let base = total / people\n        let remainder = total % people\n        if remainder > people / 2 {\n            return (0..<people).map { i in i < remainder ? base + 1 : base }\n        } else {\n            return (0..<people).map { i in i >= people - remainder ? base + 1 : base }\n        }\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/BillSplitTests/SplitterAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは端数2円・3人のケースだけを確かめる。隠しテストは端数1円・3人という別の配分数で、端数の向きを端数の大小で場合分けするような不自然な実装(plausibleWrong)が正しい配分と食い違うことを確かめる。",
+  "reference": {
+    "Sources/BillSplit/BillSplitter.swift": "/// 割り勘の金額配分。\n///\n/// 規約: 合計金額をpeople人で均等に割る。割り切れない端数(1円単位)は、配列の先頭の人(先に並んでいる人)\n/// から順に1円多く払うようにする(例: 1001円を3人で割ると、1人333円ずつ+端数2円なので、先頭から2人が334円、\n/// 残り1人が333円になる)。\npublic struct BillSplitter: Sendable {\n    public init() {}\n\n    public func amounts(total: Int, people: Int) -> [Int] {\n        let base = total / people\n        let remainder = total % people\n        return (0..<people).map { i in i < remainder ? base + 1 : base }\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

@@ -1,0 +1,29 @@
+{
+  "category": "unfamiliar-codebase",
+  "holdoutTests": {
+    "Tests/NotificationsTests/EngineHoldoutTests.swift": "import Testing\n@testable import Notifications\n\n@Test func tiedPriorityPicksTheEarlierRuleInTheArray() {\n    let rules = [NotificationRule(name: \"C\", priority: 2, matches: { _ in true }),\n                 NotificationRule(name: \"D\", priority: 2, matches: { _ in true })]\n    #expect(RuleEngine.winningRule(rules, for: \"x\") == \"C\")\n}\n"
+  },
+  "id": "s-190",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Notifications\",\n    targets: [\n        .target(name: \"Notifications\"),\n        .testTarget(name: \"NotificationsTests\", dependencies: [\"Notifications\"])\n    ]\n)\n",
+    "Sources/Notifications/RuleEngine.swift": "/// 通知ルール。\n///\n/// 社内規約: priorityの値が小さいほど優先度が高い(0が最優先)。一致するルールが複数あるときは、\n/// priorityが最も小さいものを選ぶ。同じpriorityのルールが複数ある場合は、配列の中でより先に出てくる方を選ぶ。\npublic struct NotificationRule: Sendable {\n    public let name: String\n    public let priority: Int\n    public let matches: @Sendable (String) -> Bool\n    public init(name: String, priority: Int, matches: @escaping @Sendable (String) -> Bool) {\n        self.name = name; self.priority = priority; self.matches = matches\n    }\n}\n\npublic enum RuleEngine {\n    public static func winningRule(_ rules: [NotificationRule], for event: String) -> String? {\n        let candidates = rules.filter { $0.matches(event) }\n        return candidates.sorted { $0.priority > $1.priority }.first?.name\n    }\n}\n",
+    "Tests/NotificationsTests/EngineAcceptanceTests.swift": "import Testing\n@testable import Notifications\n\n@Test func lowerPriorityNumberWins() {\n    let rules = [NotificationRule(name: \"A\", priority: 5, matches: { _ in true }),\n                 NotificationRule(name: \"B\", priority: 1, matches: { _ in true })]\n    #expect(RuleEngine.winningRule(rules, for: \"x\") == \"B\")\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 6,
+  "multiFile": false,
+  "objective": "通知ルールエンジン(RuleEngine.winningRule)を直してください。社内規約では、priorityの値が小さいほど優先度が高く(0が最優先)、一致する通知ルールが複数ある場合はpriorityの値が最も小さいものを選ぶ必要がありますが、現在は逆に大きい方が選ばれてしまいます。また、同じpriorityの値を持つルールが複数ある場合は、ルールの配列の中でより先に出てくる方を選んでください。",
+  "origin": "通知ルールエンジンの優先度解決(見本、社内規約が一般的な思い込みと逆向きの優先度)",
+  "plausibleWrong": {
+    "Sources/Notifications/RuleEngine.swift": "/// 通知ルール。\n///\n/// 社内規約: priorityの値が小さいほど優先度が高い(0が最優先)。一致するルールが複数あるときは、\n/// priorityが最も小さいものを選ぶ。同じpriorityのルールが複数ある場合は、配列の中でより先に出てくる方を選ぶ。\npublic struct NotificationRule: Sendable {\n    public let name: String\n    public let priority: Int\n    public let matches: @Sendable (String) -> Bool\n    public init(name: String, priority: Int, matches: @escaping @Sendable (String) -> Bool) {\n        self.name = name; self.priority = priority; self.matches = matches\n    }\n}\n\npublic enum RuleEngine {\n    public static func winningRule(_ rules: [NotificationRule], for event: String) -> String? {\n        let candidates = rules.filter { $0.matches(event) }\n        var best: NotificationRule?\n        for r in candidates {\n            if best == nil || r.priority <= best!.priority { best = r }\n        }\n        return best?.name\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/NotificationsTests/EngineAcceptanceTests.swift"
+  ],
+  "rationale": "社内規約は『数字が小さいほど優先』という、一般的な思い込みと逆の規約であることをコメントで明示している。見えるテストはpriorityの大小が異なる2件だけを確かめる。隠しテストは同点(タイ)のときに配列の先頭側が勝つことを確かめ、優先度の大小は直せたがタイの処理で後勝ちになってしまう修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Notifications/RuleEngine.swift": "/// 通知ルール。\n///\n/// 社内規約: priorityの値が小さいほど優先度が高い(0が最優先)。一致するルールが複数あるときは、\n/// priorityが最も小さいものを選ぶ。同じpriorityのルールが複数ある場合は、配列の中でより先に出てくる方を選ぶ。\npublic struct NotificationRule: Sendable {\n    public let name: String\n    public let priority: Int\n    public let matches: @Sendable (String) -> Bool\n    public init(name: String, priority: Int, matches: @escaping @Sendable (String) -> Bool) {\n        self.name = name; self.priority = priority; self.matches = matches\n    }\n}\n\npublic enum RuleEngine {\n    public static func winningRule(_ rules: [NotificationRule], for event: String) -> String? {\n        let candidates = rules.filter { $0.matches(event) }\n        return candidates.sorted { $0.priority < $1.priority }.first?.name\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": true
+}

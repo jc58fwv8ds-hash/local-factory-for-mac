@@ -1,0 +1,30 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/PriceCachingTests/CacheHoldoutTests.swift": "import Testing\n@testable import PriceCaching\n\n@Test func middleSkuInAThreeItemBatchUpdateIsNotLeftStale() {\n    let store = PriceStore(); let cache = PriceCache(store: store)\n    store.setPrice(1, for: \"A\"); store.setPrice(2, for: \"B\"); store.setPrice(3, for: \"C\")\n    _ = cache.cachedPrice(for: \"A\"); _ = cache.cachedPrice(for: \"B\"); _ = cache.cachedPrice(for: \"C\")\n    cache.updatePrices([(sku: \"A\", price: 10), (sku: \"B\", price: 20), (sku: \"C\", price: 30)])\n    #expect(cache.cachedPrice(for: \"B\") == 20)\n}\n@Test func lastSkuInAThreeItemBatchUpdateIsNotLeftStale() {\n    let store = PriceStore(); let cache = PriceCache(store: store)\n    store.setPrice(1, for: \"A\"); store.setPrice(2, for: \"B\"); store.setPrice(3, for: \"C\")\n    _ = cache.cachedPrice(for: \"A\"); _ = cache.cachedPrice(for: \"B\"); _ = cache.cachedPrice(for: \"C\")\n    cache.updatePrices([(sku: \"A\", price: 10), (sku: \"B\", price: 20), (sku: \"C\", price: 30)])\n    #expect(cache.cachedPrice(for: \"C\") == 30)\n}\n"
+  },
+  "id": "s-195",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"PriceCaching\",\n    targets: [\n        .target(name: \"PriceCaching\"),\n        .testTarget(name: \"PriceCachingTests\", dependencies: [\"PriceCaching\"])\n    ]\n)\n",
+    "Sources/PriceCaching/PriceCache.swift": "/// 商品価格の読み取りキャッシュ。\n///\n/// 規約: updatePricesで複数商品の価格をまとめて更新したら、更新したすべての商品についてキャッシュも\n/// 新しい価格に更新する(次にcachedPriceを呼んだときに古い価格が返ってはいけない)。\npublic final class PriceCache: @unchecked Sendable {\n    private let store: PriceStore\n    private var cache: [String: Int] = [:]\n    public init(store: PriceStore) { self.store = store }\n\n    public func cachedPrice(for sku: String) -> Int? {\n        if let hit = cache[sku] { return hit }\n        guard let p = store.price(for: sku) else { return nil }\n        cache[sku] = p\n        return p\n    }\n\n    public func updatePrices(_ updates: [(sku: String, price: Int)]) {\n        for u in updates { store.setPrice(u.price, for: u.sku) }\n        if let first = updates.first { cache[first.sku] = first.price }\n    }\n}\n",
+    "Sources/PriceCaching/PriceStore.swift": "/// 商品価格を保持する。\npublic final class PriceStore: @unchecked Sendable {\n    private var prices: [String: Int] = [:]\n    public init() {}\n    public func setPrice(_ price: Int, for sku: String) { prices[sku] = price }\n    public func price(for sku: String) -> Int? { prices[sku] }\n}\n",
+    "Tests/PriceCachingTests/CacheAcceptanceTests.swift": "import Testing\n@testable import PriceCaching\n\n@Test func secondSkuInABatchUpdateIsNotLeftStale() {\n    let store = PriceStore(); let cache = PriceCache(store: store)\n    store.setPrice(100, for: \"A\"); store.setPrice(200, for: \"B\")\n    _ = cache.cachedPrice(for: \"A\"); _ = cache.cachedPrice(for: \"B\")\n    cache.updatePrices([(sku: \"A\", price: 111), (sku: \"B\", price: 222)])\n    #expect(cache.cachedPrice(for: \"B\") == 222)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 6,
+  "multiFile": false,
+  "objective": "商品価格キャッシュ(PriceCache)のupdatePricesを直してください。規約では、updatePricesで複数の商品の価格をまとめて更新したとき、更新した商品すべてについてキャッシュの値も新しい価格に更新し、次にcachedPriceを呼んだときに古い価格が返らないようにする必要がありますが、現在は更新リストの最初の商品しかキャッシュが更新されず、2番目以降の商品は古い価格がキャッシュされたまま返ってしまいます。",
+  "origin": "商品価格キャッシュの一括更新時の無効化漏れ(見本、先頭要素だけ/先頭と末尾だけという部分的な修正)",
+  "plausibleWrong": {
+    "Sources/PriceCaching/PriceCache.swift": "/// 商品価格の読み取りキャッシュ。\n///\n/// 規約: updatePricesで複数商品の価格をまとめて更新したら、更新したすべての商品についてキャッシュも\n/// 新しい価格に更新する(次にcachedPriceを呼んだときに古い価格が返ってはいけない)。\npublic final class PriceCache: @unchecked Sendable {\n    private let store: PriceStore\n    private var cache: [String: Int] = [:]\n    public init(store: PriceStore) { self.store = store }\n\n    public func cachedPrice(for sku: String) -> Int? {\n        if let hit = cache[sku] { return hit }\n        guard let p = store.price(for: sku) else { return nil }\n        cache[sku] = p\n        return p\n    }\n\n    public func updatePrices(_ updates: [(sku: String, price: Int)]) {\n        for u in updates { store.setPrice(u.price, for: u.sku) }\n        if let first = updates.first { cache[first.sku] = first.price }\n        if let last = updates.last, updates.count > 1 { cache[last.sku] = last.price }\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PriceCachingTests/CacheAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは2件のバッチ更新で2番目(=末尾)が古いままになることを確かめる。隠しテストは3件のバッチ更新で中央の要素が古いままになることを確かめ、先頭と末尾だけ直して中央を見落とした修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/PriceCaching/PriceCache.swift": "/// 商品価格の読み取りキャッシュ。\n///\n/// 規約: updatePricesで複数商品の価格をまとめて更新したら、更新したすべての商品についてキャッシュも\n/// 新しい価格に更新する(次にcachedPriceを呼んだときに古い価格が返ってはいけない)。\npublic final class PriceCache: @unchecked Sendable {\n    private let store: PriceStore\n    private var cache: [String: Int] = [:]\n    public init(store: PriceStore) { self.store = store }\n\n    public func cachedPrice(for sku: String) -> Int? {\n        if let hit = cache[sku] { return hit }\n        guard let p = store.price(for: sku) else { return nil }\n        cache[sku] = p\n        return p\n    }\n\n    public func updatePrices(_ updates: [(sku: String, price: Int)]) {\n        for u in updates { store.setPrice(u.price, for: u.sku) }\n        for u in updates { cache[u.sku] = u.price }\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

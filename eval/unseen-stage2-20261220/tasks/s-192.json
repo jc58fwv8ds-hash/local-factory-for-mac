@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/PagingTests/PaginatorHoldoutTests.swift": "import Testing\n@testable import Paging\n\n@Test func exactMultipleLastPageIsFullNotZero() {\n    #expect(Paginator().lastPageCount(count: 20, perPage: 10) == 10)\n}\n@Test func nonExactLastPageIsTheRemainder() {\n    #expect(Paginator().lastPageCount(count: 25, perPage: 10) == 5)\n}\n@Test func zeroCountHasZeroPages() {\n    #expect(Paginator().totalPages(count: 0, perPage: 10) == 0)\n}\n"
+  },
+  "id": "s-192",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Paging\",\n    targets: [\n        .target(name: \"Paging\"),\n        .testTarget(name: \"PagingTests\", dependencies: [\"Paging\"])\n    ]\n)\n",
+    "Sources/Paging/Paginator.swift": "/// ページネーション計算。\n///\n/// 規約: 総件数(count)と1ページあたり件数(perPage)から、ページ数は端数も1ページとして切り上げる。\n/// 最終ページの件数は、総件数がperPageの倍数のときはperPage件、それ以外は余りの件数になる。\npublic struct Paginator: Sendable {\n    public init() {}\n\n    public func totalPages(count: Int, perPage: Int) -> Int {\n        guard count > 0 else { return 0 }\n        return count / perPage\n    }\n\n    public func lastPageCount(count: Int, perPage: Int) -> Int {\n        guard count > 0 else { return 0 }\n        let remainder = count % perPage\n        return remainder\n    }\n}\n",
+    "Tests/PagingTests/PaginatorAcceptanceTests.swift": "import Testing\n@testable import Paging\n\n@Test func partialLastPageStillCountsAsAPage() {\n    #expect(Paginator().totalPages(count: 25, perPage: 10) == 3)\n}\n"
+  },
+  "maxEdits": 3,
+  "maxLines": 8,
+  "multiFile": false,
+  "objective": "ページネーションの計算(Paginator)に誤りがあります。ページ数(totalPages)は、端数があれば切り上げて1ページ多く数えるはずですが、現在は切り捨てられており、最後の端数ページが数えられていません(例: 10件/ページで25件あれば3ページになるはずが2ページと計算されます)。また、最終ページの件数(lastPageCount)は、総件数がperPageのちょうど倍数のときは最終ページもperPage件になるはずですが、現在は0件と計算されてしまいます(例: 10件/ページで20件なら、最終ページは0件ではなく10件です)。両方とも直してください。",
+  "origin": "ページネーションのページ数・最終ページ件数計算(見本、2つの独立した端数処理バグ)",
+  "plausibleWrong": {
+    "Sources/Paging/Paginator.swift": "/// ページネーション計算。\n///\n/// 規約: 総件数(count)と1ページあたり件数(perPage)から、ページ数は端数も1ページとして切り上げる。\n/// 最終ページの件数は、総件数がperPageの倍数のときはperPage件、それ以外は余りの件数になる。\npublic struct Paginator: Sendable {\n    public init() {}\n\n    public func totalPages(count: Int, perPage: Int) -> Int {\n        guard count > 0 else { return 0 }\n        return (count + perPage - 1) / perPage\n    }\n\n    public func lastPageCount(count: Int, perPage: Int) -> Int {\n        guard count > 0 else { return 0 }\n        let remainder = count % perPage\n        return remainder\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PagingTests/PaginatorAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストはtotalPagesの切り上げ漏れだけを確かめる。隠しテストはlastPageCountの『総件数がperPageの倍数のとき最終ページは0件ではなくperPage件になるべき』という別の端数バグを確かめ、totalPagesだけ直してlastPageCountのこの境界を見落とした修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Paging/Paginator.swift": "/// ページネーション計算。\n///\n/// 規約: 総件数(count)と1ページあたり件数(perPage)から、ページ数は端数も1ページとして切り上げる。\n/// 最終ページの件数は、総件数がperPageの倍数のときはperPage件、それ以外は余りの件数になる。\npublic struct Paginator: Sendable {\n    public init() {}\n\n    public func totalPages(count: Int, perPage: Int) -> Int {\n        guard count > 0 else { return 0 }\n        return (count + perPage - 1) / perPage\n    }\n\n    public func lastPageCount(count: Int, perPage: Int) -> Int {\n        guard count > 0 else { return 0 }\n        let remainder = count % perPage\n        return remainder == 0 ? perPage : remainder\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

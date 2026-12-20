@@ -1,0 +1,30 @@
+{
+  "category": "feature",
+  "holdoutTests": {
+    "Tests/OrdersTests/TransitionHoldoutTests.swift": "import Testing\n@testable import Orders\n\n@Test func completedOrderCannotBeCancelled() {\n    #expect(StatusTransition.canTransition(from: .completed, to: .cancelled) == false)\n}\n@Test func receivedOrderCanBeCancelled() {\n    #expect(StatusTransition.canTransition(from: .received, to: .cancelled) == true)\n}\n@Test func preparingOrderCanBeCancelled() {\n    #expect(StatusTransition.canTransition(from: .preparing, to: .cancelled) == true)\n}\n@Test func cannotSkipPreparingStage() {\n    #expect(StatusTransition.canTransition(from: .received, to: .shipped) == false)\n}\n"
+  },
+  "id": "s-189",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Orders\",\n    targets: [\n        .target(name: \"Orders\"),\n        .testTarget(name: \"OrdersTests\", dependencies: [\"Orders\"])\n    ]\n)\n",
+    "Sources/Orders/OrderStatus.swift": "public enum OrderStatus: String, Sendable { case received, preparing, shipped, completed, cancelled }\n",
+    "Sources/Orders/StatusTransition.swift": "/// 注文ステータスの遷移チェック。\n///\n/// 規約: 正常な流れは 受付→準備中→発送済→完了 の順で、順番を飛ばした遷移は許可しない。\n/// キャンセルは「受付」または「準備中」の状態からのみ可能。「発送済」や「完了」になった注文はキャンセルできない。\npublic enum StatusTransition {\n    private static let forward: [OrderStatus: OrderStatus] = [.received: .preparing, .preparing: .shipped, .shipped: .completed]\n\n    public static func canTransition(from: OrderStatus, to: OrderStatus) -> Bool {\n        if to == .cancelled { return true }\n        return forward[from] == to\n    }\n}\n",
+    "Tests/OrdersTests/TransitionAcceptanceTests.swift": "import Testing\n@testable import Orders\n\n@Test func shippedOrderCannotBeCancelled() {\n    #expect(StatusTransition.canTransition(from: .shipped, to: .cancelled) == false)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 6,
+  "multiFile": false,
+  "objective": "注文ステータスの遷移チェック(StatusTransition.canTransition)を直してください。正常な流れは 受付→準備中→発送済→完了 の順で、順番を飛ばした遷移は許可しません。また、キャンセルは「受付」または「準備中」の状態からのみ可能で、「発送済」や「完了」になった注文はキャンセルできないはずですが、現在はどの状態からでもキャンセルできてしまいます。発送済・完了のどちらからのキャンセルも禁止されるように直してください。",
+  "origin": "注文ステータス遷移の検証(見本、特定状態だけの場当たり的な修正)",
+  "plausibleWrong": {
+    "Sources/Orders/StatusTransition.swift": "/// 注文ステータスの遷移チェック。\n///\n/// 規約: 正常な流れは 受付→準備中→発送済→完了 の順で、順番を飛ばした遷移は許可しない。\n/// キャンセルは「受付」または「準備中」の状態からのみ可能。「発送済」や「完了」になった注文はキャンセルできない。\npublic enum StatusTransition {\n    private static let forward: [OrderStatus: OrderStatus] = [.received: .preparing, .preparing: .shipped, .shipped: .completed]\n\n    public static func canTransition(from: OrderStatus, to: OrderStatus) -> Bool {\n        if to == .cancelled { return from != .shipped }\n        return forward[from] == to\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/OrdersTests/TransitionAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは『発送済』からのキャンセル禁止だけを確かめる。隠しテストは『完了』からのキャンセル禁止、『受付』『準備中』からの正当なキャンセル許可、順番飛ばし禁止を確かめ、報告された『発送済』の場合だけ特別扱いして『完了』を見落とした修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Orders/StatusTransition.swift": "/// 注文ステータスの遷移チェック。\n///\n/// 規約: 正常な流れは 受付→準備中→発送済→完了 の順で、順番を飛ばした遷移は許可しない。\n/// キャンセルは「受付」または「準備中」の状態からのみ可能。「発送済」や「完了」になった注文はキャンセルできない。\npublic enum StatusTransition {\n    private static let forward: [OrderStatus: OrderStatus] = [.received: .preparing, .preparing: .shipped, .shipped: .completed]\n\n    public static func canTransition(from: OrderStatus, to: OrderStatus) -> Bool {\n        if to == .cancelled { return from == .received || from == .preparing }\n        return forward[from] == to\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}
