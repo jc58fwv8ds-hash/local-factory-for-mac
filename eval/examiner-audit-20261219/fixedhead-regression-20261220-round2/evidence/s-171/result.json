@@ -1,0 +1,1420 @@
+{
+  "attempt" : 1,
+  "attempts" : [
+    {
+      "attempt" : 1,
+      "changedLines" : [
+        {
+          "added" : 55,
+          "file" : "Sources\/JustifyKit\/Justify.swift",
+          "removed" : 1
+        }
+      ],
+      "editable" : [
+        "Sources\/JustifyKit\/Justify.swift"
+      ],
+      "editOrder" : [
+        "Sources\/JustifyKit\/Justify.swift"
+      ],
+      "firstCompile" : "PASS",
+      "isolatedBuild" : "PASS",
+      "partialApply" : false,
+      "proposal" : "{\"edits\":[{\"file\":\"Sources\/JustifyKit\/Justify.swift\",\"expected_old_text\":\"import Foundation\\n\\npublic func justify(_ words: [String], width: Int) -> [String] {\\n    return []\\n}\",\"new_text\":\"import Foundation\\n\\npublic func justify(_ words: [String], width: Int) -> [String] {\\n    guard width >= 1, !words.isEmpty else { return [] }\\n\\n    \/\/ Greedy line packing\\n    var lines: [[String]] = []\\n    var current: [String] = []\\n    var currentLen = 0\\n\\n    for word in words {\\n        if current.isEmpty {\\n            current = [word]\\n            currentLen = word.count\\n        } else if currentLen + 1 + word.count <= width {\\n            current.append(word)\\n            currentLen += 1 + word.count\\n        } else {\\n            lines.append(current)\\n            current = [word]\\n            currentLen = word.count\\n        }\\n    }\\n    if !current.isEmpty {\\n        lines.append(current)\\n    }\\n\\n    \/\/ Build output lines\\n    var result: [String] = []\\n    for (i, line) in lines.enumerated() {\\n        let isLast = (i == lines.count - 1)\\n        if isLast {\\n            result.append(line.joined(separator: \\\" \\\"))\\n        } else if line.count == 1 {\\n            let word = line[0]\\n            let padding = width - word.count\\n            result.append(word + String(repeating: \\\" \\\", count: max(0, padding)))\\n        } else {\\n            let wordChars = line.reduce(0) { $0 + $1.count }\\n            let gaps = line.count - 1\\n            let extra = width - wordChars - gaps\\n            var parts: [String] = []\\n            for (j, word) in line.enumerated() {\\n                parts.append(word)\\n                if j < gaps {\\n                    let spaceCount: Int\\n                    if extra > 0 {\\n                        spaceCount = 1 + extra \/ gaps + (j < extra % gaps ? 1 : 0)\\n                    } else {\\n                        spaceCount = 1\\n                    }\\n                    parts.append(String(repeating: \\\" \\\", count: spaceCount))\\n                }\\n            }\\n            result.append(parts.joined())\\n        }\\n    }\\n    return result\\n}\",\"operation\":\"replace_exact\"}]}",
+      "readOnly" : [
+
+      ],
+      "scopeViolations" : [
+
+      ],
+      "verification" : "PASS"
+    }
+  ],
+  "capabilityValid" : true,
+  "clauseCoverageChecks" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C6",
+        "C8",
+        "C9",
+        "C10",
+        "C12",
+        "C15",
+        "C16"
+      ],
+      "index" : 1,
+      "requirementCount" : 6,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C6",
+        "C8",
+        "C9",
+        "C10",
+        "C12",
+        "C15",
+        "C16"
+      ],
+      "index" : 2,
+      "requirementCount" : 6,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C6",
+        "C8",
+        "C9",
+        "C10",
+        "C12",
+        "C15",
+        "C16"
+      ],
+      "index" : 3,
+      "requirementCount" : 6,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    }
+  ],
+  "clauseReplanCount" : 2,
+  "completionSeconds" : 333.13936996459961,
+  "contextBytes" : 100,
+  "contextEntries" : [
+    {
+      "editable" : true,
+      "path" : "Sources\/JustifyKit\/Justify.swift",
+      "reasons" : [
+        "named in objective",
+        "lexical score 60"
+      ],
+      "relation" : "named in objective",
+      "role" : "target",
+      "score" : 60
+    }
+  ],
+  "contextFileCount" : 1,
+  "contextSeconds" : 0.018475055694580078,
+  "coveragePlans" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/JustifyKit\/Justify.swift"
+      ],
+      "index" : 1,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8) → [\"aa bb cc\", \"dd\"]",
+            "no_change_reason" : "",
+            "rationale" : "The signature already exists in the editable file; implementation goes inside it.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Function signature: public func justify(_ words: [String], width: Int) -> [String] accepting a word array and line width, returning an array of strings.",
+            "source_clause_ids" : [
+              "C1",
+              "C2"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8): \"aa bb cc\" = 8 chars fits, adding \" dd\" would be 11 > 8 so break → [\"aa bb cc\", \"dd\"] \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7): \"a b c d\" = 7 fits exactly → [\"a b c d\"]",
+            "no_change_reason" : "",
+            "rationale" : "Line-packing logic is implemented in the same function body.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Greedy line packing: words are placed in order; if the next word (with one space) does not fit within the width, a line break occurs before it.",
+            "source_clause_ids" : [
+              "C3",
+              "C4",
+              "C13",
+              "C15",
+              "C16"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8) → last line \"dd\" (no trailing spaces) \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7) → last line \"a b c d\" (no trailing spaces)",
+            "no_change_reason" : "",
+            "rationale" : "Last-line formatting is handled in the same function.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Last line is left-justified: words separated by single spaces, no trailing padding.",
+            "source_clause_ids" : [
+              "C5",
+              "C6"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8): if \"dd\" were not last it would become \"dd      \" (8 chars) \/ justify([\"a\",\"b\",\"c\"], width: 5): line [\"a\",\"b\"] → \"a  \" then last line \"b\"",
+            "no_change_reason" : "",
+            "rationale" : "Padding logic for single-word lines is in the same function.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Single-word non-last lines are padded with spaces after the word to reach the line width.",
+            "source_clause_ids" : [
+              "C7",
+              "C8"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([], width: 8) → [] \/ justify([\"aa\"], width: 0) → [] \/ justify([\"aa\"], width: 1) → [\"aa\"] \/ justify([\"hello\",\"world\"], width: 3) → [\"hello\",\"world\"] (each word exceeds width, placed as-is on one line each)",
+            "no_change_reason" : "",
+            "rationale" : "Guard clauses and long-word handling are in the same function.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Edge cases: width < 1 or empty words array returns an empty array; words longer than width are placed on their own line without splitting.",
+            "source_clause_ids" : [
+              "C9",
+              "C10",
+              "C11",
+              "C12"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"a\",\"b\",\"c\",\"d\"], width: 10): 4 words, 3 gaps, base 3 spaces + 7 chars = 10, extra 0 → \"a b c d\" \/ justify([\"a\",\"b\",\"c\"], width: 9): 3 words, 2 gaps, base 2+3=5, extra 4, distribute left-first: gap1 gets 2 extra, gap2 gets 2 extra?",
+            "no_change_reason" : "",
+            "rationale" : "Space distribution algorithm is implemented in the same function.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Extra spaces on justified lines are distributed left-to-right, one additional space per gap starting from the left.",
+            "source_clause_ids" : [
+              "C14"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/JustifyKit\/Justify.swift"
+      ],
+      "index" : 2,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8) → [\"aa bb cc\",\"dd\"] \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7) → [\"a b c d\"] \/ justify([], width: 5) → [] \/ justify([\"aa\"], width: 0) → []",
+            "no_change_reason" : "",
+            "rationale" : "The only editable file is Justify.swift which contains the function signature; implementing the full logic there satisfies the signature and return type.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Implement the public function justify that accepts a word array and a line width and returns an array of lines where each line (except the last) is exactly the given width.",
+            "source_clause_ids" : [
+              "C1",
+              "C2"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8): \"aa\"(2) + \" \" + \"bb\"(2) + \" \" + \"cc\"(2) = 8 fits, next \"dd\" needs 1+2=3 more → 11 > 8 → line break → [\"aa bb cc\",\"dd\"] \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7): \"a\"+\" \"+\"b\"+\" \"+\"c\"+\" \"+\"d\" = 7 fits → ",
+            "no_change_reason" : "",
+            "rationale" : "Greedy line-packing logic is implemented inside justify in Justify.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Pack words in order into lines; when the next word plus a single space would exceed the width, start a new line.",
+            "source_clause_ids" : [
+              "C3",
+              "C4"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8) → last line \"dd\" (no trailing padding) \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7) → last line \"a b c d\" (single spaces, no trailing padding) \/ justify([\"x\"], width: 5) → [\"x\"] (single word is last line, ",
+            "no_change_reason" : "",
+            "rationale" : "The last-line formatting logic is part of justify in Justify.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "The last line is left-justified: words separated by single spaces with no trailing padding.",
+            "source_clause_ids" : [
+              "C5",
+              "C6"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8) → non-last line \"aa bb cc\" is 8 chars (no single-word line here) \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7) → single line is last → no padding \/ justify([\"x\"], width: 5) → single word is last line → [\"x\"",
+            "no_change_reason" : "",
+            "rationale" : "Single-word line padding logic is implemented inside justify in Justify.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "A line containing only one word (not the last line) is padded with spaces after the word to reach the full width.",
+            "source_clause_ids" : [
+              "C7",
+              "C8"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\"], width: 0) → [] \/ justify([\"aa\"], width: 1) → [\"aa\"] (width >= 1, word fits) \/ justify([], width: 5) → [] \/ justify([], width: 0) → [] \/ justify([\"a\"], width: -1) → []",
+            "no_change_reason" : "",
+            "rationale" : "Guard clause at the top of justify in Justify.swift handles these edge cases.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Return an empty array when width is less than 1 or when the words array is empty.",
+            "source_clause_ids" : [
+              "C9",
+              "C10"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8) → [\"aa bb cc\",\"dd\"] \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7) → [\"a b c d\"] (fits in one line) \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 6) → [\"a b c\",\"d\"] (\"a b c d\"=7>6, so 3 words fit) \/ justify([\"hello\",\"",
+            "no_change_reason" : "",
+            "rationale" : "Long-word handling, remainder distribution, and greedy packing are all implemented inside justify in Justify.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "A word longer than the width is placed on its own line without splitting; extra spaces are distributed left-to-right one extra at a time; greedy packing may fit all words on one line when total length equals width.",
+            "source_clause_ids" : [
+              "C11",
+              "C12",
+              "C13",
+              "C14",
+              "C15",
+              "C16"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/JustifyKit\/Justify.swift"
+      ],
+      "index" : 3,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8) → [\"aa bb cc\",\"dd\"] \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7) → [\"a b c d\"] \/ justify([], width: 5) → [] \/ justify([\"aa\"], width: 0) → []",
+            "no_change_reason" : "",
+            "rationale" : "The function signature and return type are defined in the single editable file; the body must be implemented there.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Implement the public function justify that accepts a word array and a line width, returning an array of lines where each non-last line is exactly width characters.",
+            "source_clause_ids" : [
+              "C1",
+              "C2"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8) → [\"aa bb cc\",\"dd\"] (\"dd\" needs 3 chars with space but only 1 remains) \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7) → [\"a b c d\"] (all 4 words fit in 7 chars with single spaces) \/ justify([\"a\",\"b\"], width:",
+            "no_change_reason" : "",
+            "rationale" : "Greedy line-filling logic is implemented in the function body in the editable file.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Words are packed in order; a new line starts when the next word does not fit with one intervening space.",
+            "source_clause_ids" : [
+              "C3",
+              "C4"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8) → [\"aa bb cc\",\"dd\"] (last line \"dd\" has no trailing padding) \/ justify([\"aa\"], width: 5) → [\"aa   \"] (single word non-last line padded to width 5) \/ justify([\"aa\",\"bb\"], width: 5) → [\"aa bb\"] (last-",
+            "no_change_reason" : "",
+            "rationale" : "Left-justification and single-word padding logic is implemented in the function body.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "The last line is left-justified with single spaces between words and no trailing padding; a non-last line with only one word is padded with spaces to width.",
+            "source_clause_ids" : [
+              "C5",
+              "C6",
+              "C7",
+              "C8"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\"], width: 0) → [] \/ justify([\"aa\",\"bb\"], width: 1) → [\"aa\",\"bb\"] (width 1 < word length, each word on its own line) \/ justify([], width: 8) → [] \/ justify([], width: 0) → [] \/ justify([\"aa\"], width: 1) → [\"aa\"] (single",
+            "no_change_reason" : "",
+            "rationale" : "Edge-case guards for width < 1 and empty words are implemented at the top of the function.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Return an empty array when width is less than 1 or when the word array is empty.",
+            "source_clause_ids" : [
+              "C9",
+              "C10"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"abcdefg\"], width: 3) → [\"abcdefg\"] (word longer than width, not split) \/ justify([\"ab\",\"cdef\"], width: 4) → [\"ab\",\"cdef\"] (each word exceeds or equals width on its own line) \/ justify([\"a\",\"bcdef\"], width: 3) → [\"a\",\"bcde",
+            "no_change_reason" : "",
+            "rationale" : "Oversized-word handling is implemented in the line-packing logic.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "A word longer than the line width is placed on its own line without splitting.",
+            "source_clause_ids" : [
+              "C11",
+              "C12"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/JustifyKit\/Justify.swift"
+            ],
+            "example" : "justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8) → [\"aa bb cc\",\"dd\"] (3 gaps, 2 extra spaces: left gaps get 1 extra each → \"aa bb cc\") \/ justify([\"a\",\"b\",\"c\",\"d\"], width: 7) → [\"a b c d\"] (fits exactly in one line) \/ justify([\"a\",\"b\",\"c\",\"d\"],",
+            "no_change_reason" : "",
+            "rationale" : "Extra-space distribution logic is implemented in the line-justification step.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "justify",
+              "words",
+              "width"
+            ],
+            "requirement" : "Extra spaces on a justified line are distributed left-to-right, one additional space per gap starting from the left.",
+            "source_clause_ids" : [
+              "C14",
+              "C15",
+              "C16"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    }
+  ],
+  "coveredClauseCount" : 11,
+  "escalation" : "NOT_REQUESTED",
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: A developer might pad the last line to `width` with trailing spaces (treating every line the same way) instead of left-justifying it with single spaces and no trailing padding.",
+      "COUNTEREXAMPLE: `justify([\"aa\",\"bb\",\"cc\",\"dd\"], width: 8)` — if the last line is padded, `\"dd\"` becomes `\"dd      \"` instead of `\"dd\"`.",
+      "ASSUMPTION: A developer might greedily fill lines (fit as many words as possible) rather than packing words with single spaces and breaking only when the next word truly doesn't fit.",
+      "COUNTEREXAMPLE: `justify([\"a\",\"b\",\"c\",\"d\"], width: 7)` — \"a b c d\" is exactly 7 characters and fits on one line, but a greedy line-breaker might split it.",
+      "ASSUMPTION: A developer might split or truncate a word that is longer than `width` instead of placing it on its own line unchanged.",
+      "COUNTEREXAMPLE: `justify([\"abcdefg\"], width: 3)` — the word exceeds the width but should appear as-is on its own line."
+    ],
+    "elapsedSeconds" : 194.57930304098409,
+    "format" : "compact",
+    "outcome" : "examinerPassed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+      "examiner_counterexampleNoTrailingSpacesOnLastLine",
+      "examiner_counterexampleWordsPreservedInOrder"
+    ],
+    "reverified" : {
+      "examiner_counterexampleExtraSpacesDistributedLeftToRight" : "written \"a  b  c  e\"; independently derived \"a b c d e\"",
+      "examiner_counterexampleSingleWordLinePadded" : "written \"aa      \"; independently derived \"aa  b  c d\"",
+      "examiner_SingleWordNonLastLineIsPadded" : "written [\"aa   \", \"b\"]; independently derived [\"aa b\"]"
+    },
+    "weak" : [
+
+    ]
+  },
+  "executionEvidence" : {
+    "attempt" : 1,
+    "build" : "PASS",
+    "gateRelaxations" : [
+
+    ],
+    "protectedFilesUnchanged" : true,
+    "recoveryActions" : [
+      "clauseReplan(planContract)",
+      "clauseReplan(planContractFollowUp)"
+    ],
+    "tests" : "PASS"
+  },
+  "extractionFailure" : false,
+  "fallbackUsed" : false,
+  "finalClauseCoverage" : "11\/11",
+  "focusedTests" : "isolated SwiftPM PASS",
+  "harnessResult" : "REQUIREMENT_VERIFICATION_PENDING",
+  "humanInterventionsDuringRun" : 0,
+  "initialCandidates" : [
+    {
+      "candidateFile" : "Sources\/JustifyKit\/Justify.swift",
+      "candidateSymbol" : "justify",
+      "clauseText" : "段落整形 justify を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "JustifyKit",
+      "clauseText" : "段落整形 justify を実装してください",
+      "evidenceType" : "identifier_subtoken",
+      "matchedClause" : "C1",
+      "reason" : "identifier subtokens: justify",
+      "score" : 24
+    }
+  ],
+  "LOCAL_AUTONOMOUS_VERIFIER" : false,
+  "mandatoryClauseCount" : 11,
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "modelCompilerRepair" : "NOT_RUN",
+  "modelFirstPass" : "MODEL_FIRST_PASS_PASS",
+  "modelPlanCalls" : 3,
+  "modelProposalCount" : 1,
+  "modelRequirementReplan" : "NOT_RUN",
+  "modelResult" : "UNVERIFIED",
+  "modelTargetDiscoveryCalls" : 0,
+  "modelUsage" : {
+    "calls" : 12,
+    "failedCalls" : 0,
+    "promptBytes" : 60596,
+    "responseBytes" : 30726,
+    "seconds" : 274.88206399901537
+  },
+  "objective" : "段落整形 justify を実装してください。単語の配列と行幅を受け取り、各行がちょうど行幅文字になるよう単語の間の空白を配分した行の配列を返します。単語は順序どおりに詰め、次の単語が空白1つを挟んで入らない場合は改行します。最後の行は左寄せ（単語間は空白1つ、末尾埋めなし）です。単語が1つだけの行は、その単語の後ろを空白で埋めて行幅にします（最後の行を除く）。行幅が1未満、または単語が無い場合は空の配列です。行幅より長い単語はそのまま1行に置きます（分割しません）。例：justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8) は [\"aa bb cc\", \"dd\"] です。余りの空白は左の間隔から順に1つずつ多く配分します。例：justify([\"a\", \"b\", \"c\", \"d\"], width: 7) は [\"a  b  c\", \"d\"] ではなく、詰め方により [\"a b c d\"] が幅7にちょうど入る場合はその1行です。",
+  "objectiveClauseCount" : 16,
+  "objectiveClauses" : [
+    {
+      "features" : [
+
+      ],
+      "id" : "C1",
+      "mandatory" : true,
+      "range" : [
+        0,
+        22
+      ],
+      "text" : "段落整形 justify を実装してください",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C2",
+      "mandatory" : true,
+      "range" : [
+        23,
+        51
+      ],
+      "text" : "単語の配列と行幅を受け取り、各行がちょうど行幅文字になるよう単語の間の空白を配分した行の配列を返します",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+        "conditional",
+        "negation"
+      ],
+      "id" : "C3",
+      "mandatory" : true,
+      "range" : [
+        75,
+        37
+      ],
+      "text" : "単語は順序どおりに詰め、次の単語が空白1つを挟んで入らない場合は改行します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "negation"
+      ],
+      "id" : "C4",
+      "mandatory" : true,
+      "range" : [
+        87,
+        25
+      ],
+      "text" : "次の単語が空白1つを挟んで入らない場合は改行します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C5",
+      "mandatory" : false,
+      "range" : [
+        113,
+        27
+      ],
+      "text" : "最後の行は左寄せ（単語間は空白1つ、末尾埋めなし）です",
+      "type" : "explanatory"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C6",
+      "mandatory" : true,
+      "range" : [
+        122,
+        15
+      ],
+      "text" : "単語間は空白1つ、末尾埋めなし",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C7",
+      "mandatory" : false,
+      "range" : [
+        141,
+        40
+      ],
+      "text" : "単語が1つだけの行は、その単語の後ろを空白で埋めて行幅にします（最後の行を除く）",
+      "type" : "explanatory"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C8",
+      "mandatory" : true,
+      "range" : [
+        173,
+        7
+      ],
+      "text" : "最後の行を除く",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C9",
+      "mandatory" : true,
+      "range" : [
+        182,
+        24
+      ],
+      "text" : "行幅が1未満、または単語が無い場合は空の配列です",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C10",
+      "mandatory" : true,
+      "range" : [
+        189,
+        17
+      ],
+      "text" : "または単語が無い場合は空の配列です",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C11",
+      "mandatory" : false,
+      "range" : [
+        207,
+        28
+      ],
+      "text" : "行幅より長い単語はそのまま1行に置きます（分割しません）",
+      "type" : "explanatory"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C12",
+      "mandatory" : true,
+      "range" : [
+        228,
+        6
+      ],
+      "text" : "分割しません",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C13",
+      "mandatory" : false,
+      "range" : [
+        236,
+        69
+      ],
+      "text" : "例：justify([\"aa\", \"bb\", \"cc\", \"dd\"], width: 8) は [\"aa bb cc\", \"dd\"] です",
+      "type" : "explanatory"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C14",
+      "mandatory" : false,
+      "range" : [
+        306,
+        25
+      ],
+      "text" : "余りの空白は左の間隔から順に1つずつ多く配分します",
+      "type" : "explanatory"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C15",
+      "mandatory" : true,
+      "range" : [
+        332,
+        104
+      ],
+      "text" : "例：justify([\"a\", \"b\", \"c\", \"d\"], width: 7) は [\"a  b  c\", \"d\"] ではなく、詰め方により [\"a b c d\"] が幅7にちょうど入る場合はその1行です",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C16",
+      "mandatory" : true,
+      "range" : [
+        398,
+        38
+      ],
+      "text" : "詰め方により [\"a b c d\"] が幅7にちょうど入る場合はその1行です",
+      "type" : "conditional"
+    }
+  ],
+  "permittedFiles" : [
+    "Sources\/JustifyKit\/Justify.swift"
+  ],
+  "phase" : "testsPassedRequirementVerificationPending",
+  "planContractGaps" : [
+    [
+      "the objective states a empty （空） boundary but no requirement or example covers it; add that boundary case as \"input → expected result\""
+    ],
+    [
+      "the objective states a empty （空） boundary but no requirement or example covers it; add that boundary case as \"input → expected result\""
+    ],
+    [
+      "the objective states a empty （空） boundary but no requirement or example covers it; add that boundary case as \"input → expected result\""
+    ]
+  ],
+  "planSimilarities" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "index" : 2,
+      "similarity" : 0.5748987854251012
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "index" : 3,
+      "similarity" : 0.65454545454545454
+    }
+  ],
+  "preTaskHealth" : {
+    "measurement" : {
+      "chunks" : 170,
+      "context" : "b5r-s-170-2026-12-20t061057z:preTask",
+      "decodeChunksPerSecond" : 38.190065458962238,
+      "firstTokenSeconds" : 2.7541367920348421,
+      "healthy" : true,
+      "lowPowerMode" : false,
+      "measuredAt" : "2026-12-20T06:11:04Z",
+      "memoryPressureLevel" : 2,
+      "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "onACPower" : true,
+      "promptBytes" : 3533,
+      "swapUsedBytes" : 9541582848,
+      "thermalState" : "nominal"
+    },
+    "verdict" : {
+      "healthy" : true,
+      "reasons" : [
+
+      ],
+      "reference" : {
+        "decodeChunksPerSecond" : 38.190065458962238,
+        "measuredAt" : "2026-12-20T06:11:04Z",
+        "promptBytesPerSecond" : 1282.797575711448,
+        "source" : "recentHealthy"
+      }
+    }
+  },
+  "promotionEligible" : false,
+  "protectedTestAssistedPromotion" : 0,
+  "readOnlyEvidence" : [
+
+  ],
+  "recoveryActions" : [
+    "clauseReplan(planContract)",
+    "clauseReplan(planContractFollowUp)"
+  ],
+  "recoveryBudget" : {
+    "perKind" : 1,
+    "task" : 2
+  },
+  "recoveryBudgetUsed" : [
+    "clauseReplan",
+    "clauseReplanFollowUp"
+  ],
+  "requirementCount" : 6,
+  "requirementVerification" : {
+    "request" : "requirement-verification-request.json",
+    "requiredItems" : [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C6",
+      "C8",
+      "C9",
+      "C10",
+      "C12",
+      "C15",
+      "C16",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6"
+    ],
+    "status" : "PENDING"
+  },
+  "reverseReferenceAddedReadOnlyCount" : 0,
+  "reverseReferenceExpansion" : [
+
+  ],
+  "rollbackResult" : "NOT_ATTEMPTED",
+  "scopeSource" : "package",
+  "selectedFiles" : [
+    "Sources\/JustifyKit\/Justify.swift"
+  ],
+  "selectedTests" : [
+
+  ],
+  "selectionReasons" : {
+    "Sources\/JustifyKit\/Justify.swift" : [
+      "named in objective",
+      "lexical score 60"
+    ]
+  },
+  "targetCandidates" : [
+    {
+      "candidateFile" : "Sources\/JustifyKit\/Justify.swift",
+      "candidateSymbol" : "justify",
+      "clauseText" : "段落整形 justify を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "JustifyKit",
+      "clauseText" : "段落整形 justify を実装してください",
+      "evidenceType" : "identifier_subtoken",
+      "matchedClause" : "C1",
+      "reason" : "identifier subtokens: justify",
+      "score" : 24
+    }
+  ],
+  "targetCoverage" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Function signature: public func justify(_ words: [String], width: Int) -> [String] accepting a word array and line width, returning an array of strings.",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Greedy line packing: words are placed in order; if the next word (with one space) does not fit within the width, a line break occurs before it.",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Last line is left-justified: words separated by single spaces, no trailing padding.",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Single-word non-last lines are padded with spaces after the word to reach the line width.",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Edge cases: width < 1 or empty words array returns an empty array; words longer than width are placed on their own line without splitting.",
+          "requirementID" : "R5"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Extra spaces on justified lines are distributed left-to-right, one additional space per gap starting from the left.",
+          "requirementID" : "R6"
+        }
+      ],
+      "index" : 1
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Implement the public function justify that accepts a word array and a line width and returns an array of lines where each line (except the last) is exactly the given width.",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Pack words in order into lines; when the next word plus a single space would exceed the width, start a new line.",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "The last line is left-justified: words separated by single spaces with no trailing padding.",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "A line containing only one word (not the last line) is padded with spaces after the word to reach the full width.",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Return an empty array when width is less than 1 or when the words array is empty.",
+          "requirementID" : "R5"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "A word longer than the width is placed on its own line without splitting; extra spaces are distributed left-to-right one extra at a time; greedy packing may fit all words on one line when total length equals width.",
+          "requirementID" : "R6"
+        }
+      ],
+      "index" : 2
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Implement the public function justify that accepts a word array and a line width, returning an array of lines where each non-last line is exactly width characters.",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Words are packed in order; a new line starts when the next word does not fit with one intervening space.",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "The last line is left-justified with single spaces between words and no trailing padding; a non-last line with only one word is padded with spaces to width.",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Return an empty array when width is less than 1 or when the word array is empty.",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "A word longer than the line width is placed on its own line without splitting.",
+          "requirementID" : "R5"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/JustifyKit\/Justify.swift"
+          ],
+          "existingSymbols" : [
+            "justify"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/JustifyKit\/Justify.swift",
+          "requirement" : "Extra spaces on a justified line are distributed left-to-right, one additional space per gap starting from the left.",
+          "requirementID" : "R6"
+        }
+      ],
+      "index" : 3
+    }
+  ],
+  "targetDiscoveryCount" : 0,
+  "testsPassedHarnessResult" : "HARNESS_RECOVERED_SUCCESS",
+  "uncoveredClauseIDs" : [
+
+  ],
+  "underEscalationDetected" : false,
+  "verificationMode" : "external_manual_independent_review"
+}

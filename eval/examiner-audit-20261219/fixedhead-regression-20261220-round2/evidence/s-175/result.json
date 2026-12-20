@@ -1,0 +1,1051 @@
+{
+  "attempt" : 1,
+  "attempts" : [
+    {
+      "attempt" : 1,
+      "changedLines" : [
+        {
+          "added" : 34,
+          "file" : "Sources\/MazeKit\/Maze.swift",
+          "removed" : 0
+        }
+      ],
+      "editable" : [
+        "Sources\/MazeKit\/Maze.swift"
+      ],
+      "editOrder" : [
+        "Sources\/MazeKit\/Maze.swift"
+      ],
+      "firstCompile" : "PASS",
+      "isolatedBuild" : "PASS",
+      "partialApply" : false,
+      "proposal" : "{\"edits\":[{\"operation\":\"replace_exact\",\"file\":\"Sources\/MazeKit\/Maze.swift\",\"expected_old_text\":\"import Foundation\\n\\npublic func mazePath(_ grid: [String]) -> String? {\\n    return nil\\n}\",\"new_text\":\"import Foundation\\n\\npublic func mazePath(_ grid: [String]) -> String? {\\n    guard !grid.isEmpty else { return nil }\\n    let rows = grid.count\\n    let cols = grid[0].count\\n    guard grid.allSatisfy({ $0.count == cols }) else { return nil }\\n    var sR = -1, sC = -1, gR = -1, gC = -1\\n    var sCount = 0, gCount = 0\\n    for r in 0..<rows {\\n        for c in 0..<cols {\\n            switch grid[r][grid[r].index(grid[r].startIndex, offsetBy: c)] {\\n            case \\\"S\\\": sCount += 1; sR = r; sC = c\\n            case \\\"G\\\": gCount += 1; gR = r; gC = c\\n            default: break\\n            }\\n        }\\n    }\\n    guard sCount == 1, gCount == 1 else { return nil }\\n    let dirs: [(Character, Int, Int)] = [(\\\"D\\\", 1, 0), (\\\"L\\\", 0, -1), (\\\"R\\\", 0, 1), (\\\"U\\\", -1, 0)]\\n    var visited = Array(repeating: Array(repeating: false, count: cols), count: rows)\\n    var queue = [(sR, sC, \\\"\\\")]\\n    visited[sR][sC] = true\\n    var head = 0\\n    while head < queue.count {\\n        let (r, c, path) = queue[head]\\n        head += 1\\n        if r == gR && c == gC { return path }\\n        for (ch, dr, dc) in dirs {\\n            let nr = r + dr, nc = c + dc\\n            guard nr >= 0, nr < rows, nc >= 0, nc < cols, !visited[nr][nc] else { continue }\\n            let cell = grid[nr][grid[nr].index(grid[nr].startIndex, offsetBy: nc)]\\n            guard cell != \\\"#\\\" else { continue }\\n            visited[nr][nc] = true\\n            queue.append((nr, nc, path + String(ch)))\\n        }\\n    }\\n    return nil\\n}\"}]}",
+      "readOnly" : [
+
+      ],
+      "scopeViolations" : [
+
+      ],
+      "verification" : "PASS"
+    }
+  ],
+  "capabilityValid" : true,
+  "clauseCoverageChecks" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8"
+      ],
+      "index" : 1,
+      "requirementCount" : 1,
+      "uncovered" : [
+        "C9",
+        "C10"
+      ],
+      "unknownCitations" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "index" : 2,
+      "requirementCount" : 5,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "index" : 3,
+      "requirementCount" : 5,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    }
+  ],
+  "clauseReplanCount" : 2,
+  "completionSeconds" : 470.84929299354553,
+  "contextBytes" : 88,
+  "contextEntries" : [
+    {
+      "editable" : true,
+      "path" : "Sources\/MazeKit\/Maze.swift",
+      "reasons" : [
+        "lexical score 0"
+      ],
+      "relation" : "lexical score 0",
+      "role" : "target",
+      "score" : 0
+    }
+  ],
+  "contextFileCount" : 1,
+  "contextSeconds" : 0.02667999267578125,
+  "coveragePlans" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/MazeKit\/Maze.swift"
+      ],
+      "index" : 1,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] → \"DR\" \/ [\"S#\", \"#G\"] → nil (no path) \/ [\"SG\"] → \"R\" \/ [\"S\"] → nil (no G) \/ [\".\", \".\"] → nil (no S) \/ [\"S.\", \"G\"] → nil (ragged rows) \/ [\"S.\", \".G\", \"..\"] → nil (ragged rows)",
+            "no_change_reason" : "",
+            "rationale" : "The function signature already exists in Maze.swift; the implementation (BFS + lexicographic tie-breaking + validation) goes entirely in this file.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "Implement mazePath in Maze.swift: validate input (exactly one S, exactly one G, all rows same length), then BFS from S to G returning the shortest path as a direction string (U\/D\/L\/R), breaking ties by lexicographic order.",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/MazeKit\/Maze.swift"
+      ],
+      "index" : 2,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] → \"DR\" \/ [\"S#.\", \".#G\"] → \"RR\" \/ [\"S\", \".\", \"G\"] → \"DD\"",
+            "no_change_reason" : "",
+            "rationale" : "BFS from S to G on the grid, tracking parent direction to reconstruct the shortest path as a direction string (U\/D\/L\/R).",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "BFS-based shortest-path search from S to G, returning the path as a direction string using U (up), D (down), L (left), R (right).",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] → \"DR\" (not \"RD\") \/ [\"S..\", \"...\", \"..G\"] → \"RRDD\" (lex-smallest among equal-length paths)",
+            "no_change_reason" : "",
+            "rationale" : "During BFS, when multiple paths of the same length reach a cell, keep the one with the lexicographically smallest direction string; equivalently, explore neighbors in sorted order (D < L < R < U) and only update a cell's path if strictly le",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "When multiple shortest paths exist, return the one that is lexicographically smallest as a direction string.",
+            "source_clause_ids" : [
+              "C5",
+              "C6",
+              "C11"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] (no S or G) → nil \/ [\"S.\", \"SG\"] (two S) → nil \/ [\"S.\", \".G\", \"G.\"] (two G) → nil \/ [\"S\", \"G\"] (exactly one each) → \"D\"",
+            "no_change_reason" : "",
+            "rationale" : "Count occurrences of 'S' and 'G' across all rows; if either count is not exactly 1, return nil before searching.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "Return nil when S or G does not appear exactly once in the entire grid.",
+            "source_clause_ids" : [
+              "C7",
+              "C8"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] (all length 2) → \"DR\" \/ [\"S.\", \".G.\"] (lengths 2 and 3) → nil \/ [\"S.\"] (all length 2) → valid grid",
+            "no_change_reason" : "",
+            "rationale" : "Check that all rows have the same length; if any row differs, return nil.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "Return nil when the rows of the grid do not all have the same length.",
+            "source_clause_ids" : [
+              "C7",
+              "C9"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S#\", \"#.\"] (G missing but already caught by count check) \/ [\"S#G\", \"###\"] (S and G present, no path) → nil \/ [\"S.\", \".G\"] (path exists) → \"DR\"",
+            "no_change_reason" : "",
+            "rationale" : "If BFS completes without reaching G, return nil.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "Return nil when G is unreachable from S (no path through '.' cells).",
+            "source_clause_ids" : [
+              "C7",
+              "C10"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/MazeKit\/Maze.swift"
+      ],
+      "index" : 3,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] → \"DR\" \/ [\"S#.\", \"...\", \".#G\"] → \"RRDD\" \/ [\"S.\", \".G\"] with only one path DR → \"DR\"",
+            "no_change_reason" : "",
+            "rationale" : "BFS from S to G on the grid finds shortest path; direction chars U\/D\/L\/R are assigned per move; the editable file Maze.swift contains the function body.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "BFS-based shortest-path search from S to G returning direction string using U (up), D (down), L (left), R (right) for the four moves on a grid of \"S\", \"G\", \"#\", \".\".",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] → paths \"DR\" and \"RD\" → lexicographically smaller \"DR\" \/ [\"S..\", \"...\", \"..G\"] → paths \"RRDD\" and \"RDRD\" and \"DRRD\" and \"DRDR\" → lexicographically smallest \"DRDR\" \/ [\"S.G\", \"...\"] → paths \"RR\" and \"RD\" and \"DR\" and \"DD\" → lexic",
+            "no_change_reason" : "",
+            "rationale" : "BFS explores neighbors in lexicographic order (D < L < R < U) and records the first path to each cell, guaranteeing the lexicographically smallest shortest path; all logic lives in Maze.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "When multiple shortest paths exist, return the one that is lexicographically smallest as a direction string.",
+            "source_clause_ids" : [
+              "C5",
+              "C6",
+              "C11"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] (1 S, 1 G) → \"DR\" \/ [\"S.\", \".G\", \"S.\"] (2 S, 1 G) → nil \/ [\"S.\", \".G\", \".G\"] (1 S, 2 G) → nil \/ [\".\", \".\"] (0 S, 0 G) → nil \/ [\"S\", \"G\"] (1 S, 1 G, adjacent) → \"D\" \/ [\"S\"] (1 S, 0 G) → nil \/ [\"G\"] (0 S, 1 G) → nil",
+            "no_change_reason" : "",
+            "rationale" : "Count occurrences of \"S\" and \"G\" across all rows; if either count is not exactly 1, return nil; validation code is in Maze.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "Return nil when the count of \"S\" or \"G\" in the grid is not exactly 1 each.",
+            "source_clause_ids" : [
+              "C7",
+              "C8"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] (all length 2) → \"DR\" \/ [\"S.\", \".G\", \".\"] (lengths 2,2,1) → nil \/ [\"S.\", \".G\", \".G.\"] (lengths 2,2,3) → nil \/ [\"S.\"] (all length 2, single row) → nil (no G) \/ [\".\"] (all length 1, single row) → nil (no S or G) \/ [\"S.\", \".G.\"] (",
+            "no_change_reason" : "",
+            "rationale" : "Check that every row has the same length; if not, return nil; this check is implemented in Maze.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "Return nil when the rows of the grid do not all have the same length.",
+            "source_clause_ids" : [
+              "C7",
+              "C9"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/MazeKit\/Maze.swift"
+            ],
+            "example" : "[\"S.\", \".G\"] (reachable) → \"DR\" \/ [\"S#.\", \"...\", \".#G\"] (reachable via detour) → \"RRDD\" \/ [\"S#G\", \"...\"] (S and G separated by wall, reachable below) → \"DRU\" \/ [\"S#G\", \"#.#\"] (S and G separated by walls, unreachable) → nil \/ [\"S.\", \".#\"] (S",
+            "no_change_reason" : "",
+            "rationale" : "BFS naturally returns nil when G is never dequeued\/reached; this is handled inside the BFS logic in Maze.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "mazePath",
+              "grid"
+            ],
+            "requirement" : "Return nil when G is unreachable from S (no path exists through non-wall cells).",
+            "source_clause_ids" : [
+              "C7",
+              "C10"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    }
+  ],
+  "coveredClauseCount" : 10,
+  "escalation" : "NOT_REQUESTED",
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: The BFS explores directions in alphabetical order (D, L, R, U), guaranteeing lexicographically smallest path.",
+      "COUNTEREXAMPLE: [\"S#G\", \"...\"] — alphabetical BFS explores D→L→R→U order, finds path \"DRU\" first, but \"RDR\" is lexicographically smaller.",
+      "ASSUMPTION: The code validates all row lengths match even when the grid is empty.",
+      "COUNTEREXAMPLE: [] — an empty grid with no rows; if `grid[0].count` is accessed before checking `grid.isEmpty`, it crashes.",
+      "ASSUMPTION: The code validates that exactly one S and one G exist before starting the BFS traversal.",
+      "COUNTEREXAMPLE: [\"S\", \"G\", \"S\", \"G\"] — two S and two G; if BFS runs before counting, it may return a path instead of nil."
+    ],
+    "elapsedSeconds" : 362.52479545801179,
+    "format" : "compact",
+    "outcome" : "examinerPassed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+      "examiner_PathLengthPreservation",
+      "examiner_mazePathLengthPreservation"
+    ],
+    "reverified" : {
+      "examiner_counterexampleAlphabeticalBFSOrder" : "written \"RDR\"; independently derived \"DRRG\"",
+      "examiner_DetourPathFound" : "written \"RDR\"; independently derived \"DRRU\"",
+      "examiner_mazeDetourAroundWall" : "written \"RRDD\"; independently derived \"DRR\"",
+      "examiner_mazeDetourThroughOpenBottom" : "written \"DRU\"; independently derived \"DRRU\"",
+      "examiner_mazeLexSmallerPathChosen" : "written \"DRDR\"; independently derived \"DDRR\"",
+      "examiner_mazeMultipleShortestPathsLexOrder" : "written \"DD\"; independently derived \"RR\"",
+      "examiner_MultiplePathsReturnLexSmallest" : "written \"DRDR\"; independently derived \"DDRR\""
+    },
+    "weak" : [
+      "examiner_TwoGoalsReturnsNil",
+      "examiner_TwoStartsReturnsNil",
+      "examiner_UnreachableByWallReturnsNil"
+    ]
+  },
+  "executionEvidence" : {
+    "attempt" : 1,
+    "build" : "PASS",
+    "gateRelaxations" : [
+
+    ],
+    "protectedFilesUnchanged" : true,
+    "recoveryActions" : [
+      "clauseReplan(OBJECTIVE_CLAUSE_UNCOVERED)",
+      "clauseReplan(planContract)"
+    ],
+    "tests" : "PASS"
+  },
+  "extractionFailure" : false,
+  "fallbackUsed" : false,
+  "finalClauseCoverage" : "10\/10",
+  "focusedTests" : "isolated SwiftPM PASS",
+  "harnessResult" : "REQUIREMENT_VERIFICATION_PENDING",
+  "humanInterventionsDuringRun" : 0,
+  "initialCandidates" : [
+    {
+      "candidateFile" : "Sources\/MazeKit\/Maze.swift",
+      "candidateSymbol" : "mazePath",
+      "clauseText" : "迷路経路 mazePath を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "MazeKit",
+      "clauseText" : "迷路経路 mazePath を実装してください",
+      "evidenceType" : "identifier_subtoken",
+      "matchedClause" : "C1",
+      "reason" : "identifier subtokens: maze",
+      "score" : 24
+    }
+  ],
+  "LOCAL_AUTONOMOUS_VERIFIER" : false,
+  "mandatoryClauseCount" : 10,
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "modelCompilerRepair" : "NOT_RUN",
+  "modelFirstPass" : "MODEL_FIRST_PASS_PASS",
+  "modelPlanCalls" : 3,
+  "modelProposalCount" : 1,
+  "modelRequirementReplan" : "NOT_RUN",
+  "modelResult" : "UNVERIFIED",
+  "modelTargetDiscoveryCalls" : 0,
+  "modelUsage" : {
+    "calls" : 21,
+    "failedCalls" : 0,
+    "promptBytes" : 79009,
+    "responseBytes" : 39073,
+    "seconds" : 399.05348433199106
+  },
+  "objective" : "迷路経路 mazePath を実装してください。行の配列で表した迷路（\"S\" が開始、\"G\" が目標、\"#\" が壁、\".\" が通路）について、SからGへの最短経路を移動方向の文字列で返します（上 U、下 D、左 L、右 R）。最短経路が複数ある場合は、方向文字列として辞書順で最も小さいものを返します。SやGがちょうど1つずつでない場合、行の長さが揃っていない場合、到達できない場合はnilです。例：[\"S.\", \".G\"] は \"DR\" と \"RD\" のうち辞書順で小さい \"DR\" です。",
+  "objectiveClauseCount" : 11,
+  "objectiveClauses" : [
+    {
+      "features" : [
+
+      ],
+      "id" : "C1",
+      "mandatory" : true,
+      "range" : [
+        0,
+        23
+      ],
+      "text" : "迷路経路 mazePath を実装してください",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C2",
+      "mandatory" : true,
+      "range" : [
+        24,
+        88
+      ],
+      "text" : "行の配列で表した迷路（\"S\" が開始、\"G\" が目標、\"#\" が壁、\".\" が通路）について、SからGへの最短経路を移動方向の文字列で返します（上 U、下 D、左 L、右 R）",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C3",
+      "mandatory" : true,
+      "range" : [
+        35,
+        30
+      ],
+      "text" : "\"S\" が開始、\"G\" が目標、\"#\" が壁、\".\" が通路",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C4",
+      "mandatory" : true,
+      "range" : [
+        96,
+        15
+      ],
+      "text" : "上 U、下 D、左 L、右 R",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C5",
+      "mandatory" : true,
+      "range" : [
+        113,
+        37
+      ],
+      "text" : "最短経路が複数ある場合は、方向文字列として辞書順で最も小さいものを返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C6",
+      "mandatory" : true,
+      "range" : [
+        113,
+        12
+      ],
+      "text" : "最短経路が複数ある場合は",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "negation"
+      ],
+      "id" : "C7",
+      "mandatory" : true,
+      "range" : [
+        151,
+        46
+      ],
+      "text" : "SやGがちょうど1つずつでない場合、行の長さが揃っていない場合、到達できない場合はnilです",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "negation"
+      ],
+      "id" : "C8",
+      "mandatory" : true,
+      "range" : [
+        151,
+        17
+      ],
+      "text" : "SやGがちょうど1つずつでない場合",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "negation"
+      ],
+      "id" : "C9",
+      "mandatory" : true,
+      "range" : [
+        169,
+        13
+      ],
+      "text" : "行の長さが揃っていない場合",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "negation"
+      ],
+      "id" : "C10",
+      "mandatory" : true,
+      "range" : [
+        183,
+        14
+      ],
+      "text" : "到達できない場合はnilです",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C11",
+      "mandatory" : false,
+      "range" : [
+        198,
+        47
+      ],
+      "text" : "例：[\"S.\", \".G\"] は \"DR\" と \"RD\" のうち辞書順で小さい \"DR\" です",
+      "type" : "explanatory"
+    }
+  ],
+  "permittedFiles" : [
+    "Sources\/MazeKit\/Maze.swift"
+  ],
+  "phase" : "testsPassedRequirementVerificationPending",
+  "planContractGaps" : [
+    [
+      "no example exercises the stated bound 1 itself (just below \/ at \/ just above)"
+    ]
+  ],
+  "planSimilarities" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "index" : 2,
+      "similarity" : 0.27906976744186046
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "index" : 3,
+      "similarity" : 0.569620253164557
+    }
+  ],
+  "preTaskHealth" : {
+    "measurement" : {
+      "chunks" : 170,
+      "context" : "b5r-s-174-2026-12-20t062824z:preTask(reused)",
+      "decodeChunksPerSecond" : 39.076198211070974,
+      "firstTokenSeconds" : 2.8956790000083856,
+      "healthy" : true,
+      "lowPowerMode" : false,
+      "measuredAt" : "2026-12-20T06:23:47Z",
+      "memoryPressureLevel" : 2,
+      "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "onACPower" : true,
+      "promptBytes" : 3533,
+      "swapUsedBytes" : 9001041920,
+      "thermalState" : "nominal"
+    },
+    "verdict" : {
+      "healthy" : true,
+      "reasons" : [
+
+      ],
+      "reference" : {
+        "decodeChunksPerSecond" : 39.076198211070974,
+        "measuredAt" : "2026-12-20T06:23:47Z",
+        "promptBytesPerSecond" : 1220.0938018301645,
+        "source" : "recentHealthy"
+      }
+    }
+  },
+  "promotionEligible" : false,
+  "protectedTestAssistedPromotion" : 0,
+  "readOnlyEvidence" : [
+
+  ],
+  "recoveryActions" : [
+    "clauseReplan(OBJECTIVE_CLAUSE_UNCOVERED)",
+    "clauseReplan(planContract)"
+  ],
+  "recoveryBudget" : {
+    "perKind" : 1,
+    "task" : 2
+  },
+  "recoveryBudgetUsed" : [
+    "clauseReplan",
+    "clauseReplanFollowUp"
+  ],
+  "requirementCount" : 5,
+  "requirementVerification" : {
+    "request" : "requirement-verification-request.json",
+    "requiredItems" : [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "C8",
+      "C9",
+      "C10",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5"
+    ],
+    "status" : "PENDING"
+  },
+  "reverseReferenceAddedReadOnlyCount" : 0,
+  "reverseReferenceExpansion" : [
+
+  ],
+  "rollbackResult" : "NOT_ATTEMPTED",
+  "scopeSource" : "package",
+  "selectedFiles" : [
+    "Sources\/MazeKit\/Maze.swift"
+  ],
+  "selectedTests" : [
+
+  ],
+  "selectionReasons" : {
+    "Sources\/MazeKit\/Maze.swift" : [
+      "lexical score 0"
+    ]
+  },
+  "targetCandidates" : [
+    {
+      "candidateFile" : "Sources\/MazeKit\/Maze.swift",
+      "candidateSymbol" : "mazePath",
+      "clauseText" : "迷路経路 mazePath を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "MazeKit",
+      "clauseText" : "迷路経路 mazePath を実装してください",
+      "evidenceType" : "identifier_subtoken",
+      "matchedClause" : "C1",
+      "reason" : "identifier subtokens: maze",
+      "score" : 24
+    }
+  ],
+  "targetCoverage" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "Implement mazePath in Maze.swift: validate input (exactly one S, exactly one G, all rows same length), then BFS from S to G returning the shortest path as a direction string (U\/D\/L\/R), breaking ties by lexicographic order.",
+          "requirementID" : "R1"
+        }
+      ],
+      "index" : 1
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "BFS-based shortest-path search from S to G, returning the path as a direction string using U (up), D (down), L (left), R (right).",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "When multiple shortest paths exist, return the one that is lexicographically smallest as a direction string.",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "Return nil when S or G does not appear exactly once in the entire grid.",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "Return nil when the rows of the grid do not all have the same length.",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "Return nil when G is unreachable from S (no path through '.' cells).",
+          "requirementID" : "R5"
+        }
+      ],
+      "index" : 2
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "BFS-based shortest-path search from S to G returning direction string using U (up), D (down), L (left), R (right) for the four moves on a grid of \"S\", \"G\", \"#\", \".\".",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "When multiple shortest paths exist, return the one that is lexicographically smallest as a direction string.",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "Return nil when the count of \"S\" or \"G\" in the grid is not exactly 1 each.",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "Return nil when the rows of the grid do not all have the same length.",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/MazeKit\/Maze.swift"
+          ],
+          "existingSymbols" : [
+            "mazePath"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/MazeKit\/Maze.swift",
+          "requirement" : "Return nil when G is unreachable from S (no path exists through non-wall cells).",
+          "requirementID" : "R5"
+        }
+      ],
+      "index" : 3
+    }
+  ],
+  "targetDiscoveryCount" : 0,
+  "testsPassedHarnessResult" : "HARNESS_RECOVERED_SUCCESS",
+  "uncoveredClauseIDs" : [
+
+  ],
+  "underEscalationDetected" : false,
+  "verificationMode" : "external_manual_independent_review"
+}

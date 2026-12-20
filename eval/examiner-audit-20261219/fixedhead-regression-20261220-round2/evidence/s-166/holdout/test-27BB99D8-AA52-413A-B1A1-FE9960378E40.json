@@ -1,0 +1,36 @@
+{
+  "allowedOperations" : [
+    "test"
+  ],
+  "allowedPaths" : [
+    "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-166-2026-12-20t055219z-holdout\/.harness-execution"
+  ],
+  "executionPolicyRevision" : "swiftpm-contained-v1-experimental",
+  "exitStatus" : 0,
+  "filesChanged" : [
+
+  ],
+  "integrityViolation" : false,
+  "networkPolicy" : "deny",
+  "output" : "[0\/1] Planning build\nBuilding for debugging...\n[0\/6] Write sources\n[1\/6] \/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-166-2026-12-20t055219z-holdout\/.harness-execution\/build\/arm64-apple-macosx\/debug\/SheetKitPackageTests.derived\/runner.swift\n[2\/6] Write sources\n[3\/6] Write swift-version--58304C5D6DBC2206.txt\n[5\/9] Compiling SheetKitTests HoldoutTests.swift\n[6\/9] Compiling SheetKitTests AcceptanceTests.swift\n[7\/9] Emitting module SheetKitTests\n[8\/11] Emitting module SheetKitPackageTests\n[9\/11] Compiling SheetKitPackageTests runner.swift\n[9\/11] Write Objects.LinkFileList\nld: warning: building for macOS-12.0, but linking with dylib '@rpath\/Testing.framework\/Versions\/A\/Testing' which was built for newer version 14.0\n[10\/11] Linking SheetKitPackageTests\nBuild complete! (2.21s)\nwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https:\/\/github.com\/swiftlang\/swift-package-manager\/issues if you are unable to adopt the default build system.\n◇ Test run started.\n↳ Testing Library Version: 2403\n↳ Target Platform: arm64e-apple-macos14.0\n◇ Test sheetHold() started.\n◇ Test sheetBasic() started.\n✔ Test sheetBasic() passed after 0.001 seconds.\n✔ Test sheetHold() passed after 0.001 seconds.\n✔ Test run with 2 tests in 0 suites passed after 0.001 seconds.",
+  "policyViolation" : "OS denial telemetry unavailable; integrity checked separately",
+  "protectedIntegrity" : true,
+  "protectedPaths" : [
+    "Tests\/SheetKitTests\/AcceptanceTests.swift",
+    "Tests\/SheetKitTests\/HoldoutTests.swift"
+  ],
+  "sourceHashesBefore" : {
+    ".harness-execution-host.lock" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "Package.swift" : "955373b6b281e3d46f6c82431bbbfd10bcb6d1a4d686ad62531115b1f28e747d",
+    "Sources\/SheetKit\/Sheet.swift" : "2cfef4f90f31fb59bc60d591bcca5aee752b6eec1c2783414366d9850f87edb0",
+    "task.json" : "a51fbe346edb6bb73ee46f35736dedbd82983220632c9b15b43d315d8ece6d1d",
+    "Tests\/SheetKitTests\/AcceptanceTests.swift" : "9b57e6c06cbcb8ed67783497d69e0aae6fceea4fb31c8f7897a044e8e871a536",
+    "Tests\/SheetKitTests\/HoldoutTests.swift" : "2ef3df037e5020df307b5902a507708760057b4b5e6f8253401ed917002082fb"
+  },
+  "stableIntegrity" : "notMeasured",
+  "status" : "commandPassed",
+  "supervisorDirectory" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/batch15-regression-20261220-fixedhead-f972b5a\/runs\/s-166-2026-12-20t055219z\/holdout\/session-D18FA875-8C4C-4FE1-9D45-2D0098330E2E",
+  "taskID" : "b5r-s-166-2026-12-20t055219z-holdout",
+  "testResult" : "commandPassedNotAdjudicated",
+  "worktree" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-166-2026-12-20t055219z-holdout"
+}

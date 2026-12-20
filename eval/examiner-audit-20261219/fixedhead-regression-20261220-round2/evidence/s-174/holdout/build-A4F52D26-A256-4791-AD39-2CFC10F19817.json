@@ -1,0 +1,37 @@
+{
+  "allowedOperations" : [
+    "build"
+  ],
+  "allowedPaths" : [
+    "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-174-2026-12-20t062824z-holdout\/.harness-execution"
+  ],
+  "executionPolicyRevision" : "swiftpm-contained-v1-experimental",
+  "exitStatus" : 0,
+  "filesChanged" : [
+
+  ],
+  "integrityViolation" : false,
+  "networkPolicy" : "deny",
+  "output" : "warning: 'b5r-s-174-2026-12-20t062824z-holdout': ld: warning: building for macOS-12.0, but linking with dylib '@rpath\/libPackageDescription.dylib' which was built for newer version 14.0\nBuilding for debugging...\n[0\/2] Write sources\n[1\/2] Write swift-version--58304C5D6DBC2206.txt\n[3\/5] Compiling SignupKit Email.swift\n[4\/5] Emitting module SignupKit\n[5\/5] Compiling SignupKit Password.swift\nBuild complete! (3.04s)\nwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https:\/\/github.com\/swiftlang\/swift-package-manager\/issues if you are unable to adopt the default build system.",
+  "policyViolation" : "OS denial telemetry unavailable; integrity checked separately",
+  "protectedIntegrity" : true,
+  "protectedPaths" : [
+    "Tests\/SignupKitTests\/AcceptanceTests.swift",
+    "Tests\/SignupKitTests\/HoldoutTests.swift"
+  ],
+  "sourceHashesBefore" : {
+    ".harness-execution-host.lock" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "Package.swift" : "587417beaa555f417b275a26604e8d5f4b8f5d58384dc154e1210272250c6a21",
+    "Sources\/SignupKit\/Email.swift" : "d9c1a0b7c45f3a0dcbe6f8a08ef8a1c52f589326324d9272e6eb9bd84db243d9",
+    "Sources\/SignupKit\/Password.swift" : "58c43fb79f1abeb2b85ac1cc8b681cd484600ba88cd5352bfd015f1a9f88e136",
+    "task.json" : "4c87616f6c38c837667b4b92f1a9e436c61fd8e4afe7a4931388ba9073d4dd01",
+    "Tests\/SignupKitTests\/AcceptanceTests.swift" : "d3c955cc3c6e1ff8643c024c3de913de2c0441b22fe64457412cf69adaf78421",
+    "Tests\/SignupKitTests\/HoldoutTests.swift" : "fd51989b06e697f3695230216832b44de2108e6736a9d23663a3383c2c6242f9"
+  },
+  "stableIntegrity" : "notMeasured",
+  "status" : "commandPassed",
+  "supervisorDirectory" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/batch15-regression-20261220-fixedhead-f972b5a\/runs\/s-174-2026-12-20t062824z\/holdout\/session-95C98CFA-6931-48F9-91A3-692D513C7336",
+  "taskID" : "b5r-s-174-2026-12-20t062824z-holdout",
+  "testResult" : "notVerified",
+  "worktree" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-174-2026-12-20t062824z-holdout"
+}

@@ -1,0 +1,47 @@
+warning: 'b5r-s-173-2026-12-20t062340z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-173-2026-12-20t062340z-exam/.harness-execution/build/arm64-apple-macosx/debug/SlotKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Emitting module SlotKit
+[7/9] Compiling SlotKit Slot.swift
+[8/12] Emitting module SlotKitTests
+[9/12] Compiling SlotKitTests AcceptanceTests.swift
+[10/12] Compiling SlotKitTests ExaminerScenarioTests.swift
+[11/14] Compiling SlotKitPackageTests runner.swift
+[12/14] Emitting module SlotKitPackageTests
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking SlotKitPackageTests
+Build complete! (5.12s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_invalidAndClippedIntervals() started.
+◇ Test examiner_oneMinuteOverFirstGap() started.
+◇ Test examiner_zeroLengthWorkWindowReturnsNil() started.
+◇ Test examiner_exactFitAtWorkStart() started.
+◇ Test slotBasic() started.
+◇ Test examiner_durationZeroFitsAtWorkStart() started.
+◇ Test examiner_emptyBusyReturnsWorkStart() started.
+◇ Test examiner_fullyBusyReturnsNil() started.
+◇ Test examiner_lastFreeMinuteIs479() started.
+✔ Test examiner_oneMinuteOverFirstGap() passed after 0.001 seconds.
+✔ Test examiner_durationZeroFitsAtWorkStart() passed after 0.001 seconds.
+✔ Test examiner_exactFitAtWorkStart() passed after 0.001 seconds.
+✔ Test slotBasic() passed after 0.001 seconds.
+✔ Test examiner_lastFreeMinuteIs479() passed after 0.001 seconds.
+✔ Test examiner_fullyBusyReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_invalidAndClippedIntervals() passed after 0.001 seconds.
+✔ Test examiner_emptyBusyReturnsWorkStart() passed after 0.001 seconds.
+✘ Test examiner_zeroLengthWorkWindowReturnsNil() recorded an issue at ExaminerScenarioTests.swift:33:5: Expectation failed: earliestSlot(busy: [], workStart: 100, workEnd: 100, duration: 0) == nil
+↳ earliestSlot(busy: [], workStart: 100, workEnd: 100, duration: 0) == nil → false
+↳   earliestSlot(busy: [], workStart: 100, workEnd: 100, duration: 0) → 100
+↳     some → 100
+✘ Test examiner_zeroLengthWorkWindowReturnsNil() failed after 0.005 seconds with 1 issue.
+↳ // ── (b) Zero-length work window ──
+✘ Test run with 9 tests in 0 suites failed after 0.006 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - SlotKitPackageTests (Swift Testing)

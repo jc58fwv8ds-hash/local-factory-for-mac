@@ -1,0 +1,77 @@
+warning: 'b5r-s-169-2026-12-20t060801z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/.harness-execution/build/arm64-apple-macosx/debug/PathKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Emitting module PathKit
+[7/9] Compiling PathKit Path.swift
+[8/12] Compiling PathKitTests AcceptanceTests.swift
+[9/12] Emitting module PathKitTests
+[10/12] Compiling PathKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:7:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "D"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:13:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "C"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:19:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "E"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:25:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "C"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:30:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: [], from: "A", to: "B"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:36:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "D")!.first)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:42:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "D")!.last)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:51:26: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+            let result = try (findPath(edges: edges, from: "A", to: "E"))
+                         ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:53:11: warning: 'catch' block is unreachable because no errors are thrown in 'do' block
+        } catch {
+          ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:63:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: [], from: "A", to: "B"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t060801z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:71:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: [("A", "B")], from: "A", to: "A"))
+                   ^
+[11/14] Emitting module PathKitPackageTests
+[12/14] Compiling PathKitPackageTests runner.swift
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking PathKitPackageTests
+Build complete! (5.77s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_emptyEdgesUnreachable() started.
+◇ Test examiner_selfTargetWithEdgesPresent() started.
+◇ Test examiner_pathEndsAtTo() started.
+◇ Test examiner_unreachableNodeReturnsNil() started.
+◇ Test examiner_pathIsReproducibleFromResult() started.
+◇ Test pathBasic() started.
+◇ Test examiner_pathStartsAtFrom() started.
+◇ Test examiner_emptyEdgesDifferentNodesReturnsNil() started.
+◇ Test examiner_reversedEdgePath() started.
+◇ Test examiner_shortestPathOverLongerPath() started.
+◇ Test examiner_lexicographicTieBreaking() started.
+✔ Test examiner_reversedEdgePath() passed after 0.001 seconds.
+✔ Test examiner_pathStartsAtFrom() passed after 0.001 seconds.
+✔ Test examiner_emptyEdgesDifferentNodesReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_unreachableNodeReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_shortestPathOverLongerPath() passed after 0.001 seconds.
+✔ Test pathBasic() passed after 0.001 seconds.
+✔ Test examiner_pathEndsAtTo() passed after 0.001 seconds.
+✔ Test examiner_emptyEdgesUnreachable() passed after 0.001 seconds.
+✔ Test examiner_selfTargetWithEdgesPresent() passed after 0.001 seconds.
+✔ Test examiner_lexicographicTieBreaking() passed after 0.001 seconds.
+✔ Test examiner_pathIsReproducibleFromResult() passed after 0.001 seconds.
+✔ Test run with 11 tests in 0 suites passed after 0.001 seconds.

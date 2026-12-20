@@ -1,0 +1,777 @@
+{
+  "attempt" : 1,
+  "attempts" : [
+    {
+      "attempt" : 1,
+      "changedLines" : [
+        {
+          "added" : 72,
+          "file" : "Sources\/SheetKit\/Sheet.swift",
+          "removed" : 1
+        }
+      ],
+      "editable" : [
+        "Sources\/SheetKit\/Sheet.swift"
+      ],
+      "editOrder" : [
+        "Sources\/SheetKit\/Sheet.swift"
+      ],
+      "firstCompile" : "PASS",
+      "isolatedBuild" : "PASS",
+      "partialApply" : false,
+      "proposal" : "{\"edits\":[{\"expected_old_text\":\"import Foundation\\n\\npublic func evaluateSheet(_ cells: [String: String]) -> [String: Int]? {\\n    return nil\\n}\",\"file\":\"Sources\/SheetKit\/Sheet.swift\",\"new_text\":\"import Foundation\\n\\nprivate func isValidCellName(_ s: String) -> Bool {\\n    guard s.count >= 2 else { return false }\\n    guard let first = s.first, first.isUppercase, first.isLetter else { return false }\\n    let rest = String(s.dropFirst())\\n    guard !rest.isEmpty else { return false }\\n    for ch in rest {\\n        guard ch.isNumber else { return false }\\n    }\\n    guard let num = Int(rest), num > 0 else { return false }\\n    return true\\n}\\n\\nprivate enum CellValue {\\n    case literal(Int)\\n    case reference(String)\\n    case addition(String, String)\\n}\\n\\nprivate func parseCellValue(_ raw: String) -> CellValue? {\\n    if raw.hasPrefix(\\\"=\\\") {\\n        let expr = String(raw.dropFirst())\\n        if let plusIdx = expr.firstIndex(of: \\\"+\\\") {\\n            let left = String(expr[expr.startIndex..<plusIdx])\\n            let right = String(expr[expr.index(after: plusIdx)...])\\n            guard isValidCellName(left), isValidCellName(right) else { return nil }\\n            return .addition(left, right)\\n        } else {\\n            guard isValidCellName(expr) else { return nil }\\n            return .reference(expr)\\n        }\\n    } else {\\n        guard let val = Int(raw) else { return nil }\\n        return .literal(val)\\n    }\\n}\\n\\npublic func evaluateSheet(_ cells: [String: String]) -> [String: Int]? {\\n    var parsed: [String: CellValue] = [:]\\n    for (name, raw) in cells {\\n        guard isValidCellName(name) else { return nil }\\n        guard let cv = parseCellValue(raw) else { return nil }\\n        parsed[name] = cv\\n    }\\n\\n    var resolved: [String: Int] = [:]\\n    var visiting: Set<String> = []\\n\\n    func evaluate(_ name: String) -> Int? {\\n        if let v = resolved[name] { return v }\\n        guard visiting.insert(name).inserted else { return nil }\\n        defer { visiting.remove(name) }\\n        guard let cv = parsed[name] else { return nil }\\n        let result: Int?\\n        switch cv {\\n        case .literal(let v):\\n            result = v\\n        case .reference(let target):\\n            guard cells[target] != nil else { return nil }\\n            result = evaluate(target)\\n        case .addition(let a, let b):\\n            guard cells[a] != nil, cells[b] != nil else { return nil }\\n            guard let va = evaluate(a), let vb = evaluate(b) else { return nil }\\n            result = va + vb\\n        }\\n        guard let r = result else { return nil }\\n        resolved[name] = r\\n        return r\\n    }\\n\\n    for name in cells.keys {\\n        guard evaluate(name) != nil else { return nil }\\n    }\\n    return resolved\\n}\",\"operation\":\"replace_exact\"}]}",
+      "readOnly" : [
+
+      ],
+      "scopeViolations" : [
+
+      ],
+      "verification" : "PASS"
+    }
+  ],
+  "capabilityValid" : true,
+  "clauseCoverageChecks" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8"
+      ],
+      "index" : 1,
+      "requirementCount" : 6,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    }
+  ],
+  "clauseReplanCount" : 0,
+  "completionSeconds" : 444.59489798545837,
+  "contextBytes" : 109,
+  "contextEntries" : [
+    {
+      "editable" : true,
+      "path" : "Sources\/SheetKit\/Sheet.swift",
+      "reasons" : [
+        "lexical score 60"
+      ],
+      "relation" : "lexical score 60",
+      "role" : "target",
+      "score" : 60
+    }
+  ],
+  "contextFileCount" : 1,
+  "contextSeconds" : 0.0092350244522094727,
+  "coveragePlans" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/SheetKit\/Sheet.swift"
+      ],
+      "index" : 1,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SheetKit\/Sheet.swift"
+            ],
+            "example" : "\"A1\" → valid \/ \"Z99\" → valid \/ \"a1\" → invalid (lowercase) \/ \"AA1\" → invalid (two letters) \/ \"A\" → invalid (no digit) \/ \"A0\" → invalid (zero) \/ \"\" → invalid (empty) \/ \"1A\" → invalid (digit first)",
+            "no_change_reason" : "",
+            "rationale" : "The only editable file is Sheet.swift which contains evaluateSheet; all parsing and validation logic lives there.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "evaluateSheet",
+              "cells"
+            ],
+            "requirement" : "Parse cell names in A1 format (single uppercase letter + positive integer) and validate them as keys of the input dictionary.",
+            "source_clause_ids" : [
+              "C2",
+              "C3"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SheetKit\/Sheet.swift"
+            ],
+            "example" : "\"10\" → 10 \/ \"-5\" → -5 \/ \"0\" → 0 \/ \"=A1\" → reference to A1 \/ \"=A1+B1\" → sum of A1 and B1 \/ \"=A1+B1+C1\" → invalid format (three terms) \/ \"hello\" → invalid format → nil \/ \"\" → invalid format → nil",
+            "no_change_reason" : "",
+            "rationale" : "Value parsing is part of evaluateSheet in Sheet.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "evaluateSheet",
+              "cells"
+            ],
+            "requirement" : "Parse each cell's value as a plain integer (including negative) or as a reference formula \"=CellName\" or an addition formula \"=CellName+CellName\".",
+            "source_clause_ids" : [
+              "C2",
+              "C9"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SheetKit\/Sheet.swift"
+            ],
+            "example" : "[\"A1\": \"10\", \"B1\": \"=A1\"] → [\"A1\": 10, \"B1\": 10] \/ [\"A1\": \"10\", \"B1\": \"=C1\"] → nil (C1 missing) \/ [\"A1\": \"=B1\", \"B1\": \"=A1\"] → nil (cycle) \/ [\"A1\": \"10\", \"B1\": \"=A1+B1\"] → nil (B1 references itself)",
+            "no_change_reason" : "",
+            "rationale" : "Reference resolution logic is implemented inside evaluateSheet in Sheet.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "evaluateSheet",
+              "cells"
+            ],
+            "requirement" : "Resolve references and addition formulas by looking up referenced cell names in the dictionary, returning nil if a referenced cell does not exist.",
+            "source_clause_ids" : [
+              "C4",
+              "C5"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SheetKit\/Sheet.swift"
+            ],
+            "example" : "[\"A1\": \"=B1\", \"B1\": \"=A1\"] → nil \/ [\"A1\": \"10\", \"B1\": \"=A1\"] → [\"A1\": 10, \"B1\": 10] (no cycle) \/ [\"A1\": \"=A1\"] → nil (self-reference) \/ [\"A1\": \"=B1\", \"B1\": \"=C1\", \"C1\": \"=A1\"] → nil (three-cell cycle)",
+            "no_change_reason" : "",
+            "rationale" : "Cycle detection is part of the evaluation algorithm in evaluateSheet in Sheet.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "evaluateSheet",
+              "cells"
+            ],
+            "requirement" : "Detect circular references among cells and return nil when a cycle exists.",
+            "source_clause_ids" : [
+              "C4",
+              "C6"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SheetKit\/Sheet.swift"
+            ],
+            "example" : "[\"A1\": \"abc\"] → nil \/ [\"A1\": \"\"] → nil \/ [\"A1\": \"=A1+\"] → nil \/ [\"A1\": \"=+\"] → nil \/ [\"A1\": \"10\"] → [\"A1\": 10] (valid integer) \/ [\"A1\": \"=A1\"] → [\"A1\": 10] (valid reference)",
+            "no_change_reason" : "",
+            "rationale" : "Format validation is part of evaluateSheet in Sheet.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "evaluateSheet",
+              "cells"
+            ],
+            "requirement" : "Return nil when any cell's value has an invalid format (not a plain integer, not \"=CellName\", not \"=CellName+CellName\").",
+            "source_clause_ids" : [
+              "C4",
+              "C7"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SheetKit\/Sheet.swift"
+            ],
+            "example" : "[\"A1\": \"10\", \"B1\": \"=A1\", \"C1\": \"=A1+B1\"] → [\"A1\": 10, \"B1\": 10, \"C1\": 20] \/ [\"A1\": \"-5\", \"B1\": \"=A1\"] → [\"A1\": -5, \"B1\": -5] \/ [\"A1\": \"0\"] → [\"A1\": 0] \/ [:] → [:] (empty dict)",
+            "no_change_reason" : "",
+            "rationale" : "The overall function signature and return type are defined in Sheet.swift; this requirement ties together all prior requirements into the final correct output.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "evaluateSheet",
+              "cells"
+            ],
+            "requirement" : "Return the fully resolved dictionary of all cell names to their integer values for the given example and general correct inputs.",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C8"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    }
+  ],
+  "coveredClauseCount" : 8,
+  "escalation" : "NOT_REQUESTED",
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: A cell name is valid if it starts with a letter followed by digits, without requiring the digit portion to be at least 1 (i.e., \"A0\" might be accepted).",
+      "COUNTEREXAMPLE: `[\"A0\": \"10\", \"B1\": \"=A0\"]` — if \"A0\" is accepted as a valid cell name, this returns `[\"A0\": 10, \"B1\": 10]`; if rejected (as the request requires), it returns `nil`.",
+      "ASSUMPTION: A reference cell name is validated against the same cell-name rule as dictionary keys, so an invalid key like \"A0\" cannot be referenced.",
+      "COUNTEREXAMPLE: `[\"A0\": \"5\"]` — if reference validation is missing, \"A0\" is never checked and the result is `[\"A0\": 5]`; with proper validation, it is `nil`.",
+      "ASSUMPTION: An addition operand like \"=A1+B1\" is checked only for the presence of a plus sign, not for valid cell names on both sides, so garbage operands slip through.",
+      "COUNTEREXAMPLE: `[\"A1\": \"10\", \"B1\": \"=A1+B1\"]` — if operand validation is missing, B1 evaluates to `10 + 10 = 20`; with proper validation, B1 references itself creating a cycle and the result is `nil`."
+    ],
+    "blind" : [
+
+    ],
+    "elapsedSeconds" : 135.07388629199704,
+    "format" : "compact",
+    "invariantChecks" : {
+      "examiner_InvariantSingleLiteralRoundTrip" : {
+        "ruleVerdict" : "invariant_not_required",
+        "status" : "rejected",
+        "violationVerdict" : "unclear"
+      }
+    },
+    "invariants" : {
+      "examiner_InvariantSingleLiteralRoundTrip" : "rejected"
+    },
+    "outcome" : "failuresNotConfirmed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+      "examiner_LiteralPreservedInResultKeys"
+    ],
+    "reverified" : {
+
+    },
+    "verdicts" : {
+      "examiner_InvariantSingleLiteralRoundTrip" : "rejected"
+    },
+    "weak" : [
+      "examiner_AdditionOperandValidationCreatesCycle",
+      "examiner_ZeroCellNameRejected"
+    ]
+  },
+  "examinerCycles" : [
+    {
+      "confirmed" : [
+        "examiner_PlusPrefixedLiteralIsInvalid"
+      ],
+      "cycle" : 1,
+      "examples" : [
+        "セルA1の値が「+5」という不正な形式の整数リテラルになっている → evaluateSheet の戻り値（全セルの整数値辞書）が、依頼から計算すると「nil」、今回の修正では「[\"A1\": 5]」"
+      ],
+      "files" : [
+        "Sources\/SheetKit\/Sheet.swift"
+      ],
+      "outcome" : "applied round 1",
+      "preRepairEvidence" : "examiner-repair-prerepair.json",
+      "repairRounds" : [
+        {
+          "diagnosis" : {
+            "CAUSE" : "In `parseCellValue`, the `else` branch (non-`=` prefixed values) calls `Int(raw)` which accepts `\"+5\"` as a valid integer (Swift's `Int(\"+5\")` returns `5`), so `\"+5\"` is parsed as `.literal(5)` instead of being rejected as an invalid format.",
+            "FIX_PLAN" : "Before calling `Int(raw)`, add a guard that rejects strings starting with `\"+\"` (or more precisely, only allow strings that start with a digit or `\"-\"`), so that `\"+5\"` is rejected while `\"-3\"` and `\"10\"` still parse correctly; the `=` branch and all other logic stay unchanged.",
+            "LOCATION" : "`Sources\/SheetKit\/Sheet.swift`, function `parseCellValue`, the `else` branch (the non-`=` path) around the `Int(raw)` call.",
+            "RECHECK" : "Input `[\"A1\": \"+5\"]` → `parseCellValue(\"+5\")` hits the `else` branch, sees the leading `\"+\"`, returns `nil` → `evaluateSheet` returns `nil`."
+          },
+          "files" : [
+            "Sources\/SheetKit\/Sheet.swift"
+          ],
+          "observedAfter" : [
+
+          ],
+          "outcome" : "applied",
+          "round" : 1,
+          "similarityToPrevious" : -1,
+          "stillFailing" : [
+
+          ]
+        }
+      ],
+      "verdicts" : {
+        "examiner_PlusPrefixedLiteralIsInvalid" : "code_wrong"
+      }
+    }
+  ],
+  "examinerExaminations" : [
+    {
+      "assumptions" : [
+        "ASSUMPTION: The developer might only check that cell names in references exist as keys in the input dictionary, without verifying that the cell name itself conforms to the valid format (uppercase letter + positive digit), so a reference like \"=a1\" or \"=AA1\" could silently succeed.",
+        "COUNTEREXAMPLE: `evaluateSheet([\"A1\": \"10\", \"B1\": \"=a1\"])` — if the reference target \"a1\" is not format-validated, B1 might resolve to 10 instead of returning nil.",
+        "ASSUMPTION: The developer might treat the digit portion of a cell name as any non-negative integer (allowing 0), so \"A0\" could be accepted as a valid cell name.",
+        "COUNTEREXAMPLE: `evaluateSheet([\"A1\": \"10\", \"B1\": \"=A0\", \"A0\": \"5\"])` — if \"A0\" is accepted as valid, B1 resolves to 5 instead of the result being nil.",
+        "ASSUMPTION: The developer might only use the `visiting` set to detect cycles during recursive evaluation but forget to check that the reference target is not merely absent from `parsed` (i.e., no key in the input dictionary), causing a missing reference to silently evaluate to 0 or be skipped.",
+        "COUNTEREXAMPLE: `evaluateSheet([\"A1\": \"10\", \"B1\": \"=C1\"])` — if a missing reference is not caught, B1 might get value 0 instead of the whole result being nil."
+      ],
+      "blind" : [
+        {
+          "actual" : "[\"A1\": 5]",
+          "expected" : "nil",
+          "expression" : "observed",
+          "tail" : "so it's not a reference or addition. Therefore it's an invalid value format.\n\nThe request states: \"値の形式が違う場合はnilです\" (if the value format is wrong, return nil).\n\nSo `evaluateSheet([\"A1\": \"+5\"])` returns `nil`.\n\n---\n\nCASE: セルA1の値が「+5」という不正な形式の整数リテラルになっている\nWHAT: evaluateSheet の戻り値（全セルの整数値辞書）\nVALUE: nil",
+          "test" : "examiner_PlusPrefixedLiteralIsInvalid",
+          "value" : "nil"
+        }
+      ],
+      "confirmed" : [
+        "examiner_PlusPrefixedLiteralIsInvalid"
+      ],
+      "cycle" : 1,
+      "elapsedSeconds" : 189.35327970801154,
+      "examples" : [
+        "セルA1の値が「+5」という不正な形式の整数リテラルになっている → evaluateSheet の戻り値（全セルの整数値辞書）が、依頼から計算すると「nil」、今回の修正では「[\"A1\": 5]」"
+      ],
+      "format" : "compact",
+      "invariantChecks" : {
+
+      },
+      "invariants" : {
+
+      },
+      "outcome" : "confirmed",
+      "properties" : [
+
+      ],
+      "reverified" : {
+
+      },
+      "verdicts" : {
+        "examiner_PlusPrefixedLiteralIsInvalid" : "code_wrong"
+      },
+      "weak" : [
+        "examiner_ZeroInCellNameInvalid"
+      ]
+    }
+  ],
+  "executionEvidence" : {
+    "attempt" : 1,
+    "build" : "PASS",
+    "gateRelaxations" : [
+
+    ],
+    "protectedFilesUnchanged" : true,
+    "recoveryActions" : [
+      "examinerRepair"
+    ],
+    "tests" : "PASS"
+  },
+  "extractionFailure" : false,
+  "fallbackUsed" : false,
+  "finalClauseCoverage" : "8\/8",
+  "focusedTests" : "isolated SwiftPM PASS",
+  "harnessResult" : "REQUIREMENT_VERIFICATION_PENDING",
+  "humanInterventionsDuringRun" : 0,
+  "initialCandidates" : [
+    {
+      "candidateFile" : "Sources\/SheetKit\/Sheet.swift",
+      "candidateSymbol" : "evaluateSheet",
+      "clauseText" : "簡易スプレッドシート evaluateSheet を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "SheetKit",
+      "clauseText" : "簡易スプレッドシート evaluateSheet を実装してください",
+      "evidenceType" : "identifier_subtoken",
+      "matchedClause" : "C1",
+      "reason" : "identifier subtokens: sheet",
+      "score" : 24
+    }
+  ],
+  "LOCAL_AUTONOMOUS_VERIFIER" : false,
+  "mandatoryClauseCount" : 8,
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "modelCompilerRepair" : "NOT_RUN",
+  "modelFirstPass" : "MODEL_FIRST_PASS_PASS",
+  "modelPlanCalls" : 1,
+  "modelProposalCount" : 2,
+  "modelRequirementReplan" : "NOT_RUN",
+  "modelResult" : "UNVERIFIED",
+  "modelTargetDiscoveryCalls" : 0,
+  "modelUsage" : {
+    "calls" : 13,
+    "failedCalls" : 0,
+    "promptBytes" : 76054,
+    "responseBytes" : 31305,
+    "seconds" : 323.04888591892086
+  },
+  "objective" : "簡易スプレッドシート evaluateSheet を実装してください。セル名（A1形式の大文字1文字＋数字）と、整数または \"=セル名\" 形式の参照、または \"=セル名+セル名\" 形式の加算を値とする辞書を受け取り、全セルの整数値を辞書で返します。参照先が存在しない場合、循環参照がある場合、値の形式が違う場合はnilです。例：[\"A1\": \"10\", \"B1\": \"=A1\", \"C1\": \"=A1+B1\"] は [\"A1\": 10, \"B1\": 10, \"C1\": 20] です。負の整数も可です。",
+  "objectiveClauseCount" : 9,
+  "objectiveClauses" : [
+    {
+      "features" : [
+
+      ],
+      "id" : "C1",
+      "mandatory" : true,
+      "range" : [
+        0,
+        34
+      ],
+      "text" : "簡易スプレッドシート evaluateSheet を実装してください",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C2",
+      "mandatory" : true,
+      "range" : [
+        35,
+        88
+      ],
+      "text" : "セル名（A1形式の大文字1文字＋数字）と、整数または \"=セル名\" 形式の参照、または \"=セル名+セル名\" 形式の加算を値とする辞書を受け取り、全セルの整数値を辞書で返します",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C3",
+      "mandatory" : true,
+      "range" : [
+        39,
+        14
+      ],
+      "text" : "A1形式の大文字1文字＋数字",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "conditional",
+        "negation"
+      ],
+      "id" : "C4",
+      "mandatory" : true,
+      "range" : [
+        124,
+        37
+      ],
+      "text" : "参照先が存在しない場合、循環参照がある場合、値の形式が違う場合はnilです",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "negation"
+      ],
+      "id" : "C5",
+      "mandatory" : true,
+      "range" : [
+        124,
+        11
+      ],
+      "text" : "参照先が存在しない場合",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C6",
+      "mandatory" : true,
+      "range" : [
+        136,
+        9
+      ],
+      "text" : "循環参照がある場合",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C7",
+      "mandatory" : true,
+      "range" : [
+        146,
+        15
+      ],
+      "text" : "値の形式が違う場合はnilです",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C8",
+      "mandatory" : true,
+      "range" : [
+        162,
+        79
+      ],
+      "text" : "例：[\"A1\": \"10\", \"B1\": \"=A1\", \"C1\": \"=A1+B1\"] は [\"A1\": 10, \"B1\": 10, \"C1\": 20] です",
+      "type" : "numericConstraint"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C9",
+      "mandatory" : false,
+      "range" : [
+        242,
+        8
+      ],
+      "text" : "負の整数も可です",
+      "type" : "explanatory"
+    }
+  ],
+  "permittedFiles" : [
+    "Sources\/SheetKit\/Sheet.swift"
+  ],
+  "phase" : "testsPassedRequirementVerificationPending",
+  "preTaskHealth" : {
+    "measurement" : {
+      "chunks" : 170,
+      "context" : "b5r-s-175-2026-12-20t054534z:preTask(reused)",
+      "decodeChunksPerSecond" : 38.740249233636447,
+      "firstTokenSeconds" : 2.6825166660128161,
+      "healthy" : true,
+      "lowPowerMode" : false,
+      "measuredAt" : "2026-12-20T05:44:36Z",
+      "memoryPressureLevel" : 2,
+      "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "onACPower" : true,
+      "promptBytes" : 3533,
+      "swapUsedBytes" : 9226092544,
+      "thermalState" : "nominal"
+    },
+    "verdict" : {
+      "healthy" : true,
+      "reasons" : [
+
+      ],
+      "reference" : {
+        "decodeChunksPerSecond" : 38.740249233636447,
+        "measuredAt" : "2026-12-20T05:44:36Z",
+        "promptBytesPerSecond" : 1317.0468033853106,
+        "source" : "recentHealthy"
+      }
+    }
+  },
+  "promotionEligible" : false,
+  "protectedTestAssistedPromotion" : 0,
+  "readOnlyEvidence" : [
+
+  ],
+  "recoveryActions" : [
+    "examinerRepair"
+  ],
+  "recoveryBudget" : {
+    "perKind" : 1,
+    "task" : 2
+  },
+  "recoveryBudgetUsed" : [
+    "examinerRepair"
+  ],
+  "requirementCount" : 6,
+  "requirementVerification" : {
+    "request" : "requirement-verification-request.json",
+    "requiredItems" : [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "C8",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6"
+    ],
+    "status" : "PENDING"
+  },
+  "reverseReferenceAddedReadOnlyCount" : 0,
+  "reverseReferenceExpansion" : [
+
+  ],
+  "rollbackResult" : "NOT_ATTEMPTED",
+  "scopeSource" : "package",
+  "selectedFiles" : [
+    "Sources\/SheetKit\/Sheet.swift"
+  ],
+  "selectedTests" : [
+
+  ],
+  "selectionReasons" : {
+    "Sources\/SheetKit\/Sheet.swift" : [
+      "lexical score 60"
+    ]
+  },
+  "targetCandidates" : [
+    {
+      "candidateFile" : "Sources\/SheetKit\/Sheet.swift",
+      "candidateSymbol" : "evaluateSheet",
+      "clauseText" : "簡易スプレッドシート evaluateSheet を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "SheetKit",
+      "clauseText" : "簡易スプレッドシート evaluateSheet を実装してください",
+      "evidenceType" : "identifier_subtoken",
+      "matchedClause" : "C1",
+      "reason" : "identifier subtokens: sheet",
+      "score" : 24
+    }
+  ],
+  "targetCoverage" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SheetKit\/Sheet.swift"
+          ],
+          "existingSymbols" : [
+            "evaluateSheet"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SheetKit\/Sheet.swift",
+          "requirement" : "Parse cell names in A1 format (single uppercase letter + positive integer) and validate them as keys of the input dictionary.",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SheetKit\/Sheet.swift"
+          ],
+          "existingSymbols" : [
+            "evaluateSheet"
+          ],
+          "newSymbols" : [
+            "CellName"
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SheetKit\/Sheet.swift",
+          "requirement" : "Parse each cell's value as a plain integer (including negative) or as a reference formula \"=CellName\" or an addition formula \"=CellName+CellName\".",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SheetKit\/Sheet.swift"
+          ],
+          "existingSymbols" : [
+            "evaluateSheet"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SheetKit\/Sheet.swift",
+          "requirement" : "Resolve references and addition formulas by looking up referenced cell names in the dictionary, returning nil if a referenced cell does not exist.",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SheetKit\/Sheet.swift"
+          ],
+          "existingSymbols" : [
+            "evaluateSheet"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SheetKit\/Sheet.swift",
+          "requirement" : "Detect circular references among cells and return nil when a cycle exists.",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SheetKit\/Sheet.swift"
+          ],
+          "existingSymbols" : [
+            "evaluateSheet"
+          ],
+          "newSymbols" : [
+            "CellName"
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SheetKit\/Sheet.swift",
+          "requirement" : "Return nil when any cell's value has an invalid format (not a plain integer, not \"=CellName\", not \"=CellName+CellName\").",
+          "requirementID" : "R5"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SheetKit\/Sheet.swift"
+          ],
+          "existingSymbols" : [
+            "evaluateSheet"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SheetKit\/Sheet.swift",
+          "requirement" : "Return the fully resolved dictionary of all cell names to their integer values for the given example and general correct inputs.",
+          "requirementID" : "R6"
+        }
+      ],
+      "index" : 1
+    }
+  ],
+  "targetDiscoveryCount" : 0,
+  "testsPassedHarnessResult" : "HARNESS_RECOVERED_SUCCESS",
+  "uncoveredClauseIDs" : [
+
+  ],
+  "underEscalationDetected" : false,
+  "verificationMode" : "external_manual_independent_review"
+}

@@ -1,0 +1,74 @@
+warning: 'b5r-s-175-2026-12-20t063118z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/.harness-execution/build/arm64-apple-macosx/debug/MazeKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Compiling MazeKit Maze.swift
+[7/9] Emitting module MazeKit
+[8/12] Compiling MazeKitTests AcceptanceTests.swift
+[9/12] Compiling MazeKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:9:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:15:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:21:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:27:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:32:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath([]))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:41:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:47:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:56:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:62:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath([]))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-175-2026-12-20t063118z-exam/Tests/MazeKitTests/ExaminerScenarioTests.swift:68:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (mazePath(grid))
+                   ^
+[10/12] Emitting module MazeKitTests
+[11/14] Compiling MazeKitPackageTests runner.swift
+[12/14] Emitting module MazeKitPackageTests
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking MazeKitPackageTests
+Build complete! (5.33s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_UnreachableByWallReturnsNil() started.
+◇ Test examiner_NoStartNoGoalReturnsNil() started.
+◇ Test mazeBasic() started.
+◇ Test examiner_TwoGoalsReturnsNil() started.
+◇ Test examiner_counterexampleEmptyGrid() started.
+◇ Test examiner_mazeJaggedRowsReturnsNil() started.
+◇ Test examiner_EmptyGridReturnsNil() started.
+◇ Test examiner_counterexampleTwoSAndTwoG() started.
+◇ Test examiner_TwoStartsReturnsNil() started.
+◇ Test examiner_mazeEmptyGridReturnsNil() started.
+◇ Test examiner_mazeTwoByTwoLexicographic() started.
+✔ Test examiner_TwoGoalsReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_mazeTwoByTwoLexicographic() passed after 0.001 seconds.
+✔ Test examiner_counterexampleTwoSAndTwoG() passed after 0.001 seconds.
+✔ Test examiner_EmptyGridReturnsNil() passed after 0.001 seconds.
+✔ Test mazeBasic() passed after 0.001 seconds.
+✔ Test examiner_UnreachableByWallReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_TwoStartsReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_mazeEmptyGridReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_NoStartNoGoalReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_counterexampleEmptyGrid() passed after 0.001 seconds.
+✔ Test examiner_mazeJaggedRowsReturnsNil() passed after 0.001 seconds.
+✔ Test run with 11 tests in 0 suites passed after 0.002 seconds.

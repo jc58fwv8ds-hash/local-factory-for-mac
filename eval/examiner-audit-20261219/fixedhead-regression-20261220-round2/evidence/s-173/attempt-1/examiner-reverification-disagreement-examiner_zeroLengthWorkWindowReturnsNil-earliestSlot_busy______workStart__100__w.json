@@ -1,0 +1,13 @@
+{
+  "capturedAt" : "2026-12-20T06:28:01Z",
+  "derivationAFirstTry" : "100",
+  "derivationASecondTry" : "nil",
+  "expression" : "earliestSlot(busy: [], workStart: 100, workEnd: 100, duration: 0)",
+  "finalOutcome" : "keptAfterSecondOpinionAgreed",
+  "maskedTestBody" : "@Test func examiner_zeroLengthWorkWindowReturnsNil() {\n    #expect(earliestSlot(busy: [], workStart: 100, workEnd: 100, duration: 0) == <hidden>)\n}",
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "objective" : "空き時間 earliestSlot を実装してください。忙しい区間（開始分、終了分）の配列、勤務開始・終了分、必要な長さ（分）を受け取り、勤務時間内で必要な長さが確保できる最も早い開始分を返します。区間は半開区間 [開始, 終了) で、終了が開始以下の区間は無視します。勤務時間の外にはみ出す区間は勤務時間で切り取ります。確保できない場合はnilです。例：忙しい区間 [(60, 120), (180, 240)]、勤務 0〜480、長さ60なら開始は0です。長さ61なら120です。",
+  "secondTryAgreedWithWritten" : true,
+  "testName" : "examiner_zeroLengthWorkWindowReturnsNil",
+  "written" : "nil"
+}

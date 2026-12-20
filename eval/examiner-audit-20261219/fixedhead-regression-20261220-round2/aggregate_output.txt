@@ -1,0 +1,24 @@
+Tasks measured: 10
+Distinct provenance conditions: 1 (must be 1 for a valid fixed-binary regression)
+  candidateCommit: f972b5a1c215546978e5d70b19319dcd822177fe+dirty
+  harnessBuild: sha256=8c98045d9aa3f2fd670063ef8634e2156e7448a77bb0c0414d4e2f04a341ac84 bytes=26615824
+
+holdout PASS: 10/10
+falseSuccess: 0/10
+
+id         holdout  falseSuccess  proxySuccess  examinerOutcome      invariantStatuses                        reverifiedDrops
+s-166      PASS     False         True          confirmed,failuresNotConfirmed {'rejected': 1}                          0
+s-167      PASS     False         True          examinerPassed       -                                        1
+s-168      PASS     False         True          examinerPassed       -                                        0
+s-169      PASS     False         True          examinerPassed       -                                        0
+s-170      PASS     False         True          examinerPassed       -                                        0
+s-171      PASS     False         True          examinerPassed       -                                        3
+s-172      PASS     False         True          examinerPassed       -                                        0
+s-173      PASS     False         True          failuresNotConfirmed -                                        0
+s-174      PASS     False         True          examinerPassed       -                                        0
+s-175      PASS     False         True          examinerPassed       -                                        7
+
+Invariant statuses across all tasks (chappy 11:26 (b) fix, live effect): {'rejected': 1}
+Total reverification drops across all tasks: 11
+
+Note: this regression's numbers are NOT added to the cumulative 150-task success rate (standing project rule; this is a fixed-HEAD safety regression, not a fresh task measurement).

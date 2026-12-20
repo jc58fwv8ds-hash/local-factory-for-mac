@@ -1,0 +1,125 @@
+warning: 'b5r-s-168-2026-12-20t060406z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/.harness-execution/build/arm64-apple-macosx/debug/SchedKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Compiling SchedKit Schedule.swift
+[7/9] Emitting module SchedKit
+[8/12] Compiling SchedKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:7:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:13:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:19:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:25:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:31:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:37:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:43:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:54:21: warning: '#expect(_:_:)' will always fail here; use 'Bool(false)' to silence this warning (from macro 'expect')
+            #expect(false, "threw for input \(input): \(error)")
+                    ^~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:51:26: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+            let result = try (schedule(tasks: input))
+                         ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:53:11: warning: 'catch' block is unreachable because no errors are thrown in 'do' block
+        } catch {
+          ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:61:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:67:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:73:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:79:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:85:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:91:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:97:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:103:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:109:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:115:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t060406z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:121:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (schedule(tasks: tasks))
+                   ^
+[9/12] Emitting module SchedKitTests
+[10/12] Compiling SchedKitTests AcceptanceTests.swift
+[11/14] Compiling SchedKitPackageTests runner.swift
+[12/14] Emitting module SchedKitPackageTests
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking SchedKitPackageTests
+Build complete! (7.69s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_AllTasksCompleteWithinDeadline() started.
+◇ Test examiner_CompletionExactlyAtDeadlineIsIncluded() started.
+◇ Test examiner_ExcludedTaskDoesNotAdvanceTime() started.
+◇ Test examiner_NegativeDurationTaskIsSkippedAndTimeUnchanged() started.
+◇ Test examiner_NegativeDurationTaskIsSkipped() started.
+◇ Test examiner_CompletionOneBeforeDeadlineIsIncluded() started.
+◇ Test examiner_StableSortOrderForEqualDeadlines() started.
+◇ Test examiner_counterexampleZeroDurationTaskSkippedNotIncluded() started.
+◇ Test examiner_counterexampleExcludedTaskDoesNotAdvanceTime() started.
+◇ Test examiner_ZeroDurationTaskIsSkippedAndTimeUnchanged() started.
+◇ Test examiner_counterexampleNegativeDurationTaskSkipped() started.
+◇ Test examiner_ZeroDurationTaskIsSkipped() started.
+◇ Test examiner_CompletionOnePastDeadlineIsExcluded() started.
+◇ Test examiner_counterexampleSingleTaskExactlyAtDeadline() started.
+◇ Test examiner_counterexampleAllTasksExcludedReturnsEmpty() started.
+◇ Test examiner_StableSortSameDeadlinePreservesInputOrder() started.
+◇ Test schedBasic() started.
+◇ Test examiner_counterexampleDurationOneExecutesNormally() started.
+◇ Test examiner_ResultPreservesExecutionOrderNotInputOrder() started.
+◇ Test examiner_counterexampleStableSortPreservesInputOrder() started.
+✔ Test examiner_CompletionOneBeforeDeadlineIsIncluded() passed after 0.002 seconds.
+✔ Test examiner_NegativeDurationTaskIsSkipped() passed after 0.002 seconds.
+✔ Test examiner_AllTasksCompleteWithinDeadline() passed after 0.002 seconds.
+✔ Test examiner_counterexampleAllTasksExcludedReturnsEmpty() passed after 0.002 seconds.
+✔ Test examiner_counterexampleZeroDurationTaskSkippedNotIncluded() passed after 0.002 seconds.
+✔ Test schedBasic() passed after 0.002 seconds.
+✔ Test examiner_ExcludedTaskDoesNotAdvanceTime() passed after 0.002 seconds.
+✔ Test examiner_counterexampleStableSortPreservesInputOrder() passed after 0.002 seconds.
+✔ Test examiner_CompletionExactlyAtDeadlineIsIncluded() passed after 0.003 seconds.
+✔ Test examiner_counterexampleDurationOneExecutesNormally() passed after 0.002 seconds.
+✔ Test examiner_counterexampleSingleTaskExactlyAtDeadline() passed after 0.002 seconds.
+✔ Test examiner_counterexampleExcludedTaskDoesNotAdvanceTime() passed after 0.002 seconds.
+✔ Test examiner_ResultPreservesExecutionOrderNotInputOrder() passed after 0.002 seconds.
+✔ Test examiner_ZeroDurationTaskIsSkipped() passed after 0.001 seconds.
+✔ Test examiner_ZeroDurationTaskIsSkippedAndTimeUnchanged() passed after 0.003 seconds.
+✔ Test examiner_CompletionOnePastDeadlineIsExcluded() passed after 0.002 seconds.
+✔ Test examiner_StableSortSameDeadlinePreservesInputOrder() passed after 0.002 seconds.
+✔ Test examiner_counterexampleNegativeDurationTaskSkipped() passed after 0.002 seconds.
+✔ Test examiner_StableSortOrderForEqualDeadlines() passed after 0.003 seconds.
+✔ Test examiner_NegativeDurationTaskIsSkippedAndTimeUnchanged() passed after 0.003 seconds.
+✔ Test run with 20 tests in 0 suites passed after 0.003 seconds.

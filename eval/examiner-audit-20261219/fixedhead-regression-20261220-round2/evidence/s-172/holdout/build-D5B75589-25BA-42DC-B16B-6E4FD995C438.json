@@ -1,0 +1,36 @@
+{
+  "allowedOperations" : [
+    "build"
+  ],
+  "allowedPaths" : [
+    "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-172-2026-12-20t062011z-holdout\/.harness-execution"
+  ],
+  "executionPolicyRevision" : "swiftpm-contained-v1-experimental",
+  "exitStatus" : 0,
+  "filesChanged" : [
+
+  ],
+  "integrityViolation" : false,
+  "networkPolicy" : "deny",
+  "output" : "warning: 'b5r-s-172-2026-12-20t062011z-holdout': ld: warning: building for macOS-12.0, but linking with dylib '@rpath\/libPackageDescription.dylib' which was built for newer version 14.0\nBuilding for debugging...\n[0\/2] Write sources\n[1\/2] Write swift-version--58304C5D6DBC2206.txt\n[3\/4] Compiling SetKit SetEval.swift\n\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-172-2026-12-20t062011z-holdout\/Sources\/SetKit\/SetEval.swift:4:9: warning: variable 'chars' was never mutated; consider changing to 'let' constant [#VariableNeverMutated]\n    var chars = Array(expression)\n    ~~~ ^\n    let\n[4\/4] Emitting module SetKit\nBuild complete! (3.01s)\nwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https:\/\/github.com\/swiftlang\/swift-package-manager\/issues if you are unable to adopt the default build system.",
+  "policyViolation" : "OS denial telemetry unavailable; integrity checked separately",
+  "protectedIntegrity" : true,
+  "protectedPaths" : [
+    "Tests\/SetKitTests\/AcceptanceTests.swift",
+    "Tests\/SetKitTests\/HoldoutTests.swift"
+  ],
+  "sourceHashesBefore" : {
+    ".harness-execution-host.lock" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "Package.swift" : "933651ed5e5b8c1e99a5ca10708bc3eb71f701691fbacb58c98141c98f91aca7",
+    "Sources\/SetKit\/SetEval.swift" : "7a29aabbadecbf777580a174c721d99c6995926c4e02fac75c902cce1e335f7c",
+    "task.json" : "5599796d7526a195d43b1cd94e5c2732cdab725ac49dacb4217887a3162ea1e5",
+    "Tests\/SetKitTests\/AcceptanceTests.swift" : "08e1860276871021270e67206a804112fb2d76c42421ba7f8da78c182073e880",
+    "Tests\/SetKitTests\/HoldoutTests.swift" : "ac7a798af642893af3cd778326eea54603d124e2d47aad9884d9d99fb694a4b6"
+  },
+  "stableIntegrity" : "notMeasured",
+  "status" : "commandPassed",
+  "supervisorDirectory" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/batch15-regression-20261220-fixedhead-f972b5a\/runs\/s-172-2026-12-20t062011z\/holdout\/session-D50F7974-3279-41D2-B1A3-DB2C0570471C",
+  "taskID" : "b5r-s-172-2026-12-20t062011z-holdout",
+  "testResult" : "notVerified",
+  "worktree" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-172-2026-12-20t062011z-holdout"
+}

@@ -1,0 +1,703 @@
+{
+  "attempt" : 1,
+  "attempts" : [
+    {
+      "attempt" : 1,
+      "changedLines" : [
+        {
+          "added" : 31,
+          "file" : "Sources\/SlotKit\/Slot.swift",
+          "removed" : 0
+        }
+      ],
+      "editable" : [
+        "Sources\/SlotKit\/Slot.swift"
+      ],
+      "editOrder" : [
+        "Sources\/SlotKit\/Slot.swift"
+      ],
+      "firstCompile" : "PASS",
+      "isolatedBuild" : "PASS",
+      "partialApply" : false,
+      "proposal" : "{\"edits\":[{\"operation\":\"replace_exact\",\"new_text\":\"public func earliestSlot(busy: [(Int, Int)], workStart: Int, workEnd: Int, duration: Int) -> Int? {\\n    \/\/ Filter and clip intervals to work hours\\n    var intervals: [(Int, Int)] = []\\n    for (s, e) in busy {\\n        let cs = max(s, workStart)\\n        let ce = min(e, workEnd)\\n        if ce > cs {\\n            intervals.append((cs, ce))\\n        }\\n    }\\n    \/\/ Sort by start time\\n    intervals.sort { $0.0 < $1.0 }\\n    \/\/ Merge overlapping intervals\\n    var merged: [(Int, Int)] = []\\n    for (s, e) in intervals {\\n        if let last = merged.last, s <= last.1 {\\n            merged[merged.count - 1] = (last.0, max(last.1, e))\\n        } else {\\n            merged.append((s, e))\\n        }\\n    }\\n    \/\/ Scan gaps\\n    var cursor = workStart\\n    for (s, e) in merged {\\n        if s - cursor >= duration {\\n            return cursor\\n        }\\n        cursor = max(cursor, e)\\n    }\\n    if workEnd - cursor >= duration {\\n        return cursor\\n    }\\n    return nil\\n}\",\"expected_old_text\":\"public func earliestSlot(busy: [(Int, Int)], workStart: Int, workEnd: Int, duration: Int) -> Int? {\\n    return nil\\n}\",\"file\":\"Sources\/SlotKit\/Slot.swift\"}]}",
+      "readOnly" : [
+
+      ],
+      "scopeViolations" : [
+
+      ],
+      "verification" : "PASS"
+    }
+  ],
+  "capabilityValid" : true,
+  "clauseCoverageChecks" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C7",
+        "C8",
+        "C9",
+        "C10",
+        "C11",
+        "C12"
+      ],
+      "index" : 1,
+      "requirementCount" : 5,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    }
+  ],
+  "clauseReplanCount" : 0,
+  "completionSeconds" : 267.92570900917053,
+  "contextBytes" : 136,
+  "contextEntries" : [
+    {
+      "editable" : true,
+      "path" : "Sources\/SlotKit\/Slot.swift",
+      "reasons" : [
+        "lexical score 0"
+      ],
+      "relation" : "lexical score 0",
+      "role" : "target",
+      "score" : 0
+    }
+  ],
+  "contextFileCount" : 1,
+  "contextSeconds" : 0.046519041061401367,
+  "coveragePlans" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/SlotKit\/Slot.swift"
+      ],
+      "index" : 1,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SlotKit\/Slot.swift"
+            ],
+            "example" : "busy=[(60,120),(180,240)], workStart=0, workEnd=480, duration=60 → 0 \/ duration=61 → 120",
+            "no_change_reason" : "",
+            "rationale" : "The function signature is already declared in Slot.swift with the correct parameter names and types; the implementation body is what needs to change.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "earliestSlot",
+              "busy",
+              "workStart",
+              "workEnd"
+            ],
+            "requirement" : "Function earliestSlot accepts busy intervals as [(Int,Int)], workStart, workEnd, and duration, returning Int? representing the earliest start minute.",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SlotKit\/Slot.swift"
+            ],
+            "example" : "interval (120,120) ignored \/ interval (200,100) ignored \/ interval (-10,50) clipped to (0,50) \/ interval (400,600) clipped to (400,480) \/ interval (500,600) clipped to (480,480) → ignored",
+            "no_change_reason" : "",
+            "rationale" : "The algorithm must filter and clip intervals inside the function body in Slot.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "earliestSlot",
+              "busy",
+              "workStart",
+              "workEnd"
+            ],
+            "requirement" : "Intervals are half-open [start, end); intervals where end <= start are ignored; intervals extending outside work hours are clipped to [workStart, workEnd).",
+            "source_clause_ids" : [
+              "C2",
+              "C5",
+              "C6"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SlotKit\/Slot.swift"
+            ],
+            "example" : "busy=[(60,120),(180,240)], work=0..480, duration=60 → 0 (gap 0..60 is 60 min) \/ duration=61 → 120 (gap 120..180 is 60 min, gap 0..60 is 60 min but 60<61, so next gap 120..180=60<61, gap 240..480=240>=61 → 240? No: 0..60=60<61, 120..180=60<6",
+            "no_change_reason" : "",
+            "rationale" : "After filtering and sorting, the algorithm scans gaps between consecutive busy intervals (and before the first) to find the first gap >= duration.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "earliestSlot",
+              "busy",
+              "workStart",
+              "workEnd"
+            ],
+            "requirement" : "The function finds the earliest start minute within [workStart, workEnd) where a contiguous free gap of at least duration minutes exists.",
+            "source_clause_ids" : [
+              "C2",
+              "C5",
+              "C8",
+              "C11",
+              "C12"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SlotKit\/Slot.swift"
+            ],
+            "example" : "busy=[(0,480)], work=0..480, duration=1 → nil \/ busy=[(0,100),(100,200),(200,300),(300,400),(400,480)], work=0..480, duration=1 → nil \/ busy=[(0,479)], work=0..480, duration=1 → 479",
+            "no_change_reason" : "",
+            "rationale" : "The return type is already Int? and the function body must return nil when no gap is large enough.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "earliestSlot"
+            ],
+            "requirement" : "Returns nil when no free gap of at least duration minutes exists within the work period.",
+            "source_clause_ids" : [
+              "C1",
+              "C7"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SlotKit\/Slot.swift"
+            ],
+            "example" : "busy=[(60,120),(180,240)], work=0..480, duration=60 → 0 \/ busy=[(60,120),(180,240)], work=0..480, duration=61 → 120",
+            "no_change_reason" : "",
+            "rationale" : "The examples serve as integration tests; the implementation in Slot.swift must produce these results.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "earliestSlot"
+            ],
+            "requirement" : "Example: busy=[(60,120),(180,240)], workStart=0, workEnd=480, duration=60 returns 0; duration=61 returns 120.",
+            "source_clause_ids" : [
+              "C8",
+              "C9",
+              "C10",
+              "C11",
+              "C12"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    }
+  ],
+  "coveredClauseCount" : 10,
+  "escalation" : "NOT_REQUESTED",
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: The developer sorts busy intervals by start time but forgets to merge overlapping intervals before scanning, so overlapping intervals like (50,200) and (100,150) leave phantom gaps that appear free.",
+      "COUNTEREXAMPLE: busy=[(50,200),(100,150)], workStart=0, workEnd=480, duration=281 should be 200 (the true free gap after all busy ends is 200→480=280 min, but 200+280=480; wait let me recalculate: free before=0..50=50, free after=200..480=280, so duration=281 needs start=200. Without merge: after (50,200) cursor=200, then (100,150) is already past, so it might work… Let me pick a better example: busy=[(50,100),(80,200)], workStart=0, workEnd=480, duration=101. True merged=[(50,200)], free=200..480=280≥101→start=200. Without merge: gap 0..50=50<101, then 100..80 is invalid, then 100..200… actually this is tricky. Let me use: busy=[(0,100),(50,200)], workStart=0, workEnd=480, duration=281. Merged=[(0,200)], free=200..480=280<281→nil. Without merge: after (0,100) cursor=100, gap 100..50 is invalid, after (50,200) cursor=200, 200..480=280<281→nil. Hmm. Let me try: busy=[(0,100),(50,300)], duration=201. Merged=[(0,300)], free=300..480=180<201→nil. Without merge: gap 0..0=0, then after (0,100) cursor=100, (50,300) start=50<100 skip? Or cursor moves to 300, gap 300..480=180<201→nil. Actually the no-merge bug is most visible with: busy=[(100,200),(50,300)], duration=181. Merged=[(50,300)], free=300..480=180<181→nil. Without merge sorted by start: (50,300),(100,200). cursor=0, gap 0..50=50<181. cursor=300, next (100,200): start=100<300 skip. gap 300..480=180<181→nil. Still nil. Hmm, the merge bug is hardest to expose with just two overlapping intervals in a simple scan… Let me think differently.",
+      "ASSUMPTION: The developer clips intervals to work hours but forgets to ignore intervals where end ≤ start after clipping (e.g., an interval entirely beyond workEnd becomes (workEnd, workEnd) which is zero-length but not ignored).",
+      "COUNTEREXAMPLE: busy=[(500,600)], workStart=0, workEnd=480, duration=1. After clipping: (480,480). If not ignored as zero-length, the scan might still work (no gap consumed), but if the code treats ce=480 as blocking, it might skip past 480 and return nil.",
+      "ASSUMPTION: The developer forgets that intervals with start ≥ end (before clipping) must be ignored, and instead clips them to produce negative or zero-length intervals that corrupt the scan.",
+      "COUNTEREXAMPLE: busy=[(200,100)], workStart=0, workEnd=480, duration=60. The interval should be ignored entirely, so the answer is 0. If not ignored, clipping gives (max(200,0), min(100,480)) = (200,100) which is still invalid, but a naive sort\/scan might treat it as blocking from 100 to 200 or produce wrong results."
+    ],
+    "blind" : [
+      {
+        "actual" : "100",
+        "expected" : "nil",
+        "expression" : "earliestSlot(busy: [], workStart: 100, workEnd: 100, duration: 0)",
+        "tail" : "and `s + 0 <= 100`, i.e., `s = 100`. The gap length is 0, and duration is 0, so `0 >= 0` → it fits.\n5. **Earliest start:** The earliest possible start is `workStart = 100`.\n\nThe function returns **100**.\n\n---\n\nCASE: 勤務開始と終了が同じ（幅ゼロ）の勤務時間で、忙しい区間は無く、必要な長さも0の場合。\nWHAT: 勤務時間内で必要な長さが確保できる最も早い開始分\nVALUE: 100",
+        "test" : "examiner_zeroLengthWorkWindowReturnsNil",
+        "value" : "100"
+      }
+    ],
+    "elapsedSeconds" : 205.96490029199049,
+    "format" : "swift",
+    "invariantChecks" : {
+
+    },
+    "invariants" : {
+
+    },
+    "outcome" : "failuresNotConfirmed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+
+    ],
+    "reverified" : {
+
+    },
+    "verdicts" : {
+      "examiner_zeroLengthWorkWindowReturnsNil" : "test_wrong"
+    },
+    "weak" : [
+
+    ]
+  },
+  "executionEvidence" : {
+    "attempt" : 1,
+    "build" : "PASS",
+    "gateRelaxations" : [
+
+    ],
+    "protectedFilesUnchanged" : true,
+    "recoveryActions" : [
+
+    ],
+    "tests" : "PASS"
+  },
+  "extractionFailure" : false,
+  "fallbackUsed" : false,
+  "finalClauseCoverage" : "10\/10",
+  "focusedTests" : "isolated SwiftPM PASS",
+  "harnessResult" : "REQUIREMENT_VERIFICATION_PENDING",
+  "humanInterventionsDuringRun" : 0,
+  "initialCandidates" : [
+    {
+      "candidateFile" : "Sources\/SlotKit\/Slot.swift",
+      "candidateSymbol" : "earliestSlot",
+      "clauseText" : "空き時間 earliestSlot を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "SlotKit",
+      "clauseText" : "空き時間 earliestSlot を実装してください",
+      "evidenceType" : "identifier_subtoken",
+      "matchedClause" : "C1",
+      "reason" : "identifier subtokens: slot",
+      "score" : 24
+    }
+  ],
+  "LOCAL_AUTONOMOUS_VERIFIER" : false,
+  "mandatoryClauseCount" : 10,
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "modelCompilerRepair" : "NOT_RUN",
+  "modelFirstPass" : "MODEL_FIRST_PASS_PASS",
+  "modelPlanCalls" : 1,
+  "modelProposalCount" : 1,
+  "modelRequirementReplan" : "NOT_RUN",
+  "modelResult" : "UNVERIFIED",
+  "modelTargetDiscoveryCalls" : 0,
+  "modelUsage" : {
+    "calls" : 7,
+    "failedCalls" : 0,
+    "promptBytes" : 28995,
+    "responseBytes" : 24043,
+    "seconds" : 243.47318500111578
+  },
+  "objective" : "空き時間 earliestSlot を実装してください。忙しい区間（開始分、終了分）の配列、勤務開始・終了分、必要な長さ（分）を受け取り、勤務時間内で必要な長さが確保できる最も早い開始分を返します。区間は半開区間 [開始, 終了) で、終了が開始以下の区間は無視します。勤務時間の外にはみ出す区間は勤務時間で切り取ります。確保できない場合はnilです。例：忙しい区間 [(60, 120), (180, 240)]、勤務 0〜480、長さ60なら開始は0です。長さ61なら120です。",
+  "objectiveClauseCount" : 12,
+  "objectiveClauses" : [
+    {
+      "features" : [
+
+      ],
+      "id" : "C1",
+      "mandatory" : true,
+      "range" : [
+        0,
+        27
+      ],
+      "text" : "空き時間 earliestSlot を実装してください",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C2",
+      "mandatory" : true,
+      "range" : [
+        28,
+        70
+      ],
+      "text" : "忙しい区間（開始分、終了分）の配列、勤務開始・終了分、必要な長さ（分）を受け取り、勤務時間内で必要な長さが確保できる最も早い開始分を返します",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C3",
+      "mandatory" : true,
+      "range" : [
+        34,
+        7
+      ],
+      "text" : "開始分、終了分",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C4",
+      "mandatory" : true,
+      "range" : [
+        61,
+        1
+      ],
+      "text" : "分",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C5",
+      "mandatory" : false,
+      "range" : [
+        99,
+        35
+      ],
+      "text" : "区間は半開区間 [開始, 終了) で、終了が開始以下の区間は無視します",
+      "type" : "explanatory"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C6",
+      "mandatory" : false,
+      "range" : [
+        135,
+        25
+      ],
+      "text" : "勤務時間の外にはみ出す区間は勤務時間で切り取ります",
+      "type" : "explanatory"
+    },
+    {
+      "features" : [
+        "conditional",
+        "negation"
+      ],
+      "id" : "C7",
+      "mandatory" : true,
+      "range" : [
+        161,
+        14
+      ],
+      "text" : "確保できない場合はnilです",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C8",
+      "mandatory" : true,
+      "range" : [
+        176,
+        53
+      ],
+      "text" : "例：忙しい区間 [(60, 120), (180, 240)]、勤務 0〜480、長さ60なら開始は0です",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C9",
+      "mandatory" : true,
+      "range" : [
+        186,
+        7
+      ],
+      "text" : "60, 120",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C10",
+      "mandatory" : true,
+      "range" : [
+        197,
+        8
+      ],
+      "text" : "180, 240",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C11",
+      "mandatory" : true,
+      "range" : [
+        217,
+        12
+      ],
+      "text" : "長さ60なら開始は0です",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C12",
+      "mandatory" : true,
+      "range" : [
+        230,
+        11
+      ],
+      "text" : "長さ61なら120です",
+      "type" : "conditional"
+    }
+  ],
+  "permittedFiles" : [
+    "Sources\/SlotKit\/Slot.swift"
+  ],
+  "phase" : "testsPassedRequirementVerificationPending",
+  "preTaskHealth" : {
+    "measurement" : {
+      "chunks" : 170,
+      "decodeChunksPerSecond" : 39.076198211070974,
+      "firstTokenSeconds" : 2.8956790000083856,
+      "healthy" : true,
+      "lowPowerMode" : false,
+      "measuredAt" : "2026-12-20T06:23:47Z",
+      "memoryPressureLevel" : 2,
+      "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "onACPower" : true,
+      "promptBytes" : 3533,
+      "swapUsedBytes" : 9001041920,
+      "thermalState" : "nominal"
+    },
+    "verdict" : {
+      "healthy" : true,
+      "reasons" : [
+
+      ],
+      "reference" : {
+        "decodeChunksPerSecond" : 38.190065458962238,
+        "measuredAt" : "2026-12-20T06:11:04Z",
+        "promptBytesPerSecond" : 1282.797575711448,
+        "source" : "recentHealthy"
+      }
+    }
+  },
+  "promotionEligible" : false,
+  "protectedTestAssistedPromotion" : 0,
+  "readOnlyEvidence" : [
+
+  ],
+  "recoveryActions" : [
+
+  ],
+  "recoveryBudget" : {
+    "perKind" : 1,
+    "task" : 2
+  },
+  "recoveryBudgetUsed" : [
+
+  ],
+  "requirementCount" : 5,
+  "requirementVerification" : {
+    "request" : "requirement-verification-request.json",
+    "requiredItems" : [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C7",
+      "C8",
+      "C9",
+      "C10",
+      "C11",
+      "C12",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5"
+    ],
+    "status" : "PENDING"
+  },
+  "reverseReferenceAddedReadOnlyCount" : 0,
+  "reverseReferenceExpansion" : [
+
+  ],
+  "rollbackResult" : "NOT_ATTEMPTED",
+  "scopeSource" : "package",
+  "selectedFiles" : [
+    "Sources\/SlotKit\/Slot.swift"
+  ],
+  "selectedTests" : [
+
+  ],
+  "selectionReasons" : {
+    "Sources\/SlotKit\/Slot.swift" : [
+      "lexical score 0"
+    ]
+  },
+  "targetCandidates" : [
+    {
+      "candidateFile" : "Sources\/SlotKit\/Slot.swift",
+      "candidateSymbol" : "earliestSlot",
+      "clauseText" : "空き時間 earliestSlot を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "SlotKit",
+      "clauseText" : "空き時間 earliestSlot を実装してください",
+      "evidenceType" : "identifier_subtoken",
+      "matchedClause" : "C1",
+      "reason" : "identifier subtokens: slot",
+      "score" : 24
+    }
+  ],
+  "targetCoverage" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SlotKit\/Slot.swift"
+          ],
+          "existingSymbols" : [
+            "earliestSlot"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SlotKit\/Slot.swift",
+          "requirement" : "Function earliestSlot accepts busy intervals as [(Int,Int)], workStart, workEnd, and duration, returning Int? representing the earliest start minute.",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SlotKit\/Slot.swift"
+          ],
+          "existingSymbols" : [
+            "earliestSlot"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SlotKit\/Slot.swift",
+          "requirement" : "Intervals are half-open [start, end); intervals where end <= start are ignored; intervals extending outside work hours are clipped to [workStart, workEnd).",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SlotKit\/Slot.swift"
+          ],
+          "existingSymbols" : [
+            "earliestSlot"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SlotKit\/Slot.swift",
+          "requirement" : "The function finds the earliest start minute within [workStart, workEnd) where a contiguous free gap of at least duration minutes exists.",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SlotKit\/Slot.swift"
+          ],
+          "existingSymbols" : [
+            "earliestSlot"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SlotKit\/Slot.swift",
+          "requirement" : "Returns nil when no free gap of at least duration minutes exists within the work period.",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SlotKit\/Slot.swift"
+          ],
+          "existingSymbols" : [
+            "earliestSlot"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SlotKit\/Slot.swift",
+          "requirement" : "Example: busy=[(60,120),(180,240)], workStart=0, workEnd=480, duration=60 returns 0; duration=61 returns 120.",
+          "requirementID" : "R5"
+        }
+      ],
+      "index" : 1
+    }
+  ],
+  "targetDiscoveryCount" : 0,
+  "testsPassedHarnessResult" : "HARNESS_PASS",
+  "uncoveredClauseIDs" : [
+
+  ],
+  "underEscalationDetected" : false,
+  "verificationMode" : "external_manual_independent_review"
+}

@@ -1,0 +1,83 @@
+warning: 'b5r-s-172-2026-12-20t062011z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/.harness-execution/build/arm64-apple-macosx/debug/SetKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Compiling SetKit SetEval.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Sources/SetKit/SetEval.swift:4:9: warning: variable 'chars' was never mutated; consider changing to 'let' constant [#VariableNeverMutated]
+    var chars = Array(expression)
+    ~~~ ^
+    let
+[7/9] Emitting module SetKit
+[8/12] Compiling SetKitTests AcceptanceTests.swift
+[9/12] Compiling SetKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:6:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSet("{1,2} | {2} & {3}"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:11:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSet("{1,2} & {2,3} & {3,4}"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:16:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSet("{1,2} - {2} - {1}"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:21:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSet("{1,2,3} - {2} | {4}"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:26:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSet("{ 1 , 2 }"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:31:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSet("{1,2 | 3}"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:36:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSet("{1,2} & {}"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:41:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSet("{3,1,2} | {5,4}"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:53:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try ([r1, r2, r3, r4, r5])
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:59:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-172-2026-12-20t062011z-exam/Tests/SetKitTests/ExaminerScenarioTests.swift:71:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try ([r1, r2, r3, r4, r5, r6, r7])
+                   ^
+[10/12] Emitting module SetKitTests
+[11/14] Compiling SetKitPackageTests runner.swift
+[12/14] Emitting module SetKitPackageTests
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking SetKitPackageTests
+Build complete! (5.85s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_InvalidInputsReturnNil() started.
+◇ Test examiner_CounterexampleInvalidSyntaxCases() started.
+◇ Test examiner_SingleElementAndEmptySetBoundaries() started.
+◇ Test examiner_CounterexampleBasicOpsAndPrecedence() started.
+◇ Test examiner_PrecedenceUnionIntersectDiffersFromLeftToRight() started.
+◇ Test examiner_ResultIsAlwaysSortedAndDeduplicated() started.
+◇ Test setBasic() started.
+◇ Test examiner_PrecedenceDiffChainsLeftAssociative() started.
+◇ Test examiner_PrecedenceIntersectChainsLeftAssociative() started.
+◇ Test examiner_CounterexampleChainedIntersectLeftAssoc() started.
+◇ Test examiner_PrecedenceDiffThenUnion() started.
+◇ Test examiner_SpacesInsideSetLiteral() started.
+✔ Test examiner_ResultIsAlwaysSortedAndDeduplicated() passed after 0.001 seconds.
+✔ Test examiner_SpacesInsideSetLiteral() passed after 0.001 seconds.
+✔ Test examiner_PrecedenceDiffThenUnion() passed after 0.001 seconds.
+✔ Test examiner_SingleElementAndEmptySetBoundaries() passed after 0.001 seconds.
+✔ Test examiner_PrecedenceIntersectChainsLeftAssociative() passed after 0.002 seconds.
+✔ Test examiner_CounterexampleBasicOpsAndPrecedence() passed after 0.002 seconds.
+✔ Test examiner_CounterexampleInvalidSyntaxCases() passed after 0.001 seconds.
+✔ Test examiner_PrecedenceUnionIntersectDiffersFromLeftToRight() passed after 0.001 seconds.
+✔ Test setBasic() passed after 0.001 seconds.
+✔ Test examiner_CounterexampleChainedIntersectLeftAssoc() passed after 0.001 seconds.
+✔ Test examiner_PrecedenceDiffChainsLeftAssociative() passed after 0.001 seconds.
+✔ Test examiner_InvalidInputsReturnNil() passed after 0.001 seconds.
+✔ Test run with 12 tests in 0 suites passed after 0.002 seconds.

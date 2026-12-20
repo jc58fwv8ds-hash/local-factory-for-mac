@@ -1,0 +1,163 @@
+warning: 'b5r-s-166-2026-12-20t055219z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/.harness-execution/build/arm64-apple-macosx/debug/SheetKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Emitting module SheetKit
+[7/9] Compiling SheetKit Sheet.swift
+[8/12] Emitting module SheetKitTests
+[9/12] Compiling SheetKitTests AcceptanceTests.swift
+[10/12] Compiling SheetKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:7:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:13:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:19:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:25:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:31:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:37:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:43:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:50:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:56:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (Set(evaluateSheet(cells)!.keys))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:61:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet([:]))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:66:9: warning: initialization of immutable value 'cells1' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+    let cells1 = ["A1": "hello"]
+    ~~~~^~~~~~
+    _
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:67:9: warning: initialization of immutable value 'cells2' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+    let cells2 = ["A1": "=A1+B1+C1"]
+    ~~~~^~~~~~
+    _
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:69:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells3))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:79:21: warning: '#expect(_:_:)' will always fail here; use 'Bool(false)' to silence this warning (from macro 'expect')
+            #expect(false, "threw for input \(input): \(error)")
+                    ^~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:76:26: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+            let result = try (evaluateSheet(input))
+                         ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:78:11: warning: 'catch' block is unreachable because no errors are thrown in 'do' block
+        } catch {
+          ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:87:26: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+            let result = try (evaluateSheet(input))
+                         ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:89:11: warning: 'catch' block is unreachable because no errors are thrown in 'do' block
+        } catch {
+          ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:97:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:103:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:109:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:115:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:121:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:127:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:133:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:139:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:145:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t055219z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:151:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(cells))
+                   ^
+[11/14] Compiling SheetKitPackageTests runner.swift
+[12/14] Emitting module SheetKitPackageTests
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking SheetKitPackageTests
+Build complete! (5.65s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_NegativeLiteralAndReference() started.
+◇ Test examiner_MissingReferenceReturnsNil() started.
+◇ Test examiner_NegativeIntegerLiteral() started.
+◇ Test examiner_LiteralValuePreservedInResult() started.
+◇ Test examiner_counterexampleInvalidCellNameAsDictKeyOnly() started.
+◇ Test examiner_InvalidFormatReturnsNil() started.
+◇ Test examiner_EmptyDictReturnsEmpty() started.
+◇ Test examiner_InvariantPreservationOfKeys() started.
+◇ Test examiner_ZeroCellNameRejected() started.
+◇ Test examiner_ZeroLiteralPreserved() started.
+◇ Test examiner_SelfReference() started.
+◇ Test examiner_AdditionOperandValidationCreatesCycle() started.
+◇ Test examiner_AdditionOfNegativeAndPositive() started.
+◇ Test examiner_SelfReferenceCycle() started.
+◇ Test examiner_InvalidFormatValueReturnsNil() started.
+◇ Test examiner_MultiDigitRowNumbers() started.
+◇ Test examiner_counterexampleZeroRowCellNameAsKeyAndTarget() started.
+◇ Test examiner_CellNameKeysPreserved() started.
+◇ Test examiner_RequestExampleFromSpec() started.
+◇ Test examiner_InvariantSingleLiteralRoundTrip() started.
+◇ Test examiner_ReferenceToZeroCellNameRejected() started.
+◇ Test examiner_counterexampleAdditionOperandSelfReferenceCycle() started.
+◇ Test sheetBasic() started.
+◇ Test examiner_ThreeCellCycle() started.
+✔ Test examiner_SelfReference() passed after 0.001 seconds.
+✔ Test examiner_MissingReferenceReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_InvalidFormatReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_ZeroLiteralPreserved() passed after 0.001 seconds.
+✔ Test examiner_ZeroCellNameRejected() passed after 0.001 seconds.
+✔ Test examiner_InvalidFormatValueReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_MultiDigitRowNumbers() passed after 0.001 seconds.
+✔ Test examiner_SelfReferenceCycle() passed after 0.001 seconds.
+✔ Test examiner_NegativeIntegerLiteral() passed after 0.001 seconds.
+✔ Test examiner_AdditionOperandValidationCreatesCycle() passed after 0.001 seconds.
+✔ Test examiner_counterexampleInvalidCellNameAsDictKeyOnly() passed after 0.001 seconds.
+✔ Test examiner_EmptyDictReturnsEmpty() passed after 0.001 seconds.
+✔ Test examiner_counterexampleZeroRowCellNameAsKeyAndTarget() passed after 0.001 seconds.
+✔ Test examiner_InvariantPreservationOfKeys() passed after 0.001 seconds.
+✔ Test examiner_NegativeLiteralAndReference() passed after 0.001 seconds.
+✔ Test examiner_counterexampleAdditionOperandSelfReferenceCycle() passed after 0.001 seconds.
+✔ Test examiner_ThreeCellCycle() passed after 0.001 seconds.
+✔ Test examiner_CellNameKeysPreserved() passed after 0.001 seconds.
+✔ Test examiner_ReferenceToZeroCellNameRejected() passed after 0.001 seconds.
+✔ Test sheetBasic() passed after 0.001 seconds.
+✔ Test examiner_RequestExampleFromSpec() passed after 0.001 seconds.
+✔ Test examiner_LiteralValuePreservedInResult() passed after 0.001 seconds.
+✔ Test examiner_AdditionOfNegativeAndPositive() passed after 0.001 seconds.
+✘ Test examiner_InvariantSingleLiteralRoundTrip() recorded an issue at ExaminerScenarioTests.swift:88:13: Expectation failed: input.count == 1 && result != nil && result!.count == 1 && result!.values.first! == Int(input.values.first!)!
+↳ invariant violated for input ["A1": "abc"]: result nil
+↳ input.count == 1 && result != nil && result!.count == 1 && result!.values.first! == Int(input.values.first!)! → false
+↳   input.count == 1 && result != nil && result!.count == 1 → false
+↳   result!.values.first! == Int(input.values.first!)! → <not evaluated>
+✘ Test examiner_InvariantSingleLiteralRoundTrip() failed after 0.002 seconds with 1 issue.
+✘ Test run with 24 tests in 0 suites failed after 0.003 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - SheetKitPackageTests (Swift Testing)

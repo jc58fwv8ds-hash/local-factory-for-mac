@@ -1,0 +1,962 @@
+{
+  "attempt" : 1,
+  "attempts" : [
+    {
+      "attempt" : 1,
+      "changedLines" : [
+        {
+          "added" : 19,
+          "file" : "Sources\/SchedKit\/Schedule.swift",
+          "removed" : 1
+        }
+      ],
+      "editable" : [
+        "Sources\/SchedKit\/Schedule.swift"
+      ],
+      "editOrder" : [
+        "Sources\/SchedKit\/Schedule.swift"
+      ],
+      "firstCompile" : "PASS",
+      "isolatedBuild" : "PASS",
+      "partialApply" : false,
+      "proposal" : "{\"edits\":[{\"file\":\"Sources\/SchedKit\/Schedule.swift\",\"operation\":\"replace_exact\",\"new_text\":\"import Foundation\\n\\npublic func schedule(tasks: [(name: String, duration: Int, deadline: Int)]) -> [String] {\\n    let sorted = tasks.enumerated().sorted { a, b in\\n        a.element.deadline != b.element.deadline\\n            ? a.element.deadline < b.element.deadline\\n            : a.offset < b.offset\\n    }.map { $0.element }\\n\\n    var currentTime = 0\\n    var result: [String] = []\\n\\n    for task in sorted {\\n        guard task.duration > 0 else { continue }\\n        let completionTime = currentTime + task.duration\\n        if completionTime <= task.deadline {\\n            result.append(task.name)\\n            currentTime = completionTime\\n        }\\n    }\\n\\n    return result\\n}\",\"expected_old_text\":\"import Foundation\\n\\npublic func schedule(tasks: [(name: String, duration: Int, deadline: Int)]) -> [String] {\\n    return []\\n}\"}]}",
+      "readOnly" : [
+
+      ],
+      "scopeViolations" : [
+
+      ],
+      "verification" : "PASS"
+    }
+  ],
+  "capabilityValid" : true,
+  "clauseCoverageChecks" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C13"
+      ],
+      "index" : 1,
+      "requirementCount" : 5,
+      "uncovered" : [
+        "C10",
+        "C11",
+        "C12"
+      ],
+      "unknownCitations" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10",
+        "C11",
+        "C12",
+        "C13"
+      ],
+      "index" : 2,
+      "requirementCount" : 5,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    }
+  ],
+  "clauseReplanCount" : 1,
+  "completionSeconds" : 225.05544197559357,
+  "contextBytes" : 125,
+  "contextEntries" : [
+    {
+      "editable" : true,
+      "path" : "Sources\/SchedKit\/Schedule.swift",
+      "reasons" : [
+        "named in objective",
+        "lexical score 60"
+      ],
+      "relation" : "named in objective",
+      "role" : "target",
+      "score" : 60
+    }
+  ],
+  "contextFileCount" : 1,
+  "contextSeconds" : 0.016961932182312012,
+  "coveragePlans" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/SchedKit\/Schedule.swift"
+      ],
+      "index" : 1,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "[(a,30,60),(b,40,50),(c,20,100)] → [\"b\",\"c\"] \/ [] (empty input) → [] \/ [(x,10,10)] → [\"x\"]",
+            "no_change_reason" : "",
+            "rationale" : "The only editable file is Schedule.swift which contains the function signature; all logic must be implemented there.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "name",
+              "duration"
+            ],
+            "requirement" : "Implement the `schedule` function that accepts an array of tasks (each with name, duration, deadline) and returns an array of task names that can be completed by their deadline.",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "[(a,10,50),(b,10,50)] → order a,b (same deadline, input order) \/ [(x,5,30),(y,5,10)] → order y,x (earlier deadline first) \/ [(m,5,20),(n,5,20),(o,5,20)] → order m,n,o (all same deadline, input order preserved)",
+            "no_change_reason" : "",
+            "rationale" : "Sorting logic is implemented inside the schedule function in Schedule.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "deadline"
+            ],
+            "requirement" : "Sort tasks by deadline ascending, with ties broken by input order (stable sort).",
+            "source_clause_ids" : [
+              "C4",
+              "C5"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "current_time=30, duration=30, deadline=60 → 60<=60 so completed (exactly at deadline) \/ current_time=30, duration=31, deadline=60 → 61>60 so not completed (just above) \/ current_time=0, duration=10, deadline=10 → 10<=10 so completed (exceed",
+            "no_change_reason" : "",
+            "rationale" : "The completion check logic is implemented inside the schedule function in Schedule.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "duration",
+              "deadline"
+            ],
+            "requirement" : "Execute tasks one by one in sorted order; a task is completed if its completion time (current time + duration) is less than or equal to its deadline.",
+            "source_clause_ids" : [
+              "C2",
+              "C6"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "[(a,0,10),(b,5,10)] → a skipped (duration=0), b completes at 5, result [\"b\"] \/ [(a,-5,10),(b,5,10)] → a skipped (duration=-5), b completes at 5, result [\"b\"] \/ [(a,1,10),(b,0,5),(c,3,10)] → a completes at 1, b skipped, c completes at 4, res",
+            "no_change_reason" : "",
+            "rationale" : "The duration<=0 skip logic is implemented inside the schedule function in Schedule.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "duration"
+            ],
+            "requirement" : "A task with duration <= 0 is skipped entirely: not included in the result and the current time does not advance.",
+            "source_clause_ids" : [
+              "C7",
+              "C8",
+              "C13"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "[(a,30,60),(b,40,50),(c,20,100)] sorted b,a,c: b completes at 40, a would complete at 70>60 so excluded (time stays 40), c completes at 40+20=60<=100, result [\"b\",\"c\"] \/ [(a,10,5),(b,10,100)] sorted a,b: a excluded (10>5, time stays 0), b c",
+            "no_change_reason" : "",
+            "rationale" : "The time-advancement logic (only add duration on completion) is implemented inside the schedule function in Schedule.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "duration",
+              "deadline"
+            ],
+            "requirement" : "When a task is excluded (misses deadline or duration<=0), the current time does not advance for that task; only completed tasks advance the clock.",
+            "source_clause_ids" : [
+              "C8",
+              "C9",
+              "C13"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/SchedKit\/Schedule.swift"
+      ],
+      "index" : 2,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "[(a, 30, 60), (b, 40, 50), (c, 20, 100)] → [\"b\", \"c\"]",
+            "no_change_reason" : "",
+            "rationale" : "The function signature and body live in Schedule.swift which is the only editable file.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "name",
+              "duration"
+            ],
+            "requirement" : "Implement the `schedule` function that accepts an array of tasks (each with name, duration, deadline) and returns an array of task names that can be completed by their deadline.",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "[(a, 30, 60), (b, 40, 50), (c, 20, 100)] → sorted order b(50)→a(60)→c(100) \/ [(x, 10, 50), (y, 10, 50)] → stable order x then y",
+            "no_change_reason" : "",
+            "rationale" : "Sorting logic is implemented inside the schedule function in Schedule.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "deadline"
+            ],
+            "requirement" : "Sort tasks by deadline ascending, breaking ties by input order (stable sort).",
+            "source_clause_ids" : [
+              "C4",
+              "C5"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "completion time == deadline → included \/ completion time == deadline + 1 → excluded \/ completion time == deadline - 1 → included",
+            "no_change_reason" : "",
+            "rationale" : "The completion check logic is inside the schedule function in Schedule.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "duration",
+              "deadline"
+            ],
+            "requirement" : "Execute tasks one by one in sorted order; a task is completed if its completion time (cumulative time) is less than or equal to its deadline.",
+            "source_clause_ids" : [
+              "C2",
+              "C6"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "duration == 0 → skipped, time unchanged \/ duration == -5 → skipped, time unchanged \/ duration == 1 → executed normally",
+            "no_change_reason" : "",
+            "rationale" : "The duration check and skip logic is inside the schedule function in Schedule.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "duration"
+            ],
+            "requirement" : "Tasks with duration <= 0 are skipped: not included in the result and do not advance the cumulative time.",
+            "source_clause_ids" : [
+              "C7",
+              "C8",
+              "C13"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SchedKit\/Schedule.swift"
+            ],
+            "example" : "[(a, 30, 60), (b, 40, 50), (c, 20, 100)] → sorted b→a→c → b: time=40 ≤ 50 ✓ → a: time=70 > 60 ✗ (time stays 40) → c: time=60 ≤ 100 ✓ → [\"b\", \"c\"]",
+            "no_change_reason" : "",
+            "rationale" : "This is the concrete test case that validates the full implementation in Schedule.swift.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "schedule",
+              "tasks",
+              "name",
+              "duration"
+            ],
+            "requirement" : "The example tasks (a, 30, 60), (b, 40, 50), (c, 20, 100) produce result [\"b\", \"c\"]: b completes at 40 ≤ 50, a completes at 70 > 60 (excluded, time stays at 40), c completes at 60 ≤ 100.",
+            "source_clause_ids" : [
+              "C9",
+              "C10",
+              "C11",
+              "C12"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    }
+  ],
+  "coveredClauseCount" : 13,
+  "escalation" : "NOT_REQUESTED",
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: A developer could assume that when a task exceeds its deadline, time should still advance by that task's duration, causing subsequent tasks to also potentially be excluded.",
+      "COUNTEREXAMPLE: [(x, 10, 5), (y, 10, 100)] — x completes at 10 > 5 (excluded), but if time advances to 10, y also completes at 20 which is ≤ 100 (included). If time does NOT advance, y still starts at 0, completes at 10 ≤ 100 (included). Both pass, but with (x, 10, 5), (y, 10, 100), (z, 10, 15): correct answer is [\"y\",\"z\"] (time stays 0 after x excluded, y completes at 10≤100, z completes at 20>15 excluded → actually just [\"y\"]). If time wrongly advances: x→time=10, y→time=20≤100✓, z→time=30>15✗ → [\"y\"]. Same. Let me pick a better one. [(x, 10, 5), (y, 5, 12)]: correct: x excluded (10>5), time stays 0, y completes at 5≤12✓ → [\"y\"]. Wrong: x excluded but time→10, y completes at 15>12✗ → [].",
+      "ASSUMPTION: A developer could assume that stable sorting by deadline should use a strict less-than comparison without considering input order, causing tasks with equal deadlines to be reordered.",
+      "COUNTEREXAMPLE: [(b, 5, 10), (a, 5, 10)] — both have deadline 10 and duration 5, so stable order means b first then a. Both complete within deadline. Result should be [\"b\",\"a\"], but an unstable sort could produce [\"a\",\"b\"].",
+      "ASSUMPTION: A developer could assume that duration ≤ 0 tasks should still be sorted by deadline and considered in the execution order, potentially blocking or delaying other tasks.",
+      "COUNTEREXAMPLE: [(a, 0, 5), (b, 10, 20)] — a has duration 0, sorted first (deadline 5). If a is not skipped but instead \"completes\" at time 0, it's included in the result. Correct behavior: a is skipped entirely, b completes at 10≤20 → [\"b\"]."
+    ],
+    "elapsedSeconds" : 142.72393133299192,
+    "format" : "compact",
+    "outcome" : "examinerPassed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+      "examiner_ResultNamesAreSubsetOfInputNames"
+    ],
+    "reverified" : {
+
+    },
+    "weak" : [
+      "examiner_CompletionOnePastDeadlineIsExcluded",
+      "examiner_ResultPreservesExecutionOrderNotInputOrder"
+    ]
+  },
+  "executionEvidence" : {
+    "attempt" : 1,
+    "build" : "PASS",
+    "gateRelaxations" : [
+
+    ],
+    "protectedFilesUnchanged" : true,
+    "recoveryActions" : [
+      "clauseReplan(OBJECTIVE_CLAUSE_UNCOVERED)"
+    ],
+    "tests" : "PASS"
+  },
+  "extractionFailure" : false,
+  "fallbackUsed" : false,
+  "finalClauseCoverage" : "13\/13",
+  "focusedTests" : "isolated SwiftPM PASS",
+  "harnessResult" : "REQUIREMENT_VERIFICATION_PENDING",
+  "humanInterventionsDuringRun" : 0,
+  "initialCandidates" : [
+    {
+      "candidateFile" : "Sources\/SchedKit\/Schedule.swift",
+      "candidateSymbol" : "schedule",
+      "clauseText" : "スケジュール schedule を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    }
+  ],
+  "LOCAL_AUTONOMOUS_VERIFIER" : false,
+  "mandatoryClauseCount" : 13,
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "modelCompilerRepair" : "NOT_RUN",
+  "modelFirstPass" : "MODEL_FIRST_PASS_PASS",
+  "modelPlanCalls" : 2,
+  "modelProposalCount" : 1,
+  "modelRequirementReplan" : "NOT_RUN",
+  "modelResult" : "UNVERIFIED",
+  "modelTargetDiscoveryCalls" : 0,
+  "modelUsage" : {
+    "calls" : 6,
+    "failedCalls" : 0,
+    "promptBytes" : 38152,
+    "responseBytes" : 17350,
+    "seconds" : 166.21762433293043
+  },
+  "objective" : "スケジュール schedule を実装してください。タスク（名前、所要分、締切分）の配列を受け取り、締切の早い順（同点は入力順）に1つずつ実行した場合に、締切までに完了できるタスク名だけを、実行順で返します。完了時刻が締切ちょうどの場合は完了できます。所要分が0以下のタスクは実行できません（結果に含めず、時刻も進みません）。例：[(a, 30, 60), (b, 40, 50), (c, 20, 100)] は締切順 b→a→c で、bは40分に完了、aは70分で締切60を超えるため除外、cは60分に完了し、結果は [\"b\", \"c\"] です（除外されたタスクの時間は進みません）。",
+  "objectiveClauseCount" : 13,
+  "objectiveClauses" : [
+    {
+      "features" : [
+
+      ],
+      "id" : "C1",
+      "mandatory" : true,
+      "range" : [
+        0,
+        25
+      ],
+      "text" : "スケジュール schedule を実装してください",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C2",
+      "mandatory" : true,
+      "range" : [
+        26,
+        77
+      ],
+      "text" : "タスク（名前、所要分、締切分）の配列を受け取り、締切の早い順（同点は入力順）に1つずつ実行した場合に、締切までに完了できるタスク名だけを、実行順で返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C3",
+      "mandatory" : true,
+      "range" : [
+        30,
+        10
+      ],
+      "text" : "名前、所要分、締切分",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C4",
+      "mandatory" : true,
+      "range" : [
+        50,
+        26
+      ],
+      "text" : "締切の早い順（同点は入力順）に1つずつ実行した場合に",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C5",
+      "mandatory" : true,
+      "range" : [
+        57,
+        6
+      ],
+      "text" : "同点は入力順",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C6",
+      "mandatory" : true,
+      "range" : [
+        104,
+        21
+      ],
+      "text" : "完了時刻が締切ちょうどの場合は完了できます",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "negation",
+        "numericConstraint"
+      ],
+      "id" : "C7",
+      "mandatory" : true,
+      "range" : [
+        126,
+        36
+      ],
+      "text" : "所要分が0以下のタスクは実行できません（結果に含めず、時刻も進みません）",
+      "type" : "negation"
+    },
+    {
+      "features" : [
+        "negation"
+      ],
+      "id" : "C8",
+      "mandatory" : true,
+      "range" : [
+        146,
+        15
+      ],
+      "text" : "結果に含めず、時刻も進みません",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C9",
+      "mandatory" : true,
+      "range" : [
+        163,
+        130
+      ],
+      "text" : "例：[(a, 30, 60), (b, 40, 50), (c, 20, 100)] は締切順 b→a→c で、bは40分に完了、aは70分で締切60を超えるため除外、cは60分に完了し、結果は [\"b\", \"c\"] です（除外されたタスクの時間は進みません）",
+      "type" : "numericConstraint"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C10",
+      "mandatory" : true,
+      "range" : [
+        167,
+        9
+      ],
+      "text" : "a, 30, 60",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C11",
+      "mandatory" : true,
+      "range" : [
+        180,
+        9
+      ],
+      "text" : "b, 40, 50",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C12",
+      "mandatory" : true,
+      "range" : [
+        193,
+        10
+      ],
+      "text" : "c, 20, 100",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C13",
+      "mandatory" : true,
+      "range" : [
+        275,
+        17
+      ],
+      "text" : "除外されたタスクの時間は進みません",
+      "type" : "parenthetical"
+    }
+  ],
+  "permittedFiles" : [
+    "Sources\/SchedKit\/Schedule.swift"
+  ],
+  "phase" : "testsPassedRequirementVerificationPending",
+  "planSimilarities" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "index" : 2,
+      "similarity" : 0.53500000000000003
+    }
+  ],
+  "preTaskHealth" : {
+    "measurement" : {
+      "chunks" : 170,
+      "context" : "b5r-s-167-2026-12-20t055952z:preTask",
+      "decodeChunksPerSecond" : 38.088901750455662,
+      "firstTokenSeconds" : 2.4881515420274809,
+      "healthy" : true,
+      "lowPowerMode" : false,
+      "measuredAt" : "2026-12-20T05:59:59Z",
+      "memoryPressureLevel" : 2,
+      "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "onACPower" : true,
+      "promptBytes" : 3533,
+      "swapUsedBytes" : 8610447360,
+      "thermalState" : "nominal"
+    },
+    "verdict" : {
+      "healthy" : true,
+      "reasons" : [
+
+      ],
+      "reference" : {
+        "decodeChunksPerSecond" : 38.088901750455662,
+        "measuredAt" : "2026-12-20T05:59:59Z",
+        "promptBytesPerSecond" : 1419.9295904304606,
+        "source" : "recentHealthy"
+      }
+    }
+  },
+  "promotionEligible" : false,
+  "protectedTestAssistedPromotion" : 0,
+  "readOnlyEvidence" : [
+
+  ],
+  "recoveryActions" : [
+    "clauseReplan(OBJECTIVE_CLAUSE_UNCOVERED)"
+  ],
+  "recoveryBudget" : {
+    "perKind" : 1,
+    "task" : 2
+  },
+  "recoveryBudgetUsed" : [
+    "clauseReplan"
+  ],
+  "requirementCount" : 5,
+  "requirementVerification" : {
+    "request" : "requirement-verification-request.json",
+    "requiredItems" : [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "C8",
+      "C9",
+      "C10",
+      "C11",
+      "C12",
+      "C13",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5"
+    ],
+    "status" : "PENDING"
+  },
+  "reverseReferenceAddedReadOnlyCount" : 0,
+  "reverseReferenceExpansion" : [
+
+  ],
+  "rollbackResult" : "NOT_ATTEMPTED",
+  "scopeSource" : "package",
+  "selectedFiles" : [
+    "Sources\/SchedKit\/Schedule.swift"
+  ],
+  "selectedTests" : [
+
+  ],
+  "selectionReasons" : {
+    "Sources\/SchedKit\/Schedule.swift" : [
+      "named in objective",
+      "lexical score 60"
+    ]
+  },
+  "targetCandidates" : [
+    {
+      "candidateFile" : "Sources\/SchedKit\/Schedule.swift",
+      "candidateSymbol" : "schedule",
+      "clauseText" : "スケジュール schedule を実装してください",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C1",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    }
+  ],
+  "targetCoverage" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "Implement the `schedule` function that accepts an array of tasks (each with name, duration, deadline) and returns an array of task names that can be completed by their deadline.",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "Sort tasks by deadline ascending, with ties broken by input order (stable sort).",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "Execute tasks one by one in sorted order; a task is completed if its completion time (current time + duration) is less than or equal to its deadline.",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "A task with duration <= 0 is skipped entirely: not included in the result and the current time does not advance.",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "When a task is excluded (misses deadline or duration<=0), the current time does not advance for that task; only completed tasks advance the clock.",
+          "requirementID" : "R5"
+        }
+      ],
+      "index" : 1
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "Implement the `schedule` function that accepts an array of tasks (each with name, duration, deadline) and returns an array of task names that can be completed by their deadline.",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "Sort tasks by deadline ascending, breaking ties by input order (stable sort).",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "Execute tasks one by one in sorted order; a task is completed if its completion time (cumulative time) is less than or equal to its deadline.",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "Tasks with duration <= 0 are skipped: not included in the result and do not advance the cumulative time.",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SchedKit\/Schedule.swift"
+          ],
+          "existingSymbols" : [
+            "schedule"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SchedKit\/Schedule.swift",
+          "requirement" : "The example tasks (a, 30, 60), (b, 40, 50), (c, 20, 100) produce result [\"b\", \"c\"]: b completes at 40 ≤ 50, a completes at 70 > 60 (excluded, time stays at 40), c completes at 60 ≤ 100.",
+          "requirementID" : "R5"
+        }
+      ],
+      "index" : 2
+    }
+  ],
+  "targetDiscoveryCount" : 0,
+  "testsPassedHarnessResult" : "HARNESS_RECOVERED_SUCCESS",
+  "uncoveredClauseIDs" : [
+
+  ],
+  "underEscalationDetected" : false,
+  "verificationMode" : "external_manual_independent_review"
+}

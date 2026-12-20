@@ -1,0 +1,37 @@
+{
+  "allowedOperations" : [
+    "build"
+  ],
+  "allowedPaths" : [
+    "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-167-2026-12-20t055952z-holdout\/.harness-execution"
+  ],
+  "executionPolicyRevision" : "swiftpm-contained-v1-experimental",
+  "exitStatus" : 0,
+  "filesChanged" : [
+
+  ],
+  "integrityViolation" : false,
+  "networkPolicy" : "deny",
+  "output" : "warning: 'b5r-s-167-2026-12-20t055952z-holdout': ld: warning: building for macOS-12.0, but linking with dylib '@rpath\/libPackageDescription.dylib' which was built for newer version 14.0\nBuilding for debugging...\n[0\/2] Write sources\n[1\/2] Write swift-version--58304C5D6DBC2206.txt\n[3\/5] Compiling OrderKit Stock.swift\n[4\/5] Compiling OrderKit Order.swift\n[5\/5] Emitting module OrderKit\nBuild complete! (2.98s)\nwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https:\/\/github.com\/swiftlang\/swift-package-manager\/issues if you are unable to adopt the default build system.",
+  "policyViolation" : "OS denial telemetry unavailable; integrity checked separately",
+  "protectedIntegrity" : true,
+  "protectedPaths" : [
+    "Tests\/OrderKitTests\/AcceptanceTests.swift",
+    "Tests\/OrderKitTests\/HoldoutTests.swift"
+  ],
+  "sourceHashesBefore" : {
+    ".harness-execution-host.lock" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "Package.swift" : "8e7add98f446bddc785a8119243b485d8c9898c456c25daa6607bb88745862f8",
+    "Sources\/OrderKit\/Order.swift" : "0503ebe3f9f97338dad2543492c6eb7dec4a4250b1002dec251886ffb466b89b",
+    "Sources\/OrderKit\/Stock.swift" : "a2298ce0931ff15e5330da7f6688a8470edecb27ea53576b6c38987e22bf08f0",
+    "task.json" : "8bfe47427862e84634f05201a2305f2c31a5dfbf21121807f1abe4f969980f05",
+    "Tests\/OrderKitTests\/AcceptanceTests.swift" : "8929bef3a1ab70140ce8529057cebfe2323fd4f797b99ac533a9171faa61636d",
+    "Tests\/OrderKitTests\/HoldoutTests.swift" : "56b68d1a39716903d5f86ee9510a7165e5e5dbaeb517e014fcf9c13020e1eae2"
+  },
+  "stableIntegrity" : "notMeasured",
+  "status" : "commandPassed",
+  "supervisorDirectory" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/batch15-regression-20261220-fixedhead-f972b5a\/runs\/s-167-2026-12-20t055952z\/holdout\/session-65E458B3-7927-4BC4-B483-DF8915D69E88",
+  "taskID" : "b5r-s-167-2026-12-20t055952z-holdout",
+  "testResult" : "notVerified",
+  "worktree" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-167-2026-12-20t055952z-holdout"
+}

@@ -1,0 +1,988 @@
+{
+  "attempt" : 1,
+  "attempts" : [
+    {
+      "attempt" : 1,
+      "changedLines" : [
+        {
+          "added" : 5,
+          "file" : "Sources\/CouponKit\/Coupon.swift",
+          "removed" : 1
+        },
+        {
+          "added" : 4,
+          "file" : "Sources\/CouponKit\/Total.swift",
+          "removed" : 1
+        }
+      ],
+      "editable" : [
+        "Sources\/CouponKit\/Coupon.swift",
+        "Sources\/CouponKit\/Total.swift"
+      ],
+      "editOrder" : [
+        "Sources\/CouponKit\/Coupon.swift",
+        "Sources\/CouponKit\/Total.swift"
+      ],
+      "firstCompile" : "PASS",
+      "isolatedBuild" : "PASS",
+      "partialApply" : false,
+      "proposal" : "{\"edits\":[{\"operation\":\"replace_exact\",\"new_text\":\"public func applyCoupon(total: Int, couponPercent: Int, cap: Int) -> Int {\\n    if total <= 0 { return 0 }\\n    let clamped = min(max(couponPercent, 0), 100)\\n    let discount = total * clamped \/ 100\\n    let capped = min(discount, cap)\\n    return total - capped\\n}\",\"expected_old_text\":\"public func applyCoupon(total: Int, couponPercent: Int, cap: Int) -> Int {\\n    return total\\n}\",\"file\":\"Sources\/CouponKit\/Coupon.swift\"},{\"operation\":\"replace_exact\",\"new_text\":\"public func finalTotal(total: Int, couponPercent: Int, cap: Int, taxPercent: Int) -> Int {\\n    let afterCoupon = applyCoupon(total: total, couponPercent: couponPercent, cap: cap)\\n    let tax = max(taxPercent, 0)\\n    let taxAmount = afterCoupon * tax \/ 100\\n    return afterCoupon + taxAmount\\n}\",\"expected_old_text\":\"public func finalTotal(total: Int, couponPercent: Int, cap: Int, taxPercent: Int) -> Int {\\n    return total\\n}\",\"file\":\"Sources\/CouponKit\/Total.swift\"}]}",
+      "readOnly" : [
+
+      ],
+      "scopeViolations" : [
+
+      ],
+      "verification" : "PASS"
+    }
+  ],
+  "capabilityValid" : true,
+  "clauseCarryOver" : [
+    {
+      "carried" : 1,
+      "index" : 2,
+      "uncoveredAfter" : [
+
+      ],
+      "uncoveredBefore" : [
+        "C9"
+      ]
+    }
+  ],
+  "clauseCoverageChecks" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10",
+        "C11"
+      ],
+      "index" : 1,
+      "requirementCount" : 2,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10",
+        "C11"
+      ],
+      "index" : 2,
+      "requirementCount" : 7,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    }
+  ],
+  "clauseReplanCount" : 1,
+  "completionSeconds" : 197.30404603481293,
+  "contextBytes" : 242,
+  "contextEntries" : [
+    {
+      "editable" : true,
+      "path" : "Sources\/CouponKit\/Coupon.swift",
+      "reasons" : [
+        "named in objective",
+        "lexical score 60"
+      ],
+      "relation" : "named in objective",
+      "role" : "target",
+      "score" : 60
+    },
+    {
+      "editable" : true,
+      "path" : "Sources\/CouponKit\/Total.swift",
+      "reasons" : [
+        "named in objective",
+        "lexical score 60"
+      ],
+      "relation" : "named in objective",
+      "role" : "target",
+      "score" : 60
+    }
+  ],
+  "contextFileCount" : 2,
+  "contextSeconds" : 0.052559971809387207,
+  "coveragePlans" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/CouponKit\/Coupon.swift",
+        "Sources\/CouponKit\/Total.swift"
+      ],
+      "index" : 1,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/CouponKit\/Coupon.swift"
+            ],
+            "example" : "合計10000円・20%・cap1500 → 割引1500円・返り値8500 \/ 合計10000円・20%・cap2000 → 割引2000円・返り値8000 \/ 合計10000円・0%・cap1500 → 割引0円・返り値10000 \/ 合計10000円・100%・cap1500 → 割引1500円・返り値8500 \/ 合計0円・20%・cap1500 → 返り値0 \/ 合計-100円・20%・cap1500 → 返り値0 \/ 合計1円・1%・cap100 → 割引0円(0",
+            "no_change_reason" : "",
+            "rationale" : "applyCoupon は Coupon.swift に定義されており、割引率を0〜100にクランプし、合計が0以下なら0を返し、割引額 = min(total * couponPercent \/ 100, cap) を1円未満切り捨てで計算して total - discount を返す。",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "applyCoupon",
+              "total",
+              "couponPercent",
+              "cap"
+            ],
+            "requirement" : "applyCoupon: 合計金額から割引率（パーセント）分の割引を引いた金額を返し、割引率は0〜100にクランプ、合計が0以下なら0を返す。割引額はcapで上限制限し1円未満切り捨て。",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C10",
+              "C11"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/CouponKit\/Total.swift"
+            ],
+            "example" : "合計10000円・20%割引・cap1500・税率10% → 8500 + 850(税額) = 9350 \/ 合計10000円・20%割引・cap1500・税率-5% → 税率0として8500 + 0 = 8500 \/ 合計10000円・20%割引・cap1500・税率0% → 8500 + 0 = 8500 \/ 合計8500円・税率1% → 8500 + 85 = 8585 \/ 合計8501円・税率1% → 8501 + 85(85.01切り捨て) = 8586",
+            "no_change_reason" : "",
+            "rationale" : "finalTotal は Total.swift に定義されており、applyCoupon でクーポン適用後の金額に税率（負は0にクランプ）の税額を1円未満切り捨てで加算して返す。",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "finalTotal",
+              "total",
+              "couponPercent",
+              "cap"
+            ],
+            "requirement" : "finalTotal: クーポン適用後の金額に税率（パーセント、負は0として扱う）の税額を1円未満切り捨てで加算して返す。",
+            "source_clause_ids" : [
+              "C1",
+              "C7",
+              "C8",
+              "C9"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/CouponKit\/Coupon.swift",
+        "Sources\/CouponKit\/Total.swift"
+      ],
+      "index" : 2,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/CouponKit\/Coupon.swift"
+            ],
+            "example" : "合計10000円・20%・cap1500 → 割引1500円・返り値8500 \/ 合計10000円・20%・cap2000 → 割引2000円・返り値8000 \/ 合計10000円・20%・cap1999 → 割引1999円・返り値8001 \/ 合計10000円・20%・cap2001 → 割引2000円・返り値8000 \/ 合計10000円・0%・cap1500 → 割引0円・返り値10000 \/ 合計10000円・100%・cap1500 → 割引1500円・返り値850",
+            "no_change_reason" : "",
+            "rationale" : "Coupon.swift の applyCoupon を実装するだけでこの要件を満たす。",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "applyCoupon",
+              "total",
+              "couponPercent",
+              "cap"
+            ],
+            "requirement" : "applyCoupon は合計金額から割引率（パーセント）分の割引額を引いた金額を返す。割引額は cap を超えない。割引額の1円未満は切り捨て。割引率は0〜100に収め、合計が0以下なら0を返す。",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C10",
+              "C11"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/CouponKit\/Coupon.swift"
+            ],
+            "example" : "合計0円・20%・cap1500 → 0 \/ 合計-100円・20%・cap1500 → 0 \/ 合計1円・20%・cap1500 → 0（割引0.2円切り捨て） \/ 合計10000円・0%・cap1500 → 10000 \/ 合計10000円・100%・cap1500 → 8500 \/ 合計10000円・20%・cap1999 → 8001 \/ 合計10000円・20%・cap2000 → 8000 \/ 合計10000円・20%・cap2001 → 8000",
+            "no_change_reason" : "",
+            "rationale" : "Coupon.swift の applyCoupon 内で割引率のclampとcapのmin、合計0以下のガードを実装する。",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "finalTotal",
+              "total",
+              "couponPercent",
+              "cap"
+            ],
+            "requirement" : "applyCoupon の割引率境界：0%なら割引0、100%なら割引はcapまで。cap境界：割引額がcap未満ならそのまま、cap以上ならcap。合計0以下なら0を返す。",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/CouponKit\/Coupon.swift"
+            ],
+            "example" : "合計9999円・33%・cap5000 → 割引3299.67→3299円・返り値6700 \/ 合計10000円・33%・cap5000 → 割引3300円・返り値6700 \/ 合計10000円・20%・cap1500 → 割引1500円・返り値8500",
+            "no_change_reason" : "",
+            "rationale" : "Coupon.swift の applyCoupon 内で整数除算による切り捨てを実装する。",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "finalTotal",
+              "total",
+              "couponPercent",
+              "cap"
+            ],
+            "requirement" : "applyCoupon の割引額切り捨て：割引額（total * couponPercent \/ 100）の1円未満を切り捨ててからcapとのminを取る。",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/CouponKit\/Coupon.swift"
+            ],
+            "example" : "合計10000円・100%・cap1500 → 8500（最大割引率） \/ 合計10000円・20%・cap10000 → 8000（capが割引額より大きい） \/ 合計10000円・20%・cap8000 → 8000（capちょうど） \/ 合計10000円・20%・cap7999 → 8001（capの1つ下） \/ 合計0円・50%・cap1000 → 0（合計0以下）",
+            "no_change_reason" : "",
+            "rationale" : "Coupon.swift の applyCoupon 内で境界値を正しく処理する。",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "finalTotal",
+              "total",
+              "couponPercent",
+              "cap"
+            ],
+            "requirement" : "applyCoupon の最大境界：couponPercent=100 が最大値であり、合計が0以下が最小境界。capが割引額の最大値。",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/CouponKit\/Coupon.swift"
+            ],
+            "example" : "合計0円・20%・cap1500 → 0 \/ 合計-1円・20%・cap1500 → 0 \/ 合計-10000円・50%・cap5000 → 0 \/ 合計1円・20%・cap1500 → 0（割引0.2円切り捨てで0） \/ 合計10000円・20%・cap1500 → 8500",
+            "no_change_reason" : "",
+            "rationale" : "Coupon.swift の applyCoupon 冒頭で total <= 0 のガードを実装する。",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "finalTotal",
+              "total",
+              "couponPercent",
+              "cap"
+            ],
+            "requirement" : "applyCoupon の合計0以下境界：合計が0以下の場合は0を返す。",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/CouponKit\/Coupon.swift"
+            ],
+            "example" : "合計10000円・20%・cap1999 → 8001 \/ 合計10000円・20%・cap2000 → 8000 \/ 合計10000円・20%・cap2001 → 8000",
+            "no_change_reason" : "",
+            "rationale" : "Coupon.swift の applyCoupon 内で min(discount, cap) を実装する。",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "finalTotal",
+              "total",
+              "couponPercent",
+              "cap"
+            ],
+            "requirement" : "applyCoupon の cap 境界：割引額がcapちょうどとcapの1つ上の値で結果が変わらないことを確認する。",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    }
+  ],
+  "coveredClauseCount" : 11,
+  "escalation" : "NOT_REQUESTED",
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: The developer uses `total * couponPercent \/ 100` which truncates toward zero for negative totals, so a negative total would produce a negative discount and a negative result instead of returning 0.",
+      "COUNTEREXAMPLE: `applyCoupon(total: -100, couponPercent: 20, cap: 1500)` — if the total ≤ 0 guard is missing, this yields −20 instead of 0.",
+      "ASSUMPTION: The developer applies the cap before the 100-division (e.g. `min(total * couponPercent, cap) \/ 100`), producing a different discount for small totals.",
+      "COUNTEREXAMPLE: `applyCoupon(total: 100, couponPercent: 20, cap: 1500)` — correct order gives discount = 20 → 80; wrong order gives `min(20, 1500)\/100 = 0` → 100.",
+      "ASSUMPTION: The developer computes tax as `afterCoupon * taxPercent \/ 100` using integer arithmetic, but accidentally computes it as `total * taxPercent \/ 100` (before coupon), ignoring the coupon reduction.",
+      "COUNTEREXAMPLE: `finalTotal(total: 10000, couponPercent: 20, cap: 5000, taxPercent: 10)` — correct: afterCoupon=8000, tax=800 → 8800; wrong: tax=1000 → 9000."
+    ],
+    "elapsedSeconds" : 97.88005937502021,
+    "format" : "compact",
+    "outcome" : "examinerPassed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+      "examiner_counterexampleCapExactlyDiscount",
+      "examiner_counterexampleCapOneAboveDiscount",
+      "examiner_counterexampleCapOneBelowDiscount",
+      "examiner_counterexampleCapOrderSmallTotal",
+      "examiner_counterexampleCouponPercentClampAbove",
+      "examiner_counterexampleCouponPercentClampBelow",
+      "examiner_counterexampleNegativeTotalGuard",
+      "examiner_counterexampleTaxOnCouponReducedAmount",
+      "examiner_counterexampleTaxPercentNegative",
+      "examiner_counterexampleTaxTruncation"
+    ],
+    "reverified" : {
+
+    },
+    "weak" : [
+
+    ]
+  },
+  "executionEvidence" : {
+    "attempt" : 1,
+    "build" : "PASS",
+    "gateRelaxations" : [
+
+    ],
+    "protectedFilesUnchanged" : true,
+    "recoveryActions" : [
+      "clauseReplan(planContract)"
+    ],
+    "tests" : "PASS"
+  },
+  "extractionFailure" : false,
+  "fallbackUsed" : false,
+  "finalClauseCoverage" : "11\/11",
+  "focusedTests" : "isolated SwiftPM PASS",
+  "harnessResult" : "REQUIREMENT_VERIFICATION_PENDING",
+  "humanInterventionsDuringRun" : 0,
+  "initialCandidates" : [
+    {
+      "candidateFile" : "Sources\/CouponKit\/Coupon.swift",
+      "candidateSymbol" : "Coupon",
+      "clauseText" : "Coupon.swift の applyCoupon は、合計金額から割引率（パーセント）分の割引を引いて返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Sources\/CouponKit\/Total.swift",
+      "candidateSymbol" : "Total",
+      "clauseText" : "Total.swift の finalTotal は、クーポン適用後の金額に税率（パーセント、負は0として扱う）の税額（1円未満切り捨て）を加えて返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C7",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "swift",
+      "clauseText" : "Coupon.swift の applyCoupon は、合計金額から割引率（パーセント）分の割引を引いて返します",
+      "evidenceType" : "referenced_symbol",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier is referenced in file",
+      "score" : 78
+    }
+  ],
+  "LOCAL_AUTONOMOUS_VERIFIER" : false,
+  "mandatoryClauseCount" : 11,
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "modelCompilerRepair" : "NOT_RUN",
+  "modelFirstPass" : "MODEL_FIRST_PASS_PASS",
+  "modelPlanCalls" : 2,
+  "modelProposalCount" : 1,
+  "modelRequirementReplan" : "NOT_RUN",
+  "modelResult" : "UNVERIFIED",
+  "modelTargetDiscoveryCalls" : 0,
+  "modelUsage" : {
+    "calls" : 5,
+    "failedCalls" : 0,
+    "promptBytes" : 35354,
+    "responseBytes" : 14196,
+    "seconds" : 149.58462191803847
+  },
+  "objective" : "クーポンと税を2ファイルで実装してください。Coupon.swift の applyCoupon は、合計金額から割引率（パーセント）分の割引を引いて返します。割引額には上限 cap があり、割引額の1円未満は切り捨てます。割引率は0〜100に収め、合計が0以下の場合は0を返します。Total.swift の finalTotal は、クーポン適用後の金額に税率（パーセント、負は0として扱う）の税額（1円未満切り捨て）を加えて返します。例：合計10000円、20%割引・上限1500円なら割引は1500円で8500円、税率10%で9350円です。",
+  "objectiveClauseCount" : 11,
+  "objectiveClauses" : [
+    {
+      "features" : [
+
+      ],
+      "id" : "C1",
+      "mandatory" : true,
+      "range" : [
+        0,
+        21
+      ],
+      "text" : "クーポンと税を2ファイルで実装してください",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C2",
+      "mandatory" : true,
+      "range" : [
+        22,
+        57
+      ],
+      "text" : "Coupon.swift の applyCoupon は、合計金額から割引率（パーセント）分の割引を引いて返します",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C3",
+      "mandatory" : true,
+      "range" : [
+        61,
+        5
+      ],
+      "text" : "パーセント",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C4",
+      "mandatory" : true,
+      "range" : [
+        80,
+        31
+      ],
+      "text" : "割引額には上限 cap があり、割引額の1円未満は切り捨てます",
+      "type" : "numericConstraint"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C5",
+      "mandatory" : true,
+      "range" : [
+        112,
+        29
+      ],
+      "text" : "割引率は0〜100に収め、合計が0以下の場合は0を返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C6",
+      "mandatory" : true,
+      "range" : [
+        125,
+        16
+      ],
+      "text" : "合計が0以下の場合は0を返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C7",
+      "mandatory" : true,
+      "range" : [
+        142,
+        77
+      ],
+      "text" : "Total.swift の finalTotal は、クーポン適用後の金額に税率（パーセント、負は0として扱う）の税額（1円未満切り捨て）を加えて返します",
+      "type" : "numericConstraint"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C8",
+      "mandatory" : true,
+      "range" : [
+        183,
+        14
+      ],
+      "text" : "パーセント、負は0として扱う",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C9",
+      "mandatory" : true,
+      "range" : [
+        202,
+        8
+      ],
+      "text" : "1円未満切り捨て",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C10",
+      "mandatory" : true,
+      "range" : [
+        220,
+        54
+      ],
+      "text" : "例：合計10000円、20%割引・上限1500円なら割引は1500円で8500円、税率10%で9350円です",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C11",
+      "mandatory" : true,
+      "range" : [
+        231,
+        29
+      ],
+      "text" : "20%割引・上限1500円なら割引は1500円で8500円",
+      "type" : "conditional"
+    }
+  ],
+  "permittedFiles" : [
+    "Sources\/CouponKit\/Coupon.swift",
+    "Sources\/CouponKit\/Total.swift"
+  ],
+  "phase" : "testsPassedRequirementVerificationPending",
+  "planContractGaps" : [
+    [
+      "the objective states a maximum （最大） boundary but no requirement or example covers it; add that boundary case as \"input → expected result\""
+    ]
+  ],
+  "planSimilarities" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "index" : 2,
+      "similarity" : 0.23616236162361623
+    }
+  ],
+  "preTaskHealth" : {
+    "measurement" : {
+      "chunks" : 170,
+      "decodeChunksPerSecond" : 38.190065458962238,
+      "firstTokenSeconds" : 2.7541367920348421,
+      "healthy" : true,
+      "lowPowerMode" : false,
+      "measuredAt" : "2026-12-20T06:11:04Z",
+      "memoryPressureLevel" : 2,
+      "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "onACPower" : true,
+      "promptBytes" : 3533,
+      "swapUsedBytes" : 9541582848,
+      "thermalState" : "nominal"
+    },
+    "verdict" : {
+      "healthy" : true,
+      "reasons" : [
+
+      ],
+      "reference" : {
+        "decodeChunksPerSecond" : 38.088901750455662,
+        "measuredAt" : "2026-12-20T05:59:59Z",
+        "promptBytesPerSecond" : 1419.9295904304606,
+        "source" : "recentHealthy"
+      }
+    }
+  },
+  "promotionEligible" : false,
+  "protectedTestAssistedPromotion" : 0,
+  "readOnlyEvidence" : [
+
+  ],
+  "recoveryActions" : [
+    "clauseReplan(planContract)"
+  ],
+  "recoveryBudget" : {
+    "perKind" : 1,
+    "task" : 2
+  },
+  "recoveryBudgetUsed" : [
+    "clauseReplan"
+  ],
+  "requirementCount" : 7,
+  "requirementVerification" : {
+    "request" : "requirement-verification-request.json",
+    "requiredItems" : [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "C8",
+      "C9",
+      "C10",
+      "C11",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7"
+    ],
+    "status" : "PENDING"
+  },
+  "reverseReferenceAddedReadOnlyCount" : 0,
+  "reverseReferenceExpansion" : [
+
+  ],
+  "rollbackResult" : "NOT_ATTEMPTED",
+  "scopeSource" : "package",
+  "selectedFiles" : [
+    "Sources\/CouponKit\/Coupon.swift",
+    "Sources\/CouponKit\/Total.swift"
+  ],
+  "selectedTests" : [
+
+  ],
+  "selectionReasons" : {
+    "Sources\/CouponKit\/Coupon.swift" : [
+      "named in objective",
+      "lexical score 60"
+    ],
+    "Sources\/CouponKit\/Total.swift" : [
+      "named in objective",
+      "lexical score 60"
+    ]
+  },
+  "targetCandidates" : [
+    {
+      "candidateFile" : "Sources\/CouponKit\/Coupon.swift",
+      "candidateSymbol" : "Coupon",
+      "clauseText" : "Coupon.swift の applyCoupon は、合計金額から割引率（パーセント）分の割引を引いて返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Sources\/CouponKit\/Total.swift",
+      "candidateSymbol" : "Total",
+      "clauseText" : "Total.swift の finalTotal は、クーポン適用後の金額に税率（パーセント、負は0として扱う）の税額（1円未満切り捨て）を加えて返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C7",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "swift",
+      "clauseText" : "Coupon.swift の applyCoupon は、合計金額から割引率（パーセント）分の割引を引いて返します",
+      "evidenceType" : "referenced_symbol",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier is referenced in file",
+      "score" : 78
+    }
+  ],
+  "targetCoverage" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/CouponKit\/Coupon.swift"
+          ],
+          "existingSymbols" : [
+            "applyCoupon"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/CouponKit\/Coupon.swift",
+          "requirement" : "applyCoupon: 合計金額から割引率（パーセント）分の割引を引いた金額を返し、割引率は0〜100にクランプ、合計が0以下なら0を返す。割引額はcapで上限制限し1円未満切り捨て。",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/CouponKit\/Total.swift"
+          ],
+          "existingSymbols" : [
+            "finalTotal"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/CouponKit\/Total.swift",
+          "requirement" : "finalTotal: クーポン適用後の金額に税率（パーセント、負は0として扱う）の税額を1円未満切り捨てで加算して返す。",
+          "requirementID" : "R2"
+        }
+      ],
+      "index" : 1
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/CouponKit\/Coupon.swift"
+          ],
+          "existingSymbols" : [
+            "applyCoupon"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/CouponKit\/Coupon.swift",
+          "requirement" : "applyCoupon は合計金額から割引率（パーセント）分の割引額を引いた金額を返す。割引額は cap を超えない。割引額の1円未満は切り捨て。割引率は0〜100に収め、合計が0以下なら0を返す。",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/CouponKit\/Coupon.swift",
+            "Sources\/CouponKit\/Total.swift"
+          ],
+          "existingSymbols" : [
+            "applyCoupon",
+            "finalTotal"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/CouponKit\/Coupon.swift, Sources\/CouponKit\/Total.swift",
+          "requirement" : "applyCoupon の割引率境界：0%なら割引0、100%なら割引はcapまで。cap境界：割引額がcap未満ならそのまま、cap以上ならcap。合計0以下なら0を返す。",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/CouponKit\/Coupon.swift",
+            "Sources\/CouponKit\/Total.swift"
+          ],
+          "existingSymbols" : [
+            "applyCoupon",
+            "finalTotal"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/CouponKit\/Coupon.swift, Sources\/CouponKit\/Total.swift",
+          "requirement" : "applyCoupon の割引額切り捨て：割引額（total * couponPercent \/ 100）の1円未満を切り捨ててからcapとのminを取る。",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/CouponKit\/Coupon.swift",
+            "Sources\/CouponKit\/Total.swift"
+          ],
+          "existingSymbols" : [
+            "applyCoupon",
+            "finalTotal"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/CouponKit\/Coupon.swift, Sources\/CouponKit\/Total.swift",
+          "requirement" : "applyCoupon の最大境界：couponPercent=100 が最大値であり、合計が0以下が最小境界。capが割引額の最大値。",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/CouponKit\/Coupon.swift",
+            "Sources\/CouponKit\/Total.swift"
+          ],
+          "existingSymbols" : [
+            "applyCoupon",
+            "finalTotal"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/CouponKit\/Coupon.swift, Sources\/CouponKit\/Total.swift",
+          "requirement" : "applyCoupon の合計0以下境界：合計が0以下の場合は0を返す。",
+          "requirementID" : "R5"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/CouponKit\/Coupon.swift",
+            "Sources\/CouponKit\/Total.swift"
+          ],
+          "existingSymbols" : [
+            "applyCoupon",
+            "finalTotal"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/CouponKit\/Coupon.swift, Sources\/CouponKit\/Total.swift",
+          "requirement" : "applyCoupon の cap 境界：割引額がcapちょうどとcapの1つ上の値で結果が変わらないことを確認する。",
+          "requirementID" : "R6"
+        }
+      ],
+      "index" : 2
+    }
+  ],
+  "targetDiscoveryCount" : 0,
+  "testsPassedHarnessResult" : "HARNESS_RECOVERED_SUCCESS",
+  "uncoveredClauseIDs" : [
+
+  ],
+  "underEscalationDetected" : false,
+  "verificationMode" : "external_manual_independent_review"
+}
