@@ -1,0 +1,120 @@
+{
+  "a1WrongCount" : 0,
+  "correlatedErrorRateWhenColdWrong (=P(2nd also wrong | 1st wrong))" : null,
+  "falseAcceptanceRate" : 0,
+  "falseRejectionRate" : 0,
+  "perCase" : [
+    {
+      "a1" : "4900",
+      "a1Correct" : true,
+      "a2" : "4900",
+      "a2Correct" : true,
+      "category" : "複数ファイル・複数クランプ",
+      "id" : "H1-stackedClampsBothFiles",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "3108",
+      "a1Correct" : true,
+      "a2" : "3108",
+      "a2Correct" : true,
+      "category" : "複数ファイル・上限が効く場合",
+      "id" : "H2-capBindsAcrossFiles",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "10549",
+      "a1Correct" : true,
+      "a2" : "10549",
+      "a2Correct" : true,
+      "category" : "複数ファイル・複数条件（クランプ不発火）",
+      "id" : "H3-multiStepNoClampBinding",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "false",
+      "a1Correct" : true,
+      "a2" : "false",
+      "a2Correct" : true,
+      "category" : "暗黙の仕様（空ラベル）",
+      "id" : "H4-emptyDomainLabelAfterAt",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "false",
+      "a1Correct" : true,
+      "a2" : "false",
+      "a2Correct" : true,
+      "category" : "暗黙の仕様（空ラベル・中間）",
+      "id" : "H5-emptyMiddleDomainLabel",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "true",
+      "a1Correct" : true,
+      "a2" : "true",
+      "a2Correct" : true,
+      "category" : "複数条件（ドット数が多い）",
+      "id" : "H6-manyDomainParts",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "false",
+      "a1Correct" : true,
+      "a2" : "false",
+      "a2Correct" : true,
+      "category" : "複数条件（文字種の見落とし）",
+      "id" : "H7-digitsOnlyPassword",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "false",
+      "a1Correct" : true,
+      "a2" : "false",
+      "a2Correct" : true,
+      "category" : "複数ファイル・合算判定（仕様の例文そのもの）",
+      "id" : "H8-duplicateItemMergeFromSpecExample",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "false",
+      "a1Correct" : true,
+      "a2" : "false",
+      "a2Correct" : true,
+      "category" : "複数ファイル・合算判定（3行2品目）",
+      "id" : "H9-threeLineTwoNameMerge",
+      "kept" : false,
+      "kind" : "detection"
+    },
+    {
+      "a1" : "false",
+      "a1Correct" : true,
+      "a2" : "false",
+      "a2Correct" : true,
+      "category" : "複数条件（0個の行が1件あれば全体false）",
+      "id" : "H10-zeroQuantityLineAmongSufficientStock",
+      "kept" : true,
+      "kind" : "protection"
+    },
+    {
+      "a1" : "340",
+      "a1Correct" : true,
+      "a2" : "340",
+      "a2Correct" : true,
+      "category" : "複数条件（price<=0 と quantity<=0 の同時混在）",
+      "id" : "H11-fiveLineMultiConditionFilter",
+      "kept" : true,
+      "kind" : "protection"
+    }
+  ],
+  "totalCases" : 11,
+  "warmRescueRateWhenColdWrong" : null
+}
