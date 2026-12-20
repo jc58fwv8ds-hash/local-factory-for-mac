@@ -1,0 +1,66 @@
+{
+  "alphaFinal" : "import Foundation\npublic func alphaDouble(_ x: Int) -> Int { return x * 2 }\n",
+  "artifactCheck" : {
+    "alphaChangedFromOriginal" : true,
+    "alphaMarkedDeclined" : false,
+    "alphaMarkedResolved" : false,
+    "gammaChangedFromOriginal" : true,
+    "gammaMarkedDeclined" : false,
+    "gammaMarkedResolved" : false
+  },
+  "confirmed" : [
+    "examiner_alphaDoubleCase",
+    "examiner_gammaRankCase"
+  ],
+  "confirmOutcome" : "confirmed",
+  "examinerCheck" : {
+    "confirmed" : [
+      "examiner_alphaDoubleCase",
+      "examiner_gammaRankCase"
+    ],
+    "examples" : [
+      "alphaDouble に入力値5を渡す → alphaDouble の戻り値（入力の2倍）が、依頼から計算すると「10」、今回の修正では「6」",
+      "名前3件とスコア3件を渡して、スコアの降順で名前を並べ替え、同点はアルファベット順にする → 並べ替えられた名前の配列が、依頼から計算すると「[\"a\", \"b\", \"c\"]」、今回の修正では「[\"c\", \"b\", \"a\"]」"
+    ],
+    "files" : [
+      "Sources\/PartialKit\/Alpha.swift",
+      "Sources\/PartialKit\/Gamma.swift"
+    ],
+    "outcome" : "applied round 1",
+    "preRepairEvidence" : "examiner-repair-prerepair.json",
+    "repairRounds" : [
+      {
+        "diagnosis" : {
+          "CAUSE" : "`alphaDouble` returns `x + 1` (addition) instead of `x * 2` (doubling), yielding 6 instead of 10; `gammaRank` simply returns the input `names` array unchanged instead of sorting by scores descending with alphabetical tie-breaking, yielding `[\"c\",\"b\",\"a\"]` instead of `[\"a\",\"b\",\"c\"]`.",
+          "FIX_PLAN" : "Change `alphaDouble` to return `x * 2`; change `gammaRank` to zip names with scores, sort by score descending then name ascending, and return the sorted names — function signatures and visibility stay unchanged.",
+          "LOCATION" : "`Sources\/PartialKit\/Alpha.swift` in `alphaDouble` (the return expression) and `Sources\/PartialKit\/Gamma.swift` in `gammaRank` (the return expression).",
+          "RECHECK" : "`alphaDouble(5)` → `5 * 2` → `10` ✓; `gammaRank([\"c\",\"b\",\"a\"], [3,5,5])` → pairs `(c,3),(b,5),(a,5)` → sort by score desc then name asc → `(a,5),(b,5),(c,3)` → `[\"a\",\"b\",\"c\"]` ✓."
+        },
+        "files" : [
+          "Sources\/PartialKit\/Alpha.swift",
+          "Sources\/PartialKit\/Gamma.swift"
+        ],
+        "observedAfter" : [
+
+        ],
+        "outcome" : "applied",
+        "round" : 1,
+        "similarityToPrevious" : -1,
+        "stillFailing" : [
+
+        ]
+      }
+    ],
+    "verdicts" : {
+      "examiner_alphaDoubleCase" : "code_wrong",
+      "examiner_gammaRankCase" : "code_wrong"
+    }
+  },
+  "gammaFinal" : "import Foundation\npublic func gammaRank(_ names: [String], _ scores: [Int]) -> [String] {\n    let paired = zip(names, scores).map { (name: $0, score: $1) }\n    let sorted = paired.sorted { lhs, rhs in\n        if lhs.score != rhs.score { return lhs.score > rhs.score }\n        return lhs.name < rhs.name\n    }\n    return sorted.map { $0.name }\n}\n",
+  "repairOutcome" : "applied round 1",
+  "repairRan" : true,
+  "verdicts" : {
+    "examiner_alphaDoubleCase" : "code_wrong",
+    "examiner_gammaRankCase" : "code_wrong"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "alphaFinal" : "import Foundation\npublic func alphaDouble(_ x: Int) -> Int { return x * 2 }\n",
+  "artifactCheck" : {
+    "alphaChangedFromOriginal" : true,
+    "alphaMarkedDeclined" : false,
+    "alphaMarkedResolved" : false,
+    "gammaChangedFromOriginal" : true,
+    "gammaMarkedDeclined" : false,
+    "gammaMarkedResolved" : false
+  },
+  "confirmed" : [
+    "examiner_alphaDoubleCase",
+    "examiner_gammaRoundCase"
+  ],
+  "confirmOutcome" : "confirmed",
+  "examinerCheck" : {
+    "confirmed" : [
+      "examiner_alphaDoubleCase",
+      "examiner_gammaRoundCase"
+    ],
+    "examples" : [
+      "observed: 依頼から計算すると 10、今回の修正では 6",
+      "observed: 依頼から計算すると 2、今回の修正では 1"
+    ],
+    "files" : [
+      "Sources\/PartialKit\/Alpha.swift",
+      "Sources\/PartialKit\/Gamma.swift"
+    ],
+    "outcome" : "applied round 1",
+    "preRepairEvidence" : "examiner-repair-prerepair.json",
+    "repairRounds" : [
+      {
+        "diagnosis" : {
+          "CAUSE" : "`alphaDouble` returns `x + 1` (increment) instead of `x * 2` (double), so input 5 yields 6 instead of 10; `gammaRound` uses integer division `x \/ 3` (truncation toward zero) instead of rounding to the nearest integer, so input 5 yields 1 instead of 2.",
+          "FIX_PLAN" : "In `alphaDouble`, change `x + 1` to `x * 2`; in `gammaRound`, change `x \/ 3` to `(x * 2 + 3) \/ 6` (or equivalent rounding formula like `Int((Double(x) \/ 3.0).rounded())`) so that the result is the nearest integer rather than truncated; signatures and visibility stay unchanged.",
+          "LOCATION" : "`Sources\/PartialKit\/Alpha.swift` line 2 (`alphaDouble`) and `Sources\/PartialKit\/Gamma.swift` line 2 (`gammaRound`).",
+          "RECHECK" : "`alphaDouble(5)` → `5 * 2` → 10 ✓; `gammaRound(5)` → `(5 * 2 + 3) \/ 6` = `13 \/ 6` = 2 ✓ (since 5\/3 ≈ 1.667 rounds to 2)."
+        },
+        "files" : [
+          "Sources\/PartialKit\/Alpha.swift",
+          "Sources\/PartialKit\/Gamma.swift"
+        ],
+        "observedAfter" : [
+
+        ],
+        "outcome" : "applied",
+        "round" : 1,
+        "similarityToPrevious" : -1,
+        "stillFailing" : [
+
+        ]
+      }
+    ],
+    "verdicts" : {
+      "examiner_alphaDoubleCase" : "code_wrong",
+      "examiner_gammaRoundCase" : "code_wrong"
+    }
+  },
+  "gammaFinal" : "import Foundation\npublic func gammaRound(_ x: Int) -> Int { return Int((Double(x) \/ 3.0).rounded()) }\n",
+  "repairOutcome" : "applied round 1",
+  "repairRan" : true,
+  "verdicts" : {
+    "examiner_alphaDoubleCase" : "code_wrong",
+    "examiner_gammaRoundCase" : "code_wrong"
+  }
+}
