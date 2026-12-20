@@ -77,6 +77,24 @@ enum ExaminerRepairDiagnosis {
         fields.filter { parsed[$0] == nil }
     }
 
+    /// True once the answer stopped landing, not just once it misformatted one field. The four
+    /// fields are requested in a fixed order; a missing RECHECK (the last one) alongside anything
+    /// present before it means generation was cut off before finishing, same as 2+ fields missing
+    /// outright — a ">= 2 missing" gate alone let a cut-off answer through whenever the model had
+    /// gotten through CAUSE/LOCATION/FIX_PLAN first (s-171 round 2: the answer ran long re-tracing
+    /// the arithmetic and was cut off by the output cap before RECHECK ever appeared).
+    static func needsRetry(_ parsed: [String: String]) -> Bool {
+        missingFields(parsed).count >= 2 || parsed[fields.last!] == nil
+    }
+
+    /// False once half or more of the four fields never landed even after the one bounded re-ask —
+    /// what is left is whatever text survived a cut-off generation, not a stated diagnosis, and
+    /// forwarding it verbatim into the builder prompt is what produced
+    /// `builderDeclinedOrUnusable(invalidInstruction)` for s-171 round 2.
+    static func isUsable(_ parsed: [String: String]) -> Bool {
+        missingFields(parsed).count < 2
+    }
+
     /// One-line-per-round summary handed to the next round and kept in the record,
     /// so round 2 is judged against what round 1 actually did (chappy: record
     /// whether the same fix was repeated, and what the observed value became).

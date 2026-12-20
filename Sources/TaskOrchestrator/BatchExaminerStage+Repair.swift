@@ -52,20 +52,27 @@ extension BatchExaminerStage {
                     .components(separatedBy: "\n\nFind the actual cause")[0]
                 let ask = ExaminerRepairDiagnosis.diagnosisAsk(objective: objective, feedbackHead: head,
                                                                previousAttempts: previousAttempts, map: map)
+                let diagnosisOutputTokens = 700
                 var answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
-                    messages: SharedContextMessages.messages(for: ask), maximumOutputTokens: 700))
+                    messages: SharedContextMessages.messages(for: ask), maximumOutputTokens: diagnosisOutputTokens))
                 diagnosis = ExaminerRepairDiagnosis.parse(answer)
-                if ExaminerRepairDiagnosis.missingFields(diagnosis).count >= 2 {
-                    // One bounded re-ask for the missing fields only; the fix still proceeds
-                    // with whatever was stated, so a format slip never blocks repair.
+                // One bounded re-ask once the answer looks cut off, not only once it misformatted
+                // a field; the re-ask gets at least as much budget as the first attempt, since a
+                // smaller retry budget would just reproduce the same cutoff.
+                if ExaminerRepairDiagnosis.needsRetry(diagnosis) {
                     let missing = ExaminerRepairDiagnosis.missingFields(diagnosis)
                     answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
                         messages: SharedContextMessages.messages(for: ask + "\n\nYour previous answer missed: "
                             + missing.joined(separator: ", ") + ". Answer again with exactly the four lines."),
-                        maximumOutputTokens: 400))
+                        maximumOutputTokens: diagnosisOutputTokens))
                     let reparsed = ExaminerRepairDiagnosis.parse(answer)
                     if reparsed.count > diagnosis.count { diagnosis = reparsed }
                 }
+                // Still not usable even after the re-ask: drop it rather than forward a cut-off
+                // transcript into the builder prompt — the measured finding in `feedback` alone is
+                // unaffected and still reaches the builder below (s-171 round 2: this is what
+                // produced builderDeclinedOrUnusable(invalidInstruction)).
+                if !ExaminerRepairDiagnosis.isUsable(diagnosis) { diagnosis = [:] }
             } catch { diagnosis = [:] }
             let diagnosisText = ExaminerRepairDiagnosis.fields.compactMap { field in
                 diagnosis[field].map { "\(field): \($0)" }
