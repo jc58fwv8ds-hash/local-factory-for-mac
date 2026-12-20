@@ -50,29 +50,8 @@ extension BatchExaminerStage {
                 let map = String(decoding: try JSONSerialization.data(withJSONObject: current, options: [.sortedKeys]), as: UTF8.self)
                 let head = feedback.components(separatedBy: "\n\nIf the request asks")[0]
                     .components(separatedBy: "\n\nFind the actual cause")[0]
-                let ask = ExaminerRepairDiagnosis.diagnosisAsk(objective: objective, feedbackHead: head,
-                                                               previousAttempts: previousAttempts, map: map)
-                let diagnosisOutputTokens = 700
-                var answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
-                    messages: SharedContextMessages.messages(for: ask), maximumOutputTokens: diagnosisOutputTokens))
-                diagnosis = ExaminerRepairDiagnosis.parse(answer)
-                // One bounded re-ask once the answer looks cut off, not only once it misformatted
-                // a field; the re-ask gets at least as much budget as the first attempt, since a
-                // smaller retry budget would just reproduce the same cutoff.
-                if ExaminerRepairDiagnosis.needsRetry(diagnosis) {
-                    let missing = ExaminerRepairDiagnosis.missingFields(diagnosis)
-                    answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
-                        messages: SharedContextMessages.messages(for: ask + "\n\nYour previous answer missed: "
-                            + missing.joined(separator: ", ") + ". Answer again with exactly the four lines."),
-                        maximumOutputTokens: diagnosisOutputTokens))
-                    let reparsed = ExaminerRepairDiagnosis.parse(answer)
-                    if reparsed.count > diagnosis.count { diagnosis = reparsed }
-                }
-                // Still not usable even after the re-ask: drop it rather than forward a cut-off
-                // transcript into the builder prompt — the measured finding in `feedback` alone is
-                // unaffected and still reaches the builder below (s-171 round 2: this is what
-                // produced builderDeclinedOrUnusable(invalidInstruction)).
-                if !ExaminerRepairDiagnosis.isUsable(diagnosis) { diagnosis = [:] }
+                diagnosis = try await diagnoseOnce(objective: objective, feedbackHead: head,
+                    previousAttempts: previousAttempts, map: map, model: model, outputTokens: 700)
             } catch { diagnosis = [:] }
             let diagnosisText = ExaminerRepairDiagnosis.fields.compactMap { field in
                 diagnosis[field].map { "\(field): \($0)" }
@@ -265,6 +244,38 @@ extension BatchExaminerStage {
         try await rollbackAll()
         try note(["outcome": outcome, "confirmed": confirmed, "verdicts": verdicts, "examples": examples])
         return []
+    }
+
+    /// One diagnosis attempt before a repair round edits anything: ask, parse, one bounded
+    /// same-budget re-ask if the answer looks cut off, then discard (return `[:]`) rather than
+    /// forward a still-unusable transcript into the builder prompt (chappy review 2026-12-20
+    /// 14:06, s-171 round 2: an asymmetric retry budget could reproduce the same cutoff, and a
+    /// half-finished transcript forwarded verbatim produced `builderDeclinedOrUnusable
+    /// (invalidInstruction)`). Pulled out of `repair()`'s loop body (same behavior, same fixed
+    /// `outputTokens: 700` there) so `outputTokens` can be driven directly and much smaller by
+    /// `DiagnosisTruncationLiveScenario`, which needs to reproduce the exact truncation condition
+    /// live and deterministically rather than wait for it to occur by chance at the production
+    /// budget.
+    static func diagnoseOnce(objective: String, feedbackHead: String, previousAttempts: [String],
+                             map: String, model: String, outputTokens: Int) async throws -> [String: String] {
+        let ask = ExaminerRepairDiagnosis.diagnosisAsk(objective: objective, feedbackHead: feedbackHead,
+                                                       previousAttempts: previousAttempts, map: map)
+        var answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+            messages: SharedContextMessages.messages(for: ask), maximumOutputTokens: outputTokens))
+        var diagnosis = ExaminerRepairDiagnosis.parse(answer)
+        // One bounded re-ask once the answer looks cut off, not only once it misformatted a
+        // field; the re-ask gets at least as much budget as the first attempt, since a smaller
+        // retry budget would just reproduce the same cutoff.
+        if ExaminerRepairDiagnosis.needsRetry(diagnosis) {
+            let missing = ExaminerRepairDiagnosis.missingFields(diagnosis)
+            answer = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
+                messages: SharedContextMessages.messages(for: ask + "\n\nYour previous answer missed: "
+                    + missing.joined(separator: ", ") + ". Answer again with exactly the four lines."),
+                maximumOutputTokens: outputTokens))
+            let reparsed = ExaminerRepairDiagnosis.parse(answer)
+            if reparsed.count > diagnosis.count { diagnosis = reparsed }
+        }
+        return ExaminerRepairDiagnosis.isUsable(diagnosis) ? diagnosis : [:]
     }
 
     /// A conservative proxy for "which production file(s) this examiner test actually

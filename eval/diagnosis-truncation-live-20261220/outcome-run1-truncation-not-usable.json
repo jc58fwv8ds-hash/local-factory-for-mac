@@ -1,0 +1,19 @@
+{
+  "note": "First live run, captured from swift test stdout (not auto-written to disk -- this test lives in Tests/TaskOrchestratorTests, not the CLI/scenario path that writes outcome.json). outputTokens=40.",
+  "firstTryRawAnswerParsedFields": {
+    "LOCATION": "unset (missing)",
+    "CAUSE": "present (not usable alone)",
+    "FIX_PLAN": "present",
+    "RECHECK": "missing"
+  },
+  "firstTryNeedsRetry": true,
+  "retryFiredWithSameBudget": true,
+  "retryParsed": {
+    "LOCATION": "`Sources/DistanceKit/Convert.swift`, function `convertChain(_:)` — the single-line body `return meters` must be replaced with the chained multiplication.",
+    "CAUSE": "The function body is `return meters`, passing the input through unchanged without applying any of the four conversion factors (×1.0936133, ×3, ×12, ×25.4), so `convertChain(100.0)` returns 100.0 instead of 100.0 × 1.0936133 × 3 × 12 × 25.4 ≈ 100000.00000000003.",
+    "RECHECK": "`convertChain(100.0)` → 100.0 × 1.0936133 = 1",
+    "FIX_PLAN": "Replace `return meters` with `return meters * 1.0936133 * 3.0 * 12.0 * 25.4` (applying all four conversion factors in sequence); the function signature, access modifier, and parameter type remain unchanged."
+  },
+  "productionDiagnoseOnceResult": "returned all four fields (not discarded) -- isUsable() treats this as usable because all four field LABELS are present, even though RECHECK's own VALUE (\"= 1\") is itself cut off mid-computation",
+  "productionDiscardedDiagnosis": false
+}
