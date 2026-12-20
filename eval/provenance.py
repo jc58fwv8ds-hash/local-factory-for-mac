@@ -23,9 +23,10 @@ def _executable_build(executable):
     p = Path(executable)
     try:
         st = p.stat()
-        return {"path": str(p), "mtime": st.st_mtime, "bytes": st.st_size}
+        return {"path": str(p), "mtime": st.st_mtime, "bytes": st.st_size,
+                "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
     except OSError:
-        return {"path": str(p), "mtime": None, "bytes": None}
+        return {"path": str(p), "mtime": None, "bytes": None, "sha256": None}
 
 def _fingerprint(cond):
     return hashlib.sha256(json.dumps(cond, sort_keys=True).encode()).hexdigest()[:16]
