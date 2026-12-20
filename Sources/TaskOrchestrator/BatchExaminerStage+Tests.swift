@@ -95,6 +95,37 @@ extension BatchExaminerStage {
         body.replacingOccurrences(of: #"(?m)(#expect\((?:try )?.+?) == .+?\)\s*$"#, with: "$1 == <hidden>)", options: .regularExpression)
     }
 
+    /// Masks only the one `#expect(expression == written)` currently being independently derived;
+    /// every OTHER expectation in the same function keeps its real written value visible. Found
+    /// live (2026-12-20, s-171's batch15 fixed-HEAD regression): `examiner_extraSpaceDistributionLeftFirst`
+    /// has two `#expect` lines in one function; `maskingExpectations` hides both at once, and asked
+    /// to derive "result" (a `[String]`), Derivation A answered "5" — the OTHER line's hidden
+    /// `Array(result[0]).count` — because nothing in the masked body disambiguated which `<hidden>`
+    /// the question's expression text referred to. reverifyExpectations then wrongly dropped a
+    /// correct expectation on both tries. The same multi-`<hidden>` ambiguity reaches the main
+    /// blind recheck too (`BatchExaminerStage.swift`'s per-failure loop), not just reverification,
+    /// since both call `deriveValueOnce` once per expectation against a body that masks every
+    /// expectation in the function at once. Revealing every value except the one in question
+    /// removes the ambiguity with no loss of independence (the other expectations are each
+    /// independently (re)derived on their own turn; nothing about THIS derivation needs them
+    /// hidden too). Falls back to `maskingExpectations`'s mask-everything behavior if no line
+    /// matches `expression`/`written` exactly, rather than silently deriving against an unmasked
+    /// test (which would leak the very value being checked).
+    static func maskingOnlyThisExpectation(_ body: String, expression: String, written: String) -> String {
+        let pattern = #"(?m)^(\s*#expect\((?:try )?)(.+?) == (.+?)(\)\s*)$"#
+        var targeted = false
+        let lines = body.components(separatedBy: "\n").map { line -> String in
+            let groups = SecondCandidate.matchGroups(pattern, in: line)
+            guard let group = groups.first, group.count == 4, !targeted,
+                  normalized(group[1]) == normalized(expression), normalized(group[2]) == normalized(written)
+            else { return line }
+            targeted = true
+            return group[0] + group[1] + " == <hidden>" + group[3]
+        }
+        guard targeted else { return maskingExpectations(body) }
+        return lines.joined(separator: "\n")
+    }
+
     /// code_wrong: the blind value is the test's expectation and not what the new code returned; test_wrong: the reverse.
     static func blindVerdict(value: String, expected: String, actual: String) -> String {
         guard !value.isEmpty else { return "unclear" }
@@ -521,9 +552,13 @@ extension BatchExaminerStage {
                                      evidence: URL? = nil) async throws -> (String, [String: String]) {
         var dropped: [String: String] = [:]
         for (name, literals) in expectationLiterals(in: tests) {
-            let masked = maskingExpectations(testBody(name, in: tests))
+            let body = testBody(name, in: tests)
             for literal in literals {
                 let (expression, written) = (literal.expression, literal.written)
+                // Only THIS literal is hidden; a function with several `#expect` lines would
+                // otherwise leave the model guessing which `<hidden>` the question refers to
+                // (see maskingOnlyThisExpectation's doc comment — found live in s-171).
+                let masked = maskingOnlyThisExpectation(body, expression: expression, written: written)
                 let firstTry = try await deriveValueOnce(expression: expression, masked: masked, objective: objective,
                                                          before: before, visibleTests: visibleTests, model: model)
                 if normalized(firstTry) == normalized(written) { continue }

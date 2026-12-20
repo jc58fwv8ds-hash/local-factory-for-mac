@@ -130,6 +130,32 @@ struct BatchExaminerStageTests {
                                                 actual: #"["a b"]"#) == "code_wrong")
     }
 
+    /// 2026-12-20, found live in s-171's batch15 fixed-HEAD regression: `maskingExpectations`
+    /// hides every `#expect` in a function at once, so asking Derivation A for "result" with
+    /// `Array(result[0]).count`'s value ALSO hidden on the next line left it answering the
+    /// other line's count instead -- reverifyExpectations then wrongly dropped a correct
+    /// expectation. `maskingOnlyThisExpectation` must hide only the one literal being derived.
+    @Test func onlyTheTargetedExpectationIsHiddenWhileOthersKeepTheirRealValue() {
+        let body = "@Test func examiner_extraSpaceDistributionLeftFirst() {\n"
+            + "    let result = justify([\"a\", \"b\", \"c\", \"d\"], width: 5)\n"
+            + "    #expect(result == [\"a b c\", \"d\"])\n"
+            + "    #expect(Array(result[0]).count == 5)\n}"
+        #expect(BatchExaminerStage.maskingOnlyThisExpectation(body, expression: "result", written: "[\"a b c\", \"d\"]")
+            == "@Test func examiner_extraSpaceDistributionLeftFirst() {\n"
+                + "    let result = justify([\"a\", \"b\", \"c\", \"d\"], width: 5)\n"
+                + "    #expect(result == <hidden>)\n"
+                + "    #expect(Array(result[0]).count == 5)\n}")
+        #expect(BatchExaminerStage.maskingOnlyThisExpectation(body, expression: "Array(result[0]).count", written: "5")
+            == "@Test func examiner_extraSpaceDistributionLeftFirst() {\n"
+                + "    let result = justify([\"a\", \"b\", \"c\", \"d\"], width: 5)\n"
+                + "    #expect(result == [\"a b c\", \"d\"])\n"
+                + "    #expect(Array(result[0]).count == <hidden>)\n}")
+        // No matching line (a stale expression/written pair): falls back to hiding every
+        // expectation rather than silently deriving against a fully-unmasked test.
+        #expect(BatchExaminerStage.maskingOnlyThisExpectation(body, expression: "nope", written: "0")
+            == BatchExaminerStage.maskingExpectations(body))
+    }
+
     @Test func aCrashedExaminerRunIsIsolatedNotPassed() {
         let output = """
         ◇ Test examiner_a() started.

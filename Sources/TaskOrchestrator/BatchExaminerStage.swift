@@ -347,10 +347,14 @@ enum BatchExaminerStage {
         var asked = 0, blind: [[String: String]] = []
         for name in failed {
             let body = testBody(name, in: tests)
-            let masked = maskingExpectations(body)
             var verdict = "unclear"
             for failure in expectationFailures(of: name, in: output) where asked < 4 {
                 asked += 1
+                // Only THIS expectation is hidden, not every one in the function (2026-12-20,
+                // found live in s-171: a function with two #expect lines left both hidden at
+                // once, and asked for "result" the model answered with the OTHER line's hidden
+                // count instead — nothing disambiguated which <hidden> the question meant).
+                let masked = maskingOnlyThisExpectation(body, expression: failure.expression, written: failure.expected)
                 let check = """
                 A developer was asked to change a Swift package:
                 \(objective)

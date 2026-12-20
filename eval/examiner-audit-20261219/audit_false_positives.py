@@ -250,7 +250,12 @@ def audit(task_path: Path, evidence_dir: Path, timeout: int, keep: bool):
     task = json.loads(task_path.read_text())
     ref_src = reference_sources(task)
     results = []
-    for evidence_file in sorted(evidence_dir.glob("examiner-reverified-dropped-*.swift")):
+    # rglob, not glob (2026-12-20 fixed-HEAD regression): evidence lives under attempt-N/ (and,
+    # across examiner re-examination cycles, deeper still), never directly in the run's top-level
+    # output dir. A non-recursive glob here silently prints "0 drops, null rate" for a run that
+    # actually has drops -- exactly the s-166-shaped "unauditable" gap chappy's review warned
+    # about, except this time the evidence was never missing, the audit just never looked.
+    for evidence_file in sorted(evidence_dir.rglob("examiner-reverified-dropped-*.swift")):
         name = evidence_file.stem.replace("examiner-reverified-dropped-", "")
         body = evidence_file.read_text()
         script, targets = build_script(ref_src, body)
