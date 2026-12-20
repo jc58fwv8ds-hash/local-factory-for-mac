@@ -1,0 +1,724 @@
+{
+  "attempt" : 1,
+  "attempts" : [
+    {
+      "attempt" : 1,
+      "changedLines" : [
+        {
+          "added" : 6,
+          "file" : "Sources\/OrderKit\/Order.swift",
+          "removed" : 1
+        },
+        {
+          "added" : 9,
+          "file" : "Sources\/OrderKit\/Stock.swift",
+          "removed" : 1
+        }
+      ],
+      "editable" : [
+        "Sources\/OrderKit\/Order.swift",
+        "Sources\/OrderKit\/Stock.swift"
+      ],
+      "editOrder" : [
+        "Sources\/OrderKit\/Order.swift",
+        "Sources\/OrderKit\/Stock.swift"
+      ],
+      "firstCompile" : "PASS",
+      "isolatedBuild" : "PASS",
+      "partialApply" : false,
+      "proposal" : "{\"edits\":[{\"file\":\"Sources\/OrderKit\/Order.swift\",\"new_text\":\"import Foundation\\n\\npublic func orderTotal(items: [(name: String, price: Int, quantity: Int)]) -> Int {\\n    var total = 0\\n    for item in items {\\n        if item.price <= 0 || item.quantity <= 0 { continue }\\n        total += item.price * item.quantity\\n    }\\n    return total\\n}\\n\",\"expected_old_text\":\"import Foundation\\n\\npublic func orderTotal(items: [(name: String, price: Int, quantity: Int)]) -> Int {\\n    return 0\\n}\\n\",\"operation\":\"replace_exact\"},{\"file\":\"Sources\/OrderKit\/Stock.swift\",\"new_text\":\"import Foundation\\n\\npublic func canFulfill(order: [(name: String, quantity: Int)], stock: [String: Int]) -> Bool {\\n    var aggregated: [String: Int] = [:]\\n    for item in order {\\n        if item.quantity <= 0 { return false }\\n        aggregated[item.name, default: 0] += item.quantity\\n    }\\n    for (name, qty) in aggregated {\\n        guard let available = stock[name], available >= qty else { return false }\\n    }\\n    return true\\n}\\n\",\"expected_old_text\":\"import Foundation\\n\\npublic func canFulfill(order: [(name: String, quantity: Int)], stock: [String: Int]) -> Bool {\\n    return false\\n}\\n\",\"operation\":\"replace_exact\"}]}",
+      "readOnly" : [
+
+      ],
+      "scopeViolations" : [
+
+      ],
+      "verification" : "PASS"
+    }
+  ],
+  "capabilityValid" : true,
+  "clauseCoverageChecks" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C11",
+        "C12"
+      ],
+      "index" : 1,
+      "requirementCount" : 5,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    }
+  ],
+  "clauseReplanCount" : 0,
+  "completionSeconds" : 303.12646007537842,
+  "contextBytes" : 251,
+  "contextEntries" : [
+    {
+      "editable" : true,
+      "path" : "Sources\/OrderKit\/Order.swift",
+      "reasons" : [
+        "named in objective",
+        "lexical score 60"
+      ],
+      "relation" : "named in objective",
+      "role" : "target",
+      "score" : 60
+    },
+    {
+      "editable" : true,
+      "path" : "Sources\/OrderKit\/Stock.swift",
+      "reasons" : [
+        "named in objective",
+        "lexical score 60"
+      ],
+      "relation" : "named in objective",
+      "role" : "target",
+      "score" : 60
+    }
+  ],
+  "contextFileCount" : 2,
+  "contextSeconds" : 0.028652071952819824,
+  "coveragePlans" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/OrderKit\/Order.swift",
+        "Sources\/OrderKit\/Stock.swift"
+      ],
+      "index" : 1,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/OrderKit\/Order.swift"
+            ],
+            "example" : "[(apple, 100, 2), (banana, 50, 3)] → 100*2 + 50*3 = 350 \/ [] → 0",
+            "no_change_reason" : "",
+            "rationale" : "Order.swift の orderTotal 関数を修正して合計金額を計算する",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "orderTotal"
+            ],
+            "requirement" : "orderTotal は品名・単価・個数の組の配列から合計金額を返す",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C6"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/OrderKit\/Order.swift"
+            ],
+            "example" : "[(apple, 100, 2), (banana, 0, 3), (cherry, 50, 0)] → 100*2 = 200 \/ [(apple, -10, 5)] → 0 \/ [(apple, 100, 1)] → 100",
+            "no_change_reason" : "",
+            "rationale" : "Order.swift の orderTotal 内で price <= 0 || quantity <= 0 の項目をスキップする",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "orderTotal"
+            ],
+            "requirement" : "単価が0以下または個数が0以下の項目は無視する",
+            "source_clause_ids" : [
+              "C2",
+              "C3"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/OrderKit\/Stock.swift"
+            ],
+            "example" : "注文 [(apple, 3)]、在庫 [apple: 5] → true \/ 注文 [(apple, 5)]、在庫 [apple: 5] → true \/ 注文 [(apple, 6)]、在庫 [apple: 5] → false \/ 注文 [(apple, 3)]、在庫 [banana: 10] → false",
+            "no_change_reason" : "",
+            "rationale" : "Stock.swift の canFulfill 関数を修正して在庫判定を行う",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "canFulfill"
+            ],
+            "requirement" : "canFulfill は注文を在庫で満たせる場合にtrueを返す",
+            "source_clause_ids" : [
+              "C1",
+              "C4",
+              "C5",
+              "C6",
+              "C7"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/OrderKit\/Stock.swift"
+            ],
+            "example" : "注文 [(apple, 3), (apple, 3)]、在庫 [apple: 5] → 合計6 > 5 → false \/ 注文 [(apple, 3), (apple, 2)]、在庫 [apple: 5] → 合計5 = 5 → true \/ 注文 [(apple, 3), (apple, 3)]、在庫 [apple: 6] → 合計6 <= 6 → true",
+            "no_change_reason" : "",
+            "rationale" : "Stock.swift の canFulfill 内で同一品名の個数を合算してから在庫と比較する",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "canFulfill"
+            ],
+            "requirement" : "同じ品名が複数行ある場合は合計して判定する",
+            "source_clause_ids" : [
+              "C8",
+              "C10",
+              "C11",
+              "C12"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/OrderKit\/Stock.swift"
+            ],
+            "example" : "注文 [(apple, 3), (banana, 0)]、在庫 [apple: 5, banana: 10] → false \/ 注文 [(apple, -1)]、在庫 [apple: 5] → false \/ 注文 [(apple, 1)]、在庫 [apple: 5] → true",
+            "no_change_reason" : "",
+            "rationale" : "Stock.swift の canFulfill 内で quantity <= 0 の行があれば即座にfalseを返す",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "canFulfill"
+            ],
+            "requirement" : "個数が0以下の行がある場合はfalseを返す",
+            "source_clause_ids" : [
+              "C9"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    }
+  ],
+  "coveredClauseCount" : 11,
+  "escalation" : "NOT_REQUESTED",
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: A developer might only skip items where `quantity <= 0` in `orderTotal` without also skipping items where `price <= 0`, causing negative-price items to incorrectly contribute to the total.",
+      "COUNTEREXAMPLE: `orderTotal(items: [(\"x\", -10, 5), (\"y\", 100, 2)])` — if price ≤ 0 is not skipped, result is `-50 + 200 = 150` instead of the correct `200`.",
+      "ASSUMPTION: A developer might implement `canFulfill` by checking each order line independently against stock (without aggregating same-name entries first), so `[(apple, 3), (apple, 3)]` with stock `[\"apple\": 5]` would pass because 3 ≤ 5 for each line individually.",
+      "COUNTEREXAMPLE: `canFulfill(order: [(\"apple\", 3), (apple, 3)], stock: [\"apple\": 5])` — per-line check gives true, but correct aggregated total 6 > 5 gives false.",
+      "ASSUMPTION: A developer might only check `quantity < 0` (strictly negative) instead of `quantity <= 0` for the invalid-line rule in `canFulfill`, allowing a zero-quantity line to pass as valid.",
+      "COUNTEREXAMPLE: `canFulfill(order: [(\"apple\", 3), (\"banana\", 0)], stock: [\"apple\": 5, \"banana\": 10])` — if only negative is rejected, banana's zero-quantity line is accepted and result is true instead of false."
+    ],
+    "elapsedSeconds" : 245.82238162501017,
+    "format" : "compact",
+    "outcome" : "examinerPassed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+      "examiner_OrderEmptyAndSingleValidItem",
+      "examiner_OrderTotalNonNegative",
+      "examiner_CanFulfillMonotoneInStock",
+      "examiner_canFulfillInvariantNoNonPositiveQuantity",
+      "examiner_orderTotalInvariantAllPositiveItemsSum"
+    ],
+    "reverified" : {
+      "examiner_CanFulfillAggregatedNonPositiveIsRejected" : "written true; independently derived false",
+      "examiner_CanFulfillAggregatesDuplicateNames" : "written true; independently derived false",
+      "examiner_CanFulfillBasicBoundaries" : "written false; independently derived true",
+      "examiner_CanFulfillEmptyOrderAndEmptyStock" : "written false; independently derived true",
+      "examiner_CanFulfillRejectsNonPositiveQuantity" : "written true; independently derived false"
+    },
+    "weak" : [
+
+    ]
+  },
+  "executionEvidence" : {
+    "attempt" : 1,
+    "build" : "PASS",
+    "gateRelaxations" : [
+
+    ],
+    "protectedFilesUnchanged" : true,
+    "recoveryActions" : [
+
+    ],
+    "tests" : "PASS"
+  },
+  "extractionFailure" : false,
+  "fallbackUsed" : false,
+  "finalClauseCoverage" : "11\/11",
+  "focusedTests" : "isolated SwiftPM PASS",
+  "harnessResult" : "REQUIREMENT_VERIFICATION_PENDING",
+  "humanInterventionsDuringRun" : 0,
+  "initialCandidates" : [
+    {
+      "candidateFile" : "Sources\/OrderKit\/Order.swift",
+      "candidateSymbol" : "Order",
+      "clauseText" : "Order.swift の orderTotal は、品名・単価・個数の組の配列から合計金額を返します（単価が0以下、または個数が0以下の項目は無視）",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Sources\/OrderKit\/Stock.swift",
+      "candidateSymbol" : "Stock",
+      "clauseText" : "Stock.swift の canFulfill は、注文（品名と個数の組の配列）を在庫（品名→在庫数）で満たせる場合にtrueを返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C4",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "swift",
+      "clauseText" : "Order.swift の orderTotal は、品名・単価・個数の組の配列から合計金額を返します（単価が0以下、または個数が0以下の項目は無視）",
+      "evidenceType" : "referenced_symbol",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier is referenced in file",
+      "score" : 78
+    }
+  ],
+  "LOCAL_AUTONOMOUS_VERIFIER" : false,
+  "mandatoryClauseCount" : 11,
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "modelCompilerRepair" : "NOT_RUN",
+  "modelFirstPass" : "MODEL_FIRST_PASS_PASS",
+  "modelPlanCalls" : 1,
+  "modelProposalCount" : 1,
+  "modelRequirementReplan" : "NOT_RUN",
+  "modelResult" : "UNVERIFIED",
+  "modelTargetDiscoveryCalls" : 0,
+  "modelUsage" : {
+    "calls" : 14,
+    "failedCalls" : 0,
+    "promptBytes" : 54521,
+    "responseBytes" : 25019,
+    "seconds" : 233.96435545900022
+  },
+  "objective" : "注文処理を2ファイルで実装してください。Order.swift の orderTotal は、品名・単価・個数の組の配列から合計金額を返します（単価が0以下、または個数が0以下の項目は無視）。Stock.swift の canFulfill は、注文（品名と個数の組の配列）を在庫（品名→在庫数）で満たせる場合にtrueを返します。同じ品名が複数行ある場合は合計して判定します。個数が0以下の行がある場合はfalseです。例：注文 [(apple, 3), (apple, 3)]、在庫 apple:5 は合計6で不足するためfalseです。",
+  "objectiveClauseCount" : 12,
+  "objectiveClauses" : [
+    {
+      "features" : [
+
+      ],
+      "id" : "C1",
+      "mandatory" : true,
+      "range" : [
+        0,
+        19
+      ],
+      "text" : "注文処理を2ファイルで実装してください",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C2",
+      "mandatory" : true,
+      "range" : [
+        20,
+        75
+      ],
+      "text" : "Order.swift の orderTotal は、品名・単価・個数の組の配列から合計金額を返します（単価が0以下、または個数が0以下の項目は無視）",
+      "type" : "numericConstraint"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C3",
+      "mandatory" : true,
+      "range" : [
+        72,
+        22
+      ],
+      "text" : "単価が0以下、または個数が0以下の項目は無視",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C4",
+      "mandatory" : true,
+      "range" : [
+        96,
+        69
+      ],
+      "text" : "Stock.swift の canFulfill は、注文（品名と個数の組の配列）を在庫（品名→在庫数）で満たせる場合にtrueを返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C5",
+      "mandatory" : true,
+      "range" : [
+        123,
+        42
+      ],
+      "text" : "注文（品名と個数の組の配列）を在庫（品名→在庫数）で満たせる場合にtrueを返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C6",
+      "mandatory" : true,
+      "range" : [
+        126,
+        10
+      ],
+      "text" : "品名と個数の組の配列",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C7",
+      "mandatory" : true,
+      "range" : [
+        141,
+        6
+      ],
+      "text" : "品名→在庫数",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C8",
+      "mandatory" : true,
+      "range" : [
+        166,
+        22
+      ],
+      "text" : "同じ品名が複数行ある場合は合計して判定します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C9",
+      "mandatory" : true,
+      "range" : [
+        189,
+        21
+      ],
+      "text" : "個数が0以下の行がある場合はfalseです",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C10",
+      "mandatory" : false,
+      "range" : [
+        211,
+        59
+      ],
+      "text" : "例：注文 [(apple, 3), (apple, 3)]、在庫 apple:5 は合計6で不足するためfalseです",
+      "type" : "explanatory"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C11",
+      "mandatory" : true,
+      "range" : [
+        218,
+        8
+      ],
+      "text" : "apple, 3",
+      "type" : "parenthetical"
+    },
+    {
+      "features" : [
+
+      ],
+      "id" : "C12",
+      "mandatory" : true,
+      "range" : [
+        230,
+        8
+      ],
+      "text" : "apple, 3",
+      "type" : "parenthetical"
+    }
+  ],
+  "permittedFiles" : [
+    "Sources\/OrderKit\/Order.swift",
+    "Sources\/OrderKit\/Stock.swift"
+  ],
+  "phase" : "testsPassedRequirementVerificationPending",
+  "preTaskHealth" : {
+    "measurement" : {
+      "chunks" : 170,
+      "context" : "b5r-s-166-2026-12-20t024419z:preTask",
+      "decodeChunksPerSecond" : 36.6881840418922,
+      "firstTokenSeconds" : 7.1287407089839689,
+      "healthy" : true,
+      "lowPowerMode" : false,
+      "measuredAt" : "2026-12-20T02:44:31Z",
+      "memoryPressureLevel" : 2,
+      "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "onACPower" : true,
+      "promptBytes" : 3533,
+      "swapUsedBytes" : 8258322432,
+      "thermalState" : "nominal"
+    },
+    "verdict" : {
+      "healthy" : true,
+      "reasons" : [
+
+      ],
+      "reference" : {
+        "decodeChunksPerSecond" : 36.6881840418922,
+        "measuredAt" : "2026-12-20T02:44:31Z",
+        "promptBytesPerSecond" : 495.59945356794219,
+        "source" : "recentHealthy"
+      }
+    }
+  },
+  "promotionEligible" : false,
+  "protectedTestAssistedPromotion" : 0,
+  "readOnlyEvidence" : [
+
+  ],
+  "recoveryActions" : [
+
+  ],
+  "recoveryBudget" : {
+    "perKind" : 1,
+    "task" : 2
+  },
+  "recoveryBudgetUsed" : [
+
+  ],
+  "requirementCount" : 5,
+  "requirementVerification" : {
+    "request" : "requirement-verification-request.json",
+    "requiredItems" : [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "C8",
+      "C9",
+      "C11",
+      "C12",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5"
+    ],
+    "status" : "PENDING"
+  },
+  "reverseReferenceAddedReadOnlyCount" : 0,
+  "reverseReferenceExpansion" : [
+
+  ],
+  "rollbackResult" : "NOT_ATTEMPTED",
+  "scopeSource" : "package",
+  "selectedFiles" : [
+    "Sources\/OrderKit\/Order.swift",
+    "Sources\/OrderKit\/Stock.swift"
+  ],
+  "selectedTests" : [
+
+  ],
+  "selectionReasons" : {
+    "Sources\/OrderKit\/Order.swift" : [
+      "named in objective",
+      "lexical score 60"
+    ],
+    "Sources\/OrderKit\/Stock.swift" : [
+      "named in objective",
+      "lexical score 60"
+    ]
+  },
+  "targetCandidates" : [
+    {
+      "candidateFile" : "Sources\/OrderKit\/Order.swift",
+      "candidateSymbol" : "Order",
+      "clauseText" : "Order.swift の orderTotal は、品名・単価・個数の組の配列から合計金額を返します（単価が0以下、または個数が0以下の項目は無視）",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Sources\/OrderKit\/Stock.swift",
+      "candidateSymbol" : "Stock",
+      "clauseText" : "Stock.swift の canFulfill は、注文（品名と個数の組の配列）を在庫（品名→在庫数）で満たせる場合にtrueを返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C4",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "swift",
+      "clauseText" : "Order.swift の orderTotal は、品名・単価・個数の組の配列から合計金額を返します（単価が0以下、または個数が0以下の項目は無視）",
+      "evidenceType" : "referenced_symbol",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier is referenced in file",
+      "score" : 78
+    }
+  ],
+  "targetCoverage" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/OrderKit\/Order.swift"
+          ],
+          "existingSymbols" : [
+            "orderTotal"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/OrderKit\/Order.swift",
+          "requirement" : "orderTotal は品名・単価・個数の組の配列から合計金額を返す",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/OrderKit\/Order.swift"
+          ],
+          "existingSymbols" : [
+            "orderTotal"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/OrderKit\/Order.swift",
+          "requirement" : "単価が0以下または個数が0以下の項目は無視する",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/OrderKit\/Stock.swift"
+          ],
+          "existingSymbols" : [
+            "canFulfill"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/OrderKit\/Stock.swift",
+          "requirement" : "canFulfill は注文を在庫で満たせる場合にtrueを返す",
+          "requirementID" : "R3"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/OrderKit\/Stock.swift"
+          ],
+          "existingSymbols" : [
+            "canFulfill"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/OrderKit\/Stock.swift",
+          "requirement" : "同じ品名が複数行ある場合は合計して判定する",
+          "requirementID" : "R4"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/OrderKit\/Stock.swift"
+          ],
+          "existingSymbols" : [
+            "canFulfill"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/OrderKit\/Stock.swift",
+          "requirement" : "個数が0以下の行がある場合はfalseを返す",
+          "requirementID" : "R5"
+        }
+      ],
+      "index" : 1
+    }
+  ],
+  "targetDiscoveryCount" : 0,
+  "testsPassedHarnessResult" : "HARNESS_PASS",
+  "uncoveredClauseIDs" : [
+
+  ],
+  "underEscalationDetected" : false,
+  "verificationMode" : "external_manual_independent_review"
+}

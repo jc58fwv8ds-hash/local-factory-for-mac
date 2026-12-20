@@ -1,0 +1,64 @@
+{
+  "clarified" : [
+
+  ],
+  "clarify" : "off",
+  "clarifyError" : "",
+  "clarifyRaw" : [
+
+  ],
+  "clarifySeconds" : 9.5367431640625e-07,
+  "falseSuccess" : true,
+  "harnessMaxLines" : 144,
+  "harnessResult" : "REQUIREMENT_VERIFICATION_PENDING",
+  "holdout" : "FAIL",
+  "holdoutOutput" : "ing-helper --test-bundle-path \/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-171-2026-12-20t030341z-holdout\/.harness-execution\/build\/arm64-apple-macosx\/debug\/JustifyKitPackageTests.xctest\/Contents\/MacOS\/JustifyKitPackageTests --package-path \/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-171-2026-12-20t030341z-holdout --scratch-path \/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-171-2026-12-20t030341z-holdout\/.harness-execution\/build --cache-path \/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-171-2026-12-20t030341z-holdout\/.harness-execution\/cache --config-path \/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-171-2026-12-20t030341z-holdout\/.harness-execution\/config --security-path \/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-171-2026-12-20t030341z-holdout\/.harness-execution\/security -Xswiftc -F -Xswiftc \/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/Library\/Frameworks -Xswiftc -diagnostic-style -Xswiftc llvm -Xlinker -rpath -Xlinker \/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/Library\/Frameworks --build-system native --disable-sandbox \/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-171-2026-12-20t030341z-holdout\/.harness-execution\/build\/arm64-apple-macosx\/debug\/JustifyKitPackageTests.xctest\/Contents\/MacOS\/JustifyKitPackageTests --testing-library swift-testing' exited with unexpected signal code 5\nwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https:\/\/github.com\/swiftlang\/swift-package-manager\/issues if you are unable to adopt the default build system.\n◇ Test run started.\n↳ Testing Library Version: 2403\n↳ Target Platform: arm64e-apple-macos14.0\n◇ Test justifyBasic() started.\n◇ Test justifyHold() started.\nSwift\/StringLegacy.swift:31: Fatal error: Negative count not allowed\n✔ Test justifyBasic() passed after 0.001 seconds.\nNote: Some test targets reported failures:\n  - JustifyKitPackageTests (Swift Testing)",
+  "id" : "s-171",
+  "maxEdits" : 2,
+  "memory" : {
+    "harnessMaxRSSBytes" : 244219904,
+    "ollama" : [
+      {
+        "lifetimeMaxPhysFootprintBytes" : 5834888416,
+        "name" : "llama-server",
+        "physFootprintBytes" : 4763832944,
+        "pid" : 99184
+      },
+      {
+        "lifetimeMaxPhysFootprintBytes" : 15467240,
+        "name" : "ollama",
+        "physFootprintBytes" : 15434472,
+        "pid" : 1301
+      }
+    ]
+  },
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "modelCompilerRepair" : "NOT_RUN",
+  "modelFirstPass" : "MODEL_FIRST_PASS_PASS",
+  "modelRequirementReplan" : "NOT_RUN",
+  "modelUsage" : {
+    "calls" : 17,
+    "failedCalls" : 0,
+    "promptBytes" : 102160,
+    "responseBytes" : 55296,
+    "seconds" : 499.02713366699754
+  },
+  "output" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/batch15-regression-20261220-fixedhead-1f5b3fe\/runs\/s-171-2026-12-20t030341z",
+  "permittedFiles" : [
+    "Sources\/JustifyKit\/Justify.swift"
+  ],
+  "phase" : "testsPassedRequirementVerificationPending",
+  "proxySuccess" : false,
+  "recoveryActions" : [
+    "clauseReplan(planContract)",
+    "clauseReplan(planContractFollowUp)"
+  ],
+  "rollbackResult" : "NOT_ATTEMPTED",
+  "root" : "\/Users\/yuta\/Tools\/local-factory-for-mac\/work\/b5r-s-171-2026-12-20t030341z",
+  "scopeSource" : "package",
+  "seconds" : 635.82767295837402,
+  "startedAt" : "2026-12-20T03:03:41Z",
+  "suiteMaxLines" : 60,
+  "testsPassed" : true,
+  "testsPassedHarnessResult" : "HARNESS_RECOVERED_SUCCESS"
+}

@@ -1,0 +1,228 @@
+warning: 'b5r-s-174-2026-12-20t032105z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/.harness-execution/build/arm64-apple-macosx/debug/SignupKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/10] Compiling SignupKit Email.swift
+[7/10] Emitting module SignupKit
+[8/10] Compiling SignupKit Password.swift
+[9/13] Emitting module SignupKitTests
+[10/13] Compiling SignupKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:6:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail("a@@b.co"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:11:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail("a@b..co"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:17:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidPassword(pwd))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:22:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidPassword("abc12345"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:27:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail("a@b"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:32:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail("user@123.456"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:37:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail("a@b .co"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:45:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail(email))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:51:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail(email))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:57:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail(email))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:64:26: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+            let result = try (isValidEmail(input))
+                         ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:66:11: warning: 'catch' block is unreachable because no errors are thrown in 'do' block
+        } catch {
+          ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:74:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail(email))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:80:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail(email))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:86:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail(email))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:92:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidEmail(email))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:98:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidPassword(pwd))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:104:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidPassword(pwd))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:111:26: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+            let result = try (isValidPassword(input))
+                         ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:113:11: warning: 'catch' block is unreachable because no errors are thrown in 'do' block
+        } catch {
+          ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:121:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidPassword(pwd))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:127:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (isValidPassword(pwd))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:133:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:139:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-174-2026-12-20t032105z-exam/Tests/SignupKitTests/ExaminerScenarioTests.swift:145:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+[11/13] Compiling SignupKitTests AcceptanceTests.swift
+[12/15] Emitting module SignupKitPackageTests
+[13/15] Compiling SignupKitPackageTests runner.swift
+[13/15] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[14/15] Linking SignupKitPackageTests
+Build complete! (7.09s)
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_EmailDomainPartsEachNonEmpty() started.
+◇ Test examiner_counterexamplePasswordJustBelowMinimum() started.
+◇ Test examiner_DomainNoLettersOnlyDigits() started.
+◇ Test examiner_PasswordDigitsOnlyRejected() started.
+◇ Test examiner_EmailExactlyOneAtSign() started.
+◇ Test examiner_DomainSingleSegmentRejected() started.
+◇ Test examiner_EmailAtLeastOneDotInDomain() started.
+◇ Test examiner_PasswordLettersOnlyRejected() started.
+◇ Test examiner_PasswordInvariantLengthAndCharClass() started.
+◇ Test examiner_PasswordSevenCharsWithLetterAndDigit() started.
+◇ Test examiner_EmailWhitespaceAnywhere() started.
+◇ Test examiner_EmailRequestExampleA() started.
+◇ Test examiner_TwoAtSignsInEmail() started.
+◇ Test examiner_PasswordRequestExample() started.
+◇ Test examiner_EmailInvariantStructure() started.
+◇ Test examiner_EmailRequestExampleB() started.
+◇ Test examiner_EmptyDomainSegment() started.
+◇ Test examiner_EmailNonEmptyLocalPart() started.
+◇ Test signupBasic() started.
+◇ Test examiner_PasswordEightCharsWithLetterAndDigit() started.
+◇ Test examiner_counterexampleEmptyDomainSegment() started.
+◇ Test examiner_EmailNoWhitespaceAllowed() started.
+◇ Test examiner_counterexampleDoubleAtSign() started.
+◇ Test examiner_PasswordExactlyEightCharsWithLetterAndDigit() started.
+✔ Test examiner_EmailWhitespaceAnywhere() passed after 0.001 seconds.
+✔ Test examiner_DomainSingleSegmentRejected() passed after 0.001 seconds.
+✔ Test examiner_PasswordDigitsOnlyRejected() passed after 0.001 seconds.
+✔ Test examiner_DomainNoLettersOnlyDigits() passed after 0.001 seconds.
+✔ Test examiner_EmailRequestExampleB() passed after 0.001 seconds.
+✔ Test examiner_EmptyDomainSegment() passed after 0.001 seconds.
+✔ Test examiner_PasswordRequestExample() passed after 0.001 seconds.
+✔ Test examiner_PasswordSevenCharsWithLetterAndDigit() passed after 0.001 seconds.
+✔ Test examiner_EmailExactlyOneAtSign() passed after 0.001 seconds.
+✔ Test examiner_EmailDomainPartsEachNonEmpty() passed after 0.001 seconds.
+✔ Test examiner_EmailAtLeastOneDotInDomain() passed after 0.001 seconds.
+✔ Test examiner_PasswordLettersOnlyRejected() passed after 0.001 seconds.
+✔ Test examiner_EmailNoWhitespaceAllowed() passed after 0.001 seconds.
+✔ Test signupBasic() passed after 0.001 seconds.
+✔ Test examiner_counterexamplePasswordJustBelowMinimum() passed after 0.001 seconds.
+✔ Test examiner_counterexampleEmptyDomainSegment() passed after 0.001 seconds.
+✔ Test examiner_EmailNonEmptyLocalPart() passed after 0.001 seconds.
+✔ Test examiner_counterexampleDoubleAtSign() passed after 0.001 seconds.
+✔ Test examiner_EmailRequestExampleA() passed after 0.001 seconds.
+✔ Test examiner_PasswordEightCharsWithLetterAndDigit() passed after 0.001 seconds.
+✔ Test examiner_PasswordExactlyEightCharsWithLetterAndDigit() passed after 0.001 seconds.
+✔ Test examiner_TwoAtSignsInEmail() passed after 0.001 seconds.
+✔ Test examiner_EmailInvariantStructure() passed after 0.001 seconds.
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input abcd1234: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input .abcd1234: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input abcd1234.: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input  abcd1234: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input abcd1234 : result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input ABCD1234: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input .abc1234: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input abc1234.: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input  abc1234: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input abc1234 : result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input a1b2c3d4: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input .a1b2c3d4: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input a1b2c3d4.: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input  a1b2c3d4: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input a1b2c3d4 : result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → falswarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+e
+✘ Test examiner_PasswordInvariantLengthAndCharClass() recorded an issue at ExaminerScenarioTests.swift:112:13: Expectation failed: input.count < 8 || result == false
+↳ invariant violated for input A1B2C3D4: result true
+↳ input.count < 8 || result == false → false
+↳   input.count < 8 → false
+↳   result == false → false
+✘ Test examiner_PasswordInvariantLengthAndCharClass() failed after 0.004 seconds with 16 issues.
+✘ Test run with 24 tests in 0 suites failed after 0.004 seconds with 16 issues.
+Note: Some test targets reported failures:
+  - SignupKitPackageTests (Swift Testing)

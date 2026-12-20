@@ -1,0 +1,33 @@
+warning: 'b5r-s-168-2026-12-20t025346z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t025346z-exam/.harness-execution/build/arm64-apple-macosx/debug/SchedKitPackageTests.derived/runner.swift
+[1/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Compiling SchedKit Schedule.swift
+[7/9] Emitting module SchedKit
+[8/12] Emitting module SchedKitTests
+[9/12] Compiling SchedKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t025346z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:15:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-168-2026-12-20t025346z-exam/Tests/SchedKitTests/ExaminerScenarioTests.swift:21:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+[10/12] Compiling SchedKitTests AcceptanceTests.swift
+[11/14] Compiling SchedKitPackageTests runner.swift
+[12/14] Emitting module SchedKitPackageTests
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking SchedKitPackageTests
+Build complete! (6.88s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_counterexampleExactDeadlineIncluded() started.
+◇ Test schedBasic() started.
+◇ Test examiner_counterexampleSameDeadlinePreservesInputOrder() started.
+✔ Test schedBasic() passed after 0.001 seconds.
+✔ Test examiner_counterexampleExactDeadlineIncluded() passed after 0.001 seconds.
+✔ Test examiner_counterexampleSameDeadlinePreservesInputOrder() passed after 0.001 seconds.
+✔ Test run with 3 tests in 0 suites passed after 0.002 seconds.

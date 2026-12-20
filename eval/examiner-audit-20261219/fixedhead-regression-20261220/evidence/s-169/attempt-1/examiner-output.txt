@@ -1,0 +1,89 @@
+warning: 'b5r-s-169-2026-12-20t025709z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/.harness-execution/build/arm64-apple-macosx/debug/PathKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Compiling PathKit Path.swift
+[7/9] Emitting module PathKit
+[8/12] Compiling PathKitTests AcceptanceTests.swift
+[9/12] Emitting module PathKitTests
+[10/12] Compiling PathKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:7:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "B"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:13:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "B"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:19:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "C"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:25:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "A"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:31:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "B", to: "B"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:37:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "D"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:44:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "C"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:50:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "A"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:56:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "C"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:62:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: [], from: "A", to: "A"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:68:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "B", to: "B"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:74:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "B"))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-169-2026-12-20t025709z-exam/Tests/PathKitTests/ExaminerScenarioTests.swift:80:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (findPath(edges: edges, from: "A", to: "C"))
+                   ^
+[11/14] Compiling PathKitPackageTests runner.swift
+[12/14] Emitting module PathKitPackageTests
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking PathKitPackageTests
+Build complete! (6.24s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test pathBasic() started.
+◇ Test examiner_singleEdgeForwardDirection() started.
+◇ Test examiner_unreachableReturnsNil() started.
+◇ Test examiner_counterexampleSameNodeWithCycle() started.
+◇ Test examiner_singleEdgeForward() started.
+◇ Test examiner_unreachableNil() started.
+◇ Test examiner_sameNodeEmptyEdges() started.
+◇ Test examiner_sameNodeOther() started.
+◇ Test examiner_lexSmallerAmongEqualPaths() started.
+◇ Test examiner_counterexampleNeighborLexOrder() started.
+◇ Test examiner_sameNodeWithEdges() started.
+◇ Test examiner_counterexampleUndirectedReverse() started.
+◇ Test examiner_sameNodeWithExistingEdges() started.
+◇ Test examiner_singleEdgeReverse() started.
+✔ Test examiner_sameNodeWithEdges() passed after 0.001 seconds.
+✔ Test examiner_sameNodeEmptyEdges() passed after 0.001 seconds.
+✔ Test examiner_sameNodeOther() passed after 0.001 seconds.
+✔ Test examiner_sameNodeWithExistingEdges() passed after 0.001 seconds.
+✔ Test examiner_singleEdgeForwardDirection() passed after 0.001 seconds.
+✔ Test examiner_counterexampleUndirectedReverse() passed after 0.001 seconds.
+✔ Test examiner_singleEdgeForward() passed after 0.001 seconds.
+✔ Test examiner_counterexampleNeighborLexOrder() passed after 0.001 seconds.
+✔ Test pathBasic() passed after 0.001 seconds.
+✔ Test examiner_unreachableReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_counterexampleSameNodeWithCycle() passed after 0.001 seconds.
+✔ Test examiner_lexSmallerAmongEqualPaths() passed after 0.001 seconds.
+✔ Test examiner_unreachableNil() passed after 0.001 seconds.
+✔ Test examiner_singleEdgeReverse() passed after 0.001 seconds.
+✔ Test run with 14 tests in 0 suites passed after 0.001 seconds.

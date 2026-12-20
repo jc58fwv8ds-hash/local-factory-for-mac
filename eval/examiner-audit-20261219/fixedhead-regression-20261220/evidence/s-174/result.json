@@ -1,0 +1,686 @@
+{
+  "attempt" : 1,
+  "attempts" : [
+    {
+      "attempt" : 1,
+      "changedLines" : [
+        {
+          "added" : 20,
+          "file" : "Sources\/SignupKit\/Email.swift",
+          "removed" : 1
+        },
+        {
+          "added" : 6,
+          "file" : "Sources\/SignupKit\/Password.swift",
+          "removed" : 1
+        }
+      ],
+      "editable" : [
+        "Sources\/SignupKit\/Email.swift",
+        "Sources\/SignupKit\/Password.swift"
+      ],
+      "editOrder" : [
+        "Sources\/SignupKit\/Email.swift",
+        "Sources\/SignupKit\/Password.swift"
+      ],
+      "firstCompile" : "PASS",
+      "isolatedBuild" : "PASS",
+      "partialApply" : false,
+      "proposal" : "{\"edits\":[{\"new_text\":\"import Foundation\\n\\npublic func isValidEmail(_ email: String) -> Bool {\\n    \/\/ No whitespace\\n    if email.rangeOfCharacter(from: .whitespaces) != nil {\\n        return false\\n    }\\n    \/\/ Exactly one @\\n    let atComponents = email.components(separatedBy: \\\"@\\\")\\n    guard atComponents.count == 2 else {\\n        return false\\n    }\\n    \/\/ Non-empty local part\\n    let local = atComponents[0]\\n    guard !local.isEmpty else {\\n        return false\\n    }\\n    \/\/ Two or more non-empty dot-separated parts after @\\n    let domainParts = atComponents[1].components(separatedBy: \\\".\\\")\\n    guard domainParts.count >= 2, domainParts.allSatisfy({ !$0.isEmpty }) else {\\n        return false\\n    }\\n    return true\\n}\\n\",\"file\":\"Sources\/SignupKit\/Email.swift\",\"expected_old_text\":\"import Foundation\\n\\npublic func isValidEmail(_ email: String) -> Bool {\\n    return false\\n}\\n\",\"operation\":\"replace_exact\"},{\"new_text\":\"import Foundation\\n\\npublic func isValidPassword(_ password: String) -> Bool {\\n    guard password.count >= 8 else {\\n        return false\\n    }\\n    let hasLetter = password.contains(where: { $0.isLetter })\\n    let hasDigit = password.contains(where: { $0.isNumber })\\n    return hasLetter && hasDigit\\n}\\n\",\"file\":\"Sources\/SignupKit\/Password.swift\",\"expected_old_text\":\"import Foundation\\n\\npublic func isValidPassword(_ password: String) -> Bool {\\n    return false\\n}\\n\",\"operation\":\"replace_exact\"}]}",
+      "readOnly" : [
+
+      ],
+      "scopeViolations" : [
+
+      ],
+      "verification" : "PASS"
+    }
+  ],
+  "capabilityValid" : true,
+  "clauseCoverageChecks" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C7"
+      ],
+      "index" : 1,
+      "requirementCount" : 1,
+      "uncovered" : [
+        "C5",
+        "C6"
+      ],
+      "unknownCitations" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "covered" : [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7"
+      ],
+      "index" : 2,
+      "requirementCount" : 3,
+      "uncovered" : [
+
+      ],
+      "unknownCitations" : [
+
+      ]
+    }
+  ],
+  "clauseReplanCount" : 1,
+  "completionSeconds" : 188.95069205760956,
+  "contextBytes" : 186,
+  "contextEntries" : [
+    {
+      "editable" : true,
+      "path" : "Sources\/SignupKit\/Email.swift",
+      "reasons" : [
+        "named in objective",
+        "lexical score 60"
+      ],
+      "relation" : "named in objective",
+      "role" : "target",
+      "score" : 60
+    },
+    {
+      "editable" : true,
+      "path" : "Sources\/SignupKit\/Password.swift",
+      "reasons" : [
+        "named in objective",
+        "lexical score 60"
+      ],
+      "relation" : "named in objective",
+      "role" : "target",
+      "score" : 60
+    }
+  ],
+  "contextFileCount" : 2,
+  "contextSeconds" : 0.030356049537658691,
+  "coveragePlans" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/SignupKit\/Email.swift",
+        "Sources\/SignupKit\/Password.swift"
+      ],
+      "index" : 1,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SignupKit\/Email.swift"
+            ],
+            "example" : "isValidEmail(\"a@b.co\") → true \/ isValidEmail(\"a@b\") → false \/ isValidEmail(\"@b.co\") → false (empty local part) \/ isValidEmail(\"a@b.co\") → true \/ isValidEmail(\"a@b.c\") → false (only one dot-separated part after @) \/ isValidEmail(\"a@b.\") → 空の",
+            "no_change_reason" : "",
+            "rationale" : "isValidEmail は Email.swift に定義されており、この1ファイルの編集で全条件を実装できる",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "isValidEmail"
+            ],
+            "requirement" : "Email.swift の isValidEmail がメールアドレスの4条件（@ がちょうど1つ、@ の前が空でない、@ の後ろにドット区切りの2つ以上の非空部分、空白を含まない）を全て満たす場合に true を返すよう実装されている",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C7"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "editable" : [
+        "Sources\/SignupKit\/Email.swift",
+        "Sources\/SignupKit\/Password.swift"
+      ],
+      "index" : 2,
+      "invalidTargets" : [
+
+      ],
+      "plan" : {
+        "requirements" : [
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SignupKit\/Email.swift",
+              "Sources\/SignupKit\/Password.swift"
+            ],
+            "example" : "isValidEmail(\"a@b.co\") → true \/ isValidPassword(\"abcd1234\") → true",
+            "no_change_reason" : "",
+            "rationale" : "Both files are already present and editable; no new files or structural changes are needed, only the function bodies are implemented.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "isValidEmail",
+              "isValidPassword"
+            ],
+            "requirement" : "Implement signup validation across two files: Email.swift for email and Password.swift for password.",
+            "source_clause_ids" : [
+              "C1",
+              "C2",
+              "C5"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SignupKit\/Email.swift"
+            ],
+            "example" : "isValidEmail(\"a@b.co\") → true \/ isValidEmail(\"a@b\") → false (only one domain part after @) \/ isValidEmail(\"@b.co\") → false (empty local part) \/ isValidEmail(\"a@@b.co\") → false (two @) \/ isValidEmail(\"a b@c.co\") → false (whitespace) \/ \"a@b.c",
+            "no_change_reason" : "",
+            "rationale" : "Email.swift contains isValidEmail; implementing all four sub-conditions (exactly one @, non-empty local part, two or more non-empty dot-separated domain parts, no whitespace) in this file satisfies the email validation requirement.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "isValidEmail"
+            ],
+            "requirement" : "isValidEmail returns true when the email has exactly one @, non-empty text before @, two or more non-empty dot-separated parts after @, and contains no whitespace.",
+            "source_clause_ids" : [
+              "C2",
+              "C3",
+              "C4",
+              "C7"
+            ]
+          },
+          {
+            "coverage" : "complete",
+            "editable_targets" : [
+              "Sources\/SignupKit\/Password.swift"
+            ],
+            "example" : "isValidPassword(\"abcd1234\") → true (8 chars, has letters and digits) \/ isValidPassword(\"abcdefgh\") → false (no digits) \/ isValidPassword(\"12345678\") → false (no letters) \/ isValidPassword(\"abc1234\") → false (7 chars, below 8) \/ isValidEmail",
+            "no_change_reason" : "",
+            "rationale" : "Password.swift contains isValidPassword; implementing the length check (>= 8), letter check, and digit check in this file satisfies the password validation requirement.",
+            "read_only_evidence" : [
+
+            ],
+            "relevant_symbols" : [
+              "isValidPassword"
+            ],
+            "requirement" : "isValidPassword returns true when the password is at least 8 characters long and contains both letters and digits.",
+            "source_clause_ids" : [
+              "C5",
+              "C6",
+              "C7"
+            ]
+          }
+        ]
+      },
+      "planRequestedPromotions" : [
+
+      ],
+      "readOnly" : [
+
+      ],
+      "relatedEvidence" : [
+
+      ],
+      "status" : "ready",
+      "uncovered" : [
+
+      ]
+    }
+  ],
+  "coveredClauseCount" : 7,
+  "escalation" : "NOT_REQUESTED",
+  "examinerCheck" : {
+    "assumptions" : [
+      "ASSUMPTION: The developer might not check that exactly one \"@\" exists, instead just splitting on \"@\" and checking the first and last components, which would pass for emails with multiple \"@\" signs.",
+      "COUNTEREXAMPLE: isValidEmail(\"a@@b.co\") should return false because there are two \"@\" characters, but with the buggy split approach atComponents would be [\"a\", \"\", \"b.co\"] and atComponents[1] would be \"\" (empty), while atComponents[0] is \"a\" (non-empty), potentially passing partial checks.",
+      "ASSUMPTION: The developer might only require one dot in the domain (e.g., \"b.co\") without verifying that every dot-separated segment is non-empty, allowing trailing or leading dots.",
+      "COUNTEREXAMPLE: isValidEmail(\"a@b..co\") should return false because the domain \"b..co\" split by \".\" produces [\"b\", \"\", \"co\"] where the middle segment is empty.",
+      "ASSUMPTION: The developer might confuse \"contains both letters and digits\" with \"contains only letters and digits\" or might not enforce the 8-character minimum strictly at the boundary.",
+      "COUNTEREXAMPLE: isValidPassword(\"abc1234\") is exactly 7 characters (one below the minimum) and contains both letters and digits, so it should return false."
+    ],
+    "blind" : [
+
+    ],
+    "elapsedSeconds" : 128.67885745799867,
+    "format" : "compact",
+    "invariantChecks" : {
+      "examiner_PasswordInvariantLengthAndCharClass" : {
+        "ruleVerdict" : "invariant_confirmed",
+        "status" : "modelOnlyConfirmed",
+        "violationVerdict" : "violation_not_confirmed"
+      }
+    },
+    "invariants" : {
+      "examiner_PasswordInvariantLengthAndCharClass" : "modelOnlyConfirmed"
+    },
+    "outcome" : "failuresNotConfirmed",
+    "properties" : [
+
+    ],
+    "pruned" : [
+      "examiner_EmailInvariant",
+      "examiner_PasswordInvariant"
+    ],
+    "reverified" : {
+
+    },
+    "verdicts" : {
+      "examiner_PasswordInvariantLengthAndCharClass" : "modelOnlyConfirmed"
+    },
+    "weak" : [
+      "examiner_PasswordSevenCharsWithLetterAndDigit"
+    ]
+  },
+  "executionEvidence" : {
+    "attempt" : 1,
+    "build" : "PASS",
+    "gateRelaxations" : [
+
+    ],
+    "protectedFilesUnchanged" : true,
+    "recoveryActions" : [
+      "clauseReplan(OBJECTIVE_CLAUSE_UNCOVERED)"
+    ],
+    "tests" : "PASS"
+  },
+  "extractionFailure" : false,
+  "fallbackUsed" : false,
+  "finalClauseCoverage" : "7\/7",
+  "focusedTests" : "isolated SwiftPM PASS",
+  "harnessResult" : "REQUIREMENT_VERIFICATION_PENDING",
+  "humanInterventionsDuringRun" : 0,
+  "initialCandidates" : [
+    {
+      "candidateFile" : "Sources\/SignupKit\/Email.swift",
+      "candidateSymbol" : "Email",
+      "clauseText" : "Email.swift の isValidEmail は、メールアドレスが次の条件を全て満たす場合にtrueを返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Sources\/SignupKit\/Password.swift",
+      "candidateSymbol" : "Password",
+      "clauseText" : "Password.swift の isValidPassword は、8文字以上で、英字と数字を両方含む場合にtrueを返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C5",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "swift",
+      "clauseText" : "Email.swift の isValidEmail は、メールアドレスが次の条件を全て満たす場合にtrueを返します",
+      "evidenceType" : "referenced_symbol",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier is referenced in file",
+      "score" : 78
+    }
+  ],
+  "LOCAL_AUTONOMOUS_VERIFIER" : false,
+  "mandatoryClauseCount" : 7,
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "modelCompilerRepair" : "NOT_RUN",
+  "modelFirstPass" : "MODEL_FIRST_PASS_PASS",
+  "modelPlanCalls" : 2,
+  "modelProposalCount" : 1,
+  "modelRequirementReplan" : "NOT_RUN",
+  "modelResult" : "UNVERIFIED",
+  "modelTargetDiscoveryCalls" : 0,
+  "modelUsage" : {
+    "calls" : 8,
+    "failedCalls" : 0,
+    "promptBytes" : 38952,
+    "responseBytes" : 14776,
+    "seconds" : 130.36930795802618
+  },
+  "objective" : "登録検証を2ファイルで実装してください。Email.swift の isValidEmail は、メールアドレスが次の条件を全て満たす場合にtrueを返します。@ がちょうど1つ、@ の前が空でない、@ の後ろにドットで区切られた2つ以上の部分があり各部分が空でない、空白を含まない。Password.swift の isValidPassword は、8文字以上で、英字と数字を両方含む場合にtrueを返します。例：isValidEmail(\"a@b.co\") はtrue、isValidEmail(\"a@b\") はfalse、isValidPassword(\"abcd1234\") はtrue、isValidPassword(\"abcdefgh\") はfalseです。",
+  "objectiveClauseCount" : 7,
+  "objectiveClauses" : [
+    {
+      "features" : [
+
+      ],
+      "id" : "C1",
+      "mandatory" : true,
+      "range" : [
+        0,
+        19
+      ],
+      "text" : "登録検証を2ファイルで実装してください",
+      "type" : "sentence"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C2",
+      "mandatory" : true,
+      "range" : [
+        20,
+        59
+      ],
+      "text" : "Email.swift の isValidEmail は、メールアドレスが次の条件を全て満たす場合にtrueを返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C3",
+      "mandatory" : true,
+      "range" : [
+        49,
+        30
+      ],
+      "text" : "メールアドレスが次の条件を全て満たす場合にtrueを返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "negation",
+        "numericConstraint"
+      ],
+      "id" : "C4",
+      "mandatory" : true,
+      "range" : [
+        80,
+        61
+      ],
+      "text" : "@ がちょうど1つ、@ の前が空でない、@ の後ろにドットで区切られた2つ以上の部分があり各部分が空でない、空白を含まない",
+      "type" : "negation"
+    },
+    {
+      "features" : [
+        "conditional",
+        "numericConstraint"
+      ],
+      "id" : "C5",
+      "mandatory" : true,
+      "range" : [
+        142,
+        64
+      ],
+      "text" : "Password.swift の isValidPassword は、8文字以上で、英字と数字を両方含む場合にtrueを返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "conditional"
+      ],
+      "id" : "C6",
+      "mandatory" : true,
+      "range" : [
+        184,
+        22
+      ],
+      "text" : "英字と数字を両方含む場合にtrueを返します",
+      "type" : "conditional"
+    },
+    {
+      "features" : [
+        "numericConstraint"
+      ],
+      "id" : "C7",
+      "mandatory" : true,
+      "range" : [
+        207,
+        128
+      ],
+      "text" : "例：isValidEmail(\"a@b.co\") はtrue、isValidEmail(\"a@b\") はfalse、isValidPassword(\"abcd1234\") はtrue、isValidPassword(\"abcdefgh\") はfalseです",
+      "type" : "numericConstraint"
+    }
+  ],
+  "permittedFiles" : [
+    "Sources\/SignupKit\/Email.swift",
+    "Sources\/SignupKit\/Password.swift"
+  ],
+  "phase" : "testsPassedRequirementVerificationPending",
+  "planSimilarities" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "index" : 2,
+      "similarity" : 0.27500000000000002
+    }
+  ],
+  "preTaskHealth" : {
+    "measurement" : {
+      "chunks" : 170,
+      "context" : "b5r-s-173-2026-12-20t031816z:preTask(reused)",
+      "decodeChunksPerSecond" : 37.860588498742658,
+      "firstTokenSeconds" : 3.1625952910108026,
+      "healthy" : true,
+      "lowPowerMode" : false,
+      "measuredAt" : "2026-12-20T03:14:34Z",
+      "memoryPressureLevel" : 2,
+      "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "onACPower" : true,
+      "promptBytes" : 3533,
+      "swapUsedBytes" : 8904835072,
+      "thermalState" : "fair"
+    },
+    "verdict" : {
+      "healthy" : true,
+      "reasons" : [
+
+      ],
+      "reference" : {
+        "decodeChunksPerSecond" : 37.860588498742658,
+        "measuredAt" : "2026-12-20T03:14:34Z",
+        "promptBytesPerSecond" : 1117.1204896314166,
+        "source" : "recentHealthy"
+      }
+    }
+  },
+  "promotionEligible" : false,
+  "protectedTestAssistedPromotion" : 0,
+  "readOnlyEvidence" : [
+
+  ],
+  "recoveryActions" : [
+    "clauseReplan(OBJECTIVE_CLAUSE_UNCOVERED)"
+  ],
+  "recoveryBudget" : {
+    "perKind" : 1,
+    "task" : 2
+  },
+  "recoveryBudgetUsed" : [
+    "clauseReplan"
+  ],
+  "requirementCount" : 3,
+  "requirementVerification" : {
+    "request" : "requirement-verification-request.json",
+    "requiredItems" : [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "status" : "PENDING"
+  },
+  "reverseReferenceAddedReadOnlyCount" : 0,
+  "reverseReferenceExpansion" : [
+
+  ],
+  "rollbackResult" : "NOT_ATTEMPTED",
+  "scopeSource" : "package",
+  "selectedFiles" : [
+    "Sources\/SignupKit\/Email.swift",
+    "Sources\/SignupKit\/Password.swift"
+  ],
+  "selectedTests" : [
+
+  ],
+  "selectionReasons" : {
+    "Sources\/SignupKit\/Email.swift" : [
+      "named in objective",
+      "lexical score 60"
+    ],
+    "Sources\/SignupKit\/Password.swift" : [
+      "named in objective",
+      "lexical score 60"
+    ]
+  },
+  "targetCandidates" : [
+    {
+      "candidateFile" : "Sources\/SignupKit\/Email.swift",
+      "candidateSymbol" : "Email",
+      "clauseText" : "Email.swift の isValidEmail は、メールアドレスが次の条件を全て満たす場合にtrueを返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Sources\/SignupKit\/Password.swift",
+      "candidateSymbol" : "Password",
+      "clauseText" : "Password.swift の isValidPassword は、8文字以上で、英字と数字を両方含む場合にtrueを返します",
+      "evidenceType" : "exact_identifier_declaration",
+      "matchedClause" : "C5",
+      "reason" : "objective identifier exactly matches declaration",
+      "score" : 100
+    },
+    {
+      "candidateFile" : "Package.swift",
+      "candidateSymbol" : "swift",
+      "clauseText" : "Email.swift の isValidEmail は、メールアドレスが次の条件を全て満たす場合にtrueを返します",
+      "evidenceType" : "referenced_symbol",
+      "matchedClause" : "C2",
+      "reason" : "objective identifier is referenced in file",
+      "score" : 78
+    }
+  ],
+  "targetCoverage" : [
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SignupKit\/Email.swift"
+          ],
+          "existingSymbols" : [
+            "isValidEmail"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SignupKit\/Email.swift",
+          "requirement" : "Email.swift の isValidEmail がメールアドレスの4条件（@ がちょうど1つ、@ の前が空でない、@ の後ろにドット区切りの2つ以上の非空部分、空白を含まない）を全て満たす場合に true を返すよう実装されている",
+          "requirementID" : "R1"
+        }
+      ],
+      "index" : 1
+    },
+    {
+      "attemptDirectory" : "attempt-1",
+      "entries" : [
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SignupKit\/Email.swift",
+            "Sources\/SignupKit\/Password.swift"
+          ],
+          "existingSymbols" : [
+            "isValidEmail",
+            "isValidPassword"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SignupKit\/Email.swift, Sources\/SignupKit\/Password.swift",
+          "requirement" : "Implement signup validation across two files: Email.swift for email and Password.swift for password.",
+          "requirementID" : "R1"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SignupKit\/Email.swift"
+          ],
+          "existingSymbols" : [
+            "isValidEmail"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SignupKit\/Email.swift",
+          "requirement" : "isValidEmail returns true when the email has exactly one @, non-empty text before @, two or more non-empty dot-separated parts after @, and contains no whitespace.",
+          "requirementID" : "R2"
+        },
+        {
+          "blocking" : false,
+          "coverageState" : "COVERED",
+          "editableOwners" : [
+            "Sources\/SignupKit\/Password.swift"
+          ],
+          "existingSymbols" : [
+            "isValidPassword"
+          ],
+          "newSymbols" : [
+
+          ],
+          "readOnlyEvidence" : [
+
+          ],
+          "reason" : "editable owner: Sources\/SignupKit\/Password.swift",
+          "requirement" : "isValidPassword returns true when the password is at least 8 characters long and contains both letters and digits.",
+          "requirementID" : "R3"
+        }
+      ],
+      "index" : 2
+    }
+  ],
+  "targetDiscoveryCount" : 0,
+  "testsPassedHarnessResult" : "HARNESS_RECOVERED_SUCCESS",
+  "uncoveredClauseIDs" : [
+
+  ],
+  "underEscalationDetected" : false,
+  "verificationMode" : "external_manual_independent_review"
+}

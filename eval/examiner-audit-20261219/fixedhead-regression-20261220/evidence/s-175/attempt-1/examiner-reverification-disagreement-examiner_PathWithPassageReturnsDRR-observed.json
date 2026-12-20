@@ -1,0 +1,13 @@
+{
+  "capturedAt" : "2026-12-20T03:28:37Z",
+  "derivationAFirstTry" : "\"DDR\"",
+  "derivationASecondTry" : "\"DDR\"",
+  "expression" : "observed",
+  "finalOutcome" : "droppedAfterSecondOpinionAlsoDisagreed",
+  "maskedTestBody" : "@Test func examiner_PathWithPassageReturnsDRR() throws {\n    let grid = [\"S.#\", \"...\", \".G.\"]\n    let observed = try (mazePath(grid))\n    #expect(observed == <hidden>)\n}",
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "objective" : "迷路経路 mazePath を実装してください。行の配列で表した迷路（\"S\" が開始、\"G\" が目標、\"#\" が壁、\".\" が通路）について、SからGへの最短経路を移動方向の文字列で返します（上 U、下 D、左 L、右 R）。最短経路が複数ある場合は、方向文字列として辞書順で最も小さいものを返します。SやGがちょうど1つずつでない場合、行の長さが揃っていない場合、到達できない場合はnilです。例：[\"S.\", \".G\"] は \"DR\" と \"RD\" のうち辞書順で小さい \"DR\" です。",
+  "secondTryAgreedWithWritten" : false,
+  "testName" : "examiner_PathWithPassageReturnsDRR",
+  "written" : "\"DRR\""
+}

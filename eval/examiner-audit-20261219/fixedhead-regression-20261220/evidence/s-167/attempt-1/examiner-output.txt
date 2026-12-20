@@ -1,0 +1,70 @@
+warning: 'b5r-s-167-2026-12-20t024833z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/.harness-execution/build/arm64-apple-macosx/debug/OrderKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/10] Compiling OrderKit Order.swift
+[7/10] Emitting module OrderKit
+[8/10] Compiling OrderKit Stock.swift
+[9/13] Compiling OrderKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/Tests/OrderKitTests/ExaminerScenarioTests.swift:7:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (orderTotal(items: items))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/Tests/OrderKitTests/ExaminerScenarioTests.swift:14:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (orderTotal(items: items))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/Tests/OrderKitTests/ExaminerScenarioTests.swift:26:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (canFulfill(order: [("apple", 3), ("apple", 3)], stock: ["apple": 6]))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/Tests/OrderKitTests/ExaminerScenarioTests.swift:32:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (canFulfill(order: [("apple", 3)], stock: ["banana": 10]))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/Tests/OrderKitTests/ExaminerScenarioTests.swift:38:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (canFulfill(order: order, stock: ["apple": 5]))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/Tests/OrderKitTests/ExaminerScenarioTests.swift:44:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (canFulfill(order: order, stock: ["apple": 5, "banana": 10]))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/Tests/OrderKitTests/ExaminerScenarioTests.swift:50:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (orderTotal(items: items))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/Tests/OrderKitTests/ExaminerScenarioTests.swift:55:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (orderTotal(items: [("apple", 100, 1)]))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-167-2026-12-20t024833z-exam/Tests/OrderKitTests/ExaminerScenarioTests.swift:61:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (orderTotal(items: items))
+                   ^
+[10/13] Emitting module OrderKitTests
+[11/13] Compiling OrderKitTests AcceptanceTests.swift
+[12/15] Compiling OrderKitPackageTests runner.swift
+[13/15] Emitting module OrderKitPackageTests
+[13/15] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[14/15] Linking OrderKitPackageTests
+Build complete! (6.89s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_orderTotalExampleFromRequest() started.
+◇ Test examiner_counterexampleCanFulfillZeroQuantityLineIsInvalid() started.
+◇ Test examiner_canFulfillStockBoundary() started.
+◇ Test examiner_counterexampleOrderTotalPriceBoundary() started.
+◇ Test examiner_counterexampleCanFulfillAggregatesSameName() started.
+◇ Test examiner_OrderSkipsNonPositivePriceAndQuantity() started.
+◇ Test examiner_OrderBoundaryPriceAndQuantity() started.
+◇ Test examiner_canFulfillAggregatedExactlyMeetsAndExceeds() started.
+◇ Test examiner_orderTotalEmptyAndSingleItem() started.
+◇ Test orderBasic() started.
+✔ Test orderBasic() passed after 0.001 seconds.
+✔ Test examiner_counterexampleOrderTotalPriceBoundary() passed after 0.001 seconds.
+✔ Test examiner_counterexampleCanFulfillZeroQuantityLineIsInvalid() passed after 0.001 seconds.
+✔ Test examiner_orderTotalExampleFromRequest() passed after 0.001 seconds.
+✔ Test examiner_orderTotalEmptyAndSingleItem() passed after 0.001 seconds.
+✔ Test examiner_canFulfillStockBoundary() passed after 0.001 seconds.
+✔ Test examiner_OrderSkipsNonPositivePriceAndQuantity() passed after 0.001 seconds.
+✔ Test examiner_counterexampleCanFulfillAggregatesSameName() passed after 0.001 seconds.
+✔ Test examiner_OrderBoundaryPriceAndQuantity() passed after 0.001 seconds.
+✔ Test examiner_canFulfillAggregatedExactlyMeetsAndExceeds() passed after 0.001 seconds.
+✔ Test run with 10 tests in 0 suites passed after 0.001 seconds.

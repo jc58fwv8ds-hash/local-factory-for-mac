@@ -1,0 +1,13 @@
+{
+  "capturedAt" : "2026-12-20T02:51:57Z",
+  "derivationAFirstTry" : "false",
+  "derivationASecondTry" : "false",
+  "expression" : "observed",
+  "finalOutcome" : "droppedAfterSecondOpinionAlsoDisagreed",
+  "maskedTestBody" : "@Test func examiner_CanFulfillAggregatedNonPositiveIsRejected() throws {\n    canFulfill(order: [(\"apple\", 5), (\"apple\", -5)], stock: [\"apple\": 5])\n    canFulfill(order: [(\"apple\", 3), (\"apple\", 2)], stock: [\"apple\": 5])\n    let observed = try (canFulfill(order: [(\"apple\", 3), (\"apple\", -2)], stock: [\"apple\": 5]))\n    #expect(observed == <hidden>)\n}",
+  "model" : "backburner:rem5:\/Users\/yuta\/Models\/qwen4-35b-a3b-uncensored\/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+  "objective" : "注文処理を2ファイルで実装してください。Order.swift の orderTotal は、品名・単価・個数の組の配列から合計金額を返します（単価が0以下、または個数が0以下の項目は無視）。Stock.swift の canFulfill は、注文（品名と個数の組の配列）を在庫（品名→在庫数）で満たせる場合にtrueを返します。同じ品名が複数行ある場合は合計して判定します。個数が0以下の行がある場合はfalseです。例：注文 [(apple, 3), (apple, 3)]、在庫 apple:5 は合計6で不足するためfalseです。",
+  "secondTryAgreedWithWritten" : false,
+  "testName" : "examiner_CanFulfillAggregatedNonPositiveIsRejected",
+  "written" : "true"
+}

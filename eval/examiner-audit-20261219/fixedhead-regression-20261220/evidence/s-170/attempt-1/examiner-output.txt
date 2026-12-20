@@ -1,0 +1,143 @@
+warning: 'b5r-s-170-2026-12-20t025943z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/.harness-execution/build/arm64-apple-macosx/debug/CouponKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/10] Compiling CouponKit Total.swift
+[7/10] Emitting module CouponKit
+[8/10] Compiling CouponKit Coupon.swift
+[9/13] Compiling CouponKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:6:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 10000, couponPercent: 20, cap: 1999)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:7:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 10000, couponPercent: 20, cap: 2000)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:8:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 10000, couponPercent: 20, cap: 2001)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:9:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (applyCoupon(total: 10000, couponPercent: 20, cap: 1999))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:14:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 10000, couponPercent: 20, cap: 1999)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:15:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 10000, couponPercent: 20, cap: 2000)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:16:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 10000, couponPercent: 20, cap: 2001)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:17:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (applyCoupon(total: 10000, couponPercent: 20, cap: 2000))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:22:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 10000, couponPercent: 20, cap: 1999)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:23:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 10000, couponPercent: 20, cap: 2000)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:24:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 10000, couponPercent: 20, cap: 2001)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:25:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (applyCoupon(total: 10000, couponPercent: 20, cap: 2001))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:30:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 1000, couponPercent: 150, cap: 10000)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:31:5: warning: result of call to 'applyCoupon(total:couponPercent:cap:)' is unused [#NoUsage]
+    applyCoupon(total: 1000, couponPercent: 100, cap: 10000)
+    ^          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:32:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (applyCoupon(total: 1000, couponPercent: 150, cap: 10000))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:37:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (applyCoupon(total: -500, couponPercent: 20, cap: 100))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:42:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (finalTotal(total: 8500, couponPercent: 0, cap: 0, taxPercent: -5))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:47:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (finalTotal(total: 10000, couponPercent: 0, cap: 1500, taxPercent: 0))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:52:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (finalTotal(total: 10000, couponPercent: 20, cap: 1500, taxPercent: 10))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:62:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try ([result1, result2, result3])
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:68:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:76:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try ([r1, r2])
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:83:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:89:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:97:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try ([r1, r2, r3])
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:103:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:109:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-170-2026-12-20t025943z-exam/Tests/CouponKitTests/ExaminerScenarioTests.swift:115:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+[10/13] Emitting module CouponKitTests
+[11/13] Compiling CouponKitTests AcceptanceTests.swift
+[12/15] Emitting module CouponKitPackageTests
+[13/15] Compiling CouponKitPackageTests runner.swift
+[13/15] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[14/15] Linking CouponKitPackageTests
+Build complete! (5.53s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_TruncationAndCapBoundaryFromRequest() started.
+◇ Test examiner_counterexampleTruncation() started.
+◇ Test examiner_counterexampleZeroTotalCoupon() started.
+◇ Test examiner_counterexampleNegativeTotal() started.
+◇ Test examiner_CouponPercentClampedToHundred() started.
+◇ Test examiner_counterexampleCapBoundaries() started.
+◇ Test examiner_NegativeTotalReturnsZero() started.
+◇ Test examiner_TruncationAndCapBoundaryFromRequest3() started.
+◇ Test examiner_counterexampleTaxTruncation() started.
+◇ Test examiner_counterexampleClampedPercent() started.
+◇ Test examiner_counterexampleFinalTotalWithCap() started.
+◇ Test examiner_counterexampleCouponZeroAndHundredPercent() started.
+◇ Test examiner_FinalTotalWithNoCouponAndTax() started.
+◇ Test couponBasic() started.
+◇ Test examiner_NegativeTaxTreatedAsZero() started.
+◇ Test examiner_FinalTotalRequestExample() started.
+◇ Test examiner_TruncationAndCapBoundaryFromRequest2() started.
+◇ Test examiner_counterexampleTaxPercentBoundaries() started.
+✔ Test examiner_counterexampleCouponZeroAndHundredPercent() passed after 0.001 seconds.
+✔ Test examiner_counterexampleTaxTruncation() passed after 0.001 seconds.
+✔ Test examiner_TruncationAndCapBoundaryFromRequest() passed after 0.001 seconds.
+✔ Test examiner_counterexampleClampedPercent() passed after 0.001 seconds.
+✔ Test couponBasic() passed after 0.001 seconds.
+✔ Test examiner_counterexampleFinalTotalWithCap() passed after 0.001 seconds.
+✔ Test examiner_counterexampleTruncation() passed after 0.001 seconds.
+✔ Test examiner_NegativeTaxTreatedAsZero() passed after 0.001 seconds.
+✔ Test examiner_counterexampleCapBoundaries() passed after 0.001 seconds.
+✔ Test examiner_TruncationAndCapBoundaryFromRequest3() passed after 0.001 seconds.
+✔ Test examiner_NegativeTotalReturnsZero() passed after 0.001 seconds.
+✔ Test examiner_FinalTotalWithNoCouponAndTax() passed after 0.001 seconds.
+✔ Test examiner_FinalTotalRequestExample() passed after 0.001 seconds.
+✔ Test examiner_counterexampleNegativeTotal() passed after 0.001 seconds.
+✔ Test examiner_CouponPercentClampedToHundred() passed after 0.001 seconds.
+✔ Test examiner_counterexampleTaxPercentBoundaries() passed after 0.001 seconds.
+✔ Test examiner_counterexampleZeroTotalCoupon() passed after 0.001 seconds.
+✔ Test examiner_TruncationAndCapBoundaryFromRequest2() passed after 0.001 seconds.
+✔ Test run with 18 tests in 0 suites passed after 0.002 seconds.

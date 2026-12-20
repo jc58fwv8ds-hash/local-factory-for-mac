@@ -1,0 +1,79 @@
+warning: 'b5r-s-166-2026-12-20t024419z-exam': ld: warning: building for macOS-12.0, but linking with dylib '@rpath/libPackageDescription.dylib' which was built for newer version 14.0
+Building for debugging...
+[0/7] Write sources
+[2/7] /Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/.harness-execution/build/arm64-apple-macosx/debug/SheetKitPackageTests.derived/runner.swift
+[3/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Emitting module SheetKit
+[7/9] Compiling SheetKit Sheet.swift
+[8/12] Compiling SheetKitTests AcceptanceTests.swift
+[9/12] Emitting module SheetKitTests
+[10/12] Compiling SheetKitTests ExaminerScenarioTests.swift
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:7:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:13:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:19:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:25:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:31:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:37:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:43:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:49:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (evaluateSheet(input))
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:55:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:61:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+/Users/yuta/Tools/local-factory-for-mac/work/b5r-s-166-2026-12-20t024419z-exam/Tests/SheetKitTests/ExaminerScenarioTests.swift:67:20: warning: no calls to throwing functions occur within 'try' expression [#UnnecessaryEffectMarker]
+    let observed = try (result)
+                   ^
+[11/14] Emitting module SheetKitPackageTests
+[12/14] Compiling SheetKitPackageTests runner.swift
+[12/14] Write Objects.LinkFileList
+ld: warning: building for macOS-12.0, but linking with dylib '@rpath/Testing.framework/Versions/A/Testing' which was built for newer version 14.0
+[13/14] Linking SheetKitPackageTests
+Build complete! (7.05s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test examiner_NegativeIntegerAndNegativeSum() started.
+◇ Test examiner_SingleRefValue() started.
+◇ Test examiner_counterexampleThreeTermAddition() started.
+◇ Test examiner_counterexampleSelfReferenceCycle() started.
+◇ Test examiner_counterexampleMissingAddendReference() started.
+◇ Test examiner_SelfReferenceReturnsNil() started.
+◇ Test examiner_AllLiteralIntegersPreserved() started.
+◇ Test examiner_MissingReferenceInSingleRefReturnsNil() started.
+◇ Test sheetBasic() started.
+◇ Test examiner_MutualCycleReturnsNil() started.
+◇ Test examiner_ThreeTermAdditionReturnsNil() started.
+◇ Test examiner_MissingReferenceInAdditionReturnsNil() started.
+✔ Test examiner_counterexampleThreeTermAddition() passed after 0.001 seconds.
+✔ Test examiner_AllLiteralIntegersPreserved() passed after 0.001 seconds.
+✔ Test examiner_ThreeTermAdditionReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_counterexampleMissingAddendReference() passed after 0.001 seconds.
+✔ Test examiner_MissingReferenceInAdditionReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_SelfReferenceReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_SingleRefValue() passed after 0.001 seconds.
+✔ Test sheetBasic() passed after 0.001 seconds.
+✔ Test examiner_counterexampleSelfReferenceCycle() passed after 0.001 seconds.
+✔ Test examiner_NegativeIntegerAndNegativeSum() passed after 0.001 seconds.
+✔ Test examiner_MissingReferenceInSingleRefReturnsNil() passed after 0.001 seconds.
+✔ Test examiner_MutualCycleReturnsNil() passed after 0.001 seconds.
+✔ Test run with 12 tests in 0 suites passed after 0.001 seconds.
