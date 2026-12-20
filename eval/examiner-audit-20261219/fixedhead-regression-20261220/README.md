@@ -102,6 +102,35 @@ holdout's own detailed output — the authoritative PASS/FAIL verdict is already
 `kpi.json`) and the `examiner-reverified-0` marker file. The lesson for next time: run the curation
 script and its completeness check BEFORE deleting `work/`, not run-then-trust.
 
+**Addendum (chappy review 2026-12-20 14:06, priority 1 — "復元した77ファイルについて、Git blob
+ID、復元先、ファイルサイズ、SHA-256の一覧を作成してください"):** this section named the recovery
+but gave no per-file hash list, so nobody other than the session that ran it could re-check that
+the recovered bytes matched what was reassembled. `evidence_manifest.py <commit>` now lists every
+file currently committed under `evidence/` (73 files — the full recovered set; see note below on
+the "77" figure) with its git blob SHA-1 (what git itself hashed when the commit was made, from
+`git ls-tree`) and an independently computed SHA-256 of the same working-tree bytes, in
+`evidence_manifest.tsv`. A second party can now confirm the committed blob and the bytes on disk
+agree without re-deriving anything from either the recovery or this report. This proves internal
+consistency (blob == bytes on disk now), not that the recovery matched the original pre-deletion
+`work/` output byte-for-byte — that comparison is no longer possible since the original was
+deleted before a hash of it existed; the earlier content-based checks (task module name, test
+names, `kpi.json` id/holdout/falseSuccess fields, the `b5r-s-<id>-<timestamp>-exam` embedded
+string) remain the only evidence of semantic correctness. On the discrepancy: the original
+Correction note above says "全77ファイル"; the committed `evidence/` tree has 73 files. This was
+not re-investigated — the original session's own count was not itself backed by a stored list, so
+there is nothing to reconcile it against. Treat "73, as currently committed and hashed" as the
+authoritative figure going forward and the prose "77" as an uncorroborated recollection.
+
+**Standing procedure from here on (same review, "削除前の完全性検査を手順として固定"):** for any
+future curation that deletes a raw `work/` (or other primary) directory, the order is now fixed —
+(1) keep the raw data, (2) run curation against an explicit per-task file whitelist (never a whole
+directory copy with exclusions subtracted after the fact — the whitelist is what this session's
+later `curate_evidence.py` already needed to be rewritten into; copying everything and filtering
+down is the shape that let `session-*/` internals leak through in the first place), (3) run the
+completeness check, (4) generate the hash manifest (`evidence_manifest.py`) while the raw data is
+still present, so a mismatch is caught before anything is unrecoverable, (5) confirm the automated
+aggregate reproduces, (6) only then delete the raw directory.
+
 ## Files
 
 - `aggregate_fixedhead.py`: reads a run's `results.jsonl` + each task's `result.json`, prints
