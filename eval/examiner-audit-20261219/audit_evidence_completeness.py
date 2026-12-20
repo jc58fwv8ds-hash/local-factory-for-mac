@@ -11,11 +11,87 @@ produced the drop. Exits non-zero and prints exactly which names are missing evi
 "whatever was found" without saying what wasn't), so a batch run can be evaluated as
 complete/incomplete on this axis before anyone writes a report number from it.
 
+Level 2 (chappy review 2026-12-20 10:16 (3): existence alone is Level 1 of a five-level scale --
+"証跡ファイルの中身が空でも検出できるか / ファイルが別のテストの証跡でも通過しないか / 必須フィー
+ルドが欠落していないか / 削除理由と証跡内容が一致しているか"): a file existing is not the same as
+it being THIS drop's evidence. For each claimed drop this additionally requires, from the files
+that passed Level 1:
+  - the dropped-test .swift body is non-empty and actually defines `func <name>(` -- catches an
+    empty file and a file that is some OTHER test's body sitting under this test's expected name.
+  - at least one same-name disagreement JSON parses, has every field reverifyExpectations always
+    writes (testName/written/derivationAFirstTry/derivationASecondTry/finalOutcome/maskedTestBody)
+    non-empty, whose testName matches exactly (not just the filename prefix match Level 1 uses),
+    whose finalOutcome is the drop outcome (not a kept-after-agreement event that happens to share
+    a filename prefix), and whose written/derivationASecondTry agree with the "written X;
+    independently derived Y" reason string recorded in examinerCheck -- i.e. the claimed REASON
+    for the drop and the evidence's own DERIVATION VALUES must be the same event, not just two
+    artifacts that both exist. Reported separately from Level 1 gaps (different failure shape: the
+    file is there, but it does not actually back up what was claimed).
+
 Usage: audit_evidence_completeness.py <task-output-dir>  (the dir containing kpi.json)
 """
 import json
+import re
 import sys
 from pathlib import Path
+
+DISAGREEMENT_FIELDS = ("testName", "written", "derivationAFirstTry", "derivationASecondTry",
+                        "finalOutcome", "maskedTestBody")
+REASON_PATTERN = re.compile(r"^written (.*); independently derived (.*)$", re.DOTALL)
+
+
+def level2_check(task_dir: Path, label: str, name: str, reason: str) -> list:
+    """Returns a list of human-readable problems; empty means this drop's evidence is usable, not
+    just present."""
+    problems = []
+    matches = list(task_dir.rglob(f"examiner-reverified-dropped-{name}.swift"))
+    for path in matches:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not text.strip():
+            problems.append(f"{label}/{name}: {path.name} exists but is empty")
+        elif f"func {name}(" not in text:
+            problems.append(f"{label}/{name}: {path.name} exists but does not define `func {name}(` "
+                             f"-- looks like a different test's body")
+
+    reason_match = REASON_PATTERN.match(reason or "")
+    claimed_written = reason_match.group(1) if reason_match else None
+    claimed_derived = reason_match.group(2) if reason_match else None
+    if reason_match is None:
+        problems.append(f"{label}/{name}: drop reason does not match the known "
+                         f"\"written X; independently derived Y\" shape: {reason!r}")
+
+    candidates = list(task_dir.rglob(f"examiner-reverification-disagreement-{name}-*.json"))
+    matched_event = False
+    event_problems = []
+    for path in candidates:
+        try:
+            event = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as error:
+            event_problems.append(f"{path.name}: invalid JSON ({error})")
+            continue
+        missing = [f for f in DISAGREEMENT_FIELDS if not str(event.get(f, "")).strip()]
+        if missing:
+            event_problems.append(f"{path.name}: missing/empty field(s) {missing}")
+            continue
+        if event["testName"] != name:
+            event_problems.append(f"{path.name}: testName {event['testName']!r} != claimed drop name {name!r}")
+            continue
+        if event["finalOutcome"] != "droppedAfterSecondOpinionAlsoDisagreed":
+            event_problems.append(f"{path.name}: finalOutcome {event['finalOutcome']!r} is not a drop outcome")
+            continue
+        if claimed_written is not None:
+            derived_for_compare = "unclear" if event["derivationASecondTry"] == "" else event["derivationASecondTry"]
+            if event["written"] != claimed_written or derived_for_compare != claimed_derived:
+                event_problems.append(f"{path.name}: written/derivationASecondTry "
+                                       f"({event['written']!r}/{event['derivationASecondTry']!r}) do not match "
+                                       f"the drop reason ({claimed_written!r}/{claimed_derived!r})")
+                continue
+        matched_event = True
+        break
+    if not matched_event and candidates:
+        problems.append(f"{label}/{name}: {len(candidates)} same-name disagreement JSON file(s) found, "
+                         f"none actually back up this drop: " + "; ".join(event_problems))
+    return problems
 
 
 def find_examiner_checks(result: dict) -> list:
@@ -52,7 +128,7 @@ def audit(task_dir: Path) -> int:
     # audit_false_positives.py had, fixed there after it silently printed "0 drops" for a run
     # that actually had drops).
     all_evidence_files = {p.name for p in task_dir.rglob("*")}
-    total_claimed, total_missing = 0, []
+    total_claimed, total_missing, total_level2 = 0, [], []
     for label, check in checks:
         reverified = check.get("reverified") or {}
         if not isinstance(reverified, dict):
@@ -72,6 +148,8 @@ def audit(task_dir: Path) -> int:
             if not disagreement_events:
                 print(f"NOTE: {task_dir}: {label}/{name}: no disagreement-event JSON found "
                       f"(expected only from binaries built at/after 648411f)")
+            else:
+                total_level2.extend(level2_check(task_dir, label, name, reason))
 
     if total_missing:
         print(f"INCOMPLETE: {task_dir}: {len(total_missing)}/{total_claimed} claimed drops have "
@@ -80,7 +158,16 @@ def audit(task_dir: Path) -> int:
         for label, name, reason in total_missing:
             print(f"  - {label}/{name}: {reason}")
         return 1
-    print(f"OK: {task_dir}: {total_claimed} claimed drop(s), all have evidence files on disk")
+    if total_level2:
+        print(f"LEVEL2 INCONSISTENT: {task_dir}: {len(total_level2)} claimed drop(s) have evidence "
+              f"FILES present but the content does not actually back up the claim (empty body, "
+              f"wrong test's body, missing/invalid disagreement fields, or a disagreement event "
+              f"that does not match the drop reason):")
+        for problem in total_level2:
+            print(f"  - {problem}")
+        return 3
+    print(f"OK: {task_dir}: {total_claimed} claimed drop(s), all have evidence files on disk "
+          f"AND the content backs up what was claimed (level 1+2)")
     return 0
 
 
