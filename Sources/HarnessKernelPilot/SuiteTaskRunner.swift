@@ -112,7 +112,16 @@ enum SuiteTaskRunner {
                       // pipeline never firing (see eval/unseen-stage1-20261220/RESULTS.md's "examiner never engaged"
                       // finding, which this gap makes unverifiable from kpi rows alone).
                       "examinerCheck", "examinerExaminations", "examinerLowRiskSample", "examinerAnchorRepair",
-                      "gatedChecks", "planContractGaps"] {
+                      "gatedChecks", "planContractGaps",
+                      // 2026-12-22 (案D): examinerCycles (BatchExaminerStage.followUp's post-repair snapshot,
+                      // one entry per examiner cycle) was still missing. repair()'s own note() overwrites
+                      // examinerCheck with a narrower dict each cycle (BatchExaminerStage+Repair.swift's doc
+                      // comment on this), so when followUp runs 2 cycles, only the LAST cycle's repair outcome
+                      // (including its full repairRounds -- diagnosis/files/outcome/stillFailing per round) was
+                      // ever visible in kpi.json; an earlier cycle's repair detail was reachable only by reading
+                      // result.json directly. examinerCycles already carries every cycle's post-repair dict;
+                      // this only makes it visible in the measured row like the other fields above.
+                      "examinerCycles"] {
             kpi[field] = record[field]
         }
         let testsPassed = record["phase"] as? String == "testsPassedRequirementVerificationPending"
