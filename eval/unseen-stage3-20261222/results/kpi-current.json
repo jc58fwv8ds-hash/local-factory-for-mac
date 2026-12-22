@@ -1,0 +1,38 @@
+{
+  "tasksRun": 10,
+  "environmentInvalid": 0,
+  "runnerErrors": 0,
+  "valid": 10,
+  "success": "10/10 (100%)",
+  "testsPassed": "10/10 (100%)",
+  "falseSuccess": 0,
+  "firstPass": "9/10 (90%)",
+  "firstPassAndSuccess": "9/10 (90%)",
+  "compilerRepair": "1/1 (100%)",
+  "requirementReplan": "0/0",
+  "runtimeRepair": "0/0",
+  "timeToCorrectCompletionMedianSeconds": 576.9399924874306,
+  "secondsMedianAll": 576.9399924874306,
+  "modelCallsTotal": 73,
+  "modelCallsMeanPerTask": 7.3,
+  "promptBytesTotal": 469996,
+  "responseBytesTotal": 193461,
+  "approxTokensTotal(bytes/2)": 331728,
+  "modelSecondsTotal": 2398.4469810890732,
+  "peakHarnessRSSBytes": 337379328,
+  "peakLocalModelFootprintBytes": 5834888416,
+  "peakOllamaFootprintBytes": 5834888416,
+  "successBy": {
+    "category:behaviour-change": "2/2 (100%)",
+    "category:bugfix": "5/5 (100%)",
+    "category:feature": "3/3 (100%)",
+    "multiFile:False": "10/10 (100%)",
+    "size:medium": "2/2 (100%)",
+    "size:small": "8/8 (100%)",
+    "unfamiliar:False": "10/10 (100%)"
+  },
+  "failurePhases": {},
+  "rowsByConditions": {
+    "9bf5f92df263ba6b": 10
+  }
+}
