@@ -1,0 +1,19 @@
+{"out": "stage4-out/current", "id": "s-211", "cycle": 1, "round": 1, "adopted": true, "ran": 37, "lost": {}}
+{"out": "stage4-out/baseline", "id": "s-206", "cycle": 1, "round": 1, "adopted": true, "ran": 41, "lost": {"examiner_EmptyNegatedQuotedValueIgnored": true, "examiner_EmptyQuotedItemsAreIgnored": true, "examiner_EmptyQuotedValueIgnored": true, "examiner_counterexampleEmptyQuotedItemIgnored": true, "examiner_dashQuotedEmptyThenRealTerm": true}}
+{"out": "stage4-out/baseline", "id": "s-206", "cycle": 2, "round": 1, "adopted": false, "ran": 40, "lost": {}}
+{"out": "stage4-out/baseline", "id": "s-206", "cycle": 2, "round": 2, "adopted": false, "ran": 40, "lost": {}}
+{"out": "stage4-out/baseline", "id": "s-206", "cycle": 2, "round": 3, "adopted": true, "ran": 39, "lost": {}}
+{"out": "rep1/current", "id": "s-206", "cycle": 1, "round": 1, "adopted": false, "ran": 31, "lost": {"examiner_ExclusionWithQuotedTagValue": true, "examiner_QuotedPhraseAfterExclusionMinus": true, "examiner_QuotedPhraseAfterMinusIsExcluded": true, "examiner_QuotedPhraseAfterTagPrefix": true, "examiner_QuotedPhraseAfterTagPrefixIsTag": true}}
+{"out": "rep1/current", "id": "s-206", "cycle": 1, "round": 2, "adopted": false, "ran": 32, "lost": {"examiner_EmptyAndMinimalValueItemsAreIgnored": true, "examiner_EmptyQuotedAndEmptyValuedItemsIgnored": true, "examiner_EmptyValuesAndDashOnlyAreHandled": true}}
+{"out": "rep1/current", "id": "s-206", "cycle": 1, "round": 3, "adopted": false, "ran": 31, "lost": {"examiner_Counterexample_QuotedContentSuppressesPrefixInterpretation": true, "examiner_QuotedContentSuppressesPrefixInterpretation": true, "examiner_QuotedExclusionAndTagAreRequiredTerms": true}}
+{"out": "rep1/current", "id": "s-210", "cycle": 1, "round": 1, "adopted": true, "ran": 26, "lost": {"examiner_counterexampleOverflowProduct": true}}
+{"out": "rep1/baseline", "id": "s-206", "cycle": 1, "round": 1, "adopted": true, "ran": 46, "lost": {}}
+{"out": "rep2/baseline", "id": "s-206", "cycle": 1, "round": 1, "adopted": true, "ran": 62, "lost": {"examiner_EmptyQuotedValuesAndDashOnlyAreAllIgnored": true, "examiner_emptyTagAndEmptyQuotedVariantsIgnored": true}}
+{"out": "rep3/current", "id": "s-206", "cycle": 1, "round": 1, "adopted": false, "ran": 0, "lost": {}}
+{"out": "rep3/current", "id": "s-206", "cycle": 1, "round": 2, "adopted": false, "ran": 30, "lost": {}}
+{"out": "rep3/current", "id": "s-206", "cycle": 1, "round": 3, "adopted": false, "ran": 30, "lost": {}}
+{"out": "rep3/baseline", "id": "s-209", "cycle": 1, "round": 1, "adopted": false, "ran": 0, "lost": {}}
+{"out": "rep4/current", "id": "s-206", "cycle": 1, "round": 1, "adopted": false, "ran": 18, "lost": {}}
+{"out": "rep4/current", "id": "s-206", "cycle": 1, "round": 3, "adopted": false, "ran": 18, "lost": {}}
+{"out": "rep4/current", "id": "s-210", "cycle": 1, "round": 1, "adopted": false, "ran": 21, "lost": {}}
+{"out": "rep4/current", "id": "s-210", "cycle": 1, "round": 2, "adopted": true, "ran": 21, "lost": {}}
