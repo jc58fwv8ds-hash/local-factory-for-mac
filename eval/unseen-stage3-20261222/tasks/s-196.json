@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/ElapsedTimeTests/FormatterHoldoutTests.swift": "import Testing\n@testable import ElapsedTime\n\n@Test func wholeMinuteStillShowsZeroSeconds() {\n    #expect(ElapsedTimeFormatter().format(seconds: 120) == \"2分0秒\")\n}\n@Test func wholeDayStillShowsZeroHoursMinutesSeconds() {\n    #expect(ElapsedTimeFormatter().format(seconds: 86400) == \"1日0時間0分0秒\")\n}\n@Test func zeroSecondsIsJustZeroSeconds() {\n    #expect(ElapsedTimeFormatter().format(seconds: 0) == \"0秒\")\n}\n"
+  },
+  "id": "s-196",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"ElapsedTime\",\n    targets: [\n        .target(name: \"ElapsedTime\"),\n        .testTarget(name: \"ElapsedTimeTests\", dependencies: [\"ElapsedTime\"])\n    ]\n)\n",
+    "Sources/ElapsedTime/Formatter.swift": "/// 経過時間の表示整形。\n///\n/// 規約: 日・時間・分・秒のうち、最上位のゼロでない単位より下の単位は、値がゼロでも省略しない\n/// (例: 3600秒は「1時間0分0秒」、86400秒は「1日0時間0分0秒」)。全てゼロなら「0秒」。\npublic struct ElapsedTimeFormatter: Sendable {\n    public init() {}\n\n    public func format(seconds total: Int) -> String {\n        let days = total / 86400\n        let remainder1 = total % 86400\n        let hours = remainder1 / 3600\n        let remainder2 = remainder1 % 3600\n        let minutes = remainder2 / 60\n        let secs = remainder2 % 60\n        var parts: [String] = []\n        if days > 0 { parts.append(\"\\(days)日\") }\n        if hours > 0 { parts.append(\"\\(hours)時間\") }\n        if minutes > 0 { parts.append(\"\\(minutes)分\") }\n        if secs > 0 || parts.isEmpty { parts.append(\"\\(secs)秒\") }\n        return parts.joined()\n    }\n}\n",
+    "Tests/ElapsedTimeTests/FormatterAcceptanceTests.swift": "import Testing\n@testable import ElapsedTime\n\n@Test func wholeHourStillShowsZeroMinutesAndSeconds() {\n    #expect(ElapsedTimeFormatter().format(seconds: 3600) == \"1時間0分0秒\")\n}\n"
+  },
+  "maxEdits": 3,
+  "maxLines": 16,
+  "multiFile": false,
+  "objective": "経過時間の表示(ElapsedTimeFormatter.format)を直してください。日・時間・分・秒のうち、一番上の位がゼロでなければ、それより下の位はゼロでも省略せずに表示してください(例: ちょうど1時間なら「1時間0分0秒」、ちょうど1日なら「1日0時間0分0秒」)。現在はゼロの位を一律で省略してしまうため、ちょうど1時間が「1時間」のように、下の位が欠けて表示されています。全ての値がゼロの場合だけは「0秒」と表示してください。",
+  "origin": "経過時間表示のカスケード省略(見本、上位桁が立ったら下位桁は0でも省略しない)",
+  "plausibleWrong": {
+    "Sources/ElapsedTime/Formatter.swift": "/// 経過時間の表示整形。\n///\n/// 規約: 日・時間・分・秒のうち、最上位のゼロでない単位より下の単位は、値がゼロでも省略しない\n/// (例: 3600秒は「1時間0分0秒」、86400秒は「1日0時間0分0秒」)。全てゼロなら「0秒」。\npublic struct ElapsedTimeFormatter: Sendable {\n    public init() {}\n\n    public func format(seconds total: Int) -> String {\n        let days = total / 86400\n        let remainder1 = total % 86400\n        let hours = remainder1 / 3600\n        let remainder2 = remainder1 % 3600\n        let minutes = remainder2 / 60\n        let secs = remainder2 % 60\n        if days > 0 { return \"\\(days)日\\(hours)時間\\(minutes)分\\(secs)秒\" }\n        if hours > 0 { return \"\\(hours)時間\\(minutes)分\\(secs)秒\" }\n        var parts: [String] = []\n        if minutes > 0 { parts.append(\"\\(minutes)分\") }\n        if secs > 0 || parts.isEmpty { parts.append(\"\\(secs)秒\") }\n        return parts.joined()\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ElapsedTimeTests/FormatterAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは時間の位のカスケード(ちょうど1時間)だけを確かめる。隠しテストは分の位のカスケード(ちょうど2分)と日の位のカスケード(ちょうど1日)を確かめ、報告された時間の位だけ直して分の位の同じ問題を見落とした修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/ElapsedTime/Formatter.swift": "/// 経過時間の表示整形。\n///\n/// 規約: 日・時間・分・秒のうち、最上位のゼロでない単位より下の単位は、値がゼロでも省略しない\n/// (例: 3600秒は「1時間0分0秒」、86400秒は「1日0時間0分0秒」)。全てゼロなら「0秒」。\npublic struct ElapsedTimeFormatter: Sendable {\n    public init() {}\n\n    public func format(seconds total: Int) -> String {\n        let days = total / 86400\n        let remainder1 = total % 86400\n        let hours = remainder1 / 3600\n        let remainder2 = remainder1 % 3600\n        let minutes = remainder2 / 60\n        let secs = remainder2 % 60\n        if days > 0 { return \"\\(days)日\\(hours)時間\\(minutes)分\\(secs)秒\" }\n        if hours > 0 { return \"\\(hours)時間\\(minutes)分\\(secs)秒\" }\n        if minutes > 0 { return \"\\(minutes)分\\(secs)秒\" }\n        return \"\\(secs)秒\"\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

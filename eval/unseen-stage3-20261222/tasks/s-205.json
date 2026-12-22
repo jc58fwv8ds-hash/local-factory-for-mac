@@ -1,0 +1,29 @@
+{
+  "category": "feature",
+  "holdoutTests": {
+    "Tests/DependencyGraphTests/CycleHoldoutTests.swift": "import Testing\n@testable import DependencyGraph\n\n@Test func threeTaskCycleIsDetected() {\n    let tasks = [\"X\", \"Y\", \"Z\"]\n    let deps = [\"X\": [\"Y\"], \"Y\": [\"Z\"], \"Z\": [\"X\"]]\n    #expect(DependencyGraph.hasCircularDependency(tasks: tasks, dependencies: deps) == true)\n}\n@Test func selfDependencyIsACycle() {\n    let tasks = [\"A\"]\n    let deps = [\"A\": [\"A\"]]\n    #expect(DependencyGraph.hasCircularDependency(tasks: tasks, dependencies: deps) == true)\n}\n@Test func noDependenciesAtAllIsNotACycle() {\n    let tasks = [\"A\", \"B\"]\n    let deps: [String: [String]] = [\"A\": [], \"B\": []]\n    #expect(DependencyGraph.hasCircularDependency(tasks: tasks, dependencies: deps) == false)\n}\n"
+  },
+  "id": "s-205",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"DependencyGraph\",\n    targets: [\n        .target(name: \"DependencyGraph\"),\n        .testTarget(name: \"DependencyGraphTests\", dependencies: [\"DependencyGraph\"])\n    ]\n)\n",
+    "Sources/DependencyGraph/CycleCheck.swift": "/// タスクの依存関係に循環があるかどうかを判定する。\n///\n/// 規約: tasksは全タスク名の一覧。dependencies[タスク]は、そのタスクより前に完了すべきタスクの\n/// 一覧(キーが無ければ依存なし)。直接・間接を問わず、あるタスクが自分自身に依存して戻ってくる\n/// 経路(循環)が1つでもあれば true、無ければ false。タスクが自分自身に直接依存する場合\n/// (dependencies[\"A\"] == [\"A\"])も循環として扱う。\npublic enum DependencyGraph {\n    public static func hasCircularDependency(tasks: [String], dependencies: [String: [String]]) -> Bool {\n        var visited: Set<String> = []\n        func dfs(_ node: String) -> Bool {\n            if visited.contains(node) { return true }\n            visited.insert(node)\n            for dep in dependencies[node] ?? [] {\n                if dfs(dep) { return true }\n            }\n            return false\n        }\n        for t in tasks {\n            if dfs(t) { return true }\n        }\n        return false\n    }\n}\n",
+    "Tests/DependencyGraphTests/CycleAcceptanceTests.swift": "import Testing\n@testable import DependencyGraph\n\n@Test func diamondSharedDependencyIsNotACycle() {\n    let tasks = [\"A\", \"B\", \"C\", \"D\"]\n    let deps = [\"A\": [\"B\", \"C\"], \"B\": [\"D\"], \"C\": [\"D\"], \"D\": []]\n    #expect(DependencyGraph.hasCircularDependency(tasks: tasks, dependencies: deps) == false)\n}\n"
+  },
+  "maxEdits": 5,
+  "maxLines": 20,
+  "multiFile": false,
+  "objective": "循環依存の判定(DependencyGraph.hasCircularDependency)を直してください。現在は一度訪れたタスクを全て同じ「訪問済み」として記録してしまうため、循環ではないのに複数のタスクから同じタスクへ依存が集まっているだけ(ひし形の依存関係)でも、誤って循環ありと判定してしまいます(例: AがBとCに依存し、BとCが両方ともDに依存しているだけなら、循環ではありません)。今まさに探索中の経路に戻ってきた場合だけを循環として判定するように直してください。あるタスクが自分自身に直接依存している場合(dependencies[\"A\"] == [\"A\"])も循環として扱ってください。",
+  "origin": "タスク依存グラフの循環検出(見本、探索中/探索済みを区別しないことによる誤検出)",
+  "plausibleWrong": {
+    "Sources/DependencyGraph/CycleCheck.swift": "/// タスクの依存関係に循環があるかどうかを判定する。\n///\n/// 規約: tasksは全タスク名の一覧。dependencies[タスク]は、そのタスクより前に完了すべきタスクの\n/// 一覧(キーが無ければ依存なし)。直接・間接を問わず、あるタスクが自分自身に依存して戻ってくる\n/// 経路(循環)が1つでもあれば true、無ければ false。タスクが自分自身に直接依存する場合\n/// (dependencies[\"A\"] == [\"A\"])も循環として扱う。\npublic enum DependencyGraph {\n    public static func hasCircularDependency(tasks: [String], dependencies: [String: [String]]) -> Bool {\n        enum State { case unvisited, visiting, done }\n        var state: [String: State] = [:]\n        for t in tasks { state[t] = .unvisited }\n        func dfs(_ node: String) -> Bool {\n            if state[node] == .visiting { return true }\n            if state[node] == .done { return false }\n            state[node] = .visiting\n            for dep in dependencies[node] ?? [] where dep != node {\n                if dfs(dep) { return true }\n            }\n            state[node] = .done\n            return false\n        }\n        for t in tasks {\n            if state[t] == .unvisited, dfs(t) { return true }\n        }\n        return false\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/DependencyGraphTests/CycleAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストはひし形の依存関係が誤って循環と判定される問題だけを確かめる。隠しテストは本物の循環の検出、自己依存の検出、依存なしの場合を確かめ、ひし形は直したが自己依存を特別扱いで無視してしまう修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/DependencyGraph/CycleCheck.swift": "/// タスクの依存関係に循環があるかどうかを判定する。\n///\n/// 規約: tasksは全タスク名の一覧。dependencies[タスク]は、そのタスクより前に完了すべきタスクの\n/// 一覧(キーが無ければ依存なし)。直接・間接を問わず、あるタスクが自分自身に依存して戻ってくる\n/// 経路(循環)が1つでもあれば true、無ければ false。タスクが自分自身に直接依存する場合\n/// (dependencies[\"A\"] == [\"A\"])も循環として扱う。\npublic enum DependencyGraph {\n    public static func hasCircularDependency(tasks: [String], dependencies: [String: [String]]) -> Bool {\n        enum State { case unvisited, visiting, done }\n        var state: [String: State] = [:]\n        for t in tasks { state[t] = .unvisited }\n        func dfs(_ node: String) -> Bool {\n            if state[node] == .visiting { return true }\n            if state[node] == .done { return false }\n            state[node] = .visiting\n            for dep in dependencies[node] ?? [] {\n                if dfs(dep) { return true }\n            }\n            state[node] = .done\n            return false\n        }\n        for t in tasks {\n            if state[t] == .unvisited, dfs(t) { return true }\n        }\n        return false\n    }\n}\n"
+  },
+  "size": "medium",
+  "unfamiliar": false
+}

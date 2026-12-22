@@ -1,0 +1,29 @@
+{
+  "category": "feature",
+  "holdoutTests": {
+    "Tests/CSVParsingTests/ParserHoldoutTests.swift": "import Testing\n@testable import CSVParsing\n\n@Test func doubledQuoteInsideQuotesBecomesOneQuoteCharacter() {\n    #expect(LineParser().parseLine(\"\\\"a\\\"\\\"b\\\",c\") == [\"a\\\"b\", \"c\"])\n}\n@Test func emptyFieldsBetweenCommasAreEmptyStrings() {\n    #expect(LineParser().parseLine(\"a,,b\") == [\"a\", \"\", \"b\"])\n}\n@Test func fullyQuotedFieldWithNoCommaStillDropsTheQuotes() {\n    #expect(LineParser().parseLine(\"\\\"hello\\\",world\") == [\"hello\", \"world\"])\n}\n"
+  },
+  "id": "s-200",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"CSVParsing\",\n    targets: [\n        .target(name: \"CSVParsing\"),\n        .testTarget(name: \"CSVParsingTests\", dependencies: [\"CSVParsing\"])\n    ]\n)\n",
+    "Sources/CSVParsing/LineParser.swift": "/// CSVの1行をフィールドに分割する。\n///\n/// 規約: ダブルクォートで囲まれたフィールドの中のカンマは区切りとして扱わない。クォートの中の\n/// 連続した2つのダブルクォート(\"\")は、1個のダブルクォート文字としてデコードする。クォート自体は\n/// 結果に含めない。空のフィールドは空文字列になる。クォートの外側に空白が付くような入力はない。\npublic struct LineParser: Sendable {\n    public init() {}\n\n    public func parseLine(_ line: String) -> [String] {\n        line.split(separator: \",\", omittingEmptySubsequences: false).map(String.init)\n    }\n}\n",
+    "Tests/CSVParsingTests/ParserAcceptanceTests.swift": "import Testing\n@testable import CSVParsing\n\n@Test func commaInsideQuotesIsNotASplit() {\n    #expect(LineParser().parseLine(\"a,\\\"b,c\\\",d\") == [\"a\", \"b,c\", \"d\"])\n}\n"
+  },
+  "maxEdits": 3,
+  "maxLines": 24,
+  "multiFile": false,
+  "objective": "CSVの1行分割(LineParser.parseLine)を直してください。現在は単純にカンマで区切っているため、ダブルクォートで囲まれたフィールドの中にカンマがあると、そこで誤って分割されてしまいます(例: a,\"b,c\",d は [a, b,c, d] の3フィールドになるべきですが、今は4フィールドに分かれてしまいます)。クォートで囲まれたフィールドの中に連続した2つのダブルクォート(\"\")がある場合は、それを1個のダブルクォート文字としてデコードしてください。クォート自体は結果の文字列に含めないでください。",
+  "origin": "CSV行のクォート対応分割(見本、クォート内カンマの無視とエスケープされた引用符)",
+  "plausibleWrong": {
+    "Sources/CSVParsing/LineParser.swift": "/// CSVの1行をフィールドに分割する。\n///\n/// 規約: ダブルクォートで囲まれたフィールドの中のカンマは区切りとして扱わない。クォートの中の\n/// 連続した2つのダブルクォート(\"\")は、1個のダブルクォート文字としてデコードする。クォート自体は\n/// 結果に含めない。空のフィールドは空文字列になる。クォートの外側に空白が付くような入力はない。\npublic struct LineParser: Sendable {\n    public init() {}\n\n    public func parseLine(_ line: String) -> [String] {\n        var fields: [String] = []\n        var current = \"\"\n        var inQuotes = false\n        for c in line {\n            if c == \"\\\"\" { inQuotes.toggle(); continue }\n            if c == \",\" && !inQuotes { fields.append(current); current = \"\"; continue }\n            current.append(c)\n        }\n        fields.append(current)\n        return fields\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CSVParsingTests/ParserAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストはクォート内カンマの無視だけを確かめる。隠しテストはエスケープされた引用符のデコードと、クォートなしでの空フィールドの扱いと、カンマを含まないクォート済みフィールドでもクォートが外れることを確かめ、クォート内カンマだけ直してエスケープ引用符を素朴なトグル実装のままにした修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/CSVParsing/LineParser.swift": "/// CSVの1行をフィールドに分割する。\n///\n/// 規約: ダブルクォートで囲まれたフィールドの中のカンマは区切りとして扱わない。クォートの中の\n/// 連続した2つのダブルクォート(\"\")は、1個のダブルクォート文字としてデコードする。クォート自体は\n/// 結果に含めない。空のフィールドは空文字列になる。クォートの外側に空白が付くような入力はない。\npublic struct LineParser: Sendable {\n    public init() {}\n\n    public func parseLine(_ line: String) -> [String] {\n        var fields: [String] = []\n        var current = \"\"\n        var inQuotes = false\n        let chars = Array(line)\n        var i = 0\n        while i < chars.count {\n            let c = chars[i]\n            if inQuotes {\n                if c == \"\\\"\" {\n                    if i + 1 < chars.count, chars[i + 1] == \"\\\"\" { current.append(\"\\\"\"); i += 2; continue }\n                    inQuotes = false; i += 1; continue\n                }\n                current.append(c); i += 1; continue\n            }\n            if c == \"\\\"\" { inQuotes = true; i += 1; continue }\n            if c == \",\" { fields.append(current); current = \"\"; i += 1; continue }\n            current.append(c); i += 1\n        }\n        fields.append(current)\n        return fields\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/SchedulerTests/NextRunHoldoutTests.swift": "import Testing\n@testable import Scheduler\n\n@Test func onlyTodaysWeekdayAndTimeAlreadyPassedWrapsToNextWeek() {\n    let result = Scheduler().daysUntilNextRun(weekdays: [3], atTime: 900, currentWeekday: 3, currentTime: 1000)\n    #expect(result == 7)\n}\n@Test func exactlyMatchingCurrentTimeCountsAsToday() {\n    let result = Scheduler().daysUntilNextRun(weekdays: [3], atTime: 1000, currentWeekday: 3, currentTime: 1000)\n    #expect(result == 0)\n}\n"
+  },
+  "id": "s-199",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Scheduler\",\n    targets: [\n        .target(name: \"Scheduler\"),\n        .testTarget(name: \"SchedulerTests\", dependencies: [\"Scheduler\"])\n    ]\n)\n",
+    "Sources/Scheduler/NextRun.swift": "/// 曜日指定の定期実行について、次の実行までの日数を求める。\n///\n/// 規約: weekdaysは実行対象の曜日(月=1〜日=7)の一覧。currentWeekdayとcurrentTimeが「今」、\n/// targetTimeが毎回の実行時刻。今日の曜日がweekdaysに含まれ、かつtargetTimeがcurrentTime以降\n/// (ちょうど同じ時刻を含む)なら、今日(0)が次回。そうでなければ、翌日以降でweekdaysに最初に\n/// 一致する曜日までの日数を返す(今日を含めて1週間以内に無ければ、翌週の同じ曜日=7日後になる)。\n/// weekdaysが空ならnil。\npublic struct Scheduler: Sendable {\n    public init() {}\n\n    public func daysUntilNextRun(weekdays: [Int], atTime targetTime: Int, currentWeekday: Int, currentTime: Int) -> Int? {\n        guard !weekdays.isEmpty else { return nil }\n        for offset in 0...6 {\n            let candidate = ((currentWeekday - 1 + offset) % 7) + 1\n            if weekdays.contains(candidate) { return offset }\n        }\n        return nil\n    }\n}\n",
+    "Tests/SchedulerTests/NextRunAcceptanceTests.swift": "import Testing\n@testable import Scheduler\n\n@Test func todaysTimeAlreadyPassedSkipsToLaterDayThisWeek() {\n    let result = Scheduler().daysUntilNextRun(weekdays: [3, 5], atTime: 900, currentWeekday: 3, currentTime: 1000)\n    #expect(result == 2)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 14,
+  "multiFile": false,
+  "objective": "定期実行の次回日数計算(Scheduler.daysUntilNextRun)を直してください。今日の曜日が対象でも、指定時刻(targetTime)がもう過ぎていれば今日は使えず、次に対象となる曜日までスキップするはずですが、現在は時刻を見ずに今日の曜日が対象なら常に0日後としてしまいます。また、対象の曜日が今日しかなく、かつ今日の時刻がもう過ぎている場合は、1週間後(7日後)の同じ曜日が次回になるはずですが、現在はそのケースを考慮していません。",
+  "origin": "曜日指定定期実行の次回計算(見本、同日判定のスキップと1週間先への巡回)",
+  "plausibleWrong": {
+    "Sources/Scheduler/NextRun.swift": "/// 曜日指定の定期実行について、次の実行までの日数を求める。\n///\n/// 規約: weekdaysは実行対象の曜日(月=1〜日=7)の一覧。currentWeekdayとcurrentTimeが「今」、\n/// targetTimeが毎回の実行時刻。今日の曜日がweekdaysに含まれ、かつtargetTimeがcurrentTime以降\n/// (ちょうど同じ時刻を含む)なら、今日(0)が次回。そうでなければ、翌日以降でweekdaysに最初に\n/// 一致する曜日までの日数を返す(今日を含めて1週間以内に無ければ、翌週の同じ曜日=7日後になる)。\n/// weekdaysが空ならnil。\npublic struct Scheduler: Sendable {\n    public init() {}\n\n    public func daysUntilNextRun(weekdays: [Int], atTime targetTime: Int, currentWeekday: Int, currentTime: Int) -> Int? {\n        guard !weekdays.isEmpty else { return nil }\n        for offset in 0...6 {\n            let candidate = ((currentWeekday - 1 + offset) % 7) + 1\n            if weekdays.contains(candidate) {\n                if offset == 0 {\n                    if targetTime >= currentTime { return 0 }\n                } else {\n                    return offset\n                }\n            }\n        }\n        return nil\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SchedulerTests/NextRunAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは今日の時刻超過により週内の別曜日へスキップするケースだけを確かめる。隠しテストは対象曜日が今日しかなく時刻超過で1週間後に巡回するケースと、ちょうど同時刻は今日扱いになる境界を確かめ、週内スキップだけ直して1週間後への巡回を実装しなかった修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Scheduler/NextRun.swift": "/// 曜日指定の定期実行について、次の実行までの日数を求める。\n///\n/// 規約: weekdaysは実行対象の曜日(月=1〜日=7)の一覧。currentWeekdayとcurrentTimeが「今」、\n/// targetTimeが毎回の実行時刻。今日の曜日がweekdaysに含まれ、かつtargetTimeがcurrentTime以降\n/// (ちょうど同じ時刻を含む)なら、今日(0)が次回。そうでなければ、翌日以降でweekdaysに最初に\n/// 一致する曜日までの日数を返す(今日を含めて1週間以内に無ければ、翌週の同じ曜日=7日後になる)。\n/// weekdaysが空ならnil。\npublic struct Scheduler: Sendable {\n    public init() {}\n\n    public func daysUntilNextRun(weekdays: [Int], atTime targetTime: Int, currentWeekday: Int, currentTime: Int) -> Int? {\n        guard !weekdays.isEmpty else { return nil }\n        for offset in 0...7 {\n            let candidate = ((currentWeekday - 1 + offset) % 7) + 1\n            if weekdays.contains(candidate) {\n                if offset == 0 {\n                    if targetTime >= currentTime { return 0 }\n                } else {\n                    return offset\n                }\n            }\n        }\n        return nil\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/LoyaltyPointsTests/BalanceHoldoutTests.swift": "import Testing\n@testable import LoyaltyPoints\n\n@Test func lotExpiringExactlyNowIsStillValid() {\n    let lots: [(amount: Int, expiry: Int)] = [(amount: 20, expiry: 10)]\n    #expect(LoyaltyPoints().validBalance(lots: lots, currentTime: 10, totalUsed: 5) == 15)\n}\n@Test func multipleExpiredLotsBeforeAValidOneAreAllIgnored() {\n    let lots: [(amount: Int, expiry: Int)] = [(amount: 10, expiry: 1), (amount: 20, expiry: 2), (amount: 50, expiry: 20)]\n    #expect(LoyaltyPoints().validBalance(lots: lots, currentTime: 10, totalUsed: 15) == 35)\n}\n"
+  },
+  "id": "s-203",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"LoyaltyPoints\",\n    targets: [\n        .target(name: \"LoyaltyPoints\"),\n        .testTarget(name: \"LoyaltyPointsTests\", dependencies: [\"LoyaltyPoints\"])\n    ]\n)\n",
+    "Sources/LoyaltyPoints/Balance.swift": "/// 有効期限つきポイント残高。\n///\n/// 規約: lotsは獲得した順(古い順)のポイントロット一覧。有効期限(expiry)がcurrentTime以上\n/// (ちょうど同じ時刻を含む)なら、そのロットはまだ有効。期限切れのロットは使用(totalUsed)の対象\n/// にもならず、残高にも含めない(完全に無視する)。有効なロットから古い順にtotalUsedを差し引き、\n/// 残った分だけが最終残高になる。\npublic struct LoyaltyPoints: Sendable {\n    public init() {}\n\n    public func validBalance(lots: [(amount: Int, expiry: Int)], currentTime: Int, totalUsed: Int) -> Int {\n        var remaining = totalUsed\n        var balance = 0\n        for lot in lots {\n            var leftover = lot.amount\n            if remaining >= leftover { remaining -= leftover; leftover = 0 }\n            else { leftover -= remaining; remaining = 0 }\n            if lot.expiry >= currentTime { balance += leftover }\n        }\n        return balance\n    }\n}\n",
+    "Tests/LoyaltyPointsTests/BalanceAcceptanceTests.swift": "import Testing\n@testable import LoyaltyPoints\n\n@Test func usageIsNotWastedOnAnExpiredLotBeforeAValidOne() {\n    let lots: [(amount: Int, expiry: Int)] = [(amount: 100, expiry: 5), (amount: 50, expiry: 20)]\n    #expect(LoyaltyPoints().validBalance(lots: lots, currentTime: 10, totalUsed: 30) == 20)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 12,
+  "multiFile": false,
+  "objective": "ポイント残高計算(LoyaltyPoints.validBalance)を直してください。期限切れのロットは使用分の差し引き先として一切使われてはいけないのに、現在は期限切れかどうかに関わらず獲得順に使用分を差し引いてから、最後に期限切れのロットだけ残高から除外しています。このため、期限切れのロットの後ろにある有効なロットから本来差し引かれるべき使用分が、先に期限切れのロットに無駄に消費されてしまい、結果として残高が多く出すぎます。期限切れのロットは使用の対象にもせず、最初から完全に無視してください。なお、有効期限がちょうど今の時刻と同じロットは、まだ有効として扱ってください。",
+  "origin": "有効期限つきポイントのFIFO消費(見本、期限切れロットを消費順序から完全に除外する)",
+  "plausibleWrong": {
+    "Sources/LoyaltyPoints/Balance.swift": "/// 有効期限つきポイント残高。\n///\n/// 規約: lotsは獲得した順(古い順)のポイントロット一覧。有効期限(expiry)がcurrentTime以上\n/// (ちょうど同じ時刻を含む)なら、そのロットはまだ有効。期限切れのロットは使用(totalUsed)の対象\n/// にもならず、残高にも含めない(完全に無視する)。有効なロットから古い順にtotalUsedを差し引き、\n/// 残った分だけが最終残高になる。\npublic struct LoyaltyPoints: Sendable {\n    public init() {}\n\n    public func validBalance(lots: [(amount: Int, expiry: Int)], currentTime: Int, totalUsed: Int) -> Int {\n        var remaining = totalUsed\n        var balance = 0\n        for lot in lots {\n            guard lot.expiry > currentTime else { continue }\n            if remaining >= lot.amount { remaining -= lot.amount }\n            else { balance += lot.amount - remaining; remaining = 0 }\n        }\n        return balance\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/LoyaltyPointsTests/BalanceAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは期限切れロットの後ろに有効なロットが1つあるだけの基本ケースを確かめる。隠しテストは有効期限がちょうど現在時刻と同じ境界と、期限切れロットが複数連続するケースを確かめ、期限切れの境界を「より後」(現在時刻ちょうどを期限切れ扱い)と誤って実装した修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/LoyaltyPoints/Balance.swift": "/// 有効期限つきポイント残高。\n///\n/// 規約: lotsは獲得した順(古い順)のポイントロット一覧。有効期限(expiry)がcurrentTime以上\n/// (ちょうど同じ時刻を含む)なら、そのロットはまだ有効。期限切れのロットは使用(totalUsed)の対象\n/// にもならず、残高にも含めない(完全に無視する)。有効なロットから古い順にtotalUsedを差し引き、\n/// 残った分だけが最終残高になる。\npublic struct LoyaltyPoints: Sendable {\n    public init() {}\n\n    public func validBalance(lots: [(amount: Int, expiry: Int)], currentTime: Int, totalUsed: Int) -> Int {\n        var remaining = totalUsed\n        var balance = 0\n        for lot in lots {\n            guard lot.expiry >= currentTime else { continue }\n            if remaining >= lot.amount { remaining -= lot.amount }\n            else { balance += lot.amount - remaining; remaining = 0 }\n        }\n        return balance\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

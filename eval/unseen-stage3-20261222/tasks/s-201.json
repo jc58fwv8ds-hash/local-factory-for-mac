@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/RoomBookingTests/MergeHoldoutTests.swift": "import Testing\n@testable import RoomBooking\n\n@Test func overlappingIntervalsAreMerged() {\n    let result = RoomBooking().mergeBusyIntervals([Interval(start: 0, end: 10), Interval(start: 5, end: 15)])\n    #expect(result == [Interval(start: 0, end: 15)])\n}\n@Test func unsortedContainedIntervalDoesNotShrinkTheEnd() {\n    let result = RoomBooking().mergeBusyIntervals([Interval(start: 5, end: 8), Interval(start: 0, end: 20), Interval(start: 25, end: 30)])\n    #expect(result == [Interval(start: 0, end: 20), Interval(start: 25, end: 30)])\n}\n@Test func emptyInputProducesEmptyOutput() {\n    #expect(RoomBooking().mergeBusyIntervals([]) == [])\n}\n"
+  },
+  "id": "s-201",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"RoomBooking\",\n    targets: [\n        .target(name: \"RoomBooking\"),\n        .testTarget(name: \"RoomBookingTests\", dependencies: [\"RoomBooking\"])\n    ]\n)\n",
+    "Sources/RoomBooking/IntervalMerge.swift": "/// 使用中区間の統合。\n///\n/// 規約: 開始時刻の昇順で並べ、重なる区間・隣接する区間(終了がちょうど次の開始と同じ)は1つに\n/// 統合する。統合後も開始時刻の昇順で返す。\npublic struct Interval: Equatable, Sendable {\n    public let start: Int\n    public let end: Int\n    public init(start: Int, end: Int) { self.start = start; self.end = end }\n}\n\npublic struct RoomBooking: Sendable {\n    public init() {}\n\n    public func mergeBusyIntervals(_ intervals: [Interval]) -> [Interval] {\n        guard !intervals.isEmpty else { return [] }\n        let sorted = intervals.sorted { $0.start < $1.start }\n        var result: [Interval] = [sorted[0]]\n        for interval in sorted.dropFirst() {\n            let last = result[result.count - 1]\n            if interval.start < result[result.count - 1].end {\n                result[result.count - 1] = Interval(start: last.start, end: max(last.end, interval.end))\n            } else {\n                result.append(interval)\n            }\n        }\n        return result\n    }\n}\n",
+    "Tests/RoomBookingTests/MergeAcceptanceTests.swift": "import Testing\n@testable import RoomBooking\n\n@Test func adjacentIntervalsAreMergedIntoOne() {\n    let result = RoomBooking().mergeBusyIntervals([Interval(start: 0, end: 10), Interval(start: 10, end: 20)])\n    #expect(result == [Interval(start: 0, end: 20)])\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 6,
+  "multiFile": false,
+  "objective": "使用中区間の統合(RoomBooking.mergeBusyIntervals)を直してください。重なる区間だけでなく、隣接する区間(片方の終了時刻がもう片方の開始時刻とちょうど同じ)も1つに統合する必要がありますが、現在は厳密に重なっている場合しか統合されません(例: [0,10)と[10,20)は[0,20)に統合されるべきですが、現在は別々のままです)。",
+  "origin": "使用中区間のマージ(見本、隣接判定の境界と内包された区間の終了時刻保持)",
+  "plausibleWrong": {
+    "Sources/RoomBooking/IntervalMerge.swift": "/// 使用中区間の統合。\n///\n/// 規約: 開始時刻の昇順で並べ、重なる区間・隣接する区間(終了がちょうど次の開始と同じ)は1つに\n/// 統合する。統合後も開始時刻の昇順で返す。\npublic struct Interval: Equatable, Sendable {\n    public let start: Int\n    public let end: Int\n    public init(start: Int, end: Int) { self.start = start; self.end = end }\n}\n\npublic struct RoomBooking: Sendable {\n    public init() {}\n\n    public func mergeBusyIntervals(_ intervals: [Interval]) -> [Interval] {\n        guard !intervals.isEmpty else { return [] }\n        let sorted = intervals.sorted { $0.start < $1.start }\n        var result: [Interval] = [sorted[0]]\n        for interval in sorted.dropFirst() {\n            let last = result[result.count - 1]\n            if interval.start <= result[result.count - 1].end {\n                result[result.count - 1] = Interval(start: last.start, end: interval.end)\n            } else {\n                result.append(interval)\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/RoomBookingTests/MergeAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは隣接区間の統合だけを確かめる。隠しテストは真に重なる区間の統合、ソートされていない入力中に完全に内包される区間があっても統合後の終了時刻が縮まないこと、空入力を確かめ、隣接判定だけ直して統合時に終了時刻を上書き(縮小リスクあり)にした修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/RoomBooking/IntervalMerge.swift": "/// 使用中区間の統合。\n///\n/// 規約: 開始時刻の昇順で並べ、重なる区間・隣接する区間(終了がちょうど次の開始と同じ)は1つに\n/// 統合する。統合後も開始時刻の昇順で返す。\npublic struct Interval: Equatable, Sendable {\n    public let start: Int\n    public let end: Int\n    public init(start: Int, end: Int) { self.start = start; self.end = end }\n}\n\npublic struct RoomBooking: Sendable {\n    public init() {}\n\n    public func mergeBusyIntervals(_ intervals: [Interval]) -> [Interval] {\n        guard !intervals.isEmpty else { return [] }\n        let sorted = intervals.sorted { $0.start < $1.start }\n        var result: [Interval] = [sorted[0]]\n        for interval in sorted.dropFirst() {\n            let last = result[result.count - 1]\n            if interval.start <= result[result.count - 1].end {\n                result[result.count - 1] = Interval(start: last.start, end: max(last.end, interval.end))\n            } else {\n                result.append(interval)\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

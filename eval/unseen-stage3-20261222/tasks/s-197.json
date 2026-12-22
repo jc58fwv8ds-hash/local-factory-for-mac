@@ -1,0 +1,29 @@
+{
+  "category": "feature",
+  "holdoutTests": {
+    "Tests/FrontDeskTests/OrderHoldoutTests.swift": "import Testing\n@testable import FrontDesk\n\n@Test func waitExactlyThirtyMinutesIsPromoted() {\n    let customers = [\n        Customer(name: \"B\", tier: 2, vip: false, arrivalIndex: 0, waitMinutes: 5),\n        Customer(name: \"A\", tier: 3, vip: false, arrivalIndex: 1, waitMinutes: 30),\n    ]\n    #expect(FrontDesk.callOrder(customers) == [\"A\", \"B\"])\n}\n@Test func waitTwentyNineMinutesIsNotPromoted() {\n    let customers = [\n        Customer(name: \"B\", tier: 2, vip: false, arrivalIndex: 0, waitMinutes: 5),\n        Customer(name: \"A\", tier: 3, vip: false, arrivalIndex: 1, waitMinutes: 29),\n    ]\n    #expect(FrontDesk.callOrder(customers) == [\"B\", \"A\"])\n}\n@Test func amongPromotedCustomersVipStillWinsTiebreak() {\n    let customers = [\n        Customer(name: \"A\", tier: 3, vip: false, arrivalIndex: 0, waitMinutes: 40),\n        Customer(name: \"B\", tier: 2, vip: true, arrivalIndex: 1, waitMinutes: 35),\n    ]\n    #expect(FrontDesk.callOrder(customers) == [\"B\", \"A\"])\n}\n"
+  },
+  "id": "s-197",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"FrontDesk\",\n    targets: [\n        .target(name: \"FrontDesk\"),\n        .testTarget(name: \"FrontDeskTests\", dependencies: [\"FrontDesk\"])\n    ]\n)\n",
+    "Sources/FrontDesk/CallOrder.swift": "/// 窓口の呼び出し順を決める。\n///\n/// 規約: 優先度は、待ち時間が30分以上(ちょうど30分を含む)の客は無条件でtier=1扱いになる\n/// (ただしVIPフラグ自体は変わらない)。同じ優先度ならVIP客を先に、さらに同じならarrivalIndexが\n/// 小さい(先に来た)客を先にする。\npublic struct Customer: Sendable {\n    public let name: String\n    public let tier: Int\n    public let vip: Bool\n    public let arrivalIndex: Int\n    public let waitMinutes: Int\n    public init(name: String, tier: Int, vip: Bool, arrivalIndex: Int, waitMinutes: Int) {\n        self.name = name; self.tier = tier; self.vip = vip\n        self.arrivalIndex = arrivalIndex; self.waitMinutes = waitMinutes\n    }\n}\n\npublic enum FrontDesk {\n    static func key(_ c: Customer) -> (Int, Int, Int) { (c.tier, c.vip ? 0 : 1, c.arrivalIndex) }\n    public static func callOrder(_ customers: [Customer]) -> [String] {\n        customers.sorted { key($0) < key($1) }.map(\\.name)\n    }\n}\n",
+    "Tests/FrontDeskTests/OrderAcceptanceTests.swift": "import Testing\n@testable import FrontDesk\n\n@Test func longWaitPromotesToTopPriority() {\n    let customers = [\n        Customer(name: \"B\", tier: 2, vip: false, arrivalIndex: 0, waitMinutes: 5),\n        Customer(name: \"A\", tier: 3, vip: false, arrivalIndex: 1, waitMinutes: 35),\n    ]\n    #expect(FrontDesk.callOrder(customers) == [\"A\", \"B\"])\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 6,
+  "multiFile": false,
+  "objective": "窓口の呼び出し順(FrontDesk.callOrder)を直してください。待ち時間(waitMinutes)が30分以上(ちょうど30分も含む)の客は、本来のtierに関わらず最優先(tier=1相当)として扱ってください。現在はこの昇格ルールがなく、tierの数字だけで順番が決まってしまいます。昇格しても、同じ優先度内でのVIP優先・来店順(arrivalIndex)によるタイブレークのルールは変わりません。",
+  "origin": "窓口呼び出し順の待ち時間による優先度昇格(見本、派生優先度を使うソート)",
+  "plausibleWrong": {
+    "Sources/FrontDesk/CallOrder.swift": "/// 窓口の呼び出し順を決める。\n///\n/// 規約: 優先度は、待ち時間が30分以上(ちょうど30分を含む)の客は無条件でtier=1扱いになる\n/// (ただしVIPフラグ自体は変わらない)。同じ優先度ならVIP客を先に、さらに同じならarrivalIndexが\n/// 小さい(先に来た)客を先にする。\npublic struct Customer: Sendable {\n    public let name: String\n    public let tier: Int\n    public let vip: Bool\n    public let arrivalIndex: Int\n    public let waitMinutes: Int\n    public init(name: String, tier: Int, vip: Bool, arrivalIndex: Int, waitMinutes: Int) {\n        self.name = name; self.tier = tier; self.vip = vip\n        self.arrivalIndex = arrivalIndex; self.waitMinutes = waitMinutes\n    }\n}\n\npublic enum FrontDesk {\n    static func key(_ c: Customer) -> (Int, Int, Int) { (c.waitMinutes > 30 ? 1 : c.tier, c.vip ? 0 : 1, c.arrivalIndex) }\n    public static func callOrder(_ customers: [Customer]) -> [String] {\n        customers.sorted { key($0) < key($1) }.map(\\.name)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/FrontDeskTests/OrderAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは待ち35分での昇格だけを確かめる。隠しテストは境界のちょうど30分・29分(昇格しない)と、昇格後も通常のVIPタイブレークが効くことを確かめ、境界を30分超(>)と誤って実装した修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/FrontDesk/CallOrder.swift": "/// 窓口の呼び出し順を決める。\n///\n/// 規約: 優先度は、待ち時間が30分以上(ちょうど30分を含む)の客は無条件でtier=1扱いになる\n/// (ただしVIPフラグ自体は変わらない)。同じ優先度ならVIP客を先に、さらに同じならarrivalIndexが\n/// 小さい(先に来た)客を先にする。\npublic struct Customer: Sendable {\n    public let name: String\n    public let tier: Int\n    public let vip: Bool\n    public let arrivalIndex: Int\n    public let waitMinutes: Int\n    public init(name: String, tier: Int, vip: Bool, arrivalIndex: Int, waitMinutes: Int) {\n        self.name = name; self.tier = tier; self.vip = vip\n        self.arrivalIndex = arrivalIndex; self.waitMinutes = waitMinutes\n    }\n}\n\npublic enum FrontDesk {\n    static func key(_ c: Customer) -> (Int, Int, Int) { (c.waitMinutes >= 30 ? 1 : c.tier, c.vip ? 0 : 1, c.arrivalIndex) }\n    public static func callOrder(_ customers: [Customer]) -> [String] {\n        customers.sorted { key($0) < key($1) }.map(\\.name)\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

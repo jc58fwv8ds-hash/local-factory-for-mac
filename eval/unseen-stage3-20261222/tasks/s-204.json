@@ -1,0 +1,29 @@
+{
+  "category": "behaviour-change",
+  "holdoutTests": {
+    "Tests/RestockTests/ReorderHoldoutTests.swift": "import Testing\n@testable import Restock\n\n@Test func pendingOrderAtExactlyHalfStillNeedsReorder() {\n    #expect(Restock().needsReorder(currentStock: 15, avgDailySales: 5, leadTimeDays: 4, safetyStock: 10, pendingOrder: true) == true)\n}\n@Test func notPendingUsesTheFullThreshold() {\n    #expect(Restock().needsReorder(currentStock: 25, avgDailySales: 5, leadTimeDays: 4, safetyStock: 10, pendingOrder: false) == true)\n}\n@Test func oddReorderPointHalfIsFlooredNotRounded() {\n    #expect(Restock().needsReorder(currentStock: 16, avgDailySales: 5, leadTimeDays: 4, safetyStock: 11, pendingOrder: true) == false)\n}\n"
+  },
+  "id": "s-204",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Restock\",\n    targets: [\n        .target(name: \"Restock\"),\n        .testTarget(name: \"RestockTests\", dependencies: [\"Restock\"])\n    ]\n)\n",
+    "Sources/Restock/ReorderCheck.swift": "/// 自動発注が必要かどうかの判定。\n///\n/// 規約: 発注点 = 1日あたりの平均販売数 × リードタイム(日) + 安全在庫数。現在庫数が発注点以下\n/// なら発注が必要。ただし、既に発注中(pendingOrder)の場合は二重発注を避けるため、現在庫数が\n/// 発注点の半分(端数切り捨て)以下にならない限り、新たな発注は不要と判定する。\npublic struct Restock: Sendable {\n    public init() {}\n\n    public func needsReorder(currentStock: Int, avgDailySales: Int, leadTimeDays: Int, safetyStock: Int, pendingOrder: Bool) -> Bool {\n        let reorderPoint = avgDailySales * leadTimeDays + safetyStock\n        return currentStock <= reorderPoint\n    }\n}\n",
+    "Tests/RestockTests/ReorderAcceptanceTests.swift": "import Testing\n@testable import Restock\n\n@Test func pendingOrderDampensTheThresholdToHalf() {\n    #expect(Restock().needsReorder(currentStock: 20, avgDailySales: 5, leadTimeDays: 4, safetyStock: 10, pendingOrder: true) == false)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 8,
+  "multiFile": false,
+  "objective": "自動発注判定(Restock.needsReorder)を直してください。既に発注中(pendingOrder)の場合は、二重発注を避けるため、現在庫数が発注点の半分(端数は切り捨て)以下にならない限り発注不要と判定してください。現在はpendingOrderを無視して、常に発注点そのものと比較してしまっています。半分の計算は端数を切り捨ててください(四捨五入ではありません)。",
+  "origin": "在庫自動発注の二重発注防止(見本、発注中の閾値ダンピングと端数処理)",
+  "plausibleWrong": {
+    "Sources/Restock/ReorderCheck.swift": "/// 自動発注が必要かどうかの判定。\n///\n/// 規約: 発注点 = 1日あたりの平均販売数 × リードタイム(日) + 安全在庫数。現在庫数が発注点以下\n/// なら発注が必要。ただし、既に発注中(pendingOrder)の場合は二重発注を避けるため、現在庫数が\n/// 発注点の半分(端数切り捨て)以下にならない限り、新たな発注は不要と判定する。\npublic struct Restock: Sendable {\n    public init() {}\n\n    public func needsReorder(currentStock: Int, avgDailySales: Int, leadTimeDays: Int, safetyStock: Int, pendingOrder: Bool) -> Bool {\n        let reorderPoint = avgDailySales * leadTimeDays + safetyStock\n        if pendingOrder { return currentStock <= Int((Double(reorderPoint) / 2).rounded()) }\n        return currentStock <= reorderPoint\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/RestockTests/ReorderAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは発注中のダンピング閾値だけを確かめる。隠しテストはちょうど半分の境界、発注中でない場合の通常閾値、端数が出る発注点での切り捨てを確かめ、半分の計算を四捨五入で実装した修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Restock/ReorderCheck.swift": "/// 自動発注が必要かどうかの判定。\n///\n/// 規約: 発注点 = 1日あたりの平均販売数 × リードタイム(日) + 安全在庫数。現在庫数が発注点以下\n/// なら発注が必要。ただし、既に発注中(pendingOrder)の場合は二重発注を避けるため、現在庫数が\n/// 発注点の半分(端数切り捨て)以下にならない限り、新たな発注は不要と判定する。\npublic struct Restock: Sendable {\n    public init() {}\n\n    public func needsReorder(currentStock: Int, avgDailySales: Int, leadTimeDays: Int, safetyStock: Int, pendingOrder: Bool) -> Bool {\n        let reorderPoint = avgDailySales * leadTimeDays + safetyStock\n        if pendingOrder { return currentStock <= reorderPoint / 2 }\n        return currentStock <= reorderPoint\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}

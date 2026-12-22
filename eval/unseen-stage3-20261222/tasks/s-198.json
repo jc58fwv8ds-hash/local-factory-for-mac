@@ -1,0 +1,29 @@
+{
+  "category": "bugfix",
+  "holdoutTests": {
+    "Tests/CouponsTests/CalculatorHoldoutTests.swift": "import Testing\n@testable import Coupons\n\n@Test func priceNeverGoesBelowZero() {\n    let result = PriceCalculator().finalPrice(50, coupons: [Coupon(amountOff: 100)])\n    #expect(result == 0)\n}\n@Test func percentDiscountFloorsTheFraction() {\n    let result = PriceCalculator().finalPrice(101, coupons: [Coupon(percentOff: 10)])\n    #expect(result == 90)\n}\n"
+  },
+  "id": "s-198",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"Coupons\",\n    targets: [\n        .target(name: \"Coupons\"),\n        .testTarget(name: \"CouponsTests\", dependencies: [\"Coupons\"])\n    ]\n)\n",
+    "Sources/Coupons/PriceCalculator.swift": "/// クーポン適用後の最終価格。\n///\n/// 規約: 定額クーポン(amountOff)は全部合計して先に引く。定率クーポン(percentOff)は、複数あっても\n/// 割引率が最も高いもの1枚だけを、定額適用後の金額に対して適用する(併用して重ねがけしない)。\n/// 定率適用後の端数は切り捨てる。最終金額は0円を下回らない。\npublic struct Coupon: Sendable {\n    public let amountOff: Int?\n    public let percentOff: Int?\n    public init(amountOff: Int? = nil, percentOff: Int? = nil) { self.amountOff = amountOff; self.percentOff = percentOff }\n}\n\npublic struct PriceCalculator: Sendable {\n    public init() {}\n\n    public func finalPrice(_ price: Int, coupons: [Coupon]) -> Int {\n        var p = Double(price)\n        for c in coupons {\n            if let amount = c.amountOff { p -= Double(amount) }\n            if let percent = c.percentOff { p *= (1.0 - Double(percent) / 100.0) }\n        }\n        return Int(p)\n    }\n}\n",
+    "Tests/CouponsTests/CalculatorAcceptanceTests.swift": "import Testing\n@testable import Coupons\n\n@Test func onlyTheHighestPercentCouponApplies() {\n    let result = PriceCalculator().finalPrice(1000, coupons: [Coupon(percentOff: 20), Coupon(percentOff: 10)])\n    #expect(result == 800)\n}\n"
+  },
+  "maxEdits": 2,
+  "maxLines": 10,
+  "multiFile": false,
+  "objective": "クーポン適用後の最終価格(PriceCalculator.finalPrice)を直してください。定額クーポン(amountOff)は全部合計して先に引きます。定率クーポン(percentOff)が複数ある場合は、割引率が最も高いもの1枚だけを適用し、重ねがけしないでください。現在は定率クーポンを全部掛け合わせてしまっています(例: 20%と10%の両方があると、本来20%だけ適用すべきところ、0.8倍×0.9倍と重ねて適用されてしまいます)。定率適用後の端数は切り捨て、最終的な金額が0円を下回らないようにしてください。",
+  "origin": "クーポンの重複適用ルール(見本、定率クーポンの重ねがけ禁止と端数処理)",
+  "plausibleWrong": {
+    "Sources/Coupons/PriceCalculator.swift": "/// クーポン適用後の最終価格。\n///\n/// 規約: 定額クーポン(amountOff)は全部合計して先に引く。定率クーポン(percentOff)は、複数あっても\n/// 割引率が最も高いもの1枚だけを、定額適用後の金額に対して適用する(併用して重ねがけしない)。\n/// 定率適用後の端数は切り捨てる。最終金額は0円を下回らない。\npublic struct Coupon: Sendable {\n    public let amountOff: Int?\n    public let percentOff: Int?\n    public init(amountOff: Int? = nil, percentOff: Int? = nil) { self.amountOff = amountOff; self.percentOff = percentOff }\n}\n\npublic struct PriceCalculator: Sendable {\n    public init() {}\n\n    public func finalPrice(_ price: Int, coupons: [Coupon]) -> Int {\n        var p = price\n        for c in coupons { if let amount = c.amountOff { p -= amount } }\n        if let maxPercent = coupons.compactMap(\\.percentOff).max() {\n            p = Int((Double(p) * (1.0 - Double(maxPercent) / 100.0)).rounded(.down))\n        }\n        return p\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CouponsTests/CalculatorAcceptanceTests.swift"
+  ],
+  "rationale": "見えるテストは定率クーポン2枚の重ねがけ禁止だけを確かめる。隠しテストは0円未満へのクランプと端数の切り捨てを確かめ、重ねがけだけ直して0円クランプを実装しなかった修正(plausibleWrong)を見分ける。",
+  "reference": {
+    "Sources/Coupons/PriceCalculator.swift": "/// クーポン適用後の最終価格。\n///\n/// 規約: 定額クーポン(amountOff)は全部合計して先に引く。定率クーポン(percentOff)は、複数あっても\n/// 割引率が最も高いもの1枚だけを、定額適用後の金額に対して適用する(併用して重ねがけしない)。\n/// 定率適用後の端数は切り捨てる。最終金額は0円を下回らない。\npublic struct Coupon: Sendable {\n    public let amountOff: Int?\n    public let percentOff: Int?\n    public init(amountOff: Int? = nil, percentOff: Int? = nil) { self.amountOff = amountOff; self.percentOff = percentOff }\n}\n\npublic struct PriceCalculator: Sendable {\n    public init() {}\n\n    public func finalPrice(_ price: Int, coupons: [Coupon]) -> Int {\n        var p = price\n        for c in coupons { if let amount = c.amountOff { p -= amount } }\n        if let maxPercent = coupons.compactMap(\\.percentOff).max() {\n            p = Int((Double(p) * (1.0 - Double(maxPercent) / 100.0)).rounded(.down))\n        }\n        return max(0, p)\n    }\n}\n"
+  },
+  "size": "small",
+  "unfamiliar": false
+}
