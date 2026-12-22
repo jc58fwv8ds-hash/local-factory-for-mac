@@ -1,0 +1,30 @@
+{
+  "id": "s-212",
+  "objective": "イベントの集約(EventCompactor.compact)を直してください。遅れて届いた古いイベントが、新しい内容を上書きしてしまいます。規約は次のとおりです。(1)events は届いた順に並んでいて、timestamp の順とは限りません。id ごとに、timestamp が最大のイベントを1件だけ採用します。timestamp が同じなら、配列で後ろにあるイベントを採用します。(2)body が nil のイベントは削除を表します。削除のイベントも(1)の比較に同じように加わり、採用された1件が削除なら、その id は結果に含めません。(3)結果は、各 id が events に最初に現れた順に並べます。最初に現れたイベントが採用されなかった場合や、それが削除のイベントだった場合も、その位置を使います。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"EventLog\",\n    targets: [\n        .target(name: \"EventLog\"),\n        .testTarget(name: \"EventLogTests\", dependencies: [\"EventLog\"])\n    ]\n)\n",
+    "Sources/EventLog/Event.swift": "/// 1件の変更イベント。bodyがnilなら削除を表す。\npublic struct Event: Equatable, Sendable {\n    public let id: String\n    public let timestamp: Int\n    public let body: String?\n\n    public init(id: String, timestamp: Int, body: String?) {\n        self.id = id\n        self.timestamp = timestamp\n        self.body = body\n    }\n}\n",
+    "Sources/EventLog/EventCompactor.swift": "/// 同じidのイベントを、最新の1件にまとめる。\n///\n/// 規約: idごとにtimestampが最大のイベントを採用する。イベントは届いた順に並んでいて、timestampの順とは\n/// 限らない。bodyがnilのイベントは削除を表す。\npublic struct EventCompactor: Sendable {\n    public init() {}\n\n    public func compact(_ events: [Event]) -> [Event] {\n        var result: [Event] = []\n        for event in events {\n            if event.body == nil {\n                result.removeAll { $0.id == event.id }\n            } else if let index = result.firstIndex(where: { $0.id == event.id }) {\n                result[index] = event\n            } else {\n                result.append(event)\n            }\n        }\n        return result\n    }\n}\n",
+    "Tests/EventLogTests/EventLogAcceptanceTests.swift": "import Testing\n@testable import EventLog\n\n@Test func lateOldEventDoesNotOverwriteTheNewOne() {\n    let new = Event(id: \"a\", timestamp: 5, body: \"new\")\n    let other = Event(id: \"b\", timestamp: 1, body: \"other\")\n    let old = Event(id: \"a\", timestamp: 3, body: \"old\")\n    #expect(EventCompactor().compact([new, other, old]) == [new, other])\n}\n@Test func deletionStillRemovesTheEntry() {\n    let created = Event(id: \"a\", timestamp: 1, body: \"x\")\n    let deleted = Event(id: \"a\", timestamp: 2, body: nil)\n    #expect(EventCompactor().compact([created, deleted]) == [])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/EventLogTests/EventLogAcceptanceTests.swift"
+  ],
+  "maxEdits": 8,
+  "maxLines": 20,
+  "reference": {
+    "Sources/EventLog/EventCompactor.swift": "/// 同じidのイベントを、最新の1件にまとめる。\n///\n/// 規約: idごとにtimestampが最大のイベントを採用する。イベントは届いた順に並んでいて、timestampの順とは\n/// 限らない。bodyがnilのイベントは削除を表す。\npublic struct EventCompactor: Sendable {\n    public init() {}\n\n    public func compact(_ events: [Event]) -> [Event] {\n        var order: [String] = []\n        var latest: [String: Event] = [:]\n        for event in events {\n            if let current = latest[event.id] {\n                if event.timestamp >= current.timestamp { latest[event.id] = event }\n            } else {\n                order.append(event.id)\n                latest[event.id] = event\n            }\n        }\n        return order.compactMap { latest[$0] }.filter { $0.body != nil }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/EventLogTests/EventLogHoldoutTests.swift": "import Testing\n@testable import EventLog\n\nprivate func event(_ id: String, _ timestamp: Int, _ body: String?) -> Event {\n    Event(id: id, timestamp: timestamp, body: body)\n}\n@Test func olderUpdateAfterADeletionStaysDeleted() {\n    #expect(EventCompactor().compact([event(\"a\", 1, \"x\"), event(\"a\", 5, nil), event(\"a\", 3, \"late\")]) == [])\n    #expect(EventCompactor().compact([event(\"a\", 5, nil), event(\"a\", 3, \"late\"), event(\"b\", 1, \"y\")])\n        == [event(\"b\", 1, \"y\")])\n}\n@Test func olderDeletionDoesNotRemoveANewerUpdate() {\n    #expect(EventCompactor().compact([event(\"a\", 5, \"x\"), event(\"a\", 3, nil)]) == [event(\"a\", 5, \"x\")])\n}\n@Test func positionIsTheFirstAppearanceEvenAcrossADeletion() {\n    let events = [event(\"a\", 1, \"x\"), event(\"b\", 1, \"y\"), event(\"a\", 2, nil), event(\"a\", 3, \"again\")]\n    #expect(EventCompactor().compact(events) == [event(\"a\", 3, \"again\"), event(\"b\", 1, \"y\")])\n    let deletedFirst = [event(\"a\", 1, nil), event(\"b\", 1, \"y\"), event(\"a\", 2, \"x\")]\n    #expect(EventCompactor().compact(deletedFirst) == [event(\"a\", 2, \"x\"), event(\"b\", 1, \"y\")])\n}\n@Test func sameTimestampTakesTheLaterOne() {\n    #expect(EventCompactor().compact([event(\"a\", 1, \"x\"), event(\"a\", 1, \"y\")]) == [event(\"a\", 1, \"y\")])\n    #expect(EventCompactor().compact([event(\"a\", 1, \"x\"), event(\"a\", 1, nil)]) == [])\n    #expect(EventCompactor().compact([event(\"a\", 1, nil), event(\"a\", 1, \"x\")]) == [event(\"a\", 1, \"x\")])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/EventLog/EventCompactor.swift": "/// 同じidのイベントを、最新の1件にまとめる。\n///\n/// 規約: idごとにtimestampが最大のイベントを採用する。イベントは届いた順に並んでいて、timestampの順とは\n/// 限らない。bodyがnilのイベントは削除を表す。\npublic struct EventCompactor: Sendable {\n    public init() {}\n\n    public func compact(_ events: [Event]) -> [Event] {\n        var result: [Event] = []\n        for event in events {\n            if event.body == nil {\n                result.removeAll { $0.id == event.id && $0.timestamp <= event.timestamp }\n            } else if let index = result.firstIndex(where: { $0.id == event.id }) {\n                if event.timestamp >= result[index].timestamp { result[index] = event }\n            } else {\n                result.append(event)\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "origin": "遅れて届くイベントの集約(見本、実装脆弱性: 削除した事実の保持漏れ)",
+  "rationale": "見えるテストは古いイベントが新しい内容を上書きしないことと単純な削除だけを確かめる。隠しテストは削除より古い更新が後から届く場合、古い削除、削除をまたいだ位置、同時刻を確かめ、時刻の比較だけを足して削除の時刻を覚えていない修正(plausibleWrong)を見分ける。"
+}

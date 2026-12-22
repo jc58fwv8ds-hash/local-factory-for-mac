@@ -1,0 +1,30 @@
+{
+  "id": "s-211",
+  "objective": "文字位置から行と列を求める処理(PositionMapper.position)を直してください。絵文字を含む文章で位置がずれます。規約は次のとおりです。(1)utf16Offset は文章の先頭からのUTF-16単位の数です。行も列も1から数え、列は行頭からその位置までのUTF-16単位の数に1を足したものです。絵文字のように2単位の文字の途中を指すときも、そのまま単位の数で数えます(例: 「😀a」の1は1行2列、2は1行3列)。(2)改行はLF(\\n)、CRLF(\\r\\n)、CR(\\r)だけの3種類で、CRLFは全体で1つの改行です。(3)改行文字そのものの位置は、その改行で終わる行の末尾です。改行の直後の位置が次の行の1列目です(例: 「ab\\ncd」の2は1行3列、3は2行1列)。(4)CRLFのCRとLFの間を指すときは、CRの位置と同じ結果にします(例: 「ab\\r\\ncd」の2と3はどちらも1行3列、4は2行1列)。(5)utf16Offset が負のときは0、文章の長さを超えるときは文章の末尾の位置として扱います。空の文章は常に1行1列です。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"EditorPosition\",\n    targets: [\n        .target(name: \"EditorPosition\"),\n        .testTarget(name: \"EditorPositionTests\", dependencies: [\"EditorPosition\"])\n    ]\n)\n",
+    "Sources/EditorPosition/TextPosition.swift": "/// 文章の中の位置。行も列も1から数える。\npublic struct TextPosition: Equatable, Sendable {\n    public let line: Int\n    public let column: Int\n\n    public init(line: Int, column: Int) {\n        self.line = line\n        self.column = column\n    }\n}\n",
+    "Sources/EditorPosition/PositionMapper.swift": "/// エディタが渡す文字位置を、行と列に変換する。\n///\n/// 規約: 文字位置は先頭からのUTF-16単位の数。行も列も1から数え、列は行頭からのUTF-16単位の数に\n/// 1を足したもの。改行はLF、CRLF、CRの3種類。\npublic struct PositionMapper: Sendable {\n    public init() {}\n\n    public func position(in text: String, utf16Offset: Int) -> TextPosition {\n        var line = 1\n        var column = 1\n        for character in text.prefix(utf16Offset) {\n            if character == \"\\n\" {\n                line += 1\n                column = 1\n            } else {\n                column += 1\n            }\n        }\n        return TextPosition(line: line, column: column)\n    }\n}\n",
+    "Tests/EditorPositionTests/EditorPositionAcceptanceTests.swift": "import Testing\n@testable import EditorPosition\n\n@Test func emojiCountsAsTwoUnits() {\n    #expect(PositionMapper().position(in: \"😀a\\nb\", utf16Offset: 3) == TextPosition(line: 1, column: 4))\n    #expect(PositionMapper().position(in: \"😀a\\nb\", utf16Offset: 4) == TextPosition(line: 2, column: 1))\n}\n@Test func plainTextStillWorks() {\n    #expect(PositionMapper().position(in: \"ab\\ncd\", utf16Offset: 2) == TextPosition(line: 1, column: 3))\n    #expect(PositionMapper().position(in: \"ab\\ncd\", utf16Offset: 4) == TextPosition(line: 2, column: 2))\n}\n"
+  },
+  "protectedTests": [
+    "Tests/EditorPositionTests/EditorPositionAcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 22,
+  "reference": {
+    "Sources/EditorPosition/PositionMapper.swift": "/// エディタが渡す文字位置を、行と列に変換する。\n///\n/// 規約: 文字位置は先頭からのUTF-16単位の数。行も列も1から数え、列は行頭からのUTF-16単位の数に\n/// 1を足したもの。改行はLF、CRLF、CRの3種類。\npublic struct PositionMapper: Sendable {\n    public init() {}\n\n    public func position(in text: String, utf16Offset: Int) -> TextPosition {\n        let lineFeed: UInt16 = 10\n        let carriageReturn: UInt16 = 13\n        let units = Array(text.utf16)\n        var end = min(max(utf16Offset, 0), units.count)\n        if end > 0, end < units.count, units[end - 1] == carriageReturn, units[end] == lineFeed {\n            end -= 1\n        }\n        var line = 1\n        var column = 1\n        for index in 0..<end {\n            let endsLine = units[index] == lineFeed\n                || (units[index] == carriageReturn && !(index + 1 < units.count && units[index + 1] == lineFeed))\n            if endsLine {\n                line += 1\n                column = 1\n            } else {\n                column += 1\n            }\n        }\n        return TextPosition(line: line, column: column)\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/EditorPositionTests/EditorPositionHoldoutTests.swift": "import Testing\n@testable import EditorPosition\n\nprivate func at(_ offset: Int, _ text: String) -> [Int] {\n    let position = PositionMapper().position(in: text, utf16Offset: offset)\n    return [position.line, position.column]\n}\n@Test func carriageReturnLineFeedIsOneBreak() {\n    #expect(at(2, \"ab\\r\\ncd\") == [1, 3])\n    #expect(at(3, \"ab\\r\\ncd\") == [1, 3])\n    #expect(at(4, \"ab\\r\\ncd\") == [2, 1])\n    #expect(at(5, \"ab\\r\\n\\r\\ncd\") == [2, 1])\n    #expect(at(6, \"ab\\r\\n\\r\\ncd\") == [3, 1])\n}\n@Test func loneCarriageReturnIsABreak() {\n    #expect(at(1, \"a\\rb\") == [1, 2])\n    #expect(at(2, \"a\\rb\") == [2, 1])\n    #expect(at(3, \"a\\n\\rb\") == [3, 1])\n}\n@Test func offsetInsideASurrogatePairIsCountedAsIs() {\n    #expect(at(1, \"😀a\") == [1, 2])\n    #expect(at(2, \"😀a\") == [1, 3])\n}\n@Test func offsetsOutsideTheTextAreClamped() {\n    #expect(at(-4, \"ab\\ncd\") == [1, 1])\n    #expect(at(99, \"ab\\ncd\") == [2, 3])\n    #expect(at(99, \"ab\\r\\n\") == [2, 1])\n    #expect(at(3, \"\") == [1, 1])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/EditorPosition/PositionMapper.swift": "/// エディタが渡す文字位置を、行と列に変換する。\n///\n/// 規約: 文字位置は先頭からのUTF-16単位の数。行も列も1から数え、列は行頭からのUTF-16単位の数に\n/// 1を足したもの。改行はLF、CRLF、CRの3種類。\npublic struct PositionMapper: Sendable {\n    public init() {}\n\n    public func position(in text: String, utf16Offset: Int) -> TextPosition {\n        var line = 1\n        var column = 1\n        for unit in text.utf16.prefix(max(utf16Offset, 0)) {\n            if unit == 10 {\n                line += 1\n                column = 1\n            } else {\n                column += 1\n            }\n        }\n        return TextPosition(line: line, column: column)\n    }\n}\n"
+  },
+  "origin": "エディタ位置の行・列変換(見本、実装脆弱性: 文字の数え方の単位とCRLF)",
+  "rationale": "見えるテストは絵文字の数え方とLFだけを確かめる。隠しテストはCRLFとその途中、CRだけの改行、範囲外の位置を確かめ、数え方をUTF-16に変えただけでLF以外の改行を見落とした修正(plausibleWrong)を見分ける。"
+}

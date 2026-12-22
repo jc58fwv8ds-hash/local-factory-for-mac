@@ -1,0 +1,29 @@
+{
+  "id": "s-210",
+  "objective": "共通費の配分(CostAllocator.allocate)を直してください。割り切れない分がすべて先頭の部門に乗ってしまいます。例えば total が10、weights が [3, 3, 1] のとき、正しい結果は [4, 4, 2] です。規約は次のとおりです。(1)各部門の額は、まず total×重み÷重みの合計 の整数部分とします。(2)その合計が total に足りない分は、(1)の割り算の余りが大きい部門から順に1円ずつ加えます。余りが同じなら配列で前の部門が先です。(3)重みが0の部門は0円です。重みがすべて0のときや、total が0以下のときは、全部門を0円とします。weights が空なら空の配列です。(4)total は Int で表せる最大の値まで、重みは0以上100万以下の値が渡されます。その範囲のどの値でも、1円の誤差もなく(1)(2)のとおりに計算し、配分した額の合計は total に一致させてください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"CostSharing\",\n    targets: [\n        .target(name: \"CostSharing\"),\n        .testTarget(name: \"CostSharingTests\", dependencies: [\"CostSharing\"])\n    ]\n)\n",
+    "Sources/CostSharing/CostAllocator.swift": "/// 共通費を重みに応じて部門に配分する。\n///\n/// 規約: 各部門の額は total×重み÷重みの合計 の整数部分で、足りない分は割り算の余りが大きい部門から\n/// 1円ずつ加える。配分した額の合計は必ずtotalに一致する。\npublic struct CostAllocator: Sendable {\n    public init() {}\n\n    public func allocate(total: Int, weights: [Int]) -> [Int] {\n        let sum = weights.reduce(0, +)\n        guard total > 0, sum > 0 else { return weights.map { _ in 0 } }\n        var amounts = weights.map { total * $0 / sum }\n        amounts[0] += total - amounts.reduce(0, +)\n        return amounts\n    }\n}\n",
+    "Tests/CostSharingTests/CostSharingAcceptanceTests.swift": "import Testing\n@testable import CostSharing\n\n@Test func shortageGoesToTheLargestRemainder() {\n    #expect(CostAllocator().allocate(total: 10, weights: [3, 3, 1]) == [4, 4, 2])\n}\n@Test func exactSharesAreUnchanged() {\n    #expect(CostAllocator().allocate(total: 100, weights: [1, 3]) == [25, 75])\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CostSharingTests/CostSharingAcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 20,
+  "reference": {
+    "Sources/CostSharing/CostAllocator.swift": "/// 共通費を重みに応じて部門に配分する。\n///\n/// 規約: 各部門の額は total×重み÷重みの合計 の整数部分で、足りない分は割り算の余りが大きい部門から\n/// 1円ずつ加える。配分した額の合計は必ずtotalに一致する。\npublic struct CostAllocator: Sendable {\n    public init() {}\n\n    public func allocate(total: Int, weights: [Int]) -> [Int] {\n        let sum = weights.reduce(0, +)\n        guard total > 0, sum > 0 else { return weights.map { _ in 0 } }\n        let shares = weights.map { sum.dividingFullWidth(total.multipliedFullWidth(by: $0)) }\n        var amounts = shares.map(\\.quotient)\n        let shortage = total - amounts.reduce(0, +)\n        let order = weights.indices.sorted { left, right in\n            if shares[left].remainder != shares[right].remainder {\n                return shares[left].remainder > shares[right].remainder\n            }\n            return left < right\n        }\n        for index in order.prefix(shortage) { amounts[index] += 1 }\n        return amounts\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CostSharingTests/CostSharingHoldoutTests.swift": "import Testing\n@testable import CostSharing\n\n@Test func equalRemaindersPreferTheEarlierDepartment() {\n    #expect(CostAllocator().allocate(total: 100, weights: [1, 1, 1]) == [34, 33, 33])\n    #expect(CostAllocator().allocate(total: 5, weights: [1, 1, 1]) == [2, 2, 1])\n}\n@Test func zeroWeightsAndTotals() {\n    #expect(CostAllocator().allocate(total: 7, weights: [0, 1, 1]) == [0, 4, 3])\n    #expect(CostAllocator().allocate(total: 7, weights: [0, 0]) == [0, 0])\n    #expect(CostAllocator().allocate(total: 0, weights: [1, 2]) == [0, 0])\n    #expect(CostAllocator().allocate(total: -5, weights: [1, 2]) == [0, 0])\n    #expect(CostAllocator().allocate(total: 7, weights: []) == [])\n}\n@Test func veryLargeTotalsStayExact() {\n    #expect(CostAllocator().allocate(total: Int.max, weights: [2, 2, 2])\n        == [3_074_457_345_618_258_603, 3_074_457_345_618_258_602, 3_074_457_345_618_258_602])\n    #expect(CostAllocator().allocate(total: 9_000_000_000_000_000_001, weights: [500_000, 300_000, 200_000])\n        == [4_500_000_000_000_000_001, 2_700_000_000_000_000_000, 1_800_000_000_000_000_000])\n    #expect(CostAllocator().allocate(total: Int.max, weights: [1_000_000]) == [Int.max])\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CostSharing/CostAllocator.swift": "/// 共通費を重みに応じて部門に配分する。\n///\n/// 規約: 各部門の額は total×重み÷重みの合計 の整数部分で、足りない分は割り算の余りが大きい部門から\n/// 1円ずつ加える。配分した額の合計は必ずtotalに一致する。\npublic struct CostAllocator: Sendable {\n    public init() {}\n\n    public func allocate(total: Int, weights: [Int]) -> [Int] {\n        let sum = weights.reduce(0, +)\n        guard total > 0, sum > 0 else { return weights.map { _ in 0 } }\n        var amounts = weights.map { total * $0 / sum }\n        let remainders = weights.map { total * $0 % sum }\n        let shortage = total - amounts.reduce(0, +)\n        let order = weights.indices.sorted { left, right in\n            if remainders[left] != remainders[right] { return remainders[left] > remainders[right] }\n            return left < right\n        }\n        for index in order.prefix(shortage) { amounts[index] += 1 }\n        return amounts\n    }\n}\n"
+  },
+  "origin": "重みつき配分の最大剰余方式(見本、実装脆弱性: 途中の掛け算の桁あふれ)",
+  "rationale": "見えるテストは小さい額で余りの大きい部門に加えることだけを確かめる。隠しテストは余りが同じときの順序、0の重みと額、Intの最大値付近の額を確かめ、式をそのまま書いて途中の掛け算が桁あふれする修正(plausibleWrong)を見分ける。"
+}
