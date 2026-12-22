@@ -121,7 +121,19 @@ enum SuiteTaskRunner {
                       // ever visible in kpi.json; an earlier cycle's repair detail was reachable only by reading
                       // result.json directly. examinerCycles already carries every cycle's post-repair dict;
                       // this only makes it visible in the measured row like the other fields above.
-                      "examinerCycles"] {
+                      "examinerCycles",
+                      // 2026-12-22 (chappy review stage123-full, P0 field-propagation audit): recoveryActions
+                      // shows THAT a replan happened ("clauseReplan(planContract)" etc.) but not the full reason
+                      // -- which clause IDs were uncovered, the final coverage ratio, how many replan rounds, the
+                      // requirement-gate's own verdict, or the plan-vs-plan contradiction/similarity detail that
+                      // triggered it. preTaskHealth was missing entirely, so a *passing* health-gate row never
+                      // showed how close to the threshold it actually was (only a failing gate's sidecar
+                      // environment-invalid-*.json file did, and that file is never read into kpi.json by design
+                      // -- the pre-task-failure path never creates a result.json at all, which this fix does not
+                      // change). All of the below are existing record fields, copied by the same mechanism as
+                      // above; no behavior change.
+                      "uncoveredClauseIDs", "finalClauseCoverage", "clauseReplanCount", "requirementVerification",
+                      "objectiveClauses", "coveragePlans", "planSimilarities", "planContradictions", "preTaskHealth"] {
             kpi[field] = record[field]
         }
         let testsPassed = record["phase"] as? String == "testsPassedRequirementVerificationPending"
