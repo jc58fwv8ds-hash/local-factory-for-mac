@@ -6,7 +6,7 @@ extension FileChangeAutopilot {
     /// All that is there now.
     func staticFindings(root: URL, savedFiles: [String]) -> [BuildFailureDiagnostic] {
         MissingResourceCheck.diagnostics(rootURL: root) + BackgroundCallbackCheck.diagnostics(rootURL: root)
-            + UnshownToolbarCheck.diagnostics(rootURL: root)
+            + UnshownToolbarCheck.diagnostics(rootURL: root) + LostConfirmationCheck.diagnostics(rootURL: root)
             + DuplicateLiteralKeyCheck.diagnostics(rootURL: root) + BundledPromptCheck.diagnostics(rootURL: root)
             + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles,
                 before: { [rootPath] in UnfinishedCodeCheck.committed($0, root: rootPath) })

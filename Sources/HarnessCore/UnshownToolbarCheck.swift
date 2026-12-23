@@ -5,11 +5,8 @@ import Foundation
 /// reported as 「できました」, and not one plant could be registered. Found after a passing build, fixed like a build error.
 public enum UnshownToolbarCheck {
     public static func diagnostics(rootURL: URL) -> [BuildFailureDiagnostic] {
-        guard isForIPhone(rootURL) else { return [] }   // on a Mac a sheet shows them by itself
-        let files = TestFailureAnalyzer.swiftFiles(under: rootURL).filter { !$0.contains("Tests/") }.sorted().compactMap { path in
-            (try? String(contentsOf: rootURL.appendingPathComponent(path), encoding: .utf8)).map { (path, $0) }
-        }
-        return findings(in: files).map {
+        // On a Mac a sheet shows them by itself.
+        findings(in: SwiftOutline.iPhoneFiles(under: rootURL)).map {
             BuildFailureDiagnostic(validationKind: .build, relativePath: $0.path, line: $0.line, column: nil, message: $0.message)
         }
     }
@@ -77,12 +74,5 @@ public enum UnshownToolbarCheck {
             }
         }
         return result
-    }
-
-    static func isForIPhone(_ root: URL) -> Bool {
-        let entries = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        return entries.filter { $0.pathExtension == "xcodeproj" }.contains {
-            (try? String(contentsOf: $0.appendingPathComponent("project.pbxproj"), encoding: .utf8))?.contains("IPHONEOS_DEPLOYMENT_TARGET") == true
-        }
     }
 }

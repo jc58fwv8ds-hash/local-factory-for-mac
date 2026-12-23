@@ -17,6 +17,17 @@ struct SwiftOutline {
         code = Self.blanked(Array(text.utf16))
     }
 
+    /// The Swift files of a project that builds an iPhone app, without its tests. Empty for any other project.
+    static func iPhoneFiles(under root: URL) -> [(path: String, text: String)] {
+        let entries = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        guard entries.filter({ $0.pathExtension == "xcodeproj" }).contains(where: {
+            (try? String(contentsOf: $0.appendingPathComponent("project.pbxproj"), encoding: .utf8))?.contains("IPHONEOS_DEPLOYMENT_TARGET") == true
+        }) else { return [] }
+        return TestFailureAnalyzer.swiftFiles(under: root).filter { !$0.contains("Tests/") }.sorted().compactMap { path in
+            (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)).map { (path, $0) }
+        }
+    }
+
     var views: [View] {
         ranges(#"\bstruct\s+(\w+)[^{}]*:[^{}]*\bView\b[^{}]*\{"#).compactMap { match in
             block(at: match.range.upperBound - 1).map { View(name: code.substring(with: match.range(at: 1)), source: self, body: $0) }
@@ -40,6 +51,37 @@ struct SwiftOutline {
     /// The blocks of these containers: `NavigationStack { … }`.
     func blocks(of names: Set<String>, in range: Range<Int>) -> [Range<Int>] {
         calls(#"\b("# + names.sorted().joined(separator: "|") + #")\s*(?=[({])"#, in: range)
+    }
+
+    /// The buttons that show on a swiped row: `.swipeActions { … }`.
+    func swipes(in range: Range<Int>) -> [Range<Int>] { calls(#"\.swipeActions\s*(?=[({])"#, in: range) }
+
+    /// The questions before something is done: `.confirmationDialog(…) { … }`, `.alert(…) { … }`.
+    func confirmations(in range: Range<Int>) -> [Range<Int>] { calls(#"\.(confirmationDialog|alert)\s*(?=\()"#, in: range) }
+
+    /// `Button(role: .destructive) { … }`, each with its closures.
+    func destructiveButtons(in range: Range<Int>) -> [Range<Int>] {
+        calls(#"\bButton\s*(?=\()"#, in: range).filter { matches(#"^Button\s*\([^{}]*\brole\s*:\s*(ButtonRole)?\.destructive"#, in: $0) }
+    }
+
+    /// The names that get a value here: `isAsking = true`, `model.chosen = plant`, `isAsking.toggle()`.
+    func assigned(in range: Range<Int>) -> Set<String> {
+        Set(ranges(#"\b(\w+)(\s*=(?!=)|\.toggle\s*\()"#, in: range).map { code.substring(with: $0.range(at: 1)) })
+    }
+
+    /// Both are modifiers of the same view, one after the other with only modifiers between.
+    func areOnOneView(_ one: Range<Int>, _ other: Range<Int>) -> Bool {
+        let (first, second) = one.lowerBound < other.lowerBound ? (one, other) : (other, one)
+        var end = first.upperBound
+        while end < second.lowerBound {
+            let rest = code.range(of: #"^\s*\.\w+"#, options: .regularExpression, range: NSRange(location: end, length: count - end))
+            guard rest.location != NSNotFound else { return false }
+            let dot = code.range(of: ".", options: [], range: rest).location
+            if dot == second.lowerBound { return true }
+            guard let call = calls(#"\.\w+\s*"#, in: dot..<count).first, call.lowerBound == dot else { return false }
+            end = call.upperBound
+        }
+        return false
     }
 
     /// Where these views are made: `AddView(`.
