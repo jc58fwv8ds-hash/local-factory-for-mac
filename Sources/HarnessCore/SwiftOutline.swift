@@ -8,7 +8,7 @@ struct SwiftOutline {
     let path: String
     private let text: NSString
     /// The same length as the text, with blanks for what is not code.
-    private let code: NSString
+    let code: NSString
     var count: Int { code.length }
 
     init(path: String, text: String) {
@@ -124,13 +124,13 @@ struct SwiftOutline {
 
     // MARK: - Blocks
 
-    private func ranges(_ pattern: String, in range: Range<Int>? = nil) -> [NSTextCheckingResult] {
+    func ranges(_ pattern: String, in range: Range<Int>? = nil) -> [NSTextCheckingResult] {
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         return regex.matches(in: code as String, options: [.withTransparentBounds], range: NSRange(range ?? 0..<count))
     }
 
     /// Each call with its parentheses and all its trailing closures (`{ … } detail: { … }`).
-    private func calls(_ pattern: String, in range: Range<Int>) -> [Range<Int>] {
+    func calls(_ pattern: String, in range: Range<Int>) -> [Range<Int>] {
         ranges(pattern, in: range).map { $0.range.location..<callEnd($0.range.upperBound) }
     }
 
@@ -150,7 +150,7 @@ struct SwiftOutline {
     }
 
     /// From an opening bracket to behind the one that closes it.
-    private func block(at start: Int) -> Range<Int>? {
+    func block(at start: Int) -> Range<Int>? {
         var depth = 0
         for index in start..<count {
             switch character(index) {
@@ -164,7 +164,7 @@ struct SwiftOutline {
         return nil
     }
 
-    private func character(_ index: Int) -> Character? {
+    func character(_ index: Int) -> Character? {
         guard index < count, let scalar = Unicode.Scalar(code.character(at: index)) else { return nil }
         return Character(scalar)
     }

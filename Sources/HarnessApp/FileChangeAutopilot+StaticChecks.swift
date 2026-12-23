@@ -11,6 +11,8 @@ extension FileChangeAutopilot {
             + DuplicateLiteralKeyCheck.diagnostics(rootURL: root) + BundledPromptCheck.diagnostics(rootURL: root)
             + UnshownButtonShapeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
+            + UnopenedScreenCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
+            + LostObjectChangeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + LookOnlyCheck.diagnostics(request: Self.currentRequest(root: rootPath), rootURL: root, savedFiles: savedFiles, before: before)
             + MeasuredLookCheck.diagnostics(request: Self.currentRequest(root: rootPath), rootURL: root, savedFiles: savedFiles)
     }
