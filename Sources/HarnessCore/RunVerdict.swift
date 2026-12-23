@@ -52,7 +52,7 @@ public struct RunVerdict: Equatable, Sendable {
         let what = fixedLeftover ? "残っていたエラーの直し" : "今回の変更"
         if let environmentUnverified {
             lines.append("\(what): 保存しました(\(counts))。")
-            lines.append("未検証: \(environmentUnverified)。検証環境の都合でビルドとテストを確認できませんでした。"
+            lines.append("未検証: \(environmentUnverified)\(environmentUnverified.hasSuffix("。") ? "" : "。")検証環境の都合でビルドとテストを確認できませんでした。"
                 + "コードの問題とは限らないので止めずに進めましたが、合格したわけではありません。")
         } else if stillFailingBefore.isEmpty {
             lines.append("\(what): ビルドとテストは通りました(\(counts))。")

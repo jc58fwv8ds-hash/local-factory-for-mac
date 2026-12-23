@@ -94,6 +94,10 @@ public enum InferenceError: LocalizedError, Equatable, Sendable {
             "AIランタイムから認識できない応答が返されました。"
         case .serverError(let statusCode, let message):
             "AIランタイムがエラーを返しました（\(statusCode)）：\(message)"
+        // Its server is the App's own and is started by the next request (2026-12-24: 「Backburnerへ接続できませんでした。サーバーを起動して
+        // ください。」 was said when the rem5 server had stopped).
+        case .connectionFailed(.backburner, let detail):
+            "モデルとの接続が途中で切れました(\(detail))。もう一度送ると、モデルを起動し直してから答えます。"
         case .connectionFailed(let runtime, let detail):
             "\(runtime.rawValue)へ接続できませんでした。サーバーを起動してください。\(detail)"
         case .emptyResponse:

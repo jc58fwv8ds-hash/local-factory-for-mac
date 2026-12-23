@@ -56,9 +56,19 @@ extension FileChangeAutopilot {
         let request = InferenceRequest(runtime: model.runtime, modelIdentifier: model.identifier,
                                        messages: [InferenceMessage(role: .user, content: question)],
                                        maximumOutputTokens: tokens, temperature: 0)
-        var answer = ""
-        do { for try await piece in await session.inferenceProvider.events(for: request) { answer += piece } } catch { return "" }
-        return answer
+        while isOn {
+            var answer = ""
+            do {
+                for try await piece in await session.inferenceProvider.events(for: request) { answer += piece }
+                modelStops = 0
+                return answer
+            } catch {
+                guard ModelStop.isOne(error) else { return "" }
+                guard startsModelAgain(error) else { modelStop = error; return "" }
+                onReport?("モデルが途中で止まりました。起動し直して、もう一度確かめます。")
+            }
+        }
+        return ""
     }
 
     /// The file stays as it is: on to the next one, or the end.

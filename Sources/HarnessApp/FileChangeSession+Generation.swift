@@ -96,8 +96,7 @@ extension FileChangeSession {
                 errorMessage = "AIによる変更案の生成を停止しました。"
                 onGenerationEvent(.cancelled)
             } catch {
-                errorMessage = error.localizedDescription
-                onGenerationEvent(.failed(error.localizedDescription))
+                generationFailed(error)
             }
             finishGeneration()
         }

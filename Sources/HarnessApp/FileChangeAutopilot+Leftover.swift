@@ -114,6 +114,8 @@ extension FileChangeAutopilot {
         let verdict = if let lost { StepCheck.Verdict.missing(lost) } else { StepCheck.verdict(from: await answer(session, model: model, to: StepCheck.request(
             step: step, path: proposal.relativePath, diff: StepCheck.diffText(proposal.diffLines), file: proposal.proposedContent))) }
         guard isOn else { return apply() }
+        // Not saved: 「続けて」 writes this file again and checks it.
+        if let modelStop { return endsWithoutModel(modelStop, model) }
         let missing: String
         switch verdict {
         case .ok:

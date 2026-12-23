@@ -86,6 +86,7 @@ actor Rem5Server {
     private func start(model: String) async throws {
         guard FileManager.default.isExecutableFile(atPath: serve.path) else { throw Failure.notInstalled(serve.path) }
         guard FileManager.default.fileExists(atPath: model) else { throw Failure.modelMissing(model) }
+        adopted = false   // the server it was used from is gone; what starts here is this App's own, to be stopped by it
         if process != nil { stop() }
         // The coordinator has just stopped this App's Backburner; give it a moment to free its port, and refuse when a
         // server started elsewhere still holds one.

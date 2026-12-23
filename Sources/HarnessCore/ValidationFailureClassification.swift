@@ -127,6 +127,11 @@ public enum ValidationFailureClassifier {
         if output.contains("operation not permitted"), containsAny(output, sandboxMarkers) {
             domains.insert(.sandboxRestricted)
         }
+        // 2026-12-24, a package whose address is gone: Xcode names only the Git command that failed. The same first words also
+        // stand before a manifest with a mistake in it and before what the sandbox forbids; those are not this.
+        if domains.isEmpty, output.contains("could not resolve package dependencies"), containsAny(output, ["git command '", "git repository"]) {
+            domains.insert(.dependency)
+        }
         return domains
     }
 

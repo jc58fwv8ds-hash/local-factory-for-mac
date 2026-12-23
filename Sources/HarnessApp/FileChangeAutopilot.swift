@@ -38,6 +38,8 @@ final class FileChangeAutopilot {
     /// While something that only the code shows is repaired: the check before it, in which the build and tests passed.
     var passedBeforeRepair: ProjectValidationReport?
     var planRetried = false
+    /// The model's server went away under the last request; how often in a row it was started again for that.
+    @ObservationIgnored var modelStop: Error?; var modelStops = 0
     /// Files of the plan whose change was checked against their step (once each; 2026-11-16).
     var stepChecked: [String: Int] = [:]
     /// Files saved although their step check gave no answer that could be read (2026-11-25 review: that was taken as OK).
@@ -81,7 +83,7 @@ final class FileChangeAutopilot {
         retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
         savedFiles = saved; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
         stepChecked = [:]; stepUnverified = []; passedBeforeRepair = nil
-        raisedTarget = false
+        raisedTarget = false; modelStop = nil; modelStops = 0
     }
 
     /// A request from the chat: first the project as it is must build and pass, fixed if not, then `then` runs.
@@ -114,7 +116,7 @@ final class FileChangeAutopilot {
     func generationFinished(_ session: FileChangeSession, apply: @escaping () -> Void) {
         guard isOn else { return }
         guard session.proposal != nil, !session.isApplied else {
-            if judgesUnchanged(session) { return }
+            if asksAfterModelStop(session) || judgesUnchanged(session) { return }
             // The model gave the file back unchanged: ask once more, plainly (2026-11-10, SpeechListener's concurrency errors).
             // Also an answer that could not be read, or ran into blanks.
             let retriable = ["変更内容がありません", "読み取れませんでした", "空白の繰り返し"]
@@ -174,7 +176,7 @@ final class FileChangeAutopilot {
             }
             return finish("案を作れませんでした" + (session.errorMessage.map { "(\($0))" } ?? "") + "。")
         }
-        retriedUnchanged = false
+        retriedUnchanged = false; modelStop = nil; modelStops = 0
         if let second = session.secondWriter { keptWriter = second }
         session.secondWriter = nil
         status = "保存して確かめています…"
@@ -208,7 +210,9 @@ final class FileChangeAutopilot {
         if report.succeeded { setAsideFiles = [] }
         let assessment = ValidationFailureClassifier.classify(report: report, analysis: session.validation.failureAnalysis)
         let environmentOnly = !report.succeeded && assessment.domain.isEnvironmentOnly
+        let unverified = environmentOnly ? unverifiedReason(assessment, report) : nil
         let passed = report.succeeded || onlySetAsideFail(session) || environmentOnly
+        if environmentOnly, afterPassing != nil, waitsForPackages(assessment, report) { return }
         if passed, let empty = Self.emptyTests(savedFiles, root: session.rootPath).first {
             return finish("ビルドは通りましたが、\((empty as NSString).lastPathComponent) のテストが何も確かめていません。"
                 + "何を確かめてほしいか(例: 初めは止まっている、履歴は新しい順など)を書いて、もう一度頼んでください。")
@@ -226,8 +230,7 @@ final class FileChangeAutopilot {
         }
         if passed, afterPassing != nil, Self.hasPendingRepair(root: rootPath) {
             afterPassing = nil
-            return finish(verdict(fixedLeftover: !checksWritten, report: report,
-                                  environmentUnverified: environmentOnly ? assessment.title : nil))
+            return finish(verdict(fixedLeftover: !checksWritten, report: report, environmentUnverified: unverified))
         }
         if passed, let next = afterPassing {
             afterPassing = nil; repairedFirst = savedFiles
@@ -243,8 +246,7 @@ final class FileChangeAutopilot {
             return
         }
         if passed {
-            return finish(verdict(fixedLeftover: false, report: report,
-                                  environmentUnverified: environmentOnly ? assessment.title : nil))
+            return finish(verdict(fixedLeftover: false, report: report, environmentUnverified: unverified))
         }
         lastFailedPlan = keepingBetter(session, previous: lastFailedPlan, new: session.validation.failureAnalysis?.repairPlan)
         if let plan = lastFailedPlan, case let messages = plan.targets.flatMap({ $0.diagnostics.map(\.message) }),

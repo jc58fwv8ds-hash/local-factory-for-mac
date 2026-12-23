@@ -16,9 +16,11 @@ final class ArtifactPlanSession {
     var plan: ArtifactCreationPlan?
     var isGenerating = false
     var errorMessage: String?
+    /// Set when the plan is missing because the model itself stopped.
+    private(set) var modelStop: Error?
 
     @ObservationIgnored private let rootPath: String
-    @ObservationIgnored private let model: ModelSelection?
+    @ObservationIgnored let model: ModelSelection?
     @ObservationIgnored private let editor: any ProjectFileEditing
     @ObservationIgnored private let inferenceProvider: any ModelInferenceProvider
     @ObservationIgnored private let onGenerationEvent: (ArtifactPlanGenerationEvent) -> Void
@@ -48,7 +50,7 @@ final class ArtifactPlanSession {
         guard canGenerate, let model else { return }
         let cleanedInstruction = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         isGenerating = true
-        errorMessage = nil
+        (errorMessage, modelStop) = (nil, nil)
         plan = nil
         onGenerationEvent(.started)
 
@@ -93,6 +95,7 @@ final class ArtifactPlanSession {
                 errorMessage = "成果物計画の生成を停止しました。"
                 onGenerationEvent(.cancelled)
             } catch {
+                modelStop = ModelStop.isOne(error) ? error : nil
                 errorMessage = error.localizedDescription
                 onGenerationEvent(.failed(error.localizedDescription))
             }

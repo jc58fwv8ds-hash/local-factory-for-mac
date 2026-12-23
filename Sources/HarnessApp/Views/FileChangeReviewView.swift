@@ -189,9 +189,9 @@ struct FileChangeReviewView: View {
         .onChange(of: artifactPlanner.isGenerating) { wasGenerating, isGenerating in
             guard wasGenerating, !isGenerating, startsAutopilotPlan, autopilotRequested, artifactPlanner.plan == nil,
                   let error = artifactPlanner.errorMessage else { return }
-            session.autopilot.planFailed(error) {
-                artifactPlanner.generate(existingPaths: session.files.map(\.relativePath))
-            }
+            let retry = { artifactPlanner.generate(existingPaths: session.files.map(\.relativePath)) }
+            if let stop = artifactPlanner.modelStop { return session.autopilot.planLost(stop, model: artifactPlanner.model, retry: retry) }
+            session.autopilot.planFailed(error, retry: retry)
         }
         // A run asked for in the chat reports there; its screen closes when it ends (2026-11-11).
         .onChange(of: session.autopilot.endedAt) { _, ended in
