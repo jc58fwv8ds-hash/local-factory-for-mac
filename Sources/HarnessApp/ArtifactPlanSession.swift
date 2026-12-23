@@ -60,6 +60,7 @@ final class ArtifactPlanSession {
                 let messages = try ArtifactPlanPromptBuilder.messages(
                     instruction: cleanedInstruction,
                     existingPaths: existingPaths,
+                    codeOutline: ProjectOutline.overview(projectRoot: URL(fileURLWithPath: rootPath)),
                     platformReference: SDKSwiftInterfaceLookup.shared.projectReference(rootURL: URL(fileURLWithPath: rootPath))
                 )
                 let request = InferenceRequest(

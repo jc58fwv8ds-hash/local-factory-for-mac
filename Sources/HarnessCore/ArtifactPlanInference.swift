@@ -31,6 +31,7 @@ public enum ArtifactPlanPromptBuilder {
     public static func messages(
         instruction: String,
         existingPaths: [String],
+        codeOutline: String? = nil,
         platformReference: String? = nil
     ) throws -> [InferenceMessage] {
         let cleaned = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -68,7 +69,7 @@ public enum ArtifactPlanPromptBuilder {
 
         作成可能フォルダ（この一覧のいずれか、またはその下の新しいフォルダ）:
         \(availableDirectories)
-        """ + (platformReference.map { "\n\n" + $0 } ?? "")
+        """ + [codeOutline, platformReference].compactMap { $0 }.map { "\n\n" + $0 }.joined()
         return [
             InferenceMessage(role: .system, content: system),
             InferenceMessage(role: .user, content: user)

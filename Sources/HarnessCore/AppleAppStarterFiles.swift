@@ -25,6 +25,14 @@ enum AppleAppStarterFiles {
         ]
     }
 
+    /// The screen a new project begins with: the app is still to be made.
+    static func isFirstScreen(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines) == contentView }
+
+    /// A file of the start that nobody has changed.
+    static func isUntouched(_ text: String) -> Bool {
+        [contentView, designSystem, remoteProtocol, remoteSession].contains(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     private static func appEntry(_ product: String) -> String {
         """
         import SwiftUI
