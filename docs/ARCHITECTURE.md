@@ -137,7 +137,7 @@ FileChangeSession（画面状態・AI生成の調停）
 
 `FileChangeSession`は選択・提案・検証の画面状態だけを持ち、推論処理を`FileChangeSession+Generation`、保存と取り消しを`FileChangeSession+Application`へ分割します。新規作成も既存編集と同じ差分確認、明示承認、保存後検証、制作ループ通知を再利用し、別の書き込み経路は持ちません。Git blob復元ポイントは既存内容の復元にだけ作り、新規作成を空blobへの更新として偽装しません。
 
-複数ファイル制作は`ArtifactPlanSession`が自然言語の目的をローカルモデルへ渡し、`ArtifactPlanResponseParser`が2〜8件の`ArtifactCreationTarget`だけを受理します。既存ファイル、重複、パス逸脱、依存物・機密名、空指示を拒否し、`ProjectFileEditor.validateCreationPath`で全対象の親フォルダと競合を開始前に再確認します。`ArtifactCreationPlan`は現在対象・承認済みパス・最初の未完了対象を決定し、`FileChangeSession`は従来の単一ファイル承認境界へ1件ずつ渡します。中間対象では不完全な構成へのbuildを避け、最終対象後だけ全体検証を必須化します。再起動用には最大8パスと各800文字以内の目的、進捗だけを保存し、ファイル内容・AI途中応答・検証ログは保存しません。
+複数ファイル制作は`ArtifactPlanSession`が自然言語の目的をローカルモデルへ渡し、`ArtifactPlanResponseParser`が1〜8件の`ArtifactCreationTarget`だけを受理します。既存ファイル、重複、パス逸脱、依存物・機密名、空指示を拒否し、`ProjectFileEditor.validateCreationPath`で全対象の親フォルダと競合を開始前に再確認します。`ArtifactCreationPlan`は現在対象・承認済みパス・最初の未完了対象を決定し、`FileChangeSession`は従来の単一ファイル承認境界へ1件ずつ渡します。中間対象では不完全な構成へのbuildを避け、最終対象後だけ全体検証を必須化します。再起動用には最大8パスと各800文字以内の目的、進捗だけを保存し、ファイル内容・AI途中応答・検証ログは保存しません。
 
 `Domain.swift`はプロジェクトの値定義に限定し、旧ワークスペース移行を含む`HarnessProject`の符号化責務を`HarnessProject+Codable`へ分離しています。成果物計画が存在しない旧JSONは`nil`へ移行します。
 

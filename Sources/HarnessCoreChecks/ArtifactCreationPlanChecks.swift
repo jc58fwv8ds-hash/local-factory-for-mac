@@ -23,7 +23,7 @@ enum ArtifactCreationPlanChecks {
         )
         try expect(
             messages.count == 2
-                && messages[0].content.contains("2〜8ファイル")
+                && messages[0].content.contains("1〜8ファイル")
                 && messages[1].content.contains("Sources/App.swift")
                 && messages[1].content.contains("作成可能フォルダ")
                 && messages[1].content.contains("- Sources")
@@ -46,6 +46,10 @@ enum ArtifactCreationPlanChecks {
             from: #"{"files":[{"path":"Sources/A.swift","instruction":"x"},{"path":"sources/a.swift","instruction":"y"}]}"#,
             instruction: "merge", existingPaths: existing)
         try expect(merged.targets.count == 1 && merged.targets[0].instruction == "x\ny", "A file named twice was not merged")
+        // One file is a plan (2026-12-23): with two asked for, a change to one file got a second one for nothing.
+        let single = try ArtifactPlanResponseParser.plan(
+            from: #"{"files":[{"path":"Sources/App.swift","instruction":"x"}]}"#, instruction: "small", existingPaths: existing)
+        try expect(single.targets.count == 1, "A change to one file was not accepted as a plan")
         // New folders under one that holds files are allowed, bounded (2026-11-26 baseline).
         let fresh = try ArtifactPlanResponseParser.plan(
             from: #"{"files":[{"path":"Sources/mojisu/main.swift","instruction":"x"},{"path":"Tests/mojisuTests/T.swift","instruction":"y"}]}"#,
@@ -54,7 +58,7 @@ enum ArtifactCreationPlanChecks {
 
         let invalidPayloads = [
             #"{"files":[{"path":"../Outside.swift","instruction":"x"},{"path":"Sources/B.swift","instruction":"y"}]}"#,
-            #"{"files":[{"path":"Sources/Only.swift","instruction":"x"}]}"#,
+            #"{"files":[]}"#,
             #"{"files":[{"path":"A/B/C/D/E.swift","instruction":"x"},{"path":"Sources/B.swift","instruction":"y"}]}"#,
             #"{"files":[{"path":"Sources/.hidden/A.swift","instruction":"x"},{"path":"Sources/B.swift","instruction":"y"}]}"#
         ]

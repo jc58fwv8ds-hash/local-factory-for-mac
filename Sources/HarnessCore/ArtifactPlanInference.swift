@@ -14,7 +14,7 @@ public enum ArtifactPlanInferenceError: LocalizedError, Equatable, Sendable {
         switch self {
         case .instructionMissing: "作りたい成果物を自然な言葉で入力してください。"
         case .invalidResponse: "AIの成果物計画を安全なJSONとして読み取れませんでした。"
-        case .targetCount: "成果物計画は2〜8件の新規ファイルに限定しています。"
+        case .targetCount: "成果物計画は1〜8件のファイルに限定しています。"
         case let .unsafePath(path): "安全に作成できないパスです：\(path)"
         case let .duplicatePath(path): "同じパスが計画内で重複しています：\(path)"
         case let .existingPath(path): "既存ファイルは新規作成計画へ含められません：\(path)"
@@ -45,7 +45,7 @@ public enum ArtifactPlanPromptBuilder {
         .joined(separator: "\n")
         let system = """
         あなたは安全な成果物計画アシスタントです。
-        ユーザーの目的を、2〜8ファイルの計画へ分解してください。既存フォルダ内への新規作成と、既存ファイル一覧にあるファイルの
+        ユーザーの目的を、1〜8ファイルの計画へ分解してください。既存フォルダ内への新規作成と、既存ファイル一覧にあるファイルの
         書き換えのどちらも含められます(書き換えるときは一覧のパスをそのまま使う)。目的を果たすのに要るなら、画面の入口になる
         既存ファイルの書き換えも含めてください。
         ファイルの削除、依存物や秘密情報の生成を計画しないでください。
@@ -97,7 +97,7 @@ public enum ArtifactPlanResponseParser {
               let payload = try? JSONDecoder().decode(Payload.self, from: data) else {
             throw ArtifactPlanInferenceError.invalidResponse
         }
-        guard (2...ArtifactCreationPlan.maximumTargets).contains(payload.files.count) else {
+        guard (ArtifactCreationPlan.minimumTargets...ArtifactCreationPlan.maximumTargets).contains(payload.files.count) else {
             throw ArtifactPlanInferenceError.targetCount
         }
 

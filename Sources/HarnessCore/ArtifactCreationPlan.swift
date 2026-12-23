@@ -15,6 +15,9 @@ public struct ArtifactCreationTarget: Identifiable, Codable, Equatable, Sendable
 
 public struct ArtifactCreationPlan: Codable, Equatable, Sendable {
     public static let maximumTargets = 8
+    /// One file is a plan (2026-12-23): with two asked for, every change that one file could make got a second file and a
+    /// reason to change it. 「ここの文字を矢印の所に動かして」 also made the sheet half as high.
+    public static let minimumTargets = 1
     /// Room for the user's whole request with its notes (2026-11-16: at 1,200 the bundled model's format notes were cut).
     public static let maximumInstructionCharacters = 6_000
 

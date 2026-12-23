@@ -14,7 +14,8 @@ final class ScriptedRun {
     private var lastCheck: Date?
 
     /// `iPhone`: the folder has the project of an iPhone app, so that what only an iPhone shows is looked for.
-    init(first: String = "let first = 1", written: [String: [String]], checked: [String], repairing: Bool = false,
+    /// `steps`: how many of the two files the plan names.
+    init(first: String = "let first = 1", steps: Int = 2, written: [String: [String]], checked: [String], repairing: Bool = false,
          failingFirst: Bool = false, failingAfter: Bool = false, iPhone: Bool = false) async throws {
         // Its own text in every run: what was tried on a file is remembered by its text.
         self.first = first + "\n// \(UUID())\n"
@@ -44,7 +45,7 @@ final class ScriptedRun {
             autopilot.applied(session)
             if !session.canContinueArtifactPlan { session.validation.start(onComplete: { [unowned self] _ in Task { await self.tellCheck(session) } }) }
         } } } }
-        let plan = ArtifactCreationPlan(instruction: "二つ直して", targets: targets)
+        let plan = ArtifactCreationPlan(instruction: "二つ直して", targets: Array(targets.prefix(steps)))
         if repairing {
             await session.select("First.swift")
             session.aiInstruction = BuildRepairTarget.instructionOpening + "First.swift: error"

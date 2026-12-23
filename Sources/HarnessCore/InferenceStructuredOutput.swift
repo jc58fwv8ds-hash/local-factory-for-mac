@@ -176,7 +176,7 @@ private struct ArtifactPlanSchema: Encodable {
 private struct ArtifactFilesSchema: Encodable {
     let type = "array"
     let items = ArtifactFileSchema()
-    let minItems = 2
+    let minItems = ArtifactCreationPlan.minimumTargets
     let maxItems = ArtifactCreationPlan.maximumTargets
 }
 

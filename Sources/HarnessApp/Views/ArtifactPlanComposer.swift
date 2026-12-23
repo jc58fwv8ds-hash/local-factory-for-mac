@@ -13,7 +13,7 @@ struct ArtifactPlanComposer: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 FactoryEntry(label: "Plan — 複数ファイルの成果物計画", isLast: true, spacing: 14) {
-                    Text("ローカルAIが目的を2〜8件の新規ファイルへ分解します。内容は1件ずつ差分確認し、一括保存しません。").factoryBody(dim: true)
+                    Text("ローカルAIが目的を1〜8件のファイルへ分解します。内容は1件ずつ差分確認し、一括保存しません。").factoryBody(dim: true)
                     FactoryFormField(label: "作りたいもの", prompt: "例：設定を読み込んで検証する小さなSwift機能を追加して",
                                      text: $planner.instruction, lineLimit: 2...5)
                         .disabled(planner.isGenerating)
