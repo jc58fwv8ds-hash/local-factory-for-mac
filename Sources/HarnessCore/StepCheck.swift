@@ -32,13 +32,31 @@ public enum StepCheck {
         """
     }
 
+    /// For a file the writer gave back as it was. What the file has is written down first and the verdict last: with OK asked
+    /// for at once, as for a change, a screen that was still the template's placeholder got it (2026-12-23, 44 steps of past runs).
+    public static func unchangedRequest(step: String, path: String, file: String) -> String {
+        """
+        あるファイルが、計画のこの段階で頼まれたとおりの形にすでになっているかを確かめてください。ファイルはまだ変えていません。
+
+        頼まれたこと(\(path)):
+        \(String(step.prefix(2_000)))\(shown(file: file, step: step, diff: nil))
+
+        まず、頼まれたことのうちこのファイルですべきことを一つずつ短く挙げ、それぞれについて、いまのファイルのどの行でそうなっているか、またはまだそうなっていないかを書いてください(全部で 6 行以内)。
+        ほかのファイルですべきことは挙げないでください。「〜なら変える」のような条件付きのことは、いまのファイルが条件に当てはまるときだけ挙げてください。
+        そのあと最後の 1 行に、すべてすでにそうなっている(または、このファイルですべきことが無い)なら OK とだけ、
+        一つでもまだなら MISSING: と、まだのことを日本語で 1〜3 文で具体的に書いてください。
+        """
+    }
+
     /// The whole file when it fits; a longer one as the functions the step or the change names (2026-11-18: 14Translate's
     /// TranslationController is 39,000 characters, the first 16,000 were shown, and the check said handleTranscript, the
     /// function the step was about, did not exist, three times over).
-    static func shown(file: String, step: String, diff: String) -> String {
-        if file.count <= maximumFileCharacters { return "\n\n変更後のファイル全文(変更していない部分も含む):\n" + file }
+    /// Without a `diff` it is the file as it was before.
+    static func shown(file: String, step: String, diff: String?) -> String {
+        let title = diff == nil ? "いまのファイル" : "変更後のファイル"
+        if file.count <= maximumFileCharacters { return "\n\n\(title)全文\(diff == nil ? "" : "(変更していない部分も含む)"):\n" + file }
         let named = NotWorkingHints.functionBodies(file).filter { name, _ in
-            step.contains(name) || diff.contains("func " + name) || diff.contains(name + "(")
+            step.contains(name) || diff?.contains("func " + name) == true || diff?.contains(name + "(") == true
         }
         var text = "", kept: [String] = []
         for (name, body) in named {
@@ -47,8 +65,8 @@ public enum StepCheck {
             text += block + "\n\n"
             kept.append(name)
         }
-        guard !kept.isEmpty else { return "\n\n変更後のファイル(長いので先頭だけ):\n" + String(file.prefix(maximumFileCharacters)) }
-        return "\n\n変更後のファイルは長いので、頼まれたことと変更に関わる関数(\(kept.joined(separator: "、")))の全文だけを載せます。"
+        guard !kept.isEmpty else { return "\n\n\(title)(長いので先頭だけ):\n" + String(file.prefix(maximumFileCharacters)) }
+        return "\n\n\(title)は長いので、頼まれたことと変更に関わる関数(\(kept.joined(separator: "、")))の全文だけを載せます。"
             + "ここに無い部分も、ファイルには変更せずに残っています:\n" + text
     }
 
@@ -60,16 +78,18 @@ public enum StepCheck {
         case unreadable
     }
 
-    public static func verdict(from answer: String) -> Verdict {
+    /// `atEnd`: for `unchangedRequest`, whose verdict comes last.
+    public static func verdict(from answer: String, atEnd: Bool = false) -> Verdict {
         let text = StructuredModelResponse.jsonText(from: answer).trimmingCharacters(in: .whitespacesAndNewlines)
         if let range = text.range(of: "MISSING:") {
-            let rest = text[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+            let rest = text[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "*`")))
             return rest.count >= 4 ? .missing(String(rest.prefix(600))) : .unreadable
         }
-        // OK alone on the first line (「OK」「OK。」「**OK**」), not a word that merely starts with it.
-        let first = text.components(separatedBy: .newlines).first?
+        // OK alone on its line (「OK」「OK。」「**OK**」), not a word that merely starts with it.
+        let lines = text.components(separatedBy: .newlines)
+        let line = (atEnd ? lines.last : lines.first)?
             .trimmingCharacters(in: CharacterSet.whitespaces.union(.punctuationCharacters).union(CharacterSet(charactersIn: "*`。"))) ?? ""
-        return first.uppercased() == "OK" ? .ok : .unreadable
+        return line.uppercased() == "OK" ? .ok : .unreadable
     }
 
     /// What is still missing; nil when the answer says OK or cannot be read (use `verdict(from:)` to tell those apart).
@@ -101,6 +121,20 @@ public enum StepCheck {
 
     public static func feedback(_ missing: String) -> String {
         "\n" + feedbackMark + missing + "\nそれも実際に行う形で、ファイルの全文を書き直してください。"
+    }
+
+    public static let notYetMark = "このファイルにまだ無いこと: "
+
+    /// For a file given back as it was although the step is not in it yet; the opening is one of `WriterRetry.marks`.
+    public static func unchangedFeedback(_ missing: String) -> String {
+        "\n前回の案は使えませんでした(ファイルが前のままでした)。" + notYetMark + missing.replacingOccurrences(of: "\n", with: " ")
+            + "\nそれを実際に行う変更を書いてください。頼まれていないことは変えないでください。"
+    }
+
+    /// What was not in the file yet, from an instruction `unchangedFeedback` was added to.
+    public static func notYetNoted(in instruction: String) -> String? {
+        guard let range = instruction.range(of: notYetMark, options: .backwards) else { return nil }
+        return instruction[range.upperBound...].components(separatedBy: "\n").first
     }
 
     /// What the check said was missing, from an instruction it was added to.

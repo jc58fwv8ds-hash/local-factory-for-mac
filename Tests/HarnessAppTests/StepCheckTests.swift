@@ -36,6 +36,25 @@ struct StepCheckTests {
         #expect(!ask.contains("filler399"))
     }
 
+    /// 2026-12-23: asked as an empty change, the check said OK to a placeholder screen that the step wanted replaced.
+    @Test func anUnchangedFileIsAskedAboutAsItIsNow() {
+        let ask = StepCheck.unchangedRequest(step: "body で PlantListView() を返す", path: "App/ContentView.swift", file: "Text(\"変更後のファイル\")")
+        #expect(ask.contains("いまのファイル全文:\nText(\"変更後のファイル\")") && ask.contains("body で PlantListView() を返す"))
+        #expect(ask.contains("最後の 1 行に") && ask.contains("このファイルですべきことが無い") && !ask.contains("足した行"))
+        let long = "func one() { a() }\n" + String(repeating: "// text\n", count: 3_000)
+        let excerpt = StepCheck.unchangedRequest(step: "one を直す", path: "C.swift", file: long)
+        #expect(excerpt.contains("いまのファイルは長いので") && excerpt.contains("a()") && !excerpt.contains("変更後"))
+    }
+
+    /// What was found comes first: an OK beside one of the points is not the verdict.
+    @Test func theVerdictAboutAnUnchangedFileIsItsLastLine() {
+        #expect(StepCheck.verdict(from: "1. 題名 → 19 行目でそうなっている\n2. 閉じるボタン → 無くてよい\n\n**OK**", atEnd: true) == .ok)
+        #expect(StepCheck.verdict(from: "OK\n1. 題名 → まだ「植物を追加」", atEnd: true) == .unreadable)
+        #expect(StepCheck.verdict(from: "1. 題名 → OK\n2. 並べ方 → まだ\n\n**MISSING:** 並べ方がまだ古いままです。", atEnd: true)
+            == .missing("並べ方がまだ古いままです。"))
+        #expect(StepCheck.verdict(from: "1. 題名 → 19 行目\nOK") == .unreadable)   // a change is still judged by its first line
+    }
+
     @Test func indentationOnlyChangesAreLeftOut() {
         let diff = StepCheck.diffText([
             FileDiffLine(kind: .removal, oldLineNumber: 1, newLineNumber: nil, text: "        let a = 1"),

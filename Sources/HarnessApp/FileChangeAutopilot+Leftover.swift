@@ -109,16 +109,11 @@ extension FileChangeAutopilot {
         stepChecked[proposal.relativePath, default: 0] += 1
         let last = stepChecked[proposal.relativePath, default: 0] >= StepCheck.maximumChecks
         status = "頼まれたとおりの変更かを確かめています…"
-        let request = InferenceRequest(runtime: model.runtime, modelIdentifier: model.identifier,
-                                       messages: [InferenceMessage(role: .user, content: StepCheck.request(
-                                           step: step, path: proposal.relativePath, diff: StepCheck.diffText(proposal.diffLines),
-                                           file: proposal.proposedContent))],
-                                       maximumOutputTokens: 400, temperature: 0)
-        var answer = ""
-        do { for try await piece in await session.inferenceProvider.events(for: request) { answer += piece } } catch { answer = "" }
+        let verdict = StepCheck.verdict(from: await answer(session, model: model, to: StepCheck.request(
+            step: step, path: proposal.relativePath, diff: StepCheck.diffText(proposal.diffLines), file: proposal.proposedContent)))
         guard isOn else { return apply() }
         let missing: String
-        switch StepCheck.verdict(from: answer) {
+        switch verdict {
         case .ok:
             stepUnverified.remove(proposal.relativePath)
             return apply()

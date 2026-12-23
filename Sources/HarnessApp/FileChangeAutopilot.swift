@@ -22,10 +22,12 @@ final class FileChangeAutopilot {
     /// When a run ends: whether it ended well, and whether the person closed it (then nothing waiting should start).
     @ObservationIgnored var onEnded: ((_ good: Bool, _ closed: Bool) -> Void)?
     private(set) var savedFiles: [String] = []
+    /// What the same run had to change before it came to the request.
+    private(set) var repairedFirst: [String] = []
     var lastApplied: FileChangeProposal?
     /// Plans a request instead of repairing (two copies of the same work: one is taken out; 2026-11-18).
     @ObservationIgnored var onConsolidate: ((String) -> Void)?
-    private var retriedUnchanged = false
+    var retriedUnchanged = false
     /// Static-check diagnostics already repaired once this run; the same one again means the check or the repair
     /// is wrong, and repairing again only damages working code (2026-12-12: BackburnerServer.swift, three rounds).
     var repairedStaticChecks: Set<String> = []
@@ -81,7 +83,7 @@ final class FileChangeAutopilot {
         savedFiles = []; lastApplied = nil
         stepChecked = [:]; stepUnverified = []
         raisedTarget = false
-        afterPassing = next
+        afterPassing = next; repairedFirst = []
         lastFailedPlan = nil
         status = "まず今のプロジェクトを確かめています…"
         onReport?(Self.beforeCheckNote() + "まず今のプロジェクトがビルドとテストに通るかを確かめます。")
@@ -104,19 +106,13 @@ final class FileChangeAutopilot {
     func generationFinished(_ session: FileChangeSession, apply: @escaping () -> Void) {
         guard isOn else { return }
         guard session.proposal != nil, !session.isApplied else {
+            if judgesUnchanged(session) { return }
             // The model gave the file back unchanged: ask once more, plainly (2026-11-10, SpeechListener's concurrency errors).
             // Also an answer that could not be read, or ran into blanks.
             let retriable = ["変更内容がありません", "読み取れませんでした", "空白の繰り返し"]
             if repairRounds < Self.maximumRepairRounds, !retriedUnchanged,
                let message = session.errorMessage, retriable.contains(where: message.contains) {
-                retriedUnchanged = true
-                repairRounds += 1
-                if !session.aiInstruction.contains("前回の案は") {
-                    session.aiInstruction += "\n前回の案は使えませんでした(変更がない、または形式が崩れていた)。ファイル全体を、空白を続けずに最後まで書いてください。"
-                }
-                status = "もう一度直しています(\(repairRounds)/\(Self.maximumRepairRounds) 回目)…"
-                session.askAI()
-                return
+                return asksAgain(session, adding: Self.unusableNote)
             }
             // A file of the plan that already is as asked: kept, and the plan goes on (2026-11-11: 14Translate's screen already
             // had what 「続けて」 planned, and the run stopped at 「変更内容がありません」).
@@ -172,22 +168,6 @@ final class FileChangeAutopilot {
         Task { await checkStepThenApply(session, apply: apply) }
     }
 
-    func alreadyDone(_ session: FileChangeSession) async {
-        guard await session.skipToNextArtifactTarget() else {
-            // Files this run saved are checked before anything is said to pass (2026-11-11: 「通っています」 was said with a
-            // compile error left in the file saved just before).
-            if !savedFiles.isEmpty {
-                status = "保存したファイルをビルドとテストで確かめています…"
-                session.validation.start(onComplete: { _ in })
-                return
-            }
-            return finish("頼まれたことは、すでにできていました(ビルドとテストは通っています)。")
-        }
-        retriedUnchanged = false
-        status = "次のファイル(\(session.selectedPath ?? session.newFileRelativePath))を作っています…"
-        session.askAI()
-    }
-
     /// A file was saved: in a plan of several files the next one comes before any check.
     func applied(_ session: FileChangeSession) {
         guard isOn else { return }
@@ -232,7 +212,7 @@ final class FileChangeAutopilot {
                                   environmentUnverified: environmentOnly ? assessment.title : nil))
         }
         if passed, let next = afterPassing {
-            afterPassing = nil
+            afterPassing = nil; repairedFirst = savedFiles
             isOn = false
             status = "ビルドとテストが通りました。頼まれたことに進みます…"
             onReport?(environmentOnly
