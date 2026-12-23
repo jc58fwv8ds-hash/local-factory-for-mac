@@ -96,6 +96,7 @@ extension WorkspaceStore {
             ArtifactCreationPlanWorkflow.started(plan: plan, in: &project)
         }
         persist(successMessage: "成果物計画を開始しました")
+        keepPlan(plan, ofRunIn: projectID)
     }
 
     func recordArtifactPlanProgress(_ plan: ArtifactCreationPlan, projectID: UUID) {
@@ -103,5 +104,6 @@ extension WorkspaceStore {
             ArtifactCreationPlanWorkflow.updated(plan: plan, in: &project)
         }
         persist()
+        keepPlan(plan, ofRunIn: projectID)
     }
 }

@@ -27,16 +27,23 @@ extension WorkspaceStore {
         _ = requests.takePending()
         consumedAutopilotRequestIDs.insert(request.id)
         if consumedAutopilotRequestIDs.count > 200 { consumedAutopilotRequestIDs = [request.id] }
-        guard record.sourceLocation != nil else {
+        guard let root = record.sourceLocation else {
+            requests.forgetRun(projectID: record.id)
             note("ソースフォルダが接続されていないため、おまかせの依頼を実行できませんでした。"
                 + "プロジェクトにソースフォルダを接続してから、もう一度書いてください。", to: record.id)
             return .consumed
         }
+        requests.startsRun(request.text, chatID: chatAutopilot.asking[record.id]?.chatID, projectID: record.id)
+        var plan: ArtifactCreationPlan?, written: [String] = []
+        switch requests.rest(of: record) {
+        case .files(let stopped): plan = stopped
+        case .check(let files): written = files; FileChangeAutopilot.setPendingRepair(true, root: root)
+        case nil: break
+        }
         beginFileEdit(
             record,
-            initialInstruction: AutopilotPurpose.instruction(
-                request.text, summary: record.project.summary, root: record.sourceLocation),
-            startsAutopilotPlan: true)
+            initialInstruction: AutopilotPurpose.instruction(request.text, summary: record.project.summary, root: root),
+            artifactPlan: plan, writtenFiles: written, startsAutopilotPlan: true)
         return autopilotFileEditContext != nil ? .consumed : .busy
     }
 
@@ -45,6 +52,8 @@ extension WorkspaceStore {
     func beginFileEdit(
         _ record: ProjectRecord,
         initialInstruction: String = "",
+        artifactPlan: ArtifactCreationPlan? = nil,
+        writtenFiles: [String] = [],
         startsAutopilotPlan: Bool = false
     ) {
         guard let rootPath = record.sourceLocation else { return }
@@ -56,7 +65,8 @@ extension WorkspaceStore {
             initialInstruction: initialInstruction,
             repairPlan: nil,
             currentRepairTargetID: nil,
-            artifactPlan: nil,
+            artifactPlan: artifactPlan,
+            writtenFiles: writtenFiles,
             startsAutopilotPlan: startsAutopilotPlan
         )
     }

@@ -27,14 +27,12 @@ extension WorkspaceStore {
         // words alone, and the plan rebuilt the whole translation flow instead of the glossary that had been asked for).
         let followUp = continues ? nil : CodeChatFollowUp.request(text, conversation: record.project.conversation)
         if let followUp { text = followUp }
-        // A new request (not 「続けて」) is planned on its own; errors left by the last one are no longer the job.
-        if !continues, let root = record.sourceLocation { FileChangeAutopilot.setPendingRepair(false, root: root) }
-        if !continues { AutopilotRequests.shared.forgetUnfinished(projectID: record.id) }
         if continues {
             guard case .last(let last) = continuation else { return false }
             text = last
         }
         guard !text.isEmpty, continues || !CodeChatIntent.isQuestion(instruction), let root = record.sourceLocation else { return false }
+        if !continues { startsAnew(record) }
         AutopilotRequests.shared.asks(CodeChatFollowUp.asked(instruction, conversation: record.project.conversation), projectID: record.id)
         let pictures = takeAutopilotPictures()
         let typed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -46,9 +44,33 @@ extension WorkspaceStore {
         return true
     }
 
+    /// A new request (not 「続けて」) is planned on its own; what was left of the last one is no longer the job.
+    private func startsAnew(_ record: ProjectRecord) {
+        if let root = record.sourceLocation { FileChangeAutopilot.setPendingRepair(false, root: root) }
+        AutopilotRequests.shared.forgetUnfinished(projectID: record.id)
+    }
+
+    /// AUTOPILOT chosen in a project (2026-12-24: 「続けて」 was sent as a request of its own there).
+    func requestAutopilot(in record: ProjectRecord) {
+        let requests = AutopilotRequests.shared, typed = instruction
+        chatAutopilot.asking[record.id] = nil   // asked here, not in a chat
+        instruction = ""
+        switch CodeChatIntent.isContinue(typed) ? autopilotContinuation(of: record) : nil {
+        case .unfinished(let left): requests.request(all: left, projectID: record.id)
+        case .last(let last): requests.request(last, projectID: record.id)
+        case nil:
+            startsAnew(record)
+            requests.asks(typed, projectID: record.id)
+            requests.request(typed, projectID: record.id)
+        }
+    }
+
     /// What 「続けて」 carries on with in a project: what is left of a split message, or its last request.
     func autopilotContinuation(of record: ProjectRecord) -> AutopilotContinuation? {
-        let left = AutopilotRequests.shared.unfinished(projectID: record.id)
+        let stopped = AutopilotRequests.shared.run(projectID: record.id)?.text
+        var left = AutopilotRequests.shared.unfinished(projectID: record.id)
+        // The one that was stopped in the middle first: its plan is there.
+        if let index = left.firstIndex(where: { $0 == stopped }) { left.insert(left.remove(at: index), at: 0) }
         if !left.isEmpty { return .unfinished(left) }
         // After a restart the last request is the latest one in this project's chat that asked for work.
         // Not an earlier 「続けて」 itself (2026-11-18: taken as the request, it was planned as the goal 「続けて」 and the run
@@ -56,7 +78,7 @@ extension WorkspaceStore {
         let fromChat = record.project.conversation.last {
             $0.role == .user && !CodeChatIntent.isContinue($0.content) && CodeChatIntent.asksForWork($0.content)
         }?.content
-        return (AutopilotRequests.shared.lastText[record.id] ?? fromChat).map { .last($0) }
+        return (stopped ?? AutopilotRequests.shared.lastText[record.id] ?? fromChat).map { .last($0) }
     }
 
     /// An attached screenshot goes with the request as its text, where it is on the screen, and what a model that sees
@@ -73,6 +95,15 @@ extension WorkspaceStore {
     /// The way of every request from here on, typed in the project or in a chat (WorkspaceStore+ChatAutopilot).
     func runAutopilot(_ text: String, in id: UUID, root: String, pictures: AutopilotPictures, splits: Bool, looksForTrouble: Bool = true) {
         let images = pictures.images
+        // One that waits for a run of the same project to end is kept when its own begins.
+        if autopilotFileEditContext?.projectID != id {
+            AutopilotRequests.shared.startsRun(text, chatID: chatAutopilot.asking[id]?.chatID, pictures: images.count, projectID: id)
+        }
+        // Stopped in the middle: on with the rest of it, with nothing looked for or read once more.
+        if images.isEmpty, let record = library.records.first(where: { $0.id == id }), AutopilotRequests.shared.rest(of: record) != nil {
+            chatAutopilot.preparing.remove(id)
+            return AutopilotRequests.shared.request(text, projectID: id)
+        }
         // 「落ちる」: the iPhone's crash reports go with the request; 「動かない」: what in the code would keep it from working.
         let crash = looksForTrouble && CodeChatIntent.mentionsCrash(text)
         let trouble = crash || looksForTrouble && CodeChatIntent.mentionsNotWorking(text)

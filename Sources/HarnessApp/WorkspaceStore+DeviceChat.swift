@@ -78,12 +78,14 @@ extension WorkspaceStore {
         let asking = chatAutopilot.asking[id]
         let work = AutomaticInstallWork(appPath: root, request: AutopilotRequests.shared.asked(projectID: id))
         if closed {
+            AutopilotRequests.shared.changeRun(projectID: id) { $0.isTold = true }   // the screen's own message said it
             if AutopilotRequests.shared.hasWaiting(id) {
                 note("今のプロジェクトのままでは先に進めないので、残りの依頼は止めました。直してから「続けて」と書けば、残りを順に進めます。", to: id)
             }
             AutopilotRequests.shared.cancelWaiting(projectID: id)
             return endAsking(asking, of: id)
         }
+        AutopilotRequests.shared.forgetRun(projectID: id)
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))   // the closing screen first, then the next one opens
             guard let self else { return }

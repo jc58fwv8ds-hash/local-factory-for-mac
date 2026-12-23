@@ -49,6 +49,7 @@ final class FileChangeAutopilot {
     @ObservationIgnored var secondWriterModel: (() -> ModelSelection?)? = { PurposeModelSettings().secondCoder }
     /// What to do once the project builds and passes its tests (a request from the chat waits for that; 2026-11-10).
     private var afterPassing: (() -> Void)?
+    private var checksWritten = false
     /// Files whose tests failed before a request and could not be fixed; their failures no longer hold anything back. Kept
     /// per project for the requests that follow (each opens its own screen), until the project passes in full.
     /// The last failed check's repair plan: starting a repair selects the file, which clears the check's result.
@@ -63,36 +64,37 @@ final class FileChangeAutopilot {
         }
     }
 
-    func start(_ session: FileChangeSession) {
+    /// `saved`: what a stopped run of the same plan has written; it is looked at like the files of this one.
+    func start(_ session: FileChangeSession, saved: [String] = []) {
         guard session.canAskAI else {
             return finish("おまかせを始められませんでした(作るファイルか、作ってほしいことが決まっていません)。もう一度「続けて」と書いてください。")
         }
-        isOn = true
-        rootPath = session.rootPath
-        repairRounds = 0
-        retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
-        savedFiles = []; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
-        stepChecked = [:]; stepUnverified = []; passedBeforeRepair = nil
-        raisedTarget = false
+        begins(session, saved: saved)
         status = "案を作っています…"
         session.askAI()
     }
 
-    /// A request from the chat: first the project as it is must build and pass, fixed if not, then `then` runs.
-    func checkFirst(_ session: FileChangeSession, request: String = "", onComplete: @escaping @MainActor @Sendable (ProjectValidationReport) -> Void,
-                    then next: @escaping () -> Void) {
+    private func begins(_ session: FileChangeSession, saved: [String]) {
         isOn = true
         rootPath = session.rootPath
-        Self.keepTestsRequested(request, root: rootPath); if Self.testsRequested(root: rootPath) { setAsideFiles = [] }
         repairRounds = 0
         retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
-        savedFiles = []; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
+        savedFiles = saved; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
         stepChecked = [:]; stepUnverified = []; passedBeforeRepair = nil
         raisedTarget = false
+    }
+
+    /// A request from the chat: first the project as it is must build and pass, fixed if not, then `then` runs.
+    /// `written`: the files of a stopped run that only its check was left of.
+    func checkFirst(_ session: FileChangeSession, request: String = "", written: [String] = [], onComplete: @escaping @MainActor @Sendable (ProjectValidationReport) -> Void,
+                    then next: @escaping () -> Void) {
+        begins(session, saved: written); checksWritten = !written.isEmpty
+        Self.keepTestsRequested(request, root: rootPath); if Self.testsRequested(root: rootPath) { setAsideFiles = [] }
         afterPassing = next; repairedFirst = []
         lastFailedPlan = nil
-        status = "まず今のプロジェクトを確かめています…"
-        onReport?(Self.beforeCheckNote() + "まず今のプロジェクトがビルドとテストに通るかを確かめます。")
+        status = checksWritten ? "前回書いたファイルを確かめています…" : "まず今のプロジェクトを確かめています…"
+        onReport?(Self.beforeCheckNote() + (checksWritten ? "前回の続きから進めます。計画したファイルは全部書いてあるので、ビルドとテストに通るかを確かめます。"
+                                            : "まず今のプロジェクトがビルドとテストに通るかを確かめます。"))
         watchValidation(session); session.validation.start(onComplete: onComplete)
     }
 
@@ -105,7 +107,7 @@ final class FileChangeAutopilot {
     func stop(_ session: FileChangeSession) {
         afterPassing = nil
         session.stopAll()
-        finish("止めました。ここまでの変更は保存されています。", closed: true)
+        finish("止めました。ここまでの変更は保存されています。「続けて」と書けば、続きから進めます。", closed: true)
     }
 
     /// The model finished: save its proposal, or stop if it gave none.
@@ -224,7 +226,7 @@ final class FileChangeAutopilot {
         }
         if passed, afterPassing != nil, Self.hasPendingRepair(root: rootPath) {
             afterPassing = nil
-            return finish(verdict(fixedLeftover: true, report: report,
+            return finish(verdict(fixedLeftover: !checksWritten, report: report,
                                   environmentUnverified: environmentOnly ? assessment.title : nil))
         }
         if passed, let next = afterPassing {

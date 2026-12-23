@@ -55,7 +55,7 @@ struct ChatAutopilotSheet: View {
         FactoryEntry(label: "Request — 依頼", spacing: 6) {
             Text(choice.typed).factoryBody().lineLimit(4)
             if choice.continues {
-                Text("前回の続きから進めます。").factoryCaption()
+                Text(carriesOn).factoryCaption().lineLimit(2)
             } else if choice.pointsBack {
                 Text("このチャットの内容も渡します：\(choice.subject.replacingOccurrences(of: "\n", with: " "))").factoryCaption().lineLimit(2)
             }
@@ -64,6 +64,11 @@ struct ChatAutopilotSheet: View {
                 Text("AUTOPILOT には渡さず、入力欄に残します：\(choice.leftOut.joined(separator: "、"))").factoryCaption().lineLimit(2)
             }
         }
+    }
+
+    private var carriesOn: String {
+        let asked = choice.chosen.map { AutopilotRequests.shared.asked(projectID: $0.id) } ?? ""
+        return asked.isEmpty ? "前回の続きから進めます。" : "前回の依頼の続きから進めます：\(asked.replacingOccurrences(of: "\n", with: " "))"
     }
 
     // MARK: - The projects that are there

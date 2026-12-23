@@ -12,8 +12,8 @@ extension CommandComposer {
         autopilotSelected && autopilotAvailable && (store.workspaceMode == .code || store.composerPurpose == .conversation)
     }
 
-    /// In a chat, where it asks first where to write.
-    var asksWhereToWrite: Bool { store.workspaceMode == .chat && autopilotIsOn }
+    /// In a chat, where it asks first where to write. Also 「続けて」 under a report of a run that says to write it.
+    var asksWhereToWrite: Bool { store.workspaceMode == .chat && autopilotIsOn || store.carriesOnFromReport }
 
     func submit() {
         if store.isGenerating {
@@ -23,10 +23,7 @@ extension CommandComposer {
         } else if asksWhereToWrite {
             store.chooseAutopilotDestination()
         } else if autopilotIsOn, let record = store.library.selectedRecord {
-            store.chatAutopilot.asking[record.id] = nil   // asked here, not in a chat
-            AutopilotRequests.shared.asks(store.instruction, projectID: record.id)
-            AutopilotRequests.shared.request(store.instruction, projectID: record.id)
-            store.instruction = ""
+            store.requestAutopilot(in: record)
         } else {
             store.submitInstruction()
         }

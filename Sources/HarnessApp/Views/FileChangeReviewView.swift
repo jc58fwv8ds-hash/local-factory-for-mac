@@ -9,6 +9,7 @@ struct FileChangeReviewView: View {
     @State private var autopilotRequested = false
     private let startsAutopilotPlan: Bool
     private let initialInstruction: String
+    private let writtenFiles: [String]
     @State private var isShowingArtifactPlanner = false
     let onApplied: (AppliedFileChange) -> Void
     let onReverted: (AppliedFileChange) -> Void
@@ -36,6 +37,7 @@ struct FileChangeReviewView: View {
         repairPlan: BuildRepairPlan? = nil,
         currentRepairTargetID: String? = nil,
         artifactPlan: ArtifactCreationPlan? = nil,
+        writtenFiles: [String] = [],
         startsAutopilotPlan: Bool = false,
         onAutopilotReport: ((String) -> Void)? = nil,
         onAutopilotEnded: ((Bool, Bool) -> Void)? = nil,
@@ -84,6 +86,7 @@ struct FileChangeReviewView: View {
         self.onApplied = onApplied
         self.startsAutopilotPlan = startsAutopilotPlan
         self.initialInstruction = initialInstruction
+        self.writtenFiles = writtenFiles
         self.onReverted = onReverted
         self.onValidationStarted = onValidationStarted
         self.onValidation = onValidation
@@ -145,6 +148,7 @@ struct FileChangeReviewView: View {
             }
         }
         .factoryWindow()
+        .background(QuittableSheet())
         .frame(minWidth: 920, minHeight: 680)
         .task {
             if session.files.isEmpty { await session.loadFiles() }
@@ -157,7 +161,9 @@ struct FileChangeReviewView: View {
                     artifactPlanner.instruction = merge + "\n\nそのうえで、もとの依頼: " + initialInstruction
                     artifactPlanner.generate(existingPaths: session.files.map(\.relativePath))
                 }
-                session.autopilot.checkFirst(session, request: initialInstruction, onComplete: onValidation) {
+                // The rest of a stopped plan (WorkspaceStore+AutopilotConsumption).
+                if session.artifactPlan != nil { return session.autopilot.resume(session, request: initialInstruction) }
+                session.autopilot.checkFirst(session, request: initialInstruction, written: writtenFiles, onComplete: onValidation) {
                     isShowingArtifactPlanner = true
                     artifactPlanner.instruction = initialInstruction
                     autopilotRequested = true

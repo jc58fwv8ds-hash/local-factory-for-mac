@@ -16,25 +16,29 @@ final class ScriptedRun {
     /// `iPhone`: the folder has the project of an iPhone app, so that what only an iPhone shows is looked for.
     /// `steps`: how many of the two files the plan names. `failures`: how many checks fail, each at First.swift.
     /// `creating`: First.swift is not there before the run, and the checks fail for as long as it is there.
+    /// `resuming`: the run was stopped once First.swift was written. `writtenBefore`: only its check was left.
     init(first: String = "let first = 1", steps: Int = 2, written: [String: [String]], checked: [String], repairing: Bool = false,
          failingFirst: Bool = false, failingAfter: Bool = false, iPhone: Bool = false, failures: Int = 0, creating: Bool = false,
-         instruction: String = "二つ直して") async throws {
+         resuming: Bool = false, writtenBefore: [String] = [], instruction: String = "二つ直して") async throws {
         // Its own text in every run: what was tried on a file is remembered by its text.
         self.first = first + "\n// \(UUID())\n"
         model = ScriptedWriter(written: written, checked: checked)
         try FileManager.default.createDirectory(at: root.appendingPathComponent("App.xcodeproj"), withIntermediateDirectories: true)
         if iPhone {
-            try Data("IPHONEOS_DEPLOYMENT_TARGET = 18.0;".utf8).write(to: root.appendingPathComponent("App.xcodeproj/project.pbxproj"))
+            try Data("IPHONEOS_DEPLOYMENT_TARGET = 18.0; /* First.swift */ /* Second.swift */".utf8).write(to: root.appendingPathComponent("App.xcodeproj/project.pbxproj"))
         }
         if !creating { try Data(self.first.utf8).write(to: root.appendingPathComponent("First.swift")) }
         try Data("let second = 1\n".utf8).write(to: root.appendingPathComponent("Second.swift"))
         let targets = [ArtifactCreationTarget(relativePath: "First.swift", instruction: "一つ目の段階"),
                        ArtifactCreationTarget(relativePath: "Second.swift", instruction: "二つ目の段階")]
+        var plan = ArtifactCreationPlan(instruction: instruction, targets: Array(targets.prefix(steps)))
+        if resuming { plan.markCompleted(relativePath: "First.swift") }
         var generated: (() -> Void)?
         let session = FileChangeSession(
             rootPath: root.path, model: ModelSelection(identifier: "scripted", displayName: "台本", runtime: .backburner),
             editor: ProjectFileEditor(), gitCheckpointProvider: NoCheckpoints(), inferenceProvider: model,
             validationProvider: Passing(after: failingFirst || failingAfter ? 1 : failures, whileFirstIsThere: creating),
+            artifactPlan: resuming ? plan : nil,
             onGenerationEvent: { event in if case .started = event { return }; generated?() })
         await session.loadFiles()
         let autopilot = session.autopilot
@@ -48,8 +52,12 @@ final class ScriptedRun {
             if !session.canContinueArtifactPlan { session.validation.start(onComplete: { [unowned self] _ in Task { await self.tellCheck(session) } }) }
         } } } }
         FileChangeAutopilot.keepTestsRequested(instruction, root: root.path)
-        let plan = ArtifactCreationPlan(instruction: instruction, targets: Array(targets.prefix(steps)))
-        if repairing {
+        if resuming {
+            autopilot.resume(session, request: instruction)
+        } else if !writtenBefore.isEmpty {
+            FileChangeAutopilot.setPendingRepair(true, root: root.path)
+            autopilot.checkFirst(session, written: writtenBefore, onComplete: { _ in }) {}
+        } else if repairing {
             await session.select("First.swift")
             session.aiInstruction = BuildRepairTarget.instructionOpening + "First.swift: error"
             autopilot.start(session)

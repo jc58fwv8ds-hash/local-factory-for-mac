@@ -21,7 +21,8 @@ extension AutopilotConsumptionTests {
         }
 
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("chat-autopilot-\(UUID().uuidString)", isDirectory: true)
-        let store: WorkspaceStore
+        private(set) var store: WorkspaceStore
+        private let make: () -> WorkspaceStore
         let chatID: UUID
         var managed: URL { base.appendingPathComponent("Harness/Projects", isDirectory: true) }
         var picked: URL { base.appendingPathComponent("elsewhere", isDirectory: true) }
@@ -44,12 +45,19 @@ extension AutopilotConsumptionTests {
             }
             let repository = WorkspaceRepository(fileURL: base.appendingPathComponent("workspace.json"))
             try repository.saveLibrary(ProjectLibrary(records: records, selectedProjectID: chat.id))
-            store = WorkspaceStore(repository: repository, inferenceProvider: Answer(text: answer), physicalDeviceProvider: phone,
-                                   directorySelector: Picker(url: base.appendingPathComponent("elsewhere")), managedProjectDirectory: ManagedProjectDirectory(baseDirectory: base))
-            store.workspaceMode = .chat
-            store.installRecords = DeviceInstallRecordStore(file: base.appendingPathComponent("installs/device-installs.json"))
-            store.automaticInstalls = AutomaticInstallLimiter(folder: base.appendingPathComponent("installs"))
+            make = { [base] in
+                let store = WorkspaceStore(repository: repository, inferenceProvider: Answer(text: answer), physicalDeviceProvider: phone,
+                                           directorySelector: Picker(url: base.appendingPathComponent("elsewhere")), managedProjectDirectory: ManagedProjectDirectory(baseDirectory: base))
+                store.workspaceMode = .chat
+                store.installRecords = DeviceInstallRecordStore(file: base.appendingPathComponent("installs/device-installs.json"))
+                store.automaticInstalls = AutomaticInstallLimiter(folder: base.appendingPathComponent("installs"))
+                return store
+            }
+            store = make()
         }
+
+        /// The app is gone in the middle of what it did, and opened again: what is on the disk is all there is.
+        func restart() { store = make() }
 
         private static func record(_ name: String, summary: String, source: String?) -> ProjectRecord {
             ProjectRecord(project: HarnessProject(id: UUID(), name: name, summary: summary, targets: [.iPhone], stage: .design, progress: 0,

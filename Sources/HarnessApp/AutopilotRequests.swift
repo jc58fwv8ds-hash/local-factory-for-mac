@@ -79,6 +79,7 @@ final class AutopilotRequests {
     /// A new request replaces what was left of an earlier one (2026-11-17: 「続けて」 after a new request ran the old split
     /// requests' leftovers, written for the recognizer the new request had just replaced).
     func forgetUnfinished(projectID: UUID) {
+        forgetRun(projectID: projectID)
         setUnfinished([], projectID: projectID)
         queued[projectID] = nil
         batch[projectID] = nil
@@ -92,7 +93,8 @@ final class AutopilotRequests {
         let items = texts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard let first = items.first else { return }
         if items.count > 1 { setUnfinished(items, projectID: projectID) }
-        running[projectID] = items.count > 1 ? first : nil
+        // The last one left of a split message is on the list too (2026-12-24: it stayed there after it was done).
+        running[projectID] = unfinished(projectID: projectID).contains(first) ? first : nil
         queued[projectID] = Array(items.dropFirst())
         batch[projectID] = items.count > 1 ? (items.count, 0, 0) : nil
         request(first, projectID: projectID)

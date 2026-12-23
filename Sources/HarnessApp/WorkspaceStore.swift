@@ -285,6 +285,7 @@ final class WorkspaceStore {
             presentNotice(startupNotice.message, kind: startupNotice.kind)
         }
         // 「おまかせ」 requests are consumed here, not by a view (2026-12-16).
+        tellStoppedRuns()
         AutopilotRequests.shared.registerConsumer(self)
         consumePendingAutopilotRequest()
         Task { await configuredVoiceCapsules.refresh() }
