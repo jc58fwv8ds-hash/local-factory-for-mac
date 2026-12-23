@@ -1,0 +1,144 @@
+import Foundation
+
+/// A Swift file as nested blocks, for checks that must know what stands inside what. Not a parser: strings and comments are
+/// blanked out, the braces counted. Offsets are UTF-16.
+struct SwiftOutline {
+    struct View { let name: String, source: SwiftOutline, body: Range<Int> }
+
+    let path: String
+    private let text: NSString
+    /// The same length as the text, with blanks for what is not code.
+    private let code: NSString
+    var count: Int { code.length }
+
+    init(path: String, text: String) {
+        self.path = path
+        self.text = text as NSString
+        code = Self.blanked(Array(text.utf16))
+    }
+
+    var views: [View] {
+        ranges(#"\bstruct\s+(\w+)[^{}]*:[^{}]*\bView\b[^{}]*\{"#).compactMap { match in
+            block(at: match.range.upperBound - 1).map { View(name: code.substring(with: match.range(at: 1)), source: self, body: $0) }
+        }
+    }
+
+    /// What a sheet, a cover or a popover opens, and what a window begins with: from the call to the end of its last closure.
+    func screens(in range: Range<Int>) -> [Range<Int>] {
+        calls(#"\.(sheet|fullScreenCover|popover)\s*(?=[({])|\bWindowGroup\s*(?=[({])"#, in: range)
+    }
+
+    /// `.toolbar { … }` with something to press that is drawn in the bar; the row above the keyboard needs no stack.
+    func toolbars(in range: Range<Int>) -> [Range<Int>] {
+        calls(#"\.toolbar\s*(?=[({])"#, in: range).filter { bar in
+            guard contains("{", in: bar), matches(#"\b(Button|Menu|NavigationLink|EditButton|ShareLink)\b"#, in: bar) else { return false }
+            let places = ranges(#"placement\s*:\s*\.(\w+)"#, in: bar).map { code.substring(with: $0.range(at: 1)) }
+            return places.isEmpty || places.contains { $0 != "keyboard" }
+        }
+    }
+
+    /// The blocks of these containers: `NavigationStack { … }`.
+    func blocks(of names: Set<String>, in range: Range<Int>) -> [Range<Int>] {
+        calls(#"\b("# + names.sorted().joined(separator: "|") + #")\s*(?=[({])"#, in: range)
+    }
+
+    /// Where these views are made: `AddView(`.
+    func uses(of names: Set<String>, in range: Range<Int>) -> [(String, Int)] {
+        guard !names.isEmpty else { return [] }
+        return ranges(#"(?<![\w.])("# + names.sorted().joined(separator: "|") + #")\s*[({]"#, in: range)
+            .map { (code.substring(with: $0.range(at: 1)), $0.range.location) }
+    }
+
+    /// The words on the buttons, as written.
+    func buttonNames(in range: Range<Int>) -> [String] {
+        ranges(#"\bButton\s*\("#, in: range).compactMap { match in
+            let rest = text.substring(with: NSRange(location: match.range.upperBound, length: range.upperBound - match.range.upperBound))
+            guard let word = rest.range(of: #"^\s*"[^"\\]+""#, options: .regularExpression) else { return nil }
+            return rest[word].trimmingCharacters(in: CharacterSet(charactersIn: "\" \n\t"))
+        }
+    }
+
+    func line(of offset: Int) -> Int { text.substring(to: offset).components(separatedBy: "\n").count }
+
+    func contains(_ word: String, in range: Range<Int>) -> Bool {
+        code.range(of: word, options: [], range: NSRange(range)).location != NSNotFound
+    }
+
+    func matches(_ pattern: String, in range: Range<Int>? = nil) -> Bool { !ranges(pattern, in: range).isEmpty }
+
+    // MARK: - Blocks
+
+    private func ranges(_ pattern: String, in range: Range<Int>? = nil) -> [NSTextCheckingResult] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return regex.matches(in: code as String, options: [.withTransparentBounds], range: NSRange(range ?? 0..<count))
+    }
+
+    /// Each call with its parentheses and all its trailing closures (`{ … } detail: { … }`).
+    private func calls(_ pattern: String, in range: Range<Int>) -> [Range<Int>] {
+        ranges(pattern, in: range).map { match in
+            var end = match.range.upperBound
+            if character(end) == "(", let inside = block(at: end) { end = inside.upperBound }
+            while let next = opening(after: end), let inside = block(at: next) { end = inside.upperBound }
+            return match.range.location..<end
+        }
+    }
+
+    /// The brace that opens the next trailing closure, with or without its label.
+    private func opening(after end: Int) -> Int? {
+        let rest = NSRange(location: end, length: count - end)
+        let found = code.range(of: #"^\s*(\w+\s*:\s*)?\{"#, options: .regularExpression, range: rest)
+        return found.location == NSNotFound ? nil : found.location + found.length - 1
+    }
+
+    /// From an opening bracket to behind the one that closes it.
+    private func block(at start: Int) -> Range<Int>? {
+        var depth = 0
+        for index in start..<count {
+            switch character(index) {
+            case "{", "(", "[": depth += 1
+            case "}", ")", "]":
+                depth -= 1
+                if depth == 0 { return start..<(index + 1) }
+            default: continue
+            }
+        }
+        return nil
+    }
+
+    private func character(_ index: Int) -> Character? {
+        guard index < count, let scalar = Unicode.Scalar(code.character(at: index)) else { return nil }
+        return Character(scalar)
+    }
+
+    /// Strings and comments become blanks; line ends stay.
+    private static func blanked(_ text: [UInt16]) -> NSString {
+        let quote = UInt16(34), slash = UInt16(47), star = UInt16(42), back = UInt16(92), line = UInt16(10), blank = UInt16(32)
+        var out = text, index = 0
+        func at(_ offset: Int) -> UInt16 { offset < text.count ? text[offset] : 0 }
+        func blankOut(to end: Int) {
+            for place in index..<min(end, text.count) where text[place] != line { out[place] = blank }
+            index = min(end, text.count)
+        }
+        while index < text.count {
+            if text[index] == slash, at(index + 1) == slash {
+                blankOut(to: text[index...].firstIndex(of: line) ?? text.count)
+            } else if text[index] == slash, at(index + 1) == star {
+                var end = index + 2
+                while end < text.count, !(text[end] == star && at(end + 1) == slash) { end += 1 }
+                blankOut(to: end + 2)
+            } else if text[index] == quote {
+                let isLong = at(index + 1) == quote && at(index + 2) == quote
+                var end = index + (isLong ? 3 : 1)
+                while end < text.count {
+                    if text[end] == back { end += 2; continue }
+                    if isLong ? (text[end] == quote && at(end + 1) == quote && at(end + 2) == quote) : (text[end] == quote || text[end] == line) { break }
+                    end += 1
+                }
+                blankOut(to: end + (isLong ? 3 : 1))
+            } else {
+                index += 1
+            }
+        }
+        return String(utf16CodeUnits: out, count: out.count) as NSString
+    }
+}

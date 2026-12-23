@@ -216,15 +216,13 @@ final class FileChangeAutopilot {
                 + "何を確かめてほしいか(例: 初めは止まっている、履歴は新しい順など)を書いて、もう一度頼んでください。")
         }
         let root = URL(fileURLWithPath: session.rootPath)
-        let missing = staticCheckDiagnostics(root: root, savedFiles: savedFiles)
-        if passed, repairRounds < Self.maximumRepairRounds, let first = missing.first {
-            repairedStaticChecks.formUnion(missing.map { $0.relativePath + "|" + $0.message })
+        if passed, repairRounds < Self.maximumRepairRounds, let target = nextStaticRepair(root: root, savedFiles: savedFiles) {
+            repairedStaticChecks.formUnion(target.diagnostics.map(Self.key))
             repairRounds += 1
-            let name = (first.relativePath as NSString).lastPathComponent
-            status = "iPhone で動かすと困る所を直しています(\(first.relativePath))…"
+            let name = (target.relativePath as NSString).lastPathComponent
+            status = "iPhone で動かすと困る所を直しています(\(target.relativePath))…"
             onReport?("ビルドは通りましたが、iPhone で動かすと困る所が \(name) にあるので直しています。")
-            await session.continueRepair(with: BuildRepairPlan(targets: [BuildRepairTarget(relativePath: first.relativePath,
-                diagnostics: missing.filter { $0.relativePath == first.relativePath })], unresolvedErrorCount: 0))
+            await session.continueRepair(with: BuildRepairPlan(targets: [target], unresolvedErrorCount: 0))
             session.askAI()
             return
         }

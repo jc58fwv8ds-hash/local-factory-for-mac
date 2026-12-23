@@ -14,25 +14,28 @@ public struct RunVerdict: Equatable, Sendable {
     public var leftOut: [String]
     /// Files saved although the check of their step gave no answer that could be read.
     public var unverified: [String]
+    /// What would not work on the iPhone although it builds and passes, and is still there after its repair: the file and why.
+    public var unusable: [String]
     /// 「続けて」 after a run that left only errors: the leftover errors were fixed.
     public var fixedLeftover: Bool
     /// Verification could not run because of the environment (its plain-words title); the change is unverified.
     public var environmentUnverified: String?
 
     public init(saved: Int, repairRounds: Int, stillFailingBefore: [String] = [], leftOut: [String] = [],
-                unverified: [String] = [], fixedLeftover: Bool = false, environmentUnverified: String? = nil) {
+                unverified: [String] = [], unusable: [String] = [], fixedLeftover: Bool = false, environmentUnverified: String? = nil) {
         self.saved = saved
         self.repairRounds = repairRounds
         self.stillFailingBefore = stillFailingBefore.sorted()
         self.leftOut = leftOut.sorted()
         self.unverified = unverified.sorted()
+        self.unusable = unusable.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         self.fixedLeftover = fixedLeftover
         self.environmentUnverified = environmentUnverified
     }
 
     /// Every test passed and every step was checked and went in.
     public var isFullPass: Bool {
-        stillFailingBefore.isEmpty && leftOut.isEmpty && unverified.isEmpty && environmentUnverified == nil
+        stillFailingBefore.isEmpty && leftOut.isEmpty && unverified.isEmpty && unusable.isEmpty && environmentUnverified == nil
     }
 
     public var message: String {
@@ -54,6 +57,10 @@ public struct RunVerdict: Equatable, Sendable {
             lines.append("\(what): ビルドは通り、前から通らないテスト以外は通りました(\(counts))。")
             lines.append("前からの不合格: \(stillFailingBefore.joined(separator: "、")) のテストは、今回の前から通らず、今も通らないままです。"
                 + "全部のテストに合格したわけではありません。")
+        }
+        if !unusable.isEmpty {
+            lines.append("直りきらなかった所: \(unusable.joined(separator: "、"))。ビルドとテストには出ませんが、iPhone で使うと困るかもしれません。"
+                + "動かして確かめ、困るときは、その所を直すよう書いてください。")
         }
         if !unverified.isEmpty {
             lines.append("未確認: \(unverified.joined(separator: "、")) は、頼まれたとおりの変更かを確かめる返事が読めなかったので、"

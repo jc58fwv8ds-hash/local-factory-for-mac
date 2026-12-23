@@ -35,4 +35,13 @@ struct RunVerdictTests {
         #expect(verdict.message.contains("入れられなかった変更: B.swift"))
         #expect(!verdict.message.contains("合格しました"))
     }
+
+    /// 2026-12-23: an app nobody could use was reported with 「できました」.
+    @Test func whatStaysUnusableOnTheIPhoneIsNotDone() {
+        let verdict = RunVerdict(saved: 6, repairRounds: 1, unusable: ["List.swift（ボタンが見えません）", "List.swift（ボタンが見えません）"])
+        #expect(!verdict.isFullPass)
+        #expect(!verdict.message.hasPrefix("できました") && !verdict.message.contains("合格しました"))
+        #expect(verdict.message.contains("ビルドとテストは通りました"))
+        #expect(verdict.message.contains("直りきらなかった所: List.swift（ボタンが見えません）。"))
+    }
 }
