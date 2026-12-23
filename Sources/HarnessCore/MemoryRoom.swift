@@ -1,17 +1,18 @@
 import Darwin
 import Foundation
 
-/// Room for the simulator, before the test's own time starts to run (2026-12-23). For about 3 minutes after an answer the
-/// model server keeps its whole model locked in memory (30.6 of 32 GB measured), and all else shares what is left: a check
-/// that takes 32–39 s then took 194 s, and an install did not end within the 180 s of the test. The lock ends by itself, so
-/// it is waited for as a step of its own. That is no slower than testing without room, and the test is not cut off.
+/// Room for the simulator, before the test's own time starts to run (2026-12-23). For about 4 minutes after an answer (257 s
+/// measured) the model server keeps its whole model locked in memory, 30.6 of 32 GB, and all else shares what is left: a
+/// check that takes 32–43 s then took 194 s, and one was cut off at the 180 s of the test, which costs a second try or ends
+/// the run. The lock ends by itself, so it is waited for as a step of its own. That can take longer in all (297 s measured),
+/// but the test then runs at its usual speed and is not cut off.
 struct MemoryRoom: Sendable {
     struct Reading: Equatable, Sendable { var physical: UInt64, locked: UInt64 }
 
     /// What a simulator with an app under test and `xcodebuild` need beside it; half of the memory on a small Mac.
     var needed: UInt64 = 8 << 30
     /// Longer than the server keeps it. When it stays locked (someone goes on asking the model), the test starts all the same.
-    var limit: Duration = .seconds(240)
+    var limit: Duration = .seconds(300)
     var step: Duration = .seconds(2)
     var read: @Sendable () async -> Reading? = { MemoryRoom.system() }
 
