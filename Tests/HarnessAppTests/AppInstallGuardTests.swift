@@ -256,16 +256,26 @@ struct SigningRenewalGuardTests {
         let app: InstallableAppleApp
         let device: PhysicalAppleDevice
         let box: Box
+        let succeeds: Bool
         func discoverApps(in sources: [AppleAppSource]) async throws -> [InstallableAppleApp] { [app] }
         func listDevices() async throws -> [PhysicalAppleDevice] { [device] }
         func install(_ app: InstallableAppleApp, on device: PhysicalAppleDevice,
                      onStage: @escaping @Sendable (AppleAppInstallStage) async -> Void) async throws -> AppleAppInstallReport {
             box.installs += 1
+            // No profile in the report: the record is not renewed, so the app stays due.
+            if succeeds {
+                return AppleAppInstallReport(appName: app.displayName, deviceName: device.name, platform: .iPhone,
+                                             deviceIdentifier: device.deviceIdentifier)
+            }
             throw AppleAppLibraryError.iconMissing(.missingAssetCatalog, attempts: 1, alreadyStopped: false)
         }
     }
 
-    @Test func renewalReportsIconFailureAndStopsAfterThree() async throws {
+    /// An app whose signature runs out within the hour, on a connected iPhone. Everything that is counted is counted under
+    /// `base`: the shared limiter keeps its count in the user's own Application Support for 24 hours, so with it this suite
+    /// passed once a day and used up the real app's attempts (2026-12-23).
+    private func withDueApp(succeeds: Bool, now: Date,
+                            _ body: (WorkspaceStore, DeviceInstallRecordStore, AutomaticInstallAttemptLimiter, Box) async throws -> Void) async throws {
         AutopilotRequests.shared.pending = nil
         SigningRenewalState.shared.reset()
         defer {
@@ -296,20 +306,51 @@ struct SigningRenewalGuardTests {
             ProjectRecord(project: .starter, sourceLocation: rootPath)]))
         let store = WorkspaceStore(
             repository: repository,
-            appleAppLibraryProvider: Library(app: app, device: device, box: box))
+            appleAppLibraryProvider: Library(app: app, device: device, box: box, succeeds: succeeds))
 
         let records = DeviceInstallRecordStore(file: base.appendingPathComponent("device-installs.json"))
-        let now = Date()
         records.record(DeviceInstallRecord(
             appKey: rootPath, appName: "Memory", deviceIdentifier: device.deviceIdentifier,
             deviceName: device.name,
             profile: .init(createdAt: now.addingTimeInterval(-6 * 86_400),
                            expiresAt: now.addingTimeInterval(3_600), teamName: "")))
 
-        for _ in 0..<4 { await store.renewExpiringSignatures(records: records) }
-        #expect(box.installs == 3)
-        #expect(store.notice?.message.contains("アイコンアセットが無い") == true)
-        #expect(store.notice?.message.contains("止めました") == true)
+        try await body(store, records, AutomaticInstallAttemptLimiter(fileURL: base.appendingPathComponent("attempts.json")), box)
+    }
+
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func renewalReportsIconFailureAndStopsAfterThree() async throws {
+        try await withDueApp(succeeds: false, now: now) { store, records, limiter, box in
+            for _ in 0..<4 { await store.renewExpiringSignatures(records: records, limiter: limiter, now: now) }
+            #expect(box.installs == 3)
+            #expect(store.notice?.message.contains("アイコンアセットが無い") == true)
+            #expect(store.notice?.message.contains("止めました") == true)
+            // The same failure stays stopped the next day: the daily ceiling reopens, the failure budget does not.
+            await store.renewExpiringSignatures(records: records, limiter: limiter,
+                                                now: now.addingTimeInterval(AutomaticInstallAttemptLimiter.window + 1))
+            #expect(box.installs == 3)
+        }
+    }
+
+    /// Renewals that succeed but leave the app due stop at the daily ceiling, say so once, and go on after the window.
+    @Test func succeedingRenewalsStopAtTheDailyCeilingAndGoOnTheNextDay() async throws {
+        try await withDueApp(succeeds: true, now: now) { store, records, limiter, box in
+            for _ in 0..<AutomaticInstallAttemptLimiter.limit {
+                await store.renewExpiringSignatures(records: records, limiter: limiter, now: now)
+            }
+            #expect(box.installs == AutomaticInstallAttemptLimiter.limit)
+            #expect(store.notice?.message.contains("自動で入れ直しました") == true)
+            await store.renewExpiringSignatures(records: records, limiter: limiter, now: now)
+            #expect(box.installs == AutomaticInstallAttemptLimiter.limit)
+            #expect(store.notice?.message.contains("1日の上限") == true)
+            store.notice = nil
+            await store.renewExpiringSignatures(records: records, limiter: limiter, now: now)
+            #expect(box.installs == AutomaticInstallAttemptLimiter.limit && store.notice == nil)
+            await store.renewExpiringSignatures(records: records, limiter: limiter,
+                                                now: now.addingTimeInterval(AutomaticInstallAttemptLimiter.window + 1))
+            #expect(box.installs == AutomaticInstallAttemptLimiter.limit + 1)
+        }
     }
 }
 

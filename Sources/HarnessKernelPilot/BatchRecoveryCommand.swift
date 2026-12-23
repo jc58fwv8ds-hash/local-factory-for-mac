@@ -17,7 +17,9 @@ enum BatchRecoveryCommand {
             killIndex = index
         } else { killIndex = nil }
         let result = try await RecoverableFileBatch(directory: directory).run(root: root, direction: direction) { index in
-            if index == killIndex { kill(getpid(), SIGKILL) }
+            // With several threads `kill` can return before the process is gone; nothing after this point may still run
+            // (2026-12-23: the next file was written once, and the test found a finished batch instead of a cut one).
+            if index == killIndex { kill(getpid(), SIGKILL); while true { pause() } }
         }
         print("Batch recovery: \(result.phase), files: \(result.files.map(\.status))")
     }

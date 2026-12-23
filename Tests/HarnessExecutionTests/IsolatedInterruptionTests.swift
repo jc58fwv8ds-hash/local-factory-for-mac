@@ -11,20 +11,28 @@ import Testing
         try fm.createDirectory(at: root.appendingPathComponent("Sources/Probe"), withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
         let marker = root.appendingPathComponent(".harness-execution/child.pid")
-        let manifest = """
-        // swift-tools-version: 6.0
-        import PackageDescription
-        import Foundation
-        import Darwin
+        let child = """
         let marker = "\(marker.path)"
         if !FileManager.default.fileExists(atPath: marker) {
             try String(getpid()).write(toFile: marker, atomically: true, encoding: .utf8)
             sleep(30)
         }
-        let package = Package(name: "Probe", targets: [.target(name: "Probe")])
         """
-        try manifest.write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
+        func packageFile(child: String) -> String {
+            """
+            // swift-tools-version: 6.0
+            import PackageDescription
+            import Foundation
+            import Darwin
+            \(child)
+            let package = Package(name: "Probe", targets: [.target(name: "Probe")])
+            """
+        }
+        try packageFile(child: "").write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
         try "public let value = 1".write(to: root.appendingPathComponent("Sources/Probe/Probe.swift"), atomically: true, encoding: .utf8)
+        try await warmUpIsolatedPackage(candidate: candidate, root: root, operation: .build)
+        let manifest = packageFile(child: child)
+        try manifest.write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
         let evidence = root.appendingPathComponent("receipts")
         let operation = Task {
             try await IsolatedPackageExecution(candidate: candidate, root: root, taskID: "interrupt", protectedPaths: ["Package.swift"]).execute(.build, evidence: evidence)

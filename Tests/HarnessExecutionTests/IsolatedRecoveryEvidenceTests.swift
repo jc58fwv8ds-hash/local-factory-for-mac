@@ -118,6 +118,12 @@ import HarnessCore
             .write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
         try "public let value = 1".write(to: root.appendingPathComponent("Sources/Probe/Probe.swift"), atomically: true, encoding: .utf8)
         try fm.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: image)
+        // A copied Apple binary keeps its platform signature, and macOS kills it within milliseconds of its start for a
+        // launch constraint violation: the survivor was already dying, and the test passed only while its corpse was
+        // still listed (2026-12-23). Signed ad hoc it is an ordinary program and stays alive.
+        let signing = try await BoundedCommandRunner(timeout: .seconds(30)).run(
+            executableURL: URL(fileURLWithPath: "/usr/bin/codesign"), arguments: ["--force", "--sign", "-", image.path])
+        try #require(signing.exitCode == 0, "\(signing.output)")
         let survivor = Process()
         survivor.executableURL = image; survivor.arguments = ["30"]
         try survivor.run()
@@ -128,7 +134,9 @@ import HarnessCore
             try await IsolatedPackageExecution(candidate: candidate, root: root, taskID: "survivor", protectedPaths: ["Package.swift"]).execute(.build, evidence: evidence)
         }
         #expect(try fm.contentsOfDirectory(atPath: evidence.path).isEmpty)
+        #expect(survivor.isRunning, "the refusal must come from a live survivor")
         survivor.terminate(); survivor.waitUntilExit()
+        #expect(survivor.terminationStatus == SIGTERM, "ended by this test, not by the system")
         #expect(ExecutionProcessIdentity.liveImages(under: root.appendingPathComponent(".harness-execution")) == [])
     }
 
@@ -144,20 +152,28 @@ import HarnessCore
         try Data("protected".utf8).write(to: stable.appendingPathComponent("unchanged"))
         defer { try? fm.removeItem(at: root) }
         let marker = root.appendingPathComponent(".harness-execution/child.pid")
-        let manifest = """
-        // swift-tools-version: 6.0
-        import PackageDescription
-        import Foundation
-        import Darwin
+        let child = """
         let marker = "\(marker.path)"
         if !FileManager.default.fileExists(atPath: marker) {
             try String(getpid()).write(toFile: marker, atomically: true, encoding: .utf8)
             sleep(30)
         }
-        let package = Package(name: "Probe", targets: [.target(name: "Probe")])
         """
-        try manifest.write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
+        func packageFile(child: String) -> String {
+            """
+            // swift-tools-version: 6.0
+            import PackageDescription
+            import Foundation
+            import Darwin
+            \(child)
+            let package = Package(name: "Probe", targets: [.target(name: "Probe")])
+            """
+        }
+        try packageFile(child: "").write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
         try "public let value = 1".write(to: root.appendingPathComponent("Sources/Probe/Probe.swift"), atomically: true, encoding: .utf8)
+        try await warmUpIsolatedPackage(candidate: candidate, root: root, operation: .build)
+        let manifest = packageFile(child: child)
+        try manifest.write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
         let evidence = root.appendingPathComponent("receipts")
         func launch() throws -> Process {
             let process = Process()

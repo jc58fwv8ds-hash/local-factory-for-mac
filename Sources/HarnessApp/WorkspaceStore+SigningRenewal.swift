@@ -10,8 +10,9 @@ import HarnessCore
 /// app and device (the repair budget), and the stopping failure is told. An icon-less app therefore cannot be
 /// reinstalled on a loop, and a Watch companion that did not arrive is reported split from the iPhone result.
 extension WorkspaceStore {
-    func renewExpiringSignatures(records: DeviceInstallRecordStore = .standard) async {
-        let due = records.load().filter { $0.needsReinstall() }
+    func renewExpiringSignatures(records: DeviceInstallRecordStore = .standard,
+                                 limiter: AutomaticInstallAttemptLimiter = .shared, now: Date = .now) async {
+        let due = records.load().filter { $0.needsReinstall(now: now) }
         guard !due.isEmpty, !SigningRenewalState.shared.isRunning else { return }
         SigningRenewalState.shared.isRunning = true
         defer { SigningRenewalState.shared.isRunning = false }
@@ -31,7 +32,7 @@ extension WorkspaceStore {
             // record that never updates cannot reinstall the same app every cycle forever.
             let attemptKey = InstallFailureBudget.keyPrefix(
                 appKey: record.appKey, deviceIdentifier: record.deviceIdentifier)
-            guard AutomaticInstallAttemptLimiter.shared.tryAcquire(key: attemptKey) else {
+            guard limiter.tryAcquire(key: attemptKey, now: now) else {
                 if SigningRenewalState.shared.markRateLimitReported(
                     appKey: record.appKey, deviceIdentifier: record.deviceIdentifier) {
                     failures.append("\(record.appName)(\(record.deviceName)): 自動での入れ直しが1日の上限"

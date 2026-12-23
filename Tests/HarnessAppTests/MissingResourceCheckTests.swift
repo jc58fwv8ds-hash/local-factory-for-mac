@@ -9,11 +9,24 @@ struct MissingResourceCheckTests {
         #expect(MissingResourceCheck.namedFiles(in: #"let icon = "AppIcon.png""#).isEmpty)
     }
 
+    /// Since 2026-12-12 only a bundle resource or a file-name variable counts; these lines name files the project must not
+    /// contain, and flagging them sent the repair loop into working code.
+    @Test(arguments: [
+        #"let a = "plamo-7b-q4_k_m.gguf""#,
+        #"expectedFiles: ["config.json", "model.safetensors"],"#,
+        #"let modelFile = base.appendingPathExtension("mmproj.gguf")"#,
+        #"let modelFile = folder.appendingPathComponent("model.gguf")"#,
+        #"// let fileName = "plamo-7b-q4_k_m.gguf""#,
+    ])
+    func namesOutsideTheBundleAreNotResources(line: String) {
+        #expect(MissingResourceCheck.namedFiles(in: line).isEmpty)
+    }
+
     @Test func reportsAMissingModelWithTheOneThatExists() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("missing-resource-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("App/Models"), withIntermediateDirectories: true)
         try Data().write(to: root.appendingPathComponent("App/Models/plamo-3-translate-0.8b-Q4_K_M.gguf"))
-        try #"let a = "plamo-7b-q4_k_m.gguf"\nlet b = "plamo-3-translate-0.8b-Q4_K_M.gguf""#
+        try #"let fileName = "plamo-7b-q4_k_m.gguf"\nlet modelFile = "plamo-3-translate-0.8b-Q4_K_M.gguf""#
             .replacingOccurrences(of: "\\n", with: "\n").write(to: root.appendingPathComponent("App/Controller.swift"), atomically: true, encoding: .utf8)
         let found = MissingResourceCheck.diagnostics(rootURL: root)
         #expect(found.count == 1)

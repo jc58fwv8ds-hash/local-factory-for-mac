@@ -142,6 +142,8 @@ extension WorkspaceStore {
 @MainActor
 @Observable
 final class AnalysisChange: Identifiable {
+    /// The running job, so its end can be awaited.
+    var task: Task<Void, Never>?
     enum Status: Equatable { case running, ready, failed(String) }
     let id: UUID
     let instruction: String
@@ -172,7 +174,7 @@ extension WorkspaceStore {
         persist()
         let change = AnalysisChange(id: message.id, instruction: text)
         analysisChanges[message.id] = change
-        Task { await runAnalysis(change, sources: sources.map { URL(fileURLWithPath: $0) }, model: model) }
+        change.task = Task { await runAnalysis(change, sources: sources.map { URL(fileURLWithPath: $0) }, model: model) }
         return true
     }
 

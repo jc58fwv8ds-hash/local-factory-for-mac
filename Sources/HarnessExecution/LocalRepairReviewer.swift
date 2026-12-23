@@ -6,15 +6,17 @@ public struct LocalRepairReviewer: RepairReviewing {
     private let model: String
     private let provider: any ModelInferenceProvider
     private let timeout: Duration
+    private let clock: any Clock<Duration>
 
     public init(model: String) {
         self.init(model: model, provider: LocalInferenceService(), timeout: .seconds(60))
     }
 
-    init(model: String, provider: any ModelInferenceProvider, timeout: Duration) {
+    init(model: String, provider: any ModelInferenceProvider, timeout: Duration, clock: any Clock<Duration> = ContinuousClock()) {
         self.model = model
         self.provider = provider
         self.timeout = timeout
+        self.clock = clock
     }
 
     public func review(_ input: RepairReviewInput) async throws -> RepairReview {
@@ -44,7 +46,7 @@ public struct LocalRepairReviewer: RepairReviewing {
                 return try JSONDecoder().decode(RepairReview.self, from: Data(response.utf8))
             }
             group.addTask {
-                try await Task.sleep(for: timeout)
+                try await clock.sleep(for: timeout)
                 throw RepairReviewError.timeout
             }
             guard let result = try await group.next() else { throw CancellationError() }

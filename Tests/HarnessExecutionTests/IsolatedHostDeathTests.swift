@@ -31,17 +31,26 @@ import HarnessCore
             sleep(30)
         }
         """
-        let manifest = """
-        // swift-tools-version: 6.0
-        import PackageDescription
-        import Foundation
-        import Darwin
-        \(mode == "build" ? body : "")
-        let package = Package(name: "Probe", platforms: [.macOS(.v14)], targets: [.target(name: "Probe"), .testTarget(name: "ProbeTests", dependencies: ["Probe"])])
-        """
-        try manifest.write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
+        func packageFile(child: String) -> String {
+            """
+            // swift-tools-version: 6.0
+            import PackageDescription
+            import Foundation
+            import Darwin
+            \(child)
+            let package = Package(name: "Probe", platforms: [.macOS(.v14)], targets: [.target(name: "Probe"), .testTarget(name: "ProbeTests", dependencies: ["Probe"])])
+            """
+        }
+        try packageFile(child: "").write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
         try "public let value = 1".write(to: root.appendingPathComponent("Sources/Probe/Probe.swift"), atomically: true, encoding: .utf8)
         try "import Testing\nimport Foundation\nimport Darwin\n@Test func slow() throws {\n\(mode == "build" ? "" : body)\n}\n".write(to: root.appendingPathComponent("Tests/ProbeTests/ProbeTests.swift"), atomically: true, encoding: .utf8)
+        // The marker switches the test's child off, an empty manifest body the manifest's child.
+        try fm.createDirectory(at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: marker)
+        try await warmUpIsolatedPackage(candidate: candidate, root: root, operation: mode == "build" ? .build : .test)
+        try fm.removeItem(at: marker)
+        let manifest = packageFile(child: mode == "build" ? body : "")
+        try manifest.write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
         let evidence = root.appendingPathComponent("receipts")
         func launch() throws -> Process {
             let process = Process()

@@ -36,7 +36,7 @@ struct AnalysisChatTests {
         }
     }
 
-    @Test func aQuestionAboutAnAttachedTableBecomesAResultCard() async throws {
+    @Test(.timeLimit(.minutes(1))) func aQuestionAboutAnAttachedTableBecomesAResultCard() async throws {
         guard SpreadsheetAnalysis.duckdbPaths.contains(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("analysis-chat-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -51,13 +51,12 @@ struct AnalysisChatTests {
         store.attachDocuments([csv])
         store.instruction = "店舗ごとの来店人数の合計を多い順に"
         store.submitInstruction()
-        var change: AnalysisChange?
-        for _ in 0..<200 {
-            change = store.analysisChanges.values.first { $0.status != .running }
-            if change != nil { break }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(change?.status == .ready)
-        #expect(change?.result?.rows == [["渋谷", "150"], ["新宿", "80"]])
+        // The job itself is awaited: DuckDB is a separate process, and how long the busy machine takes to run it is not
+        // what this test checks.
+        let change = try #require(store.analysisChanges.values.first)
+        let job = try #require(change.task)
+        await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+        #expect(change.status == .ready)
+        #expect(change.result?.rows == [["渋谷", "150"], ["新宿", "80"]])
     }
 }
