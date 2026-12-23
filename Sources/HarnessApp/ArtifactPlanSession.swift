@@ -87,7 +87,7 @@ final class ArtifactPlanSession {
                     )
                     try Task.checkCancellation()
                 }
-                plan = parsedPlan
+                plan = MeasuredLookCheck.completed(parsedPlan, rootURL: URL(fileURLWithPath: rootPath))
                 onGenerationEvent(.planReady)
             } catch is CancellationError {
                 errorMessage = "成果物計画の生成を停止しました。"

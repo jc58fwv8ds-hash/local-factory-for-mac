@@ -66,7 +66,7 @@ extension DesignTaste {
 
     /// `usesSwiftUI`: with a file to copy, so that every file of the plan uses the same names and values.
     func request(usesSwiftUI: Bool) -> String {
-        let rules = "参考の画像を測って得た見た目の規則(この値をそのまま使う。画像にある文章・名前・ロゴ・絵は使わない):\n" + rules.map { "- " + $0 }.joined(separator: "\n")
+        let rules = Self.rulesMark + "(この値をそのまま使う。画像にある文章・名前・ロゴ・絵は使わない):\n" + rules.map { "- " + $0 }.joined(separator: "\n")
         let limits = """
         守ること: 画面の部品の種類(List、Form、Slider、Button など)、文言、並び順、操作(スワイプ、確認の質問、削除)、画面の数、保存するデータは前と同じにする。警告の赤い文字は赤のまま残す。
         """
@@ -85,8 +85,8 @@ extension DesignTaste {
         """
     }
 
-    /// Both are looked for in a request, to tell what a file has to follow.
-    static let lookFileMark = "Look.swift の内容:", noBold = ".bold() は外す"
+    /// All are looked for in a request, to tell what a file has to follow.
+    static let rulesMark = "参考の画像を測って得た見た目の規則", lookFileMark = "Look.swift の内容:", noBold = ".bold() は外す"
 
     private var usage: [String] {
         [
