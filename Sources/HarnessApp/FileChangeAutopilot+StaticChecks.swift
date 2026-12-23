@@ -13,6 +13,8 @@ extension FileChangeAutopilot {
             + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + UnopenedScreenCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + LostObjectChangeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
+            + UnreadInputCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
+            + StoredDataCheck.diagnostics(request: Self.currentRequest(root: rootPath), rootURL: root, savedFiles: savedFiles, before: before)
             + LookOnlyCheck.diagnostics(request: Self.currentRequest(root: rootPath), rootURL: root, savedFiles: savedFiles, before: before)
             + MeasuredLookCheck.diagnostics(request: Self.currentRequest(root: rootPath), rootURL: root, savedFiles: savedFiles)
     }

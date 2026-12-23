@@ -112,6 +112,11 @@ struct SwiftOutline {
         code.substring(with: code.range(of: #"\.\w+"#, options: .regularExpression, range: NSRange(modifier)))
     }
 
+    /// As written, strings and comments with it.
+    func written(in range: Range<Int>) -> String { text.substring(with: NSRange(range)) }
+
+    var lines: [String] { text.components(separatedBy: "\n") }
+
     func line(of offset: Int) -> Int { text.substring(to: offset).components(separatedBy: "\n").count }
 
     func contains(_ word: String, in range: Range<Int>) -> Bool {
@@ -162,6 +167,28 @@ struct SwiftOutline {
             }
         }
         return nil
+    }
+
+    /// The parenthesis still open at a place; nil when a closure or a list of its own opens first.
+    func parenthesis(around place: Int) -> Int? {
+        var depth = 0
+        for index in stride(from: min(place, count - 1), through: 0, by: -1) {
+            switch character(index) {
+            case ")", "]", "}": if index < place { depth += 1 }
+            case "(" where depth == 0: return index
+            case "(", "[", "{":
+                guard depth > 0 else { return nil }
+                depth -= 1
+            default: continue
+            }
+        }
+        return nil
+    }
+
+    /// What stands before a parenthesis: `store.add`, with `add` as its first group.
+    func callee(before start: Int) -> NSTextCheckingResult? {
+        let from = code.rangeOfCharacter(from: .newlines, options: .backwards, range: NSRange(location: 0, length: start)).location
+        return ranges(#"(?:[\w?]+\.)*(\w+)\s*$"#, in: (from == NSNotFound ? 0 : from)..<start).first
     }
 
     func character(_ index: Int) -> Character? {

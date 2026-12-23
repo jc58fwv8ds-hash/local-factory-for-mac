@@ -102,6 +102,8 @@ public enum BuildFailureAnalyzer {
         diagnostics = RedeclarationRetarget.retarget(diagnostics, rootURL: rootURL)
         // A member another file needs and the type lacks: the type's file gets it (2026-11-11).
         diagnostics = MissingMemberRetarget.retarget(diagnostics, rootURL: rootURL)
+        // A value handed to a function or a view that does not take it yet: the declaration's file (2026-12-24).
+        diagnostics = ExtraArgumentRetarget.retarget(diagnostics, rootURL: rootURL)
         // A closure sent to a project actor's method that does not take it as @Sendable: the declaration's file (2026-11-19).
         diagnostics = SendableClosureRetarget.retarget(diagnostics, rootURL: rootURL)
         // The app crashed while the tests ran: the project's line that did it (2026-12-24).
