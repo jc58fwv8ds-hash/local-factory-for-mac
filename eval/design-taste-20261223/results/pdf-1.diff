@@ -1,0 +1,462 @@
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift	2026-12-23 18:38:31
++++ after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift	1970-01-01 09:00:00
+@@ -1,66 +0,0 @@
+-import SwiftUI
+-import SwiftData
+-import Foundation
+-
+-struct ContentView: View {
+-    @Environment(\.store) private var store
+-    @Environment(\.modelContext) private var context
+-    @Query(sort: \Plant.lastWatered, order: .forward) private var plants: [Plant]
+-    @State private var showingAddSheet = false
+-    @State private var plantToDelete: Plant?
+-
+-    var body: some View {
+-        NavigationStack {
+-            Group {
+-                if plants.isEmpty {
+-                    ContentUnavailableView(
+-                        "まだ植物が登録されていません",
+-                        systemImage: "leaf",
+-                        description: Text("＋ボタンから植物を登録してください。")
+-                    )
+-                } else {
+-                    List {
+-                        ForEach(plants.sorted(by: { $0.daysLeft < $1.daysLeft })) { plant in
+-                            PlantRowView(plant: plant) {
+-                                store.water(plant: plant)
+-                            } onDelete: { plant in
+-                                plantToDelete = plant
+-                            }
+-                        }
+-                    }
+-                }
+-            }
+-            .navigationTitle("植物の水やり")
+-            .toolbar {
+-                ToolbarItem(placement: .topBarTrailing) {
+-                    Button {
+-                        showingAddSheet = true
+-                    } label: {
+-                        Image(systemName: "plus")
+-                    }
+-                }
+-            }
+-            .sheet(isPresented: $showingAddSheet) {
+-                AddPlantSheet()
+-            }
+-            .confirmationDialog(
+-                "「\(plantToDelete?.name ?? "")」を削除しますか？",
+-                isPresented: Binding(
+-                    get: { plantToDelete != nil },
+-                    set: { if !$0 { plantToDelete = nil } }
+-                )
+-            ) {
+-                Button("削除", role: .destructive) {
+-                    if let plant = plantToDelete {
+-                        context.delete(plant)
+-                        try? context.save()
+-                    }
+-                    plantToDelete = nil
+-                }
+-                Button("キャンセル", role: .cancel) {
+-                    plantToDelete = nil
+-                }
+-            }
+-        }
+-    }
+-}
+\ No newline at end of file
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/DesignSystem.swift after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/DesignSystem.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/DesignSystem.swift	2026-12-23 18:38:31
++++ after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/DesignSystem.swift	2026-12-24 00:10:36
+@@ -12,18 +12,86 @@
+     }
+ }
+ 
++// MARK: - Design Tokens
++
++enum DesignColor {
++    static let background = Color(red: 0.98, green: 0.97, blue: 0.95)
++    static let cardBackground = Color.white
++    static let textPrimary = Color(red: 0.15, green: 0.15, blue: 0.15)
++    static let textSecondary = Color(red: 0.45, green: 0.45, blue: 0.45)
++    static let accent = Color(red: 0.22, green: 0.42, blue: 0.35)
++    static let accentLight = Color(red: 0.88, green: 0.93, blue: 0.90)
++    static let divider = Color(red: 0.82, green: 0.82, blue: 0.82)
++    static let overdue = Color(red: 0.72, green: 0.22, blue: 0.22)
++    static let border = Color(red: 0.85, green: 0.85, blue: 0.85)
++}
++
++enum DesignFont {
++    static let largeTitle = Font.system(size: 28, weight: .light, design: .serif)
++    static let title = Font.system(size: 20, weight: .regular, design: .serif)
++    static let headline = Font.system(size: 16, weight: .medium, design: .default)
++    static let body = Font.system(size: 15, weight: .regular, design: .default)
++    static let caption = Font.system(size: 12, weight: .regular, design: .default)
++}
++
++enum DesignSpacing {
++    static let screenPadding: CGFloat = 24
++    static let screenPaddingHorizontal: CGFloat = 24
++    static let screenPaddingVertical: CGFloat = 30
++    static let cardPadding: CGFloat = 20
++    static let sectionSpacing: CGFloat = 24
++    static let itemSpacing: CGFloat = 14
++    static let tightSpacing: CGFloat = 10
++    static let hairline: CGFloat = 1
++}
++
++enum DesignCorner {
++    static let card: CGFloat = 8
++    static let button: CGFloat = 8
++}
++
++enum DesignShadow {
++    static let card = ShadowStyle(
++        color: Color.black.opacity(0.06),
++        radius: 2,
++        x: 0,
++        y: 1
++    )
++}
++
++struct ShadowStyle {
++    let color: Color
++    let radius: CGFloat
++    let x: CGFloat
++    let y: CGFloat
++}
++
++// MARK: - Theme (compatibility)
++
+ struct Theme {
+-    static let plantGreen = Color(red: 0.30, green: 0.69, blue: 0.42)
+-    static let overdueRed = Color.red
+-    static let cardBackground = Color(.secondarySystemGroupedBackground)
++    static let plantGreen = DesignColor.accent
++    static let overdueRed = DesignColor.overdue
++    static let cardBackground = DesignColor.cardBackground
+ }
+ 
++// MARK: - View Modifiers
++
+ struct CardStyle: ViewModifier {
+     func body(content: Content) -> some View {
+         content
+-            .padding(12)
+-            .background(Theme.cardBackground)
+-            .clipShape(RoundedRectangle(cornerRadius: 8))
++            .padding(DesignSpacing.cardPadding)
++            .background(DesignColor.cardBackground)
++            .clipShape(RoundedRectangle(cornerRadius: DesignCorner.card))
++            .overlay(
++                RoundedRectangle(cornerRadius: DesignCorner.card)
++                    .stroke(DesignColor.border, lineWidth: 0.5)
++            )
++            .shadow(
++                color: DesignShadow.card.color,
++                radius: DesignShadow.card.radius,
++                x: DesignShadow.card.x,
++                y: DesignShadow.card.y
++            )
+     }
+ }
+ 
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Models/Plant.swift after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Models/Plant.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Models/Plant.swift	2026-12-23 18:38:31
++++ after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Models/Plant.swift	2026-12-24 00:26:11
+@@ -15,6 +15,11 @@
+         return interval - days
+     }
+ 
++    @Transient
++    var nextWateringDate: Date {
++        Calendar.current.date(byAdding: .day, value: interval, to: lastWatered) ?? lastWatered
++    }
++
+     init(id: UUID = UUID(), name: String, interval: Int, lastWatered: Date = Date()) {
+         self.id = id
+         self.name = name
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4App.swift after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4App.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4App.swift	2026-12-23 18:38:31
++++ after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4App.swift	2026-12-24 00:12:08
+@@ -12,4 +12,42 @@
+         }
+         .modelContainer(store.container)
+     }
+-}
+\ No newline at end of file
++}
++
++struct ContentView: View {
++    @Environment(\.store) private var store
++    @Query(sort: \Plant.nextWateringDate) private var plants: [Plant]
++
++    var body: some View {
++        NavigationStack {
++            List {
++                ForEach(plants) { plant in
++                    Text(plant.name)
++                        .padding(.vertical, 12)
++                }
++                .listRowInsets(EdgeInsets(top: 12, leading: 24, bottom: 12, trailing: 24))
++                .listRowSeparator(.hidden)
++            }
++            .listStyle(.plain)
++            .scrollContentBackground(.hidden)
++            .padding(.top, 28)
++            .padding(.bottom, 28)
++            .safeAreaInset(edge: .top) {
++                Color.clear.frame(height: 28)
++            }
++            .navigationTitle("植物水やり管理")
++            .overlay {
++                if plants.isEmpty {
++                    VStack(spacing: 16) {
++                        Text("植物がまだ登録されていません")
++                            .foregroundStyle(.secondary)
++                        Text("＋ボタンから追加しましょう")
++                            .font(.subheadline)
++                            .foregroundStyle(.tertiary)
++                    }
++                    .padding(.vertical, 60)
++                }
++            }
++        }
++    }
++}
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift	2026-12-23 18:38:31
++++ after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift	2026-12-24 00:52:07
+@@ -1,47 +1,140 @@
+ import SwiftUI
++import SwiftData
+ 
+ struct AddPlantSheet: View {
+     @Environment(\.dismiss) private var dismiss
+-    @Environment(\.store) private var store
++    @Environment(\.modelContext) private var modelContext
+ 
+     @State private var name: String = ""
+     @State private var interval: Double = 7.0
+ 
+     var body: some View {
+-        NavigationStack {
+-            Form {
+-                Section {
+-                    TextField("植物の名前", text: $name)
+-                }
++        ScrollView {
++            VStack(alignment: .leading, spacing: 0) {
++                // 上部の大きな余白
++                Color.clear
++                    .frame(height: 48)
+ 
+-                Section {
+-                    Slider(value: $interval, in: 1...30, step: 1)
+-                    Text("間隔: \(Int(interval))日")
+-                        .font(.headline)
+-                        .frame(maxWidth: .infinity, alignment: .center)
++                // タイトル
++                Text("植物を登録")
++                    .font(DesignFont.largeTitle)
++                    .foregroundStyle(DesignColor.textPrimary)
++                    .padding(.horizontal, 24)
++
++                // タイトルとフォームの間の余白
++                Color.clear
++                    .frame(height: 36)
++
++                // フォーム項目
++                VStack(alignment: .leading, spacing: 32) {
++                    // 名前入力
++                    VStack(alignment: .leading, spacing: 12) {
++                        Text("植物の名前")
++                            .font(DesignFont.caption)
++                            .foregroundStyle(DesignColor.textSecondary)
++
++                        TextField("名前を入力", text: $name)
++                            .font(DesignFont.body)
++                            .foregroundStyle(DesignColor.textPrimary)
++                            .padding(.vertical, 14)
++                            .padding(.horizontal, 16)
++                            .background(
++                                RoundedRectangle(cornerRadius: 8)
++                                    .stroke(DesignColor.divider, lineWidth: DesignSpacing.hairline)
++                            )
++                    }
++
++                    // 水やりの間隔
++                    VStack(alignment: .leading, spacing: 12) {
++                        Text("水やりの間隔")
++                            .font(DesignFont.caption)
++                            .foregroundStyle(DesignColor.textSecondary)
++
++                        HStack {
++                            Stepper(value: $interval, in: 1...30, step: 1) {
++                                Text("\(Int(interval))日ごと")
++                                    .font(DesignFont.body)
++                                    .foregroundStyle(DesignColor.textPrimary)
++                            }
++                            .tint(DesignColor.accent)
++                            .padding(.vertical, 14)
++                            .padding(.horizontal, 16)
++                            .background(
++                                RoundedRectangle(cornerRadius: 8)
++                                    .stroke(DesignColor.divider, lineWidth: DesignSpacing.hairline)
++                            )
++                        }
++                    }
+                 }
+-            }
+-            .navigationTitle("植物を追加")
+-            .navigationBarTitleDisplayMode(.inline)
+-            .toolbar {
+-                ToolbarItem(placement: .cancellationAction) {
++                .padding(.horizontal, 24)
++
++                // ボタン群
++                VStack(alignment: .leading, spacing: 14) {
++                    // キャンセルボタン
+                     Button("キャンセル") {
+                         dismiss()
+                     }
+-                }
+-                ToolbarItem(placement: .confirmationAction) {
++                    .buttonStyle(DesignSecondaryButtonStyle())
++
++                    // 保存ボタン
+                     Button("追加") {
+-                        store.add(name: name, interval: Int(interval))
++                        let plant = Plant(name: name, interval: Int(interval))
++                        plant.lastWatered = .now
++                        modelContext.insert(plant)
+                         dismiss()
+                     }
++                    .buttonStyle(DesignButtonStyle())
+                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                 }
++                .padding(.top, 36)
++                .padding(.horizontal, 24)
++                .padding(.bottom, 48)
+             }
++            .frame(maxWidth: .infinity, alignment: .leading)
+         }
++        .background(DesignColor.background)
+     }
+ }
+ 
++private struct DesignDivider: View {
++    var body: some View {
++        Rectangle()
++            .fill(DesignColor.divider)
++            .frame(height: DesignSpacing.hairline)
++    }
++}
++
++private struct DesignSecondaryButtonStyle: ButtonStyle {
++    func makeBody(configuration: Configuration) -> some View {
++        configuration.label
++            .font(DesignFont.body)
++            .foregroundStyle(DesignColor.textSecondary)
++            .padding(.vertical, DesignSpacing.itemSpacing)
++            .frame(maxWidth: .infinity)
++            .background(
++                RoundedRectangle(cornerRadius: 8)
++                    .stroke(DesignColor.divider, lineWidth: DesignSpacing.hairline)
++            )
++            .opacity(configuration.isPressed ? 0.7 : 1.0)
++    }
++}
++
++private struct DesignButtonStyle: ButtonStyle {
++    func makeBody(configuration: Configuration) -> some View {
++        configuration.label
++            .font(DesignFont.body)
++            .foregroundStyle(DesignColor.textPrimary)
++            .padding(.vertical, DesignSpacing.itemSpacing)
++            .frame(maxWidth: .infinity)
++            .background(
++                RoundedRectangle(cornerRadius: 8)
++                    .fill(DesignColor.accent)
++            )
++            .opacity(configuration.isPressed ? 0.7 : 1.0)
++    }
++}
++
+ #Preview {
+     AddPlantSheet()
+-        .environment(\.store, Store())
++        .modelContainer(for: Plant.self, inMemory: true)
+ }
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift	2026-12-23 18:38:31
++++ after-t2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift	2026-12-24 00:31:26
+@@ -1,4 +1,5 @@
+ import SwiftUI
++import Foundation
+ 
+ struct PlantRowView: View {
+     let plant: Plant
+@@ -14,33 +15,45 @@
+     }
+ 
+     var body: some View {
+-        HStack {
++        VStack(alignment: .leading, spacing: 0) {
+             Text(plant.title)
+-                .font(.title)
++                .font(DesignFont.title)
++                .foregroundStyle(DesignColor.textPrimary)
+ 
+-            Spacer()
++            Divider()
++                .padding(.vertical, DesignSpacing.sectionSpacing)
+ 
+-            VStack(alignment: .trailing, spacing: 6) {
++            HStack {
++                Text("\(plant.interval)日ごと")
++                    .font(DesignFont.caption)
++                    .foregroundStyle(DesignColor.textSecondary)
++
++                Spacer()
++
+                 if daysLeft >= 0 {
+                     Text("残り\(daysLeft)日")
+-                        .foregroundStyle(.green)
++                        .font(DesignFont.body)
++                        .foregroundStyle(DesignColor.textPrimary)
+                 } else {
+                     Text("\(abs(daysLeft))日遅れ")
+-                        .foregroundStyle(.red)
+-                        .bold()
++                        .font(DesignFont.body)
++                        .foregroundStyle(DesignColor.overdue)
+                 }
++            }
+ 
++            HStack {
++                Spacer()
+                 Button("水をあげた") {
+                     onWater()
+                 }
+-                .buttonStyle(.borderedProminent)
++                .buttonStyle(.bordered)
+             }
++            .padding(.top, DesignSpacing.sectionSpacing)
+         }
+-        .padding()
+-        .background(
+-            RoundedRectangle(cornerRadius: 16)
+-                .fill(.thinMaterial)
+-        )
++        .padding(DesignSpacing.cardPadding)
++        .background(DesignColor.cardBackground)
++        .clipShape(RoundedRectangle(cornerRadius: DesignCorner.card))
++        .shadow(color: DesignColor.cardBackground.opacity(0.06), radius: 2, x: 0, y: 1)
+         .swipeActions(edge: .trailing) {
+             Button(role: .destructive) {
+                 onDelete(plant)

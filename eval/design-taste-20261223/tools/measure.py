@@ -58,7 +58,13 @@ pink = float((np.linalg.norm(lab(body[::2, ::2]) - lab(un('#FF90E8')), axis=-1) 
 # A blurred shadow is a slow slope below the card: more than two steps of colour between the card and the ground.
 xm = int((box[0] + box[2]) / 2 * 3); below = im[int(box[3] * 3):int(box[3] * 3) + 60, xm]; far = below[-1]
 slope = int(sum(3 < np.abs(p - far).max() for p in below)); r['カードの下の色の移り'] = dict(画素=slope, 値=[hx(p) for p in below[::6]])
-left = min(box[0], *(f[0] for k, n, f in found if f[0] > 0)); r['左右の余白pt'] = round(float(left), 1)
+
+def drawn(f):
+    """Where a word is seen to begin: the part's own box leaves out the indent of a title, so it is looked for in the picture."""
+    x, y, w, hh = [int(v * 3) for v in f]; area = im[y:y + hh, x:x + w]; ground_there = np.median(area.reshape(-1, 3), axis=0)
+    cols = np.where((np.abs(area - ground_there).max(2) > 60).any(0))[0]; return (x + cols[0]) / 3 if len(cols) else f[0]
+left = min(box[0], *(drawn(f) for k, n, f in found if k == 'StaticText' and f[0] > 0)); r['左右の余白pt'] = round(float(left), 1)
+r['題名の左端pt'] = {n: round(float(drawn(f)), 1) for k, n, f in found if k == 'StaticText' and f[1] < 200 and f[3] >= 20}
 line = r['カード']['線']; ok = lambda v: '○' if v else '×'
 r['サイト版'] = {'S1 地': ok(de(ground, un('#F4F4F0')) <= 4), 'S2 カード': ok(de(card['色'], (255,) * 3) <= 4 and 0.5 <= line['幅pt'] <= 2), 'S3 カードの角': ok(20 <= card['角'] <= 28),
     'S4 主ボタン': ok(de(b['色'], (0, 0, 0)) <= 10 and 0 < b['角'] / h <= 0.15), 'S5 差し色': [ok(0.002 <= pink <= 0.15), round(pink, 4)], 'S6 書体': '見る',

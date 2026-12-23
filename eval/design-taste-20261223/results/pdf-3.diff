@@ -1,0 +1,139 @@
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift after-t8/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift	2026-12-23 18:38:31
++++ after-t8/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift	2026-12-24 03:09:19
+@@ -31,6 +31,7 @@
+                 }
+             }
+             .navigationTitle("植物の水やり")
++            .lookScreen()
+             .toolbar {
+                 ToolbarItem(placement: .topBarTrailing) {
+                     Button {
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift after-t8/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift	2026-12-23 18:38:31
++++ after-t8/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift	2026-12-24 03:08:52
+@@ -17,10 +17,11 @@
+                 Section {
+                     Slider(value: $interval, in: 1...30, step: 1)
+                     Text("間隔: \(Int(interval))日")
+-                        .font(.headline)
++                        .font(Look.bodyText)
+                         .frame(maxWidth: .infinity, alignment: .center)
+                 }
+             }
++            .lookScreen()
+             .navigationTitle("植物を追加")
+             .navigationBarTitleDisplayMode(.inline)
+             .toolbar {
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/Look.swift after-t8/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/Look.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/Look.swift	1970-01-01 09:00:00
++++ after-t8/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/Look.swift	2026-12-24 03:07:51
+@@ -0,0 +1,68 @@
++import SwiftUI
++
++/// 参考の画像から測った見た目の規則。画面のファイルは、色・書体・余白・角にここの値だけを使う。
++enum Look {
++    static let ground = Color(red: 1.000, green: 1.000, blue: 1.000) // #FFFFFF
++    static let text = Color(red: 0.102, green: 0.098, blue: 0.098) // #1A1919
++    static let main = Color(red: 0.173, green: 0.078, blue: 0.078) // #2C1414
++    static let onMain = Color(red: 1.000, green: 1.000, blue: 0.996) // #FFFFFE
++    static let face = Color(red: 1.000, green: 1.000, blue: 1.000) // #FFFFFF
++    static let line = Color(red: 0.620, green: 0.624, blue: 0.620) // #9E9F9E
++    static let lineWidth: CGFloat = 0.5
++    static let radius: CGFloat = 0
++    static let inset: CGFloat = 12
++    static let margin: CGFloat = 32
++
++    static let heading = Font.custom("HiraMinProN-W3", size: 24, relativeTo: .title2)
++    static let bodyText = Font.custom("HiraMinProN-W3", size: 17, relativeTo: .body)
++    static let small = Font.custom("HiraMinProN-W3", size: 13, relativeTo: .footnote)
++
++    #if os(iOS)
++    /// 画面の題名(.navigationTitle)の書体と色。
++    @MainActor static let titles: Void = {
++        func font(_ size: CGFloat) -> UIFont { UIFontMetrics.default.scaledFont(for: UIFont(name: "HiraMinProN-W3", size: size) ?? .systemFont(ofSize: size, weight: .regular)) }
++        let indent = NSMutableParagraphStyle(); indent.firstLineHeadIndent = Look.margin - 16
++        UINavigationBar.appearance().largeTitleTextAttributes = [.font: font(24), .foregroundColor: UIColor(Look.text), .paragraphStyle: indent]
++        UINavigationBar.appearance().titleTextAttributes = [.font: font(17), .foregroundColor: UIColor(Look.text)]
++    }()
++    #endif
++}
++
++extension View {
++    /// 画面ごとに、NavigationStack のすぐ内側の部品へ付ける: 地の色、書体、文字の色。
++    func lookScreen() -> some View {
++        #if os(iOS)
++        _ = Look.titles
++        #endif
++        return font(Look.bodyText).fontWeight(.regular).foregroundStyle(Look.text).tint(Look.main)
++            .listStyle(.plain).scrollContentBackground(.hidden).background(Look.ground).preferredColorScheme(.light)
++    }
++
++    /// 内容を囲む枠。List の行では、行の地と区切り線も消す。枠の中でもう一度付けても、枠は一つだけ出る。
++    func lookCard() -> some View { modifier(LookCard()) }
++
++    /// 目立つボタン。
++    func lookButton() -> some View {
++        buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 0)).tint(Look.main).foregroundStyle(Look.onMain)
++    }
++}
++
++struct LookCard: ViewModifier {
++    @Environment(\.isInLookCard) private var isInside
++
++    func body(content: Content) -> some View {
++        if isInside {
++            content
++        } else {
++            content.environment(\.isInLookCard, true).padding(Look.inset)
++                .background(Look.face, in: RoundedRectangle(cornerRadius: Look.radius))
++                .overlay(RoundedRectangle(cornerRadius: Look.radius).strokeBorder(Look.line, lineWidth: Look.lineWidth))
++                .listRowBackground(Color.clear).listRowSeparator(.hidden)
++                .listRowInsets(EdgeInsets(top: 6, leading: Look.margin, bottom: 6, trailing: Look.margin))
++        }
++    }
++}
++
++extension EnvironmentValues {
++    @Entry var isInLookCard = false
++}
+diff -ruN -x .build -x DerivedData -x *.xcuserstate after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift after-t8/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift	2026-12-23 18:38:31
++++ after-t8/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift	2026-12-24 03:08:25
+@@ -16,31 +16,27 @@
+     var body: some View {
+         HStack {
+             Text(plant.title)
+-                .font(.title)
++                .font(Look.heading)
+ 
+             Spacer()
+ 
+             VStack(alignment: .trailing, spacing: 6) {
+                 if daysLeft >= 0 {
+                     Text("残り\(daysLeft)日")
+-                        .foregroundStyle(.green)
++                        .font(Look.small)
+                 } else {
+                     Text("\(abs(daysLeft))日遅れ")
++                        .font(Look.small)
+                         .foregroundStyle(.red)
+-                        .bold()
+                 }
+ 
+                 Button("水をあげた") {
+                     onWater()
+                 }
+-                .buttonStyle(.borderedProminent)
++                .lookButton()
+             }
+         }
+-        .padding()
+-        .background(
+-            RoundedRectangle(cornerRadius: 16)
+-                .fill(.thinMaterial)
+-        )
++        .lookCard()
+         .swipeActions(edge: .trailing) {
+             Button(role: .destructive) {
+                 onDelete(plant)
