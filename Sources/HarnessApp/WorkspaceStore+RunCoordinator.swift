@@ -55,6 +55,7 @@ extension WorkspaceStore {
         }
         switch decision {
         case .selected(let selection):
+            AutopilotRequests.shared.asks(selection.instruction, projectID: record.id)
             persist(successMessage: "「\(selection.title)」を1項目ずつ進めます")
             return selection
         case .readyForFinalValidation:

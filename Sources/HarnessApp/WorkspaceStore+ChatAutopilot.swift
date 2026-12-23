@@ -70,6 +70,7 @@ extension WorkspaceStore {
             if !choice.continues {
                 FileChangeAutopilot.setPendingRepair(false, root: root)
                 AutopilotRequests.shared.forgetUnfinished(projectID: record.id)
+                AutopilotRequests.shared.asks(choice.subject, projectID: record.id)
             }
             let place = "「\(record.project.name)」（\((root as NSString).abbreviatingWithTildeInPath)）"
             say(choice.typed, as: .user, in: chat.id)

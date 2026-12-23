@@ -35,6 +35,7 @@ extension WorkspaceStore {
             text = last
         }
         guard !text.isEmpty, continues || !CodeChatIntent.isQuestion(instruction), let root = record.sourceLocation else { return false }
+        AutopilotRequests.shared.asks(CodeChatFollowUp.asked(instruction, conversation: record.project.conversation), projectID: record.id)
         let pictures = takeAutopilotPictures()
         let typed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         chatAutopilot.asking[record.id] = nil   // asked here, not in a chat

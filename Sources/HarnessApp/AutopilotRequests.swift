@@ -67,6 +67,15 @@ final class AutopilotRequests {
     private func setUnfinished(_ items: [String], projectID: UUID) {
         if items.isEmpty { store.removeObject(forKey: unfinishedKey(projectID)) } else { store.set(items, forKey: unfinishedKey(projectID)) }
     }
+    /// What the person asked for, in their own words, kept across restarts and through every 「続けて」: the automatic installs
+    /// after a run are counted by it (2026-12-23). What is planned from holds pictures and findings that differ each time.
+    static func askedKey(_ projectID: UUID) -> String { "harness.autopilot.asked.\(projectID.uuidString)" }
+    func asked(projectID: UUID) -> String { store.string(forKey: Self.askedKey(projectID)) ?? lastText[projectID] ?? "" }
+    func asks(_ words: String, projectID: UUID) {
+        guard !CodeChatIntent.isContinue(words) else { return }
+        store.set(words.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Self.askedKey(projectID))
+    }
+
     /// A new request replaces what was left of an earlier one (2026-11-17: 「続けて」 after a new request ran the old split
     /// requests' leftovers, written for the recognizer the new request had just replaced).
     func forgetUnfinished(projectID: UUID) {

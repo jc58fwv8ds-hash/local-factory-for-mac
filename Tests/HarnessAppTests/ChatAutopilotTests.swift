@@ -26,7 +26,8 @@ extension AutopilotConsumptionTests {
         var picked: URL { base.appendingPathComponent("elsewhere", isDirectory: true) }
 
         /// A chat on the screen, and the projects named, each with a folder of its own.
-        init(projects: [(name: String, summary: String)] = [], talk: [(ConversationRole, String)] = []) throws {
+        init(projects: [(name: String, summary: String)] = [], talk: [(ConversationRole, String)] = [],
+             phone: any PhysicalDeviceProviding = LocalPhysicalDeviceService()) throws {
             AutopilotRequests.shared.pending = nil
             try FileManager.default.createDirectory(at: base.appendingPathComponent("elsewhere"), withIntermediateDirectories: true)
             var chat = Self.record("チャット", summary: "チャット", source: nil)
@@ -41,9 +42,11 @@ extension AutopilotConsumptionTests {
             }
             let repository = WorkspaceRepository(fileURL: base.appendingPathComponent("workspace.json"))
             try repository.saveLibrary(ProjectLibrary(records: records, selectedProjectID: chat.id))
-            store = WorkspaceStore(repository: repository, inferenceProvider: Answer(), directorySelector: Picker(url: base.appendingPathComponent("elsewhere")),
-                                   managedProjectDirectory: ManagedProjectDirectory(baseDirectory: base))
+            store = WorkspaceStore(repository: repository, inferenceProvider: Answer(), physicalDeviceProvider: phone,
+                                   directorySelector: Picker(url: base.appendingPathComponent("elsewhere")), managedProjectDirectory: ManagedProjectDirectory(baseDirectory: base))
             store.workspaceMode = .chat
+            store.installRecords = DeviceInstallRecordStore(file: base.appendingPathComponent("installs/device-installs.json"))
+            store.automaticInstalls = AutomaticInstallLimiter(folder: base.appendingPathComponent("installs"))
         }
 
         private static func record(_ name: String, summary: String, source: String?) -> ProjectRecord {
@@ -54,6 +57,7 @@ extension AutopilotConsumptionTests {
         func close() {
             for record in store.library.records {
                 AutopilotRequests.shared.forgetUnfinished(projectID: record.id)
+                AutopilotRequests.shared.store.removeObject(forKey: AutopilotRequests.askedKey(record.id))
             }
             AutopilotRequests.shared.pending = nil
             try? FileManager.default.removeItem(at: base)

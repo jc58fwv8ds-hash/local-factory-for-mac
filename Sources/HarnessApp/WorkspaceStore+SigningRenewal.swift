@@ -6,13 +6,37 @@ import HarnessCore
 /// the same device when that device is connected; the install renews the profile (ProvisioningProfileRenewal) and the new
 /// date is told. A device that is not connected is tried again later.
 ///
-/// Failures are not swallowed (2026-12-16): the same failure three times in a row stops automatic attempts for that
-/// app and device (the repair budget), and the stopping failure is told. An icon-less app therefore cannot be
-/// reinstalled on a loop, and a Watch companion that did not arrive is reported split from the iPhone result.
+/// Failures are not swallowed (2026-12-16): what stops automatic tries (AutomaticInstallLimiter) is told once, with the
+/// button that installs by hand. An icon-less app therefore cannot be reinstalled on a loop, and a Watch companion that
+/// did not arrive is reported split from the iPhone result.
 extension WorkspaceStore {
-    func renewExpiringSignatures(records: DeviceInstallRecordStore = .standard,
-                                 limiter: AutomaticInstallAttemptLimiter = .shared, now: Date = .now) async {
-        let due = records.load().filter { $0.needsReinstall(now: now) }
+    static let reinstallByHand = "「Apps」の画面で「入れ直す」を押せば入れられます。"
+
+    /// Once at launch: the apps on a device whose signature runs out by tomorrow, and which of them wait for the person.
+    func announceExpiringSignatures(now: Date = .now) {
+        let due = installRecords.load().filter { $0.needsReinstall(now: now) }
+        guard !due.isEmpty else { return }
+        func list(_ records: [DeviceInstallRecord]) -> String {
+            records.compactMap { record in record.expiryNote(now: now).map { "\(record.appName)(\($0))" } }.joined(separator: "、")
+        }
+        var stopped: [AutomaticInstallStop: [DeviceInstallRecord]] = [:]
+        var going: [DeviceInstallRecord] = []
+        for record in due {
+            let work = AutomaticInstallWork.renewal(of: record)
+            guard let stop = automaticInstalls.stop(of: work, now: now) else { going.append(record); continue }
+            stopped[stop, default: []].append(record)
+            _ = SigningRenewalState.shared.tells(stop, of: work)
+        }
+        var parts: [String] = []
+        if !going.isEmpty {
+            parts.append(list(going) + "。端末がつながっていれば自動で入れ直します(つながっていなければ、つないだあとに入れ直します)。")
+        }
+        parts += stopped.map { list($0.value) + "。" + $0.key.message + Self.reinstallByHand }.sorted()
+        presentNotice(parts.joined(separator: "\n"), kind: .information)
+    }
+
+    func renewExpiringSignatures(now: Date = .now) async {
+        let due = installRecords.load().filter { $0.needsReinstall(now: now) }
         guard !due.isEmpty, !SigningRenewalState.shared.isRunning else { return }
         SigningRenewalState.shared.isRunning = true
         defer { SigningRenewalState.shared.isRunning = false }
@@ -24,63 +48,44 @@ extension WorkspaceStore {
         for record in due {
             guard let app = apps.first(where: { $0.source.rootPath == record.appKey }),
                   let device = devices.first(where: { $0.deviceIdentifier == record.deviceIdentifier }) else { continue }
-            // Already stopped by the budget: do not attempt (or report) the same failure again.
-            if SigningRenewalState.shared.isStopped(appKey: record.appKey, deviceIdentifier: record.deviceIdentifier) {
-                continue
-            }
-            // Attempt ceiling (2026-12-17（木）): even succeeding renewals stop after the daily cap, so a
-            // record that never updates cannot reinstall the same app every cycle forever.
-            let attemptKey = InstallFailureBudget.keyPrefix(
-                appKey: record.appKey, deviceIdentifier: record.deviceIdentifier)
-            guard limiter.tryAcquire(key: attemptKey, now: now) else {
-                if SigningRenewalState.shared.markRateLimitReported(
-                    appKey: record.appKey, deviceIdentifier: record.deviceIdentifier) {
-                    failures.append("\(record.appName)(\(record.deviceName)): 自動での入れ直しが1日の上限"
-                        + "（\(AutomaticInstallAttemptLimiter.limit)回）に達したため止めました。")
+            let work = AutomaticInstallWork.renewal(of: record)
+            if let stop = automaticInstalls.begin(work, now: now) {
+                if SigningRenewalState.shared.tells(stop, of: work) {
+                    failures.append("\(record.appName)(\(record.deviceName)): " + stop.message + Self.reinstallByHand)
                 }
                 continue
             }
+            SigningRenewalState.shared.goesOn(work)
             do {
                 let report = try await provider.install(app, on: device, onStage: { _ in })
-                SigningRenewalState.shared.recordSuccess(
-                    appKey: record.appKey, deviceIdentifier: record.deviceIdentifier)
+                automaticInstalls.succeeded(work, now: now)
                 let fresh = DeviceInstallRecord(appKey: record.appKey, appName: report.appName, deviceIdentifier: report.deviceIdentifier,
                                                 deviceName: report.deviceName, profile: report.profile)
-                if report.profile != nil { _ = records.record(fresh) }
+                if report.profile != nil { installRecords.record(fresh) }
                 let done = "\(report.appName)(\(report.deviceName)、" + (fresh.expiryNote() ?? "期限は不明") + ")"
                 renewed.append(WatchInstallReachability.splitMessage(phoneDone: done, watchProblem: report.watchProblem))
             } catch {
-                // An icon failure already counted by the installer's budget: repeats after it stopped stay quiet.
-                if case let AppleAppLibraryError.iconMissing(_, _, alreadyStopped) = error, alreadyStopped {
-                    SigningRenewalState.shared.markStopped(
-                        appKey: record.appKey, deviceIdentifier: record.deviceIdentifier)
-                    continue
-                }
-                // Keyed by the failure itself, not its wording: the icon error gains a "stopped" sentence
-                // on the third occurrence, which must still count as the same failure.
-                let failureKey: String
-                if case let AppleAppLibraryError.iconMissing(problem, _, _) = error {
-                    failureKey = problem.message
-                } else {
-                    failureKey = error.localizedDescription
-                }
-                let attempts = SigningRenewalState.shared.recordFailure(
-                    appKey: record.appKey, deviceIdentifier: record.deviceIdentifier,
-                    failure: failureKey)
-                let alreadySaidStopped: Bool
-                if case let AppleAppLibraryError.iconMissing(_, errorAttempts, _) = error {
-                    alreadySaidStopped = errorAttempts >= InstallFailureBudget.limit
-                } else { alreadySaidStopped = false }
+                let stop = automaticInstalls.failed(work, Self.failureWords(error), now: now)
+                let told = stop.map { SigningRenewalState.shared.tells($0, of: work) } ?? false
+                // The installer's own icon count (tries by hand too) may have told its end before.
+                if case let AppleAppLibraryError.iconMissing(_, _, alreadyStopped) = error, alreadyStopped, !told { continue }
                 failures.append("\(record.appName)(\(record.deviceName)): \(error.localizedDescription)"
-                    + (attempts >= InstallFailureBudget.limit && !alreadySaidStopped
-                        ? "同じ失敗が\(InstallFailureBudget.limit)回続いたため、自動での入れ直しを止めました。" : ""))
+                    + (told ? (stop?.message ?? "") + Self.reinstallByHand : ""))
             }
         }
         if !renewed.isEmpty {
             presentNotice("署名の期限が近いアプリを自動で入れ直しました: " + renewed.joined(separator: "、"), kind: .information)
         }
         if !failures.isEmpty {
-            presentNotice("署名の自動更新ができませんでした: " + failures.joined(separator: "、"), kind: .error)
+            presentNotice("署名の自動更新ができませんでした: " + failures.joined(separator: "\n"), kind: .error)
+        }
+    }
+
+    /// The failure itself, not its wording: the icon error gains a sentence at the third time, and is still the same.
+    static func failureWords(_ error: any Error) -> String {
+        switch error {
+        case AppleAppLibraryError.iconMissing(let problem, _, _), PhysicalDeviceServiceError.iconMissing(let problem, _, _): problem.message
+        default: error.localizedDescription
         }
     }
 }
@@ -89,47 +94,19 @@ extension WorkspaceStore {
 final class SigningRenewalState {
     static let shared = SigningRenewalState()
     var isRunning = false
-    /// The same-failure budget for automatic renewals, keyed like the installer's.
-    let budget = InstallFailureBudget()
-    private var stopped: Set<String> = []
-    private var rateLimitReported: Set<String> = []
+    /// What was told since the launch, so that the hourly cycle does not repeat it. What is stopped is not kept here.
+    private var told: [AutomaticInstallWork: AutomaticInstallStop] = [:]
 
-    /// True the first time the attempt ceiling is reported for this app and device, so the hourly cycle
-    /// does not repeat the same notice.
-    func markRateLimitReported(appKey: String, deviceIdentifier: String) -> Bool {
-        rateLimitReported.insert(prefix(appKey: appKey, deviceIdentifier: deviceIdentifier)).inserted
+    /// True the first time this stop of this work is to be told.
+    func tells(_ stop: AutomaticInstallStop, of work: AutomaticInstallWork) -> Bool {
+        told.updateValue(stop, forKey: work) != stop
     }
 
-    private func prefix(appKey: String, deviceIdentifier: String) -> String {
-        InstallFailureBudget.keyPrefix(appKey: appKey, deviceIdentifier: deviceIdentifier)
-    }
-
-    func isStopped(appKey: String, deviceIdentifier: String) -> Bool {
-        stopped.contains(prefix(appKey: appKey, deviceIdentifier: deviceIdentifier))
-    }
-
-    func markStopped(appKey: String, deviceIdentifier: String) {
-        stopped.insert(prefix(appKey: appKey, deviceIdentifier: deviceIdentifier))
-    }
-
-    /// Records a renewal failure; reaching the limit stops further automatic attempts for that app and device.
-    @discardableResult
-    func recordFailure(appKey: String, deviceIdentifier: String, failure: String) -> Int {
-        let key = InstallFailureBudget.key(appKey: appKey, deviceIdentifier: deviceIdentifier, failure: failure)
-        let attempts = budget.recordFailure(key: key)
-        if attempts >= InstallFailureBudget.limit { markStopped(appKey: appKey, deviceIdentifier: deviceIdentifier) }
-        return attempts
-    }
-
-    func recordSuccess(appKey: String, deviceIdentifier: String) {
-        budget.recordSuccess(keyPrefix: prefix(appKey: appKey, deviceIdentifier: deviceIdentifier))
-        stopped.remove(prefix(appKey: appKey, deviceIdentifier: deviceIdentifier))
-    }
+    /// A try went ahead: a stop after it is told anew.
+    func goesOn(_ work: AutomaticInstallWork) { told[work] = nil }
 
     func reset() {
-        budget.reset()
-        stopped = []
-        rateLimitReported = []
+        told = [:]
         isRunning = false
     }
 }

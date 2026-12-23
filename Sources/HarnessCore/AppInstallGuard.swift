@@ -223,55 +223,6 @@ public final class InstallFailureBudget: @unchecked Sendable {
     }
 }
 
-/// The attempt ceiling for *automatic* installs (2026-12-17（木）): the same-failure budget above stops a
-/// failing loop, but a succeeding one had no ceiling — if the renewed profile never lands in the record,
-/// the app stays "due" and is reinstalled every cycle forever (the Personal Memory script looped 209 times
-/// in one evening outside Factory). Automatic attempts for one app on one device are capped at `limit`
-/// per day, persisted across restarts so quitting and relaunching cannot reset the count. Manual installs
-/// the person asked for are never limited by this.
-public final class AutomaticInstallAttemptLimiter: @unchecked Sendable {
-    public static let shared = AutomaticInstallAttemptLimiter()
-    public static let limit = 3
-    public static let window: TimeInterval = 24 * 60 * 60
-
-    private let lock = NSLock()
-    private let fileURL: URL
-    private var attempts: [String: [TimeInterval]]
-
-    public init(fileURL: URL? = nil) {
-        self.fileURL = fileURL ?? FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Local Factory/automatic-install-attempts.json")
-        if let data = try? Data(contentsOf: self.fileURL),
-           let decoded = try? JSONDecoder().decode([String: [TimeInterval]].self, from: data) {
-            attempts = decoded
-        } else {
-            attempts = [:]
-        }
-    }
-
-    /// Records one automatic attempt if the ceiling allows it. False means: stop, do not attempt again
-    /// until the window passes.
-    public func tryAcquire(key: String, now: Date = .now) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        let cutoff = now.timeIntervalSince1970 - Self.window
-        attempts = attempts.mapValues { $0.filter { $0 > cutoff } }.filter { !$0.value.isEmpty }
-        guard (attempts[key]?.count ?? 0) < Self.limit else { save(); return false }
-        attempts[key, default: []].append(now.timeIntervalSince1970)
-        save()
-        return true
-    }
-
-    private func save() {
-        try? FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(attempts) {
-            try? data.write(to: fileURL, options: .atomic)
-        }
-    }
-}
-
 /// Whether the Watch side of an install can be reached, said plainly instead of silently installing only the iPhone
 /// side (2026-12-16: the Watch was `unavailable` in devicectl since 2026-11-27 while installs reported success).
 public enum WatchInstallReachability {

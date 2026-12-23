@@ -272,10 +272,9 @@ struct SigningRenewalGuardTests {
     }
 
     /// An app whose signature runs out within the hour, on a connected iPhone. Everything that is counted is counted under
-    /// `base`: the shared limiter keeps its count in the user's own Application Support for 24 hours, so with it this suite
-    /// passed once a day and used up the real app's attempts (2026-12-23).
-    private func withDueApp(succeeds: Bool, now: Date,
-                            _ body: (WorkspaceStore, DeviceInstallRecordStore, AutomaticInstallAttemptLimiter, Box) async throws -> Void) async throws {
+    /// `base`: the shared limiter keeps its count in the user's own Application Support, so with it this suite passed once a
+    /// day and used up the real app's attempts (2026-12-23).
+    private func withDueApp(succeeds: Bool, now: Date, _ body: (WorkspaceStore, Box) async throws -> Void) async throws {
         AutopilotRequests.shared.pending = nil
         SigningRenewalState.shared.reset()
         defer {
@@ -315,41 +314,73 @@ struct SigningRenewalGuardTests {
             profile: .init(createdAt: now.addingTimeInterval(-6 * 86_400),
                            expiresAt: now.addingTimeInterval(3_600), teamName: "")))
 
-        try await body(store, records, AutomaticInstallAttemptLimiter(fileURL: base.appendingPathComponent("attempts.json")), box)
+        store.installRecords = records
+        store.automaticInstalls = AutomaticInstallLimiter(folder: base)
+        try await body(store, box)
     }
 
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
+    private var tomorrow: Date { now.addingTimeInterval(AutomaticInstallLimiter.window + 1) }
+
     @Test func renewalReportsIconFailureAndStopsAfterThree() async throws {
-        try await withDueApp(succeeds: false, now: now) { store, records, limiter, box in
-            for _ in 0..<4 { await store.renewExpiringSignatures(records: records, limiter: limiter, now: now) }
-            #expect(box.installs == 3)
-            #expect(store.notice?.message.contains("アイコンアセットが無い") == true)
-            #expect(store.notice?.message.contains("止めました") == true)
-            // The same failure stays stopped the next day: the daily ceiling reopens, the failure budget does not.
-            await store.renewExpiringSignatures(records: records, limiter: limiter,
-                                                now: now.addingTimeInterval(AutomaticInstallAttemptLimiter.window + 1))
-            #expect(box.installs == 3)
+        try await withDueApp(succeeds: false, now: now) { store, box in
+            for round in 1...3 {
+                await store.renewExpiringSignatures(now: now)
+                #expect(box.installs == round)
+                #expect(store.notice?.message.contains("アイコンアセットが無い") == true)
+                #expect(store.notice?.message.contains("同じ失敗が3回続いたため") == (round == 3))
+            }
+            #expect(store.notice?.message.contains("「入れ直す」を押せば") == true)
+            // Said once, and stopped the next day as well.
+            store.notice = nil
+            await store.renewExpiringSignatures(now: now)
+            await store.renewExpiringSignatures(now: tomorrow)
+            #expect(box.installs == 3 && store.notice == nil)
         }
     }
 
-    /// Renewals that succeed but leave the app due stop at the daily ceiling, say so once, and go on after the window.
-    @Test func succeedingRenewalsStopAtTheDailyCeilingAndGoOnTheNextDay() async throws {
-        try await withDueApp(succeeds: true, now: now) { store, records, limiter, box in
-            for _ in 0..<AutomaticInstallAttemptLimiter.limit {
-                await store.renewExpiringSignatures(records: records, limiter: limiter, now: now)
-            }
-            #expect(box.installs == AutomaticInstallAttemptLimiter.limit)
+    /// Renewals that succeed but leave the app due stop after three, say so once, and do not go on by themselves.
+    @Test func succeedingRenewalsThatLeaveTheAppDueStopForGood() async throws {
+        try await withDueApp(succeeds: true, now: now) { store, box in
+            for _ in 0..<3 { await store.renewExpiringSignatures(now: now) }
+            #expect(box.installs == 3)
             #expect(store.notice?.message.contains("自動で入れ直しました") == true)
-            await store.renewExpiringSignatures(records: records, limiter: limiter, now: now)
-            #expect(box.installs == AutomaticInstallAttemptLimiter.limit)
-            #expect(store.notice?.message.contains("1日の上限") == true)
+            await store.renewExpiringSignatures(now: now)
+            #expect(box.installs == 3)
+            #expect(store.notice?.message.contains("上限（3回）") == true)
             store.notice = nil
-            await store.renewExpiringSignatures(records: records, limiter: limiter, now: now)
-            #expect(box.installs == AutomaticInstallAttemptLimiter.limit && store.notice == nil)
-            await store.renewExpiringSignatures(records: records, limiter: limiter,
-                                                now: now.addingTimeInterval(AutomaticInstallAttemptLimiter.window + 1))
-            #expect(box.installs == AutomaticInstallAttemptLimiter.limit + 1)
+            await store.renewExpiringSignatures(now: now)
+            await store.renewExpiringSignatures(now: tomorrow)
+            #expect(box.installs == 3 && store.notice == nil)
+        }
+    }
+
+    /// A restart forgets what was told, not what was counted; the launch says which apps wait for the person. An install by
+    /// hand brings a new signature, and that one is renewed automatically again.
+    @Test func aRestartStaysStoppedUntilAnInstallByHand() async throws {
+        try await withDueApp(succeeds: true, now: now) { store, box in
+            store.announceExpiringSignatures(now: now)
+            #expect(store.notice?.message.contains("自動で入れ直します") == true && box.installs == 0)
+            for _ in 0..<3 { await store.renewExpiringSignatures(now: now) }
+
+            SigningRenewalState.shared.reset()
+            store.automaticInstalls = AutomaticInstallLimiter(folder: store.installRecords.file.deletingLastPathComponent())
+            store.announceExpiringSignatures(now: now)
+            let told = store.notice?.message ?? ""
+            #expect(told.contains("Memory") && told.contains("上限（3回）") && told.contains("「入れ直す」を押せば") && !told.contains("自動で入れ直します"))
+            store.notice = nil
+            await store.renewExpiringSignatures(now: now)
+            #expect(box.installs == 3 && store.notice == nil)   // told at this launch already
+
+            let old = try #require(store.installRecords.load().first)
+            let week = now.addingTimeInterval(7 * 86_400)
+            store.installRecords.record(DeviceInstallRecord(appKey: old.appKey, appName: old.appName, deviceIdentifier: old.deviceIdentifier,
+                                                            deviceName: old.deviceName, profile: .init(createdAt: now, expiresAt: week, teamName: "")))
+            await store.renewExpiringSignatures(now: now)
+            #expect(box.installs == 3)   // not due
+            await store.renewExpiringSignatures(now: week.addingTimeInterval(-3_600))
+            #expect(box.installs == 4)
         }
     }
 }
@@ -731,26 +762,5 @@ struct AppIconProjectRepairerTests {
         context.draw(image, in: CGRect(x: 0, y: -1023, width: 1024, height: 1024))
         let pixel = context.data!.assumingMemoryBound(to: UInt8.self)
         return pixel[3] > 250 && pixel[2] > 150 && pixel[0] < 100
-    }
-
-    /// 2026-12-17（木）: automatic installs have a daily ceiling that survives restarts, so a succeeding
-    /// loop cannot reinstall forever; other apps are unaffected and the window eventually passes.
-    @Test func automaticInstallAttemptsAreCappedPerDay() throws {
-        let root = try tempDirectory()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let file = root.appendingPathComponent("attempts.json")
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let limiter = AutomaticInstallAttemptLimiter(fileURL: file)
-        for _ in 0..<AutomaticInstallAttemptLimiter.limit {
-            #expect(limiter.tryAcquire(key: "app|device|", now: now))
-        }
-        #expect(!limiter.tryAcquire(key: "app|device|", now: now))
-        // A fresh instance (an app restart) sees the same count.
-        #expect(!AutomaticInstallAttemptLimiter(fileURL: file).tryAcquire(key: "app|device|", now: now))
-        // Another app on the same device is not blocked.
-        #expect(limiter.tryAcquire(key: "other|device|", now: now))
-        // After the window, attempts are allowed again.
-        #expect(limiter.tryAcquire(
-            key: "app|device|", now: now.addingTimeInterval(AutomaticInstallAttemptLimiter.window + 1)))
     }
 }

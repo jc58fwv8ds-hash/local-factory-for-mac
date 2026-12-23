@@ -31,6 +31,13 @@ enum CodeChatFollowUp {
         return asked.last { $0.range(of: "アプリ|ツール|ゲーム|(を|が)(作|つく|欲し|ほし)", options: .regularExpression) != nil } ?? asked.last
     }
 
+    /// The request a message is: itself, or the earlier one it points back at.
+    static func asked(_ text: String, conversation: [ConversationMessage],
+                      pointing pointsBack: (String) -> Bool = CodeChatFollowUp.pointsBack) -> String {
+        guard pointsBack(text) else { return text }
+        return conversation.last { $0.role == .user && $0.origin == .user && !pointsBack($0.content) }?.content ?? text
+    }
+
     /// The text to plan from, or nil when the message stands on its own.
     static func request(_ text: String, conversation: [ConversationMessage],
                         pointing pointsBack: (String) -> Bool = CodeChatFollowUp.pointsBack) -> String? {

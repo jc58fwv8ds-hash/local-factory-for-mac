@@ -22,7 +22,9 @@ extension WorkspaceStore {
         return true
     }
 
-    private func runOnDevice(root: String, projectID: UUID, provider: any PhysicalDeviceProviding) async {
+    /// `work` is given when nobody asked for this install: it is counted, and the limits of automatic installs hold for it.
+    private func runOnDevice(root: String, projectID: UUID, provider: any PhysicalDeviceProviding, automatic work: AutomaticInstallWork? = nil) async {
+        var counted = false
         do {
             let devices = try await provider.listDevices().filter { $0.platform == .iPhone }
             guard let device = devices.first(where: \.isPaired) ?? devices.first else {
@@ -38,19 +40,29 @@ extension WorkspaceStore {
                 return note("\(device.name) に入れる前に、次のことが要ります。\n" + (asks + [summary]).filter { !$0.isEmpty }.map { "・" + $0 }.joined(separator: "\n")
                             + "\n済んだら、もう一度「iPhone に入れて」と書いてください。", to: projectID)
             }
+            if let work {
+                if let stop = automaticInstalls.begin(work) { return noteStopped(stop, to: projectID) }
+                counted = true
+            }
             let report = try await provider.run(rootPath: root, device: device) { [weak self] stage in
                 await self?.note(stage.displayName, to: projectID)
             }
+            if let work { automaticInstalls.succeeded(work) }
             let record = DeviceInstallRecord(appKey: root, appName: report.productName, deviceIdentifier: report.deviceIdentifier,
                                              deviceName: report.deviceName, profile: report.profile)
-            if report.profile != nil { DeviceInstallRecordStore.standard.record(record) }
+            if report.profile != nil { installRecords.record(record) }
             note(WatchInstallReachability.splitMessage(
                 phoneDone: "\(report.productName) を \(report.deviceName) に入れて、開きました。"
                     + (record.expiryNote().map { "(\($0))" } ?? ""),
                 watchProblem: report.watchProblem), to: projectID)
         } catch {
             note(DeviceChatWords.failure(error.localizedDescription), to: projectID)
+            if counted, let work, let stop = automaticInstalls.failed(work, Self.failureWords(error)) { noteStopped(stop, to: projectID) }
         }
+    }
+
+    private func noteStopped(_ stop: AutomaticInstallStop, to projectID: UUID) {
+        note(stop.message + "入れるときは「iPhone に入れて」と書いてください。", to: projectID)
     }
 
     /// The autopilot's report, written into the chat of the project it runs in, whichever is on the screen.
@@ -64,6 +76,7 @@ extension WorkspaceStore {
     func autopilotEnded(good: Bool, closed: Bool, projectID id: UUID) {
         guard let root = library.records.first(where: { $0.id == id })?.sourceLocation else { return }
         let asking = chatAutopilot.asking[id]
+        let work = AutomaticInstallWork(appPath: root, request: AutopilotRequests.shared.asked(projectID: id))
         if closed {
             if AutopilotRequests.shared.hasWaiting(id) {
                 note("今のプロジェクトのままでは先に進めないので、残りの依頼は止めました。直してから「続けて」と書けば、残りを順に進めます。", to: id)
@@ -83,16 +96,17 @@ extension WorkspaceStore {
             defer { self.endAsking(asking, of: id) }
             if let tally, tally.total > 1 { self.note("分けた依頼 \(tally.total) 件のうち、\(tally.good) 件ができました。", to: id) }
             let anyGood = tally.map { $0.good > 0 } ?? good
-            guard anyGood, DeviceInstallRecordStore.standard.load().contains(where: { $0.appKey == root }) else { return }
+            guard anyGood, self.installRecords.load().contains(where: { $0.appKey == root }) else { return }
+            if let stop = self.automaticInstalls.stop(of: work) { return self.noteStopped(stop, to: id) }
             self.note("直した版を iPhone に入れ直します。", to: id)
-            await self.runOnDevice(root: root, projectID: id, provider: self.physicalDeviceProvider)
+            await self.runOnDevice(root: root, projectID: id, provider: self.physicalDeviceProvider, automatic: work)
         }
     }
 
     /// The newest crash reports of this project's app on the iPhone it was last put on, as advice for the repair, with the
     /// file of the type it crashed in. Nil when the app was never put on an iPhone or left no report.
     func crashContext(root: String) async -> (detail: String, summary: String)? {
-        guard let install = DeviceInstallRecordStore.standard.load().filter({ $0.appKey == root }).max(by: { $0.installedAt < $1.installedAt })
+        guard let install = installRecords.load().filter({ $0.appKey == root }).max(by: { $0.installedAt < $1.installedAt })
         else { return nil }
         let texts = await DeviceCrashLogs.latest(appName: install.appName, deviceIdentifier: install.deviceIdentifier,
                                                  since: install.installedAt.addingTimeInterval(-60))

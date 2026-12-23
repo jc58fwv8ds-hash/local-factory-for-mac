@@ -126,6 +126,9 @@ final class WorkspaceStore {
     let directorySelector: any DirectorySelectionProviding
     let managedProjectDirectory: any ManagedProjectDirectoryProviding
 
+    @ObservationIgnored var installRecords = DeviceInstallRecordStore.standard
+    @ObservationIgnored var automaticInstalls = AutomaticInstallLimiter.shared
+
     private let repository: WorkspaceRepository
     @ObservationIgnored let sourceMonitor = ProjectSourceMonitor()
     @ObservationIgnored private var noticeDismissTask: Task<Void, Never>?

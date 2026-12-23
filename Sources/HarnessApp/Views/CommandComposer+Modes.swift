@@ -24,6 +24,7 @@ extension CommandComposer {
             store.chooseAutopilotDestination()
         } else if autopilotIsOn, let record = store.library.selectedRecord {
             store.chatAutopilot.asking[record.id] = nil   // asked here, not in a chat
+            AutopilotRequests.shared.asks(store.instruction, projectID: record.id)
             AutopilotRequests.shared.request(store.instruction, projectID: record.id)
             store.instruction = ""
         } else {

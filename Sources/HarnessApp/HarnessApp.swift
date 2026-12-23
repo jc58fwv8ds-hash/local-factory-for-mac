@@ -26,13 +26,7 @@ struct HarnessApp: App {
                     store.fileOperationHooks.append(FileOperationJournal.standard)   // what the app did to files (#42)
                     ModelCallLog.prune(FileOperationJournal.standard.folder, keepingDays: 90)
                     ModelCallLog.prune(ComputerUseJournal.standard.folder, keepingDays: 90)
-                    // Apps on a device whose free-account signature runs out by tomorrow: say so once at launch.
-                    let expiring = DeviceInstallRecordStore.standard.load().filter { $0.needsReinstall() }
-                    if !expiring.isEmpty {
-                        store.presentNotice(expiring.compactMap { $0.expiryNote().map { "\($0)" } }
-                            .enumerated().map { "\(expiring[$0.offset].appName)(\($0.element))" }.joined(separator: "、")
-                            + "。端末がつながっていれば自動で入れ直します(つながっていなければ、つないだあとに入れ直します)。", kind: .information)
-                    }
+                    store.announceExpiringSignatures()
                     // Booked instructions (#43): checked once a minute while the app is open. Signatures that run out within a day
                     // are renewed at launch and then every hour (2026-11-11).
                     var minutes = 0
