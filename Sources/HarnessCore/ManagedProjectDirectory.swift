@@ -1,6 +1,8 @@
 import Foundation
 
 public protocol ManagedProjectDirectoryProviding: Sendable {
+    /// Where `prepare` makes it. Asking changes nothing on the disk, so it can be shown before anything is decided.
+    var location: URL? { get }
     func prepare() throws -> URL
 }
 
@@ -19,21 +21,23 @@ public struct ManagedProjectDirectory: ManagedProjectDirectoryProviding, Sendabl
         self.baseDirectory = baseDirectory
     }
 
-    public func prepare() throws -> URL {
-        let fileManager = FileManager.default
-        let supportDirectory = baseDirectory ?? fileManager.urls(
+    public var location: URL? {
+        let supportDirectory = baseDirectory ?? FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
         ).first
-        guard let supportDirectory else {
-            throw ManagedProjectDirectoryError.unavailable
-        }
-        let projectsDirectory = supportDirectory
+        return supportDirectory?
             .appendingPathComponent("Harness", isDirectory: true)
             .appendingPathComponent("Projects", isDirectory: true)
             .standardizedFileURL
+    }
+
+    public func prepare() throws -> URL {
+        guard let projectsDirectory = location else {
+            throw ManagedProjectDirectoryError.unavailable
+        }
         do {
-            try fileManager.createDirectory(
+            try FileManager.default.createDirectory(
                 at: projectsDirectory,
                 withIntermediateDirectories: true
             )

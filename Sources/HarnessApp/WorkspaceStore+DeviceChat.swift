@@ -13,6 +13,7 @@ extension WorkspaceStore {
         let id = record.id
         library.updateSelectedProject { $0.conversation.append(ConversationMessage(role: .user, content: text, origin: .user)) }
         instruction = ""
+        chatAutopilot.asking[id] = nil   // asked here, not in a chat
         note("iPhone に入れます。つながっている iPhone を探しています。", to: id)
         let provider = physicalDeviceProvider
         Task { [weak self] in
@@ -52,22 +53,23 @@ extension WorkspaceStore {
         }
     }
 
-    /// The autopilot's report, written into the chat.
-    func autopilotReported(_ message: String) {
-        appendAssistantNote(message)
+    /// The autopilot's report, written into the chat of the project it runs in, whichever is on the screen.
+    func autopilotReported(_ message: String, projectID: UUID) {
+        note(message, to: projectID)
     }
 
     /// A run ended. The next waiting request of the batch starts; when none waits, the batch is summed up and an app
     /// already on an iPhone goes back on it once (2026-11-11: after a fix the user had to ask 「iPhone に入れて」 again;
     /// 2026-11-12: a message with several things to fix runs as several requests, one after another).
-    func autopilotEnded(good: Bool, closed: Bool) {
-        guard let record = library.selectedRecord, let root = record.sourceLocation else { return }
-        let id = record.id
+    func autopilotEnded(good: Bool, closed: Bool, projectID id: UUID) {
+        guard let root = library.records.first(where: { $0.id == id })?.sourceLocation else { return }
+        let asking = chatAutopilot.asking[id]
         if closed {
             if AutopilotRequests.shared.hasWaiting(id) {
                 note("今のプロジェクトのままでは先に進めないので、残りの依頼は止めました。直してから「続けて」と書けば、残りを順に進めます。", to: id)
             }
-            return AutopilotRequests.shared.cancelWaiting(projectID: id)
+            AutopilotRequests.shared.cancelWaiting(projectID: id)
+            return endAsking(asking, of: id)
         }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))   // the closing screen first, then the next one opens
@@ -78,6 +80,7 @@ extension WorkspaceStore {
             if waiting { FileChangeAutopilot.setPendingRepair(false, root: root) }
             let tally = AutopilotRequests.shared.ended(projectID: id, good: good)
             if waiting { return self.note("次の依頼に進みます。", to: id) }
+            defer { self.endAsking(asking, of: id) }
             if let tally, tally.total > 1 { self.note("分けた依頼 \(tally.total) 件のうち、\(tally.good) 件ができました。", to: id) }
             let anyGood = tally.map { $0.good > 0 } ?? good
             guard anyGood, DeviceInstallRecordStore.standard.load().contains(where: { $0.appKey == root }) else { return }
@@ -120,8 +123,10 @@ extension WorkspaceStore {
         note(lines.joined(separator: "\n") + "\nこれをもとに直します。", to: projectID)
     }
 
+    /// Into the project's chat, and into the chat its run was asked for in.
     func note(_ text: String, to projectID: UUID) {
-        library.updateProject(projectID) { $0.conversation.append(ConversationMessage(role: .assistant, content: text, origin: .localModel)) }
+        say(text, in: projectID)
+        if let chatID = chatAutopilot.asking[projectID]?.chatID { say(ChatAutopilotWords.forChat(text), in: chatID) }
         persist()
     }
 }

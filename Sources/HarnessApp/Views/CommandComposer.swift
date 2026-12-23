@@ -12,7 +12,7 @@ struct CommandComposer: View {
     @State var isShowingPhotoLibrary = false
     @State var photoItems: [PhotosPickerItem] = []
     @FocusState var fieldIsFocused: Bool
-    /// Code mode's mode row: a plain conversation, or autopilot (the old
+    /// The mode row: a plain conversation, or autopilot (the old
     /// 「おまかせで作る」 button, now the mock's Autopilot mode + 作る →).
     @State var autopilotSelected = false
     @AppStorage(StudioLayout.inspectorKey) var isInspectorVisible = false
@@ -38,7 +38,7 @@ struct CommandComposer: View {
             }
             StageLine(indicator: .shared)
             HStack(spacing: 18) {
-                FactoryField(prompt: store.workspaceMode == .chat ? "メッセージを入力" : "作りたいもの、直したいことを書く",
+                FactoryField(prompt: store.workspaceMode == .chat && !autopilotIsOn ? "メッセージを入力" : "作りたいもの、直したいことを書く",
                              text: $store.instruction, tracking: 0.8, promptColor: FactoryDesign.muted, lineLimit: 1...6)
                     .focused($fieldIsFocused)
                     .accessibilityIdentifier(HarnessAccessibilityID.commandField)
@@ -52,6 +52,11 @@ struct CommandComposer: View {
         }
         .padding(.horizontal, 30).padding(.top, 18).padding(.bottom, 22)
         .factoryLine(.top, FactoryDesign.glassLineStrong)
+        // The next message is an ordinary one again, once a run has been started from the chat or the side was changed.
+        .onChange(of: store.workspaceMode) { autopilotSelected = false }
+        .onChange(of: store.chatAutopilot.choice == nil) { _, isClosed in
+            if isClosed, instructionIsEmpty { autopilotSelected = false }
+        }
         .fileImporter(
             isPresented: $isShowingImageImporter,
             allowedContentTypes: [.png, .jpeg, .webP, .heic, .heif],

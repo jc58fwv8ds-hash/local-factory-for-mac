@@ -13,10 +13,12 @@ extension WorkspaceStore {
         var text = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         // 「続けて」: the last request again, from where the project now is (2026-11-10).
         let continues = CodeChatIntent.isContinue(text)
+        let continuation = continues ? autopilotContinuation(of: record) : nil
         // 「続けて」 after a split message: the requests of it not yet done well, one after another (2026-11-12).
-        if continues, case let left = AutopilotRequests.shared.unfinished(projectID: record.id), !left.isEmpty {
+        if case .unfinished(let left) = continuation {
+            chatAutopilot.asking[record.id] = nil
             library.updateSelectedProject { $0.conversation.append(ConversationMessage(role: .user, content: text, origin: .user)) }
-            appendAssistantNote("分けた依頼のうち、まだできていない \(left.count) 件を順に進めます。")
+            appendAssistantNote(ChatAutopilotWords.carriesOn(left.count))
             instruction = ""
             AutopilotRequests.shared.request(all: left, projectID: record.id)
             return true
@@ -29,41 +31,61 @@ extension WorkspaceStore {
         if !continues, let root = record.sourceLocation { FileChangeAutopilot.setPendingRepair(false, root: root) }
         if !continues { AutopilotRequests.shared.forgetUnfinished(projectID: record.id) }
         if continues {
-            // After a restart the last request is the latest one in this project's chat that asked for work.
-            // Not an earlier 「続けて」 itself (2026-11-18: taken as the request, it was planned as the goal 「続けて」 and the run
-            // went back to old, unrelated work).
-            let fromChat = record.project.conversation.last {
-                $0.role == .user && !CodeChatIntent.isContinue($0.content) && CodeChatIntent.asksForWork($0.content)
-            }?.content
-            guard let last = AutopilotRequests.shared.lastText[record.id] ?? fromChat else { return false }
+            guard case .last(let last) = continuation else { return false }
             text = last
         }
-        guard !text.isEmpty, continues || !CodeChatIntent.isQuestion(instruction) else { return false }
-        // An attached screenshot goes with the request as its text, where it is on the screen, and what a model that sees
-        // pictures makes of it and of any markup drawn on it (2026-11-11).
-        let pictures = visualAttachments.items.compactMap { item in
+        guard !text.isEmpty, continues || !CodeChatIntent.isQuestion(instruction), let root = record.sourceLocation else { return false }
+        let pictures = takeAutopilotPictures()
+        let typed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        chatAutopilot.asking[record.id] = nil   // asked here, not in a chat
+        library.updateSelectedProject { $0.conversation.append(ConversationMessage(role: .user, content: typed, origin: .user)) }
+        appendAssistantNote(ChatAutopilotWords.starts)
+        instruction = ""
+        runAutopilot(text, in: record.id, root: root, pictures: pictures, splits: !continues && followUp == nil)
+        return true
+    }
+
+    /// What 「続けて」 carries on with in a project: what is left of a split message, or its last request.
+    func autopilotContinuation(of record: ProjectRecord) -> AutopilotContinuation? {
+        let left = AutopilotRequests.shared.unfinished(projectID: record.id)
+        if !left.isEmpty { return .unfinished(left) }
+        // After a restart the last request is the latest one in this project's chat that asked for work.
+        // Not an earlier 「続けて」 itself (2026-11-18: taken as the request, it was planned as the goal 「続けて」 and the run
+        // went back to old, unrelated work).
+        let fromChat = record.project.conversation.last {
+            $0.role == .user && !CodeChatIntent.isContinue($0.content) && CodeChatIntent.asksForWork($0.content)
+        }?.content
+        return (AutopilotRequests.shared.lastText[record.id] ?? fromChat).map { .last($0) }
+    }
+
+    /// An attached screenshot goes with the request as its text, where it is on the screen, and what a model that sees
+    /// pictures makes of it and of any markup drawn on it (2026-11-11). Taken off the composer.
+    func takeAutopilotPictures() -> AutopilotPictures {
+        let transcripts = visualAttachments.items.compactMap { item in
             item.textInspection.transcript.flatMap { ScreenshotDescription.describe(name: item.descriptor.displayName, lines: $0.lines) }
         }
         let images = visualAttachments.inferenceImages
         visualAttachments.clear()
-        let typed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-        library.updateSelectedProject { $0.conversation.append(ConversationMessage(role: .user, content: typed, origin: .user)) }
-        appendAssistantNote("おまかせで進めます。必要なファイルを考えて、作って、ビルドとテストで確かめ、うまくいかなければ直します。"
-            + "進み具合はここに書きます。止めたいときは開いた画面の「止める」を押してください。")
-        instruction = ""
+        return AutopilotPictures(transcripts: transcripts, images: images)
+    }
+
+    /// The way of every request from here on, typed in the project or in a chat (WorkspaceStore+ChatAutopilot).
+    func runAutopilot(_ text: String, in id: UUID, root: String, pictures: AutopilotPictures, splits: Bool, looksForTrouble: Bool = true) {
+        let images = pictures.images
         // 「落ちる」: the iPhone's crash reports go with the request; 「動かない」: what in the code would keep it from working.
-        let crash = CodeChatIntent.mentionsCrash(text), trouble = crash || CodeChatIntent.mentionsNotWorking(text)
-        let several = RequestSplitting.mayHoldSeveral(text) && !continues && followUp == nil
-        guard trouble || !images.isEmpty || several, let root = record.sourceLocation else {
-            AutopilotRequests.shared.request(text, projectID: record.id)
-            return true
+        let crash = looksForTrouble && CodeChatIntent.mentionsCrash(text)
+        let trouble = crash || looksForTrouble && CodeChatIntent.mentionsNotWorking(text)
+        let several = splits && RequestSplitting.mayHoldSeveral(text)
+        guard trouble || !images.isEmpty || several else {
+            chatAutopilot.preparing.remove(id)
+            return AutopilotRequests.shared.request(text, projectID: id)
         }
-        if !images.isEmpty { appendAssistantNote("付けてもらった画面写真を\(images.count > 1 ? " \(images.count) 枚とも" : "")見ています。書き込みがあれば、それも読みます。") }
-        if trouble { appendAssistantNote(crash ? "アプリが止まった原因を、iPhone から調べています。" : "うまく動かない原因を調べています。") }
-        let id = record.id
+        chatAutopilot.preparing.insert(id)
+        if !images.isEmpty { note("付けてもらった画面写真を\(images.count > 1 ? " \(images.count) 枚とも" : "")見ています。書き込みがあれば、それも読みます。", to: id) }
+        if trouble { note(crash ? "アプリが止まった原因を、iPhone から調べています。" : "うまく動かない原因を調べています。", to: id) }
         Task { [weak self] in
             let seen = images.isEmpty ? nil : await self?.describeScreenshots(images, request: text)
-            let picturesText = ([seen.map { "画面写真から読み取ったこと:\n" + $0 }].compactMap { $0 } + pictures).joined(separator: "\n\n")
+            let picturesText = ([seen.map { "画面写真から読み取ったこと:\n" + $0 }].compactMap { $0 } + pictures.transcripts).joined(separator: "\n\n")
             let context = crash ? await self?.crashContext(root: root) ?? nil : nil
             // What the app wrote while it ran on the iPhone (2026-11-13), and what it shows.
             let console = trouble ? DeviceConsoleLog.tail(projectRoot: root) : []
@@ -98,10 +120,20 @@ extension WorkspaceStore {
                 return ([item, items.count > 1 ? "(利用者のメッセージ全体: \(text))" : nil, picturesText.isEmpty ? nil : picturesText,
                          findings.isEmpty ? nil : (items.count > 1 ? CodeChatIntent.sharedFindingsHeading : "調べてわかったこと:\n") + findings].compactMap { $0 }).joined(separator: "\n\n")
             }
+            self?.chatAutopilot.preparing.remove(id)
             AutopilotRequests.shared.request(all: requests, projectID: id)
         }
-        return true
     }
+}
+
+enum AutopilotContinuation {
+    case unfinished([String]), last(String)
+}
+
+/// The pictures of a request: the text read in each, and the pictures themselves for a model that sees.
+struct AutopilotPictures {
+    var transcripts: [String] = []
+    var images: [InferenceImage] = []
 }
 
 /// Whether a code-chat message asks for something to be made or changed; anything else stays a conversation

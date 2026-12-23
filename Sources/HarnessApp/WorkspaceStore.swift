@@ -76,6 +76,7 @@ final class WorkspaceStore {
             }
         }
     }
+    var chatAutopilot = ChatAutopilotState()   // AUTOPILOT asked for in a chat (+ChatAutopilot)
     @ObservationIgnored var isPresentingAutopilotExternalReview = false
     @ObservationIgnored var consumedAutopilotRequestIDs: Set<UUID> = []
     var consentedImages: Set<Int> = []   // attached images the user said 続ける for in this session

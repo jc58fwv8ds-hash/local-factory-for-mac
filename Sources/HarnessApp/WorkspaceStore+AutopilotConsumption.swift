@@ -18,7 +18,8 @@ extension WorkspaceStore {
         guard let record = library.records.first(where: { $0.id == request.projectID }) else {
             return .notOwned
         }
-        guard autopilotFileEditContext == nil, !isPresentingAutopilotExternalReview else { return .busy }
+        // While 「書き込み先を選ぶ」 is open a request from elsewhere waits: two sheets cannot be up at once.
+        guard autopilotFileEditContext == nil, !isPresentingAutopilotExternalReview, chatAutopilot.choice == nil else { return .busy }
         guard !consumedAutopilotRequestIDs.contains(request.id) else {
             _ = requests.takePending()
             return .consumed

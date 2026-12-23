@@ -105,23 +105,8 @@ extension WorkspaceStore {
         organizationIdentifier: String
     ) -> Bool {
         do {
-            let result = try appleAppScaffolder.create(
-                AppleAppScaffoldRequest(
-                    parentDirectoryPath: parentDirectory.path,
-                    productName: productName.trimmingCharacters(in: .whitespacesAndNewlines),
-                    displayName: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                    organizationIdentifier: organizationIdentifier.trimmingCharacters(
-                        in: .whitespacesAndNewlines
-                    )
-                )
-            )
-            var iPhoneDraft = draft
-            iPhoneDraft.targets = [.iPhone]
-            let record = try ProjectFactory().makeRecord(
-                from: iPhoneDraft,
-                sourceLocation: result.rootPath
-            )
-            library.add(record)
+            let record = try makeIPhoneAppProject(from: draft, parentDirectory: parentDirectory, productName: productName,
+                                                  organizationIdentifier: organizationIdentifier)
             selectedSection = .home
             persist(successMessage: "iPhoneアプリ「\(record.project.name)」の雛形を作成しました")
             inspectSource(for: record.id, announcesCompletion: false, detectsChanges: false)
@@ -130,6 +115,35 @@ extension WorkspaceStore {
             presentNotice(error.localizedDescription, kind: .error)
             return false
         }
+    }
+
+    /// The template on the disk and its project in the library. The name is checked before anything is made.
+    func makeIPhoneAppProject(
+        from draft: ProjectDraft,
+        parentDirectory: URL,
+        productName: String,
+        organizationIdentifier: String,
+        select: Bool = true
+    ) throws -> ProjectRecord {
+        guard draft.isValid else { throw ProjectFactoryError.emptyName }
+        let result = try appleAppScaffolder.create(
+            AppleAppScaffoldRequest(
+                parentDirectoryPath: parentDirectory.path,
+                productName: productName.trimmingCharacters(in: .whitespacesAndNewlines),
+                displayName: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                organizationIdentifier: organizationIdentifier.trimmingCharacters(
+                    in: .whitespacesAndNewlines
+                )
+            )
+        )
+        var iPhoneDraft = draft
+        iPhoneDraft.targets = [.iPhone]
+        let record = try ProjectFactory().makeRecord(
+            from: iPhoneDraft,
+            sourceLocation: result.rootPath
+        )
+        library.add(record, select: select)
+        return record
     }
 
     /// The app's icon from a picture the user picks (2026-11-10).

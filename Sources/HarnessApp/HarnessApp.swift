@@ -43,6 +43,10 @@ struct HarnessApp: App {
                         try? await Task.sleep(for: .seconds(60))
                     }
                 }
+                // Where AUTOPILOT asked for in a chat writes, chosen before anything is written (2026-12-23).
+                .sheet(item: Binding(get: { store.chatAutopilot.choice }, set: { if $0 == nil { store.closeAutopilotChoice() } })) { choice in
+                    ChatAutopilotSheet(store: store, choice: choice)
+                }
                 // The 「おまかせ」 run, presented from the scene so it starts even when the inspector view is
                 // not mounted (2026-12-16). The store owns the context and consumes pending requests.
                 .sheet(item: Binding(get: { store.autopilotFileEditContext }, set: { store.autopilotFileEditContext = $0 })) { context in

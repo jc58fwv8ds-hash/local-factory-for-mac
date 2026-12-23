@@ -4,16 +4,26 @@ import SwiftUI
 
 extension CommandComposer {
     var autopilotAvailable: Bool {
-        store.workspaceMode == .code && store.library.selectedRecord?.sourceLocation != nil
+        store.workspaceMode == .code ? store.library.selectedRecord?.sourceLocation != nil : store.chatAutopilotAvailable
     }
+
+    /// AUTOPILOT is what the next message is sent with.
+    var autopilotIsOn: Bool {
+        autopilotSelected && autopilotAvailable && (store.workspaceMode == .code || store.composerPurpose == .conversation)
+    }
+
+    /// In a chat, where it asks first where to write.
+    var asksWhereToWrite: Bool { store.workspaceMode == .chat && autopilotIsOn }
 
     func submit() {
         if store.isGenerating {
             store.stopGeneration()
         } else if instructionIsEmpty {
             fieldIsFocused = true
-        } else if autopilotSelected, autopilotAvailable,
-                  let record = store.library.selectedRecord {
+        } else if asksWhereToWrite {
+            store.chooseAutopilotDestination()
+        } else if autopilotIsOn, let record = store.library.selectedRecord {
+            store.chatAutopilot.asking[record.id] = nil   // asked here, not in a chat
             AutopilotRequests.shared.request(store.instruction, projectID: record.id)
             store.instruction = ""
         } else {
@@ -23,6 +33,7 @@ extension CommandComposer {
 
     var submitTitle: String {
         if store.isGenerating { return "止める ■" }
+        if asksWhereToWrite { return "書き込み先を選ぶ →" }
         if store.workspaceMode == .chat, store.composerPurpose == .conversation { return "送る →" }
         return "作る →"
     }
@@ -31,8 +42,10 @@ extension CommandComposer {
         Button(submitTitle, action: submit)
             .buttonStyle(.factoryMain)
             .disabled(!store.isGenerating && store.visualAttachments.isImporting)
-            .help(store.isGenerating ? "生成を停止" : autopilotSelected ? "計画から検証まで自動で進めます" : "AIへ送信")
-            .accessibilityIdentifier(autopilotSelected && !store.isGenerating
+            .help(store.isGenerating ? "生成を停止"
+                  : asksWhereToWrite ? "書き込み先を選ぶ画面を開きます。そこで始めるまで、何も書き込みません"
+                  : autopilotIsOn ? "計画から検証まで自動で進めます" : "AIへ送信")
+            .accessibilityIdentifier(autopilotIsOn && !store.isGenerating
                                      ? HarnessAccessibilityID.composerAutopilot
                                      : HarnessAccessibilityID.commandSubmit)
     }
@@ -42,17 +55,25 @@ extension CommandComposer {
     var modesRow: some View {
         HStack(spacing: 26) {
             if store.workspaceMode == .code {
-                modeButton("CONVERSATION", selected: !autopilotSelected || !autopilotAvailable) { autopilotSelected = false }
-                modeButton("AUTOPILOT", selected: autopilotSelected && autopilotAvailable) { autopilotSelected = true }
+                modeButton("CONVERSATION", selected: !autopilotIsOn) { autopilotSelected = false }
+                modeButton("AUTOPILOT", selected: autopilotIsOn) { autopilotSelected = true }
                     .disabled(!autopilotAvailable)
                     .help(autopilotAvailable ? "計画から検証まで自動で進めます" : "ソースのフォルダを読み込んだプロジェクトで使えます")
                 modeButton("IMAGE / FILM", selected: false) { store.selectedSection = .images }
             } else {
-                modeButton("CONVERSATION", selected: store.composerPurpose == .conversation) {
+                modeButton("CONVERSATION", selected: store.composerPurpose == .conversation && !autopilotIsOn) {
+                    autopilotSelected = false
                     store.composerPurpose = .conversation
                 }
+                modeButton("AUTOPILOT", selected: autopilotIsOn) {
+                    store.composerPurpose = .conversation
+                    autopilotSelected = true
+                }
+                .disabled(!autopilotAvailable)
+                .help(autopilotAvailable ? "アプリを作る・直すところまで自動で進めます。書き込み先は送るときに選びます" : "チャットを開くと使えます")
                 if store.availablePurposes.contains(.image) || store.availablePurposes.contains(.video) {
                     modeButton("IMAGE / FILM", selected: isGenerationPurpose) {
+                        autopilotSelected = false
                         if !isGenerationPurpose { store.composerPurpose = store.availablePurposes.contains(.image) ? .image : .video }
                     }
                 }
@@ -131,7 +152,9 @@ extension CommandComposer {
                     .disabled(store.isGenerating)
             }
             Spacer(minLength: 0)
-            if store.workspaceMode == .chat {
+            if asksWhereToWrite {
+                Text("書き込み先は送るときに選びます").factoryCaption()
+            } else if store.workspaceMode == .chat {
                 PurposeModelChip(purpose: store.composerPurpose, settings: store.purposeSettings)
             } else {
                 attachToggle("詳細", selected: isInspectorVisible) { isInspectorVisible.toggle() }

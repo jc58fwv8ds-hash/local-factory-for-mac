@@ -31,6 +31,8 @@ public struct ProjectRecord: Identifiable, Codable, Equatable, Sendable {
     /// nil for records saved before chats and code were separated: those are code projects.
     public var kind: ProjectKind?
     public var effectiveKind: ProjectKind { kind ?? .code }
+    /// Of a chat: the project its AUTOPILOT last wrote to, so the next request from it goes to the same one (2026-12-23).
+    public var autopilotProjectID: UUID?
 
     public init(
         project: HarnessProject,

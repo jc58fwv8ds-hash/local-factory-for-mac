@@ -16,8 +16,24 @@ enum CodeChatFollowUp {
             || cleaned.range(of: #"^(それ|これ|それら|そちら)(で|を|に)"#, options: .regularExpression) != nil
     }
 
+    /// In a chat the short words that only say 「go」 point back too: 「じゃあ作って」「お願い」「進めて」 after talking it over
+    /// (2026-12-23, AUTOPILOT from a chat). In a project's own chat 「進めて」 carries on with its last request instead.
+    static func pointsBackInChat(_ text: String) -> Bool {
+        let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return pointsBack(cleaned) || CodeChatIntent.isContinue(cleaned) || cleaned.range(
+            of: #"^(じゃあ?|では|それじゃあ?|それでは|うん|はい|よし|OK|ok|オッケー)?[、,。\s]*(お願い(します)?|頼む|(作って|つくって|進めて|やって|始めて|作成して)(ください|下さい|ほしい|欲しい|みて|くれ|ね|よ)?)[。.!！\s]*$"#,
+            options: .regularExpression) != nil
+    }
+
+    /// What the conversation is about, for a name: the last request that says what to make, or the last one of any kind.
+    static func subject(of conversation: [ConversationMessage]) -> String? {
+        let asked = conversation.filter { $0.role == .user && $0.origin == .user && !pointsBackInChat($0.content) }.map(\.content)
+        return asked.last { $0.range(of: "アプリ|ツール|ゲーム|(を|が)(作|つく|欲し|ほし)", options: .regularExpression) != nil } ?? asked.last
+    }
+
     /// The text to plan from, or nil when the message stands on its own.
-    static func request(_ text: String, conversation: [ConversationMessage]) -> String? {
+    static func request(_ text: String, conversation: [ConversationMessage],
+                        pointing pointsBack: (String) -> Bool = CodeChatFollowUp.pointsBack) -> String? {
         guard pointsBack(text) else { return nil }
         // The last thing the user asked for, and what was answered after it.
         // An earlier 「その案で作って」 is skipped: it points at the same request (2026-11-16: sent again after a stopped run).

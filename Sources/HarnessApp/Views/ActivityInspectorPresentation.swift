@@ -23,8 +23,8 @@ func fileChangeReviewView(
         currentRepairTargetID: context.currentRepairTargetID,
         artifactPlan: context.artifactPlan,
         startsAutopilotPlan: context.startsAutopilotPlan,
-        onAutopilotReport: { store.autopilotReported($0) },
-        onAutopilotEnded: { store.autopilotEnded(good: $0, closed: $1) },
+        onAutopilotReport: { store.autopilotReported($0, projectID: context.projectID) },
+        onAutopilotEnded: { store.autopilotEnded(good: $0, closed: $1, projectID: context.projectID) },
         onApplied: {
             store.recordAppliedFileChange($0, projectID: context.projectID)
         },
