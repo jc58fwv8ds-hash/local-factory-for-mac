@@ -1,80 +1,75 @@
 import AppKit
 import SwiftUI
 
-/// The card under 「◯◯をインストールして」 (#49): Homebrew cask candidates with where each comes from; install only on
+/// The entry under 「◯◯をインストールして」 (#49): Homebrew cask candidates with where each comes from; install only on
 /// the button, then the signature and notarization checks.
 struct AppInstallCard: View {
     let change: AppInstallChange
     @Bindable var store: WorkspaceStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "shippingbox")
-                Text("アプリのインストール").font(.harness(.subheadline, weight: .semibold))
-                Text(change.query).font(.harness(.caption)).foregroundStyle(.secondary)
-                Spacer()
-            }
-            switch change.status {
-            case .searching:
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Homebrew で候補を探しています。まだ何もダウンロードしていません。").font(.harness(.caption)).foregroundStyle(.secondary)
-                }
-            case .failed(let message):
-                Text(message).font(.harness(.caption)).foregroundStyle(.secondary)
-            case .discarded:
-                Text("インストールはやめました。").font(.harness(.caption)).foregroundStyle(.secondary)
-            case .ready, .installing:
-                ForEach(change.candidates) { candidate in
-                    Button { if change.status == .ready { change.selected = candidate.token } } label: {
-                        HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: change.selected == candidate.token ? "largecircle.fill.circle" : "circle")
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(candidate.name)  \(candidate.version)").font(.harness(.caption, weight: .semibold))
-                                if !candidate.summary.isEmpty { Text(candidate.summary).font(.harness(.caption)) }
-                                Text("公式サイト: \(candidate.homepage)").font(.harness(.caption)).foregroundStyle(.secondary)
-                                Text("ダウンロード元: \(candidate.downloadHost)").font(.harness(.caption)).foregroundStyle(.secondary)
-                                if !candidate.hasChecksum {
-                                    Text("この配布物はチェックサムで確かめられません(配布元が版ごとの値を出していません)")
-                                        .font(.harness(.caption)).foregroundStyle(.orange)
-                                }
-                                if candidate.installed { Text("すでに入っています").font(.harness(.caption)).foregroundStyle(.secondary) }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(6)
-                    .background(Color.primary.opacity(change.selected == candidate.token ? 0.07 : 0.03), in: Rectangle())
-                }
-                HStack(spacing: 8) {
+        FactoryEntry(label: "Factory — インストール", note: change.query) {
+            VStack(alignment: .leading, spacing: 10) {
+                switch change.status {
+                case .searching:
+                    FactoryProgress(text: "Homebrew で候補を探しています。まだ何もダウンロードしていません")
+                case .failed(let message):
+                    FactoryAttention(title: "インストールできませんでした", lines: [message], isFailure: true)
+                case .discarded:
+                    Text("インストールはやめました。").factoryBody(dim: true)
+                case .ready, .installing:
+                    VStack(spacing: 0) { ForEach(change.candidates) { row($0) } }.factoryLine(.top)
                     if change.status == .installing {
-                        ProgressView().controlSize(.small)
-                        Text("インストールしています(Homebrew がダウンロードを確かめてから入れます)").font(.harness(.caption))
+                        FactoryProgress(text: "インストールしています(Homebrew がダウンロードを確かめてから入れます)")
                     } else {
-                        Button("インストールする") { Task { await store.installApp(change) } }
-                            .buttonStyle(.bordered)
-                            .disabled(change.selected == nil)
-                        Button("やめる") { store.discardAppInstall(change) }
+                        FactoryLinks {
+                            Button("インストールする") { Task { await store.installApp(change) } }
+                                .buttonStyle(.factoryBox).padding(.trailing, 6)
+                                .disabled(change.selected == nil)
+                            Button("やめる") { store.discardAppInstall(change) }
+                        }
                     }
-                }
-                .controlSize(.small)
-            case .installed(let checks):
-                ForEach(checks, id: \.app) { check in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(URL(fileURLWithPath: check.app).lastPathComponent).font(.harness(.caption, weight: .semibold))
-                        Text("署名: \(check.signed ? "確認済み" : "確認できません")、Apple の公証: \(check.notarized ? "確認済み" : "確認できません")")
-                            .font(.harness(.caption)).foregroundStyle(check.signed && check.notarized ? Color.secondary : Color.orange)
+                case .installed(let checks):
+                    ForEach(checks, id: \.app) { check in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(URL(fileURLWithPath: check.app).lastPathComponent).font(.harness(size: 13)).foregroundStyle(FactoryDesign.rowText)
+                            Text("署名: \(check.signed ? "確認済み" : "確認できません")、Apple の公証: \(check.notarized ? "確認済み" : "確認できません")")
+                                .font(.harness(size: 11)).foregroundStyle(check.signed && check.notarized ? FactoryDesign.caption : FactoryDesign.failed)
+                        }
                     }
-                }
-                if let first = checks.first {
-                    Button("開く") { NSWorkspace.shared.open(URL(fileURLWithPath: first.app)) }.controlSize(.small)
+                    if let first = checks.first {
+                        FactoryLinks { Button("開く") { NSWorkspace.shared.open(URL(fileURLWithPath: first.app)) } }
+                    }
                 }
             }
         }
-        .padding(12)
-        .background(.background, in: Rectangle())
-        .overlay(Rectangle().stroke(.quaternary))
+    }
+
+    private func row(_ candidate: AppInstaller.Candidate) -> some View {
+        let isSelected = change.selected == candidate.token
+        return Button { if change.status == .ready { change.selected = candidate.token } } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(candidate.name)  \(candidate.version)").font(.harness(size: 13)).foregroundStyle(isSelected ? .white : FactoryDesign.rowText)
+                    if !candidate.summary.isEmpty { Text(candidate.summary) }
+                    Text("公式サイト: \(candidate.homepage)")
+                    Text("ダウンロード元: \(candidate.downloadHost)")
+                    if !candidate.hasChecksum {
+                        Text("この配布物はチェックサムで確かめられません(配布元が版ごとの値を出していません)").foregroundStyle(FactoryDesign.failed)
+                    }
+                    if candidate.installed { Text("すでに入っています") }
+                }
+                .font(.harness(size: 11)).foregroundStyle(FactoryDesign.caption).multilineTextAlignment(.leading)
+                Spacer(minLength: 14)
+                Text(isSelected ? "選択中" : "選ぶ").font(.harness(size: 11)).tracking(1.6)
+                    .foregroundStyle(isSelected ? .white : FactoryDesign.link)
+            }
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+            .factoryLine(.bottom)
+            .rowHover()
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

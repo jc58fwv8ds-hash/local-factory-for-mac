@@ -17,55 +17,40 @@ struct DogfoodShadowView: View {
     @State private var explorationMilliseconds: Int?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("開発モード · Shadow")
-                    .font(.harness(.title2, weight: .semibold))
-                Text("Local Factoryが作業案を作ります。この段階ではファイルの編集やAIの実行はしません。")
-                    .foregroundStyle(.secondary)
-                Text(rootPath.isEmpty ? "Candidateのソースフォルダを選んでください" : rootPath)
-                    .font(.harness(.caption))
-                    .textSelection(.enabled)
-                Button("フォルダを選ぶ") { chooseFolder() }
-                TextField("何を直したいですか？", text: $objective, axis: .vertical)
-                    .lineLimit(3...6)
-                    .textFieldStyle(.roundedBorder)
-                Button("Shadowで作業案を作る") { createPlan() }
-                    .buttonStyle(.bordered)
-                    .disabled(isPlanning || selectedFolder == nil
-                              || objective.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if isPlanning {
-                    ProgressView("候補ファイルを調べています")
-                    Text(progressPath).font(.harness(.caption)).foregroundStyle(.secondary)
-                }
-                if let errorMessage {
-                    Text(errorMessage).foregroundStyle(.red)
-                }
-                if let result {
-                    Divider()
-                    Label("作業案を保存しました", systemImage: "doc.text")
-                        .font(.harness(.headline))
-                    if let explorationMilliseconds {
-                        Text("候補の調査: \(explorationMilliseconds) ms")
-                            .font(.harness(.caption)).foregroundStyle(.secondary)
-                    }
-                    Text("担当候補: \(result.route.route.rawValue) · \(result.route.reason)")
-                    Text("候補ファイル")
-                        .font(.harness(.headline))
-                    ForEach(result.selectedFiles, id: \.self) { Text($0).font(.harness(.caption)).textSelection(.enabled) }
-                    Text("確認候補")
-                        .font(.harness(.headline))
-                    ForEach(result.selectedTests, id: \.self) { Text($0).font(.harness(.caption)).textSelection(.enabled) }
-                    ForEach(result.risks, id: \.self) { Text($0).foregroundStyle(.orange) }
-                    if let resultPath {
-                        Text("記録: \(resultPath)").font(.harness(.caption)).textSelection(.enabled)
-                    }
-                }
+        FactoryScreen {
+            FactoryHead(eyebrow: "Developer — Shadow", title: "開発", sub: Text("作業案を作るだけで、ファイルの編集やAIの実行はしません")) {
+                Button("フォルダを選ぶ", action: chooseFolder)
             }
-            .frame(maxWidth: 800, alignment: .leading)
-            .padding(28)
+            FactoryGenerationBar(prompt: "何を直したいですか？", text: $objective, button: "作業案を作る →",
+                                 isEnabled: !isPlanning && selectedFolder != nil, submit: createPlan) { EmptyView() }
+            Text(rootPath.isEmpty ? "Candidateのソースフォルダを選んでください" : rootPath)
+                .factoryCaption().textSelection(.enabled).padding(.top, 11)
+            if isPlanning { FactoryProgress(text: "候補ファイルを調べています　\(progressPath)").padding(.top, 20) }
+            if let errorMessage {
+                FactoryAttention(title: "作業案を作れませんでした", lines: [errorMessage], isFailure: true).padding(.top, 20)
+            }
+            if let result { plan(result) }
         }
         .onAppear { if rootPath.isEmpty { rootPath = sourcePath ?? "" } }
+    }
+
+    @ViewBuilder private func plan(_ result: DogfoodShadowResult) -> some View {
+        FactoryEntry(label: "Plan — 保存した作業案", note: explorationMilliseconds.map { "候補の調査 \($0) ms" }, spacing: 10) {
+            Text("担当候補：\(result.route.route.rawValue) ／ \(result.route.reason)").factoryBody()
+            if !result.risks.isEmpty { FactoryAttention(title: "気をつけること", lines: result.risks) }
+            if let resultPath { Text("記録：\(resultPath)").factoryCaption().textSelection(.enabled) }
+        }
+        files("Files — 候補ファイル", result.selectedFiles)
+        files("Checks — 確認候補", result.selectedTests)
+    }
+
+    private func files(_ label: String, _ paths: [String]) -> some View {
+        FactoryEntry(label: label) {
+            ForEach(Array(paths.enumerated()), id: \.offset) { index, path in
+                FactoryIndexLine(number: String(format: "%02d", index + 1), title: path)
+            }
+            .textSelection(.enabled)
+        }
     }
 
     private func chooseFolder() {
@@ -106,7 +91,7 @@ struct DogfoodShadowView: View {
                 explorationMilliseconds = saved.explorationMilliseconds
                 errorMessage = nil
             case let .failed(message):
-                errorMessage = "作業案を作れませんでした: \(message)"
+                errorMessage = message
             }
             isPlanning = false
         }

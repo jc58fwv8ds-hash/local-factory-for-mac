@@ -7,30 +7,30 @@ struct StudioView: View {
     @State var isShowingPreview = false
     @State var isShowingConventions = false
     @State var isShowingSchedules = false
-    @AppStorage(StudioLayout.sidebarKey) var isSidebarVisible = true
-    @AppStorage(StudioLayout.inspectorKey) var isInspectorVisible = false
 
     var body: some View {
         VStack(spacing: 0) {
-            if store.workspaceMode != .chat {
-                projectHead
-            } else {
-                topBar
+            Group {
+                if store.workspaceMode == .chat { chatHead } else { projectHead }
             }
+            .padding(.horizontal, 30).padding(.top, 30)
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 0) {
                         ConversationView(store: store, onEditPlan: { isShowingWorkPlanEditor = true })
                         Color.clear.frame(height: 1).id(StudioLayout.bottomID)
                     }
                     .frame(maxWidth: StudioLayout.chatWidth)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 30)
-                    .padding(.vertical, 10)
+                    .padding(.top, 10).padding(.bottom, 4)
                 }
                 .defaultScrollAnchor(.bottom)
                 .onChange(of: store.project.conversation.count) { _, _ in
                     withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(StudioLayout.bottomID, anchor: .bottom) }
+                }
+                .onChange(of: store.isGeneratingSelectedProject) { _, _ in
+                    proxy.scrollTo(StudioLayout.bottomID, anchor: .bottom)
                 }
                 .onChange(of: store.streamingResponse) { _, _ in
                     proxy.scrollTo(StudioLayout.bottomID, anchor: .bottom)
@@ -41,14 +41,15 @@ struct StudioView: View {
                 .frame(maxWidth: StudioLayout.chatWidth)
                 .frame(maxWidth: .infinity)
         }
-        .background(FactoryStageBackground())
-        .orbitingLight(active: isWorking)
         .sheet(isPresented: $isShowingWorkPlanEditor) {
             WorkPlanEditorView(store: store)
         }
+        .sheet(isPresented: $isShowingPreview) {
+            SimulatorView(provider: store.simulatorProvider)
+        }
     }
 
-    /// Running vs. waiting-for-decision, from the store's existing state (ProductionStatusBar).
+    /// Running vs. waiting-for-decision, from the store's existing state (ProductionState).
     var productionState: ProductionState {
         ProductionState.derive(
             isGenerating: store.isGeneratingSelectedProject,
@@ -59,103 +60,71 @@ struct StudioView: View {
             workItems: store.project.workItems)
     }
 
-    /// The orbiting light runs while anything is being made: a reply, a chat change,
-    /// or any model/media job the inference indicator is tracking (file edits and
-    /// validation included — the first cut only watched chat, so it stayed dark
-    /// through most real work).
-    private var isWorking: Bool {
-        store.isGeneratingSelectedProject
-            || store.chatChanges.values.contains { $0.status == .running }
-            || InferenceIndicator.shared.isActive
-    }
-
     /// The project's conventions (backlog #12): sent with every code-change instruction; each can be removed.
     var conventionList: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("このプロジェクトの約束ごと").font(.harness(.headline))
-            Text("修正を頼むたびに、AI への指示に添えます。違っていれば消してください。")
-                .font(.harness(.caption)).foregroundStyle(.secondary)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(store.project.conventions ?? [], id: \.self) { convention in
-                        HStack(alignment: .top) {
-                            Text(convention).font(.harness(.caption)).textSelection(.enabled)
-                            Spacer()
-                            Button { store.forgetConvention(convention) } label: { Image(systemName: "xmark.circle") }
-                                .buttonStyle(.borderless)
-                                .help("この約束ごとを消す")
-                        }
-                    }
+        StudioNoteList(title: "約束ごと", note: "修正を頼むたびに、AI への指示に添えます。違っていれば消してください。") {
+            ForEach(store.project.conventions ?? [], id: \.self) { convention in
+                StudioNoteLine(remove: "この約束ごとを消す") { store.forgetConvention(convention) } content: {
+                    Text(convention)
                 }
             }
         }
-        .padding(16)
-        .popupSurface(width: 420, maxHeight: 320)
     }
 
     var scheduleList: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("予約した指示").font(.harness(.headline))
-            Text("時間になると案をカードで出します。ファイルが変わるのは「適用する」を押したときだけです。")
-                .font(.harness(.caption)).foregroundStyle(.secondary)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(store.scheduledInstructions) { booking in
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(booking.schedule.description).font(.harness(.caption)).bold()
-                                Text(booking.instruction).font(.harness(.caption)).textSelection(.enabled)
-                                if let next = booking.nextRun(after: max(Date(), booking.lastRun ?? booking.created)) {
-                                    Text("次回 \(next.formatted(date: .abbreviated, time: .shortened))")
-                                        .font(.harness(.caption)).foregroundStyle(.secondary)
-                                }
-                            }
-                            Spacer()
-                            Button { store.cancelScheduledInstruction(booking.id) } label: { Image(systemName: "xmark.circle") }
-                                .buttonStyle(.borderless)
-                                .help("この予約を取り消す")
-                        }
+        StudioNoteList(title: "予約した指示",
+                       note: "時間になると案をカードで出します。ファイルが変わるのは「適用する」を押したときだけです。") {
+            ForEach(store.scheduledInstructions) { booking in
+                StudioNoteLine(remove: "この予約を取り消す") { store.cancelScheduledInstruction(booking.id) } content: {
+                    Text(booking.schedule.description).foregroundStyle(.white)
+                    Text(booking.instruction)
+                    if let next = booking.nextRun(after: max(Date(), booking.lastRun ?? booking.created)) {
+                        Text("次回 \(next.formatted(date: .abbreviated, time: .shortened))").foregroundStyle(FactoryDesign.dim)
                     }
                 }
             }
         }
-        .padding(16)
+    }
+}
+
+/// The two short lists that open from the head: what is remembered, each with a way to remove it.
+private struct StudioNoteList<Content: View>: View {
+    let title: String
+    let note: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).factoryLabel()
+            Text(note).font(.harness(size: 11)).lineSpacing(5).foregroundStyle(FactoryDesign.caption)
+                .padding(.top, 8).padding(.bottom, 12)
+            ScrollView { VStack(alignment: .leading, spacing: 0) { content } }
+        }
+        .padding(20)
         .popupSurface(width: 420, maxHeight: 320)
     }
+}
 
+private struct StudioNoteLine<Content: View>: View {
+    let remove: String
+    let action: () -> Void
+    @ViewBuilder let content: Content
 
-    /// Chat mode's slim bar. Code mode's controls live in the project head.
-    private var topBar: some View {
-        HStack(spacing: 10) {
-            Button { isSidebarVisible.toggle() } label: { Image(systemName: "sidebar.left") }
-                .buttonStyle(.borderless)
-                .foregroundStyle(FactoryDesign.muted)
-                .help(isSidebarVisible ? "サイドバーを閉じる" : "サイドバーを開く")
-            if !isSidebarVisible || isWorking {
-                FactoryLogoView(isWorking: isWorking, height: 34)
-                    .help(isWorking ? "処理中" : "Local Factory")
-            }
-            Text(store.project.name).font(.harness(size: 15, weight: .light)).lineLimit(1)
-            Spacer(minLength: 12)
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) { content }
+                .font(.harness(size: 12.5)).foregroundStyle(FactoryDesign.rowText).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("消す", action: action).buttonStyle(.factoryLink(FactoryDesign.quiet)).help(remove).accessibilityLabel(remove)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .overlay(alignment: .bottom) { Rectangle().fill(FactoryDesign.hairline).frame(height: 1) }
-    }
-
-    func symbol(for platform: TargetPlatform) -> String {
-        switch platform {
-        case .macOS: "macbook"
-        case .iPhone: "iphone"
-        case .appleWatch: "applewatch"
-        case .web: "globe"
-        }
+        .padding(.vertical, 6)
+        .factoryLine(.top)
     }
 }
 
 /// Layout of the chat-centered project screen (2026-10-08).
 enum StudioLayout {
-    static let sidebarKey = "ui.studio.sidebarVisible"
+    static let sidebarKey = "ui.shell.leftColumnVisible"
     static let inspectorKey = "ui.studio.inspectorVisible.v2" // v2: folded by default (mock Screen 01 has no right column)
     static let chatWidth: CGFloat = 1200
     static let bottomID = "studio.chat.bottom"
@@ -168,6 +137,6 @@ extension View {
         frame(width: width)
             .frame(idealHeight: maxHeight, maxHeight: maxHeight)
             .fixedSize(horizontal: false, vertical: true)
-            .background(Color.black.ignoresSafeArea())
+            .background(FactoryDesign.black.ignoresSafeArea())
     }
 }

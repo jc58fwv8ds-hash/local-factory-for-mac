@@ -19,168 +19,45 @@ enum ProjectLibraryScope: String, CaseIterable, Identifiable {
     }
 }
 
-struct ProjectLibraryHeader: View {
-    let activeCount: Int
-    let archivedCount: Int
-    let trashedCount: Int
-    let onImport: () -> Void
-    let onCreate: () -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            VStack(alignment: .leading, spacing: 9) {
-                Text("プロジェクト")
-                    .font(.harness(size: 30, weight: .bold))
-                    .accessibilityIdentifier(HarnessAccessibilityID.projectLibrary)
-                Text("アイデア、制作中、休止中の仕事をひとつの場所で管理します。")
-                    .font(.harness(.subheadline))
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 8) {
-                    ProjectCountBadge(title: "制作中", count: activeCount, color: .accentColor)
-                    ProjectCountBadge(title: "保管", count: archivedCount, color: .blue)
-                    if trashedCount > 0 {
-                        ProjectCountBadge(title: "ゴミ箱", count: trashedCount, color: .secondary)
-                    }
-                }
-            }
-            Spacer()
-            Button(action: onImport) {
-                Label("既存フォルダを追加", systemImage: "folder.badge.plus")
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier(HarnessAccessibilityID.projectImport)
-            Button(action: onCreate) {
-                Label("新規プロジェクト", systemImage: "plus")
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier(HarnessAccessibilityID.projectCreate)
-        }
-    }
-}
-
-private struct ProjectCountBadge: View {
-    let title: String
-    let count: Int
-    let color: Color
-
-    var body: some View {
-        Text("\(title) \(count)")
-            .font(.harness(.caption2, weight: .semibold))
-            .foregroundStyle(color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(color.opacity(0.09), in: Rectangle())
-    }
-}
-
 struct ProjectLibraryControls: View {
     @Binding var searchText: String
     @Binding var scope: ProjectLibraryScope
     @Binding var sort: ProjectLibrarySort
 
     var body: some View {
-        HStack(spacing: 14) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("プロジェクトを検索", text: $searchText)
-                    .textFieldStyle(.plain)
-                    .accessibilityIdentifier(HarnessAccessibilityID.projectSearch)
-                if !searchText.isEmpty {
-                    Button {
-                        searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("検索を消去")
-                }
+        HStack(spacing: 22) {
+            FactoryField(prompt: "プロジェクトを検索", text: $searchText)
+                .accessibilityIdentifier(HarnessAccessibilityID.projectSearch)
+            if !searchText.isEmpty { Button("消す") { searchText = "" }.accessibilityLabel("検索を消去") }
+            ForEach(ProjectLibraryScope.allCases) { item in
+                Button(item.rawValue) { scope = item }.buttonStyle(.factoryMode(isSelected: scope == item))
+                    .accessibilityAddTraits(scope == item ? .isSelected : [])
             }
-            .padding(.horizontal, 11)
-            .frame(height: 34)
-            .background(.background.opacity(0.75), in: Rectangle())
-            .overlay(Rectangle().stroke(.quaternary))
-            .frame(maxWidth: 330)
-
-            Picker("表示", selection: $scope) {
-                ForEach(ProjectLibraryScope.allCases) { item in
-                    Text(item.rawValue).tag(item)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 450)
-
-            Spacer()
-
-            Menu {
-                Picker("並び順", selection: $sort) {
-                    ForEach(ProjectLibrarySort.allCases) { option in
-                        Text(option.rawValue).tag(option)
-                    }
-                }
-            } label: {
-                Label(sort.rawValue, systemImage: "arrow.up.arrow.down")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+            FactoryChoice(label: "並び順", options: ProjectLibrarySort.allCases.map { ($0, $0.rawValue) }, selection: $sort)
         }
-        .padding(12)
-        .background(Color(white: 0.035), in: Rectangle())
-        .overlay(Rectangle().stroke(.quaternary))
+        .padding(.vertical, 18)
+        .factoryLine(.top, FactoryDesign.glassLineStrong)
+        .factoryLine(.bottom, FactoryDesign.glassLineStrong)
+        .padding(.top, 24)
     }
 }
 
+/// What the App has to say, over the top of the work area: words on black, no colour of its own.
 struct WorkspaceNoticeBanner: View {
     let notice: WorkspaceNotice
     let onDismiss: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol)
-                .foregroundStyle(color)
-            Text(notice.message)
-                .font(.harness(.subheadline, weight: .medium))
-            Spacer()
-            Button(action: onDismiss) {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("通知を閉じる")
+        HStack(alignment: .firstTextBaseline, spacing: 18) {
+            Text(notice.message).font(.harness(size: 13)).lineSpacing(5)
+                .foregroundStyle(notice.kind == .error ? FactoryDesign.failed : FactoryDesign.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("閉じる", action: onDismiss).accessibilityLabel("通知を閉じる")
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 42)
-        .background(color.opacity(0.08), in: Rectangle())
-        .overlay(Rectangle().stroke(color.opacity(0.18)))
-    }
-
-    private var color: Color {
-        switch notice.kind {
-        case .success: .green
-        case .information: .blue
-        case .error: .red
-        }
-    }
-
-    private var symbol: String {
-        switch notice.kind {
-        case .success: "checkmark.circle.fill"
-        case .information: "info.circle.fill"
-        case .error: "exclamationmark.triangle.fill"
-        }
-    }
-}
-
-struct ProjectSectionHeading: View {
-    let title: String
-    let subtitle: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.harness(.headline))
-            Text(subtitle).font(.harness(.caption)).foregroundStyle(.secondary)
-        }
+        .padding(.horizontal, 18).padding(.vertical, 10)
+        .background(FactoryDesign.black)
+        .overlay { Rectangle().strokeBorder(FactoryDesign.selectionLine, lineWidth: 1) }
     }
 }
 
@@ -189,23 +66,11 @@ struct ProjectLibraryEmptyState: View {
     let onCreate: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: hasSearch ? "magnifyingglass" : "square.stack.3d.up")
-                .font(.harness(size: 34, weight: .light))
-                .foregroundStyle(Color.accentColor)
-            Text(hasSearch ? "一致するプロジェクトがありません" : "この分類にプロジェクトはありません")
-                .font(.harness(.headline))
-            Text(hasSearch ? "検索語や表示分類を変えてみてください。" : "新しいアイデアから制作を始められます。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-            if !hasSearch {
-                Button("新規プロジェクトを作成", action: onCreate)
-                    .buttonStyle(.bordered)
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            Text(hasSearch ? "一致するプロジェクトがありません。検索語や表示する分類を変えてみてください。"
+                 : "この分類にプロジェクトはありません。新しいアイデアから制作を始められます。").factoryBody(dim: true)
+            if !hasSearch { FactoryLinks { Button("新規プロジェクトを作成", action: onCreate) } }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 46)
-        .background(.background.opacity(0.7), in: Rectangle())
-        .overlay(Rectangle().stroke(.quaternary))
+        .padding(.vertical, 26)
     }
 }

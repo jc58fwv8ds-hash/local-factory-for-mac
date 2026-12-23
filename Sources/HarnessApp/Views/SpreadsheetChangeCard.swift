@@ -1,68 +1,49 @@
 import AppKit
 import SwiftUI
 
-/// The card under a spreadsheet edit: the before → after cells, and apply (new file) / discard / undo.
+/// The entry under a spreadsheet edit: the before → after cells, and apply (new file) / discard / undo.
 struct SpreadsheetChangeCard: View {
     let change: SpreadsheetChange
     @Bindable var store: WorkspaceStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "tablecells")
-                Text("セルの書き換え").font(.harness(.subheadline, weight: .semibold))
-                Text(change.source.lastPathComponent).font(.harness(.caption)).foregroundStyle(.secondary)
-                Spacer()
-                Text(statusText).font(.harness(.caption, weight: .medium)).foregroundStyle(.secondary)
-            }
-            switch change.status {
-            case .running:
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("書き換えるセルを考えています。ファイルはまだ変更していません。").font(.harness(.caption)).foregroundStyle(.secondary)
-                }
-                Button("止める", systemImage: "stop.fill") { store.discardSpreadsheetChange(change) }.controlSize(.small)
-            case .failed(let message):
-                Text(message).font(.harness(.caption)).foregroundStyle(.secondary)
-            case .discarded:
-                Text("この書き換え案は使いません。").font(.harness(.caption)).foregroundStyle(.secondary)
-            case .ready, .applied:
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(change.changes.prefix(40).enumerated()), id: \.offset) { _, cell in
-                        HStack(spacing: 6) {
-                            Text("\(cell.sheet) \(cell.cell)").frame(width: 120, alignment: .leading)
-                            Text(cell.before.isEmpty ? "(空)" : cell.before).foregroundStyle(.secondary).lineLimit(1)
-                            Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                            Text(cell.after).lineLimit(1)
+        FactoryEntry(label: "Factory — セルの書き換え", note: "\(change.source.lastPathComponent) ／ \(statusWord)") {
+            VStack(alignment: .leading, spacing: 10) {
+                switch change.status {
+                case .running:
+                    FactoryProgress(text: "書き換えるセルを考えています。ファイルはまだ変更していません")
+                    FactoryLinks { Button("止める") { store.discardSpreadsheetChange(change) } }
+                case .failed(let message):
+                    FactoryAttention(title: "作れませんでした", lines: [message], isFailure: true)
+                case .discarded:
+                    Text("この書き換え案は使いません。").factoryBody(dim: true)
+                case .ready, .applied:
+                    VStack(spacing: 0) {
+                        ForEach(Array(change.changes.prefix(40).enumerated()), id: \.offset) { _, cell in
+                            FactoryChangeLine(place: "\(cell.sheet) \(cell.cell)", before: cell.before.isEmpty ? "(空)" : cell.before, after: cell.after)
                         }
-                        .font(.harness(.caption).monospaced())
                     }
-                    if change.changes.count > 40 {
-                        Text("ほか \(change.changes.count - 40) か所").font(.harness(.caption2)).foregroundStyle(.secondary)
-                    }
+                    .factoryLine(.top)
+                    if change.changes.count > 40 { Text("ほか \(change.changes.count - 40) か所").factoryCaption() }
                     if change.edits.contains(where: { $0.formula != nil }) {
-                        Text("数式の結果は、Excel で開いたときに計算されます。").font(.harness(.caption2)).foregroundStyle(.secondary)
+                        Text("数式の結果は、Excel で開いたときに計算されます。").factoryCaption()
+                    }
+                    FactoryLinks {
+                        if change.status == .ready {
+                            Button("適用する(新しいファイルに書き出す)") { store.applySpreadsheetChange(change) }
+                                .buttonStyle(.factoryBox).padding(.trailing, 6)
+                            Button("やめる") { store.discardSpreadsheetChange(change) }
+                        } else if case .applied(let url) = change.status {
+                            Button("Finder で表示") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                            Button("取り消す") { store.revertSpreadsheetChange(change) }
+                        }
                     }
                 }
-                HStack(spacing: 8) {
-                    if change.status == .ready {
-                        Button("適用する(新しいファイルに書き出す)") { store.applySpreadsheetChange(change) }
-                            .buttonStyle(.bordered)
-                        Button("やめる") { store.discardSpreadsheetChange(change) }
-                    } else if case .applied(let url) = change.status {
-                        Button("Finder で表示") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                        Button("取り消す") { store.revertSpreadsheetChange(change) }
-                    }
-                }
-                .controlSize(.small)
             }
         }
-        .padding(12)
-        .background(.background, in: Rectangle())
-        .overlay(Rectangle().stroke(.quaternary))
     }
 
-    private var statusText: String {
+    private var statusWord: String {
         switch change.status {
         case .running: "作業中"
         case .ready: "下見・未適用"

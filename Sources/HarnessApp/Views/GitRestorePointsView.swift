@@ -13,23 +13,22 @@ struct GitRestorePointsView: View {
     @State private var isRestoringAll = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
+        FactorySheet(eyebrow: "Git — Restore points", title: "復元ポイント",
+                     sub: "Local Factory が保存前に保持したファイル内容です。", onClose: { dismiss() }) {
             if let errorMessage {
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.red)
-                    .padding(.horizontal, 18)
-                    .padding(.top, 12)
+                FactoryAttention(title: "元に戻せませんでした", lines: [errorMessage], isFailure: true).padding(.top, 20)
             }
-            ScrollView {
-                LazyVStack(spacing: 10) {
-                    ForEach(checkpoints) { checkpoint in
-                        checkpointRow(checkpoint)
-                    }
-                }
-                .padding(18)
+            FactoryEntry(label: "Points — \(checkpoints.count) 件", isLast: true) {
+                ForEach(checkpoints) { checkpointRow($0) }
+            }
+        } footer: {
+            Spacer(minLength: 0)
+            if isRestoringAll {
+                Text("戻しています").factoryCaption()
+            } else {
+                Button("すべて元に戻す") { isConfirmingRestoreAll = true }
+                    .buttonStyle(.factoryBox)
+                    .disabled(checkpoints.isEmpty || restoringCheckpointID != nil)
             }
         }
         .frame(minWidth: 620, minHeight: 460)
@@ -62,63 +61,24 @@ struct GitRestorePointsView: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(.harness(.title2))
-                .foregroundStyle(Color.accentColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Git復元ポイント")
-                    .font(.harness(.headline))
-                Text("Local Factoryが保存前に保持したファイル内容です。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if isRestoringAll {
-                ProgressView().controlSize(.small)
-            } else {
-                Button("すべて元に戻す") { isConfirmingRestoreAll = true }
-                    .buttonStyle(.bordered)
-                    .disabled(checkpoints.isEmpty || restoringCheckpointID != nil)
-            }
-            Button("完了") { dismiss() }
-                .keyboardShortcut(.cancelAction)
-        }
-        .padding(16)
-    }
-
     private func checkpointRow(_ checkpoint: GitFileCheckpoint) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "point.3.connected.trianglepath.dotted")
-                .font(.harness(.title3))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .firstTextBaseline, spacing: 18) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(checkpoint.relativePath)
-                    .font(.harness(.subheadline, weight: .semibold).monospaced())
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                HStack(spacing: 8) {
-                    Text(checkpoint.createdAt, style: .relative)
-                    Text(checkpoint.shortObjectID)
-                        .monospaced()
-                }
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
+                    .font(.system(size: 12, design: .monospaced)).foregroundStyle(FactoryDesign.rowText)
+                    .lineLimit(1).truncationMode(.middle)
+                (Text(checkpoint.createdAt, style: .relative) + Text(" 前 ／ \(checkpoint.shortObjectID)")).factoryCaption()
             }
-            Spacer()
+            Spacer(minLength: 0)
             if restoringCheckpointID == checkpoint.id {
-                ProgressView().controlSize(.small)
+                Text("戻しています").factoryCaption()
             } else {
                 Button("復元") { pendingCheckpoint = checkpoint }
-                    .buttonStyle(.bordered)
                     .disabled(restoringCheckpointID != nil || isRestoringAll)
             }
         }
-        .padding(12)
-        .background(.secondary.opacity(0.045), in: Rectangle())
-        .overlay(Rectangle().stroke(.quaternary))
+        .padding(.vertical, 9)
+        .factoryLine(.bottom)
     }
 
     private func restore(_ checkpoint: GitFileCheckpoint) async {

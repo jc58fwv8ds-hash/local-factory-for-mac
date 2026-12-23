@@ -10,6 +10,7 @@ enum HarnessTextStyle {
     case subheadline
     case caption
     case caption2
+    case entry // mock thread body: 14
 
     var size: CGFloat {
         switch self {
@@ -20,46 +21,54 @@ enum HarnessTextStyle {
         case .subheadline: 12
         case .caption: 11
         case .caption2: 10
+        case .entry: 14
         }
     }
 
     var defaultWeight: HarnessFontWeight {
-        self == .headline ? .semibold : .regular
+        switch self {
+        case .headline: .semibold
+        case .entry: .reading
+        default: .regular
+        }
     }
 }
 
+/// Mock v2 weights: 300 for the interface, 400 for the text one reads, 200 for the screen titles.
 enum HarnessFontWeight {
+    case thin
     case light
     case regular
+    case reading
     case medium
     case semibold
     case bold
 
-    var appKitWeight: NSFont.Weight {
+    var helveticaName: String {
         switch self {
-        case .light: .light
-        case .regular: .light
-        case .medium: .regular
-        case .semibold: .medium
-        case .bold: .semibold
+        case .thin: "HelveticaNeue-Thin"
+        case .light, .regular: "HelveticaNeue-Light"
+        case .reading, .medium: "HelveticaNeue"
+        case .semibold, .bold: "HelveticaNeue-Medium"
         }
     }
 
     var hiraginoName: String {
         switch self {
-        case .light: "HiraginoSans-W2"
-        case .regular: "HiraginoSans-W2"
-        case .medium: "HiraginoSans-W3"
-        case .semibold: "HiraginoSans-W4"
-        case .bold: "HiraginoSans-W5"
+        case .thin: "HiraginoSans-W2"
+        case .light, .regular: "HiraginoSans-W3"
+        case .reading, .medium: "HiraginoSans-W4"
+        case .semibold, .bold: "HiraginoSans-W5"
         }
     }
 
-    var appleGaramondCandidates: [String] {
+    /// Only if Helvetica Neue is missing.
+    var systemWeight: NSFont.Weight {
         switch self {
-        case .light: ["AppleGaramond-Light", "Apple Garamond Light"]
-        case .regular, .medium: ["AppleGaramond", "Apple Garamond"]
-        case .semibold, .bold: ["AppleGaramond-Bold", "Apple Garamond Bold"]
+        case .thin: .thin
+        case .light, .regular: .light
+        case .reading, .medium: .regular
+        case .semibold, .bold: .medium
         }
     }
 }
@@ -79,42 +88,20 @@ enum HarnessTypography {
         Font(resolvedFont(size: size, weight: weight))
     }
 
-    static func usesAppleGaramond(weight: HarnessFontWeight = .regular) -> Bool {
-        resolvedEnglishFontName(weight: weight)
-            .localizedCaseInsensitiveContains("Garamond")
-    }
-
-    static func resolvedEnglishFontName(
-        weight: HarnessFontWeight = .regular
-    ) -> String {
-        resolvedFont(size: 13, weight: weight).fontName
-    }
-
     static func resolvedFont(
         size: CGFloat,
         weight: HarnessFontWeight
     ) -> NSFont {
-        // Mock v2: Helvetica-like sans, light. No serif.
-        let latinDescriptor = NSFont.systemFont(
-            ofSize: size, weight: weight.appKitWeight).fontDescriptor
-
+        let latin = NSFont(name: weight.helveticaName, size: size)
+            ?? NSFont.systemFont(ofSize: size, weight: weight.systemWeight)
         let japaneseDescriptor = NSFontDescriptor(
             name: weight.hiraginoName,
             size: size
         )
-        let cascadedDescriptor = latinDescriptor.addingAttributes([
+        let cascadedDescriptor = latin.fontDescriptor.addingAttributes([
             .cascadeList: [japaneseDescriptor]
         ])
-        return NSFont(descriptor: cascadedDescriptor, size: size)
-            ?? NSFont.systemFont(ofSize: size, weight: weight.appKitWeight)
-    }
-
-    private static func appleGaramondName(
-        for weight: HarnessFontWeight
-    ) -> String? {
-        weight.appleGaramondCandidates.first {
-            NSFont(name: $0, size: 13) != nil
-        }
+        return NSFont(descriptor: cascadedDescriptor, size: size) ?? latin
     }
 }
 

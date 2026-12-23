@@ -27,57 +27,36 @@ struct WorkPlanReplanView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("制作計画の安全な見直し", systemImage: "point.3.connected.trianglepath.dotted")
-                .font(.harness(.subheadline, weight: .semibold))
-            Text("検査結果を短く整理し、既存の完成条件を変えずに順序と不足項目を提案します。採用するまで計画は変わりません。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
+        FactoryEntry(label: "Replan — 制作計画の見直し", spacing: 12) {
+            Text("検査結果を短く整理し、既存の完成条件を変えずに順序と不足項目を提案します。採用するまで計画は変わりません。").factoryBody(dim: true)
 
             if session.isGenerating {
-                HStack(spacing: 9) {
-                    ProgressView().controlSize(.small)
-                    Text("ローカルAIが小さな確認単位へ整理しています…")
-                        .font(.harness(.caption))
-                    Spacer()
+                HStack(spacing: 18) {
+                    FactoryProgress(text: "ローカルAIが小さな確認単位へ整理しています")
+                    Spacer(minLength: 0)
                     Button("停止") { session.stop() }
-                        .controlSize(.small)
                         .accessibilityIdentifier(HarnessAccessibilityID.workPlanReplanStop)
                 }
             } else if let proposal = session.proposal {
                 proposalContent(proposal)
             } else {
-                Button {
-                    guard let current = project() else { return }
-                    session.generate(
-                        project: current,
-                        report: report,
-                        analysis: analysis
-                    )
-                } label: {
-                    Label("AIに見直し案を作ってもらう", systemImage: "sparkles")
+                FactoryLinks {
+                    Button("見直し案を作る") {
+                        guard let current = project() else { return }
+                        session.generate(project: current, report: report, analysis: analysis)
+                    }
+                    .disabled(!session.canGenerate || project() == nil)
+                    .accessibilityIdentifier(HarnessAccessibilityID.workPlanReplanGenerate)
                 }
-                .buttonStyle(.bordered)
-                .disabled(!session.canGenerate || project() == nil)
-                .accessibilityIdentifier(HarnessAccessibilityID.workPlanReplanGenerate)
-
                 if !session.canGenerate {
-                    Text("先にこのプロジェクトへローカルAIモデルを接続してください。")
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.secondary)
+                    Text("先にこのプロジェクトへローカルAIモデルを接続してください。").factoryCaption()
                 }
             }
 
             if let error = session.errorMessage {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.orange)
+                FactoryAttention(title: "見直し案を作れませんでした", lines: [error], isFailure: true)
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.055), in: Rectangle())
-        .overlay(Rectangle().stroke(Color.accentColor.opacity(0.16)))
         .onDisappear { session.stop() }
         .confirmationDialog(
             "この見直し案を制作計画へ反映しますか？",
@@ -92,57 +71,25 @@ struct WorkPlanReplanView: View {
     }
 
     private func proposalContent(_ proposal: WorkPlanReplanProposal) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(proposal.summary)
-                .font(.harness(.caption))
+        VStack(alignment: .leading, spacing: 12) {
+            Text(proposal.summary).factoryBody()
             if !proposal.uncertainties.isEmpty {
-                VStack(alignment: .leading, spacing: 5) {
-                    Label("まだ確かでない点", systemImage: "questionmark.diamond")
-                        .font(.harness(.caption, weight: .semibold))
-                    ForEach(proposal.uncertainties, id: \.self) { item in
-                        Text("• \(item)")
-                            .font(.harness(.caption2))
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                FactoryAttention(title: "まだ確かでない点", lines: proposal.uncertainties)
             }
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(spacing: 0) {
                 ForEach(Array(proposal.items.enumerated()), id: \.element.id) { index, item in
-                    HStack(alignment: .top, spacing: 8) {
-                        Text("\(index + 1)")
-                            .font(.harness(.caption2, weight: .bold).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(item.title)
-                                    .font(.harness(.caption, weight: .semibold))
-                                if item.isNew {
-                                    Text("追加")
-                                        .font(.harness(.caption2, weight: .semibold))
-                                        .foregroundStyle(Color.accentColor)
-                                }
-                            }
-                            if !item.detail.isEmpty {
-                                Text(item.detail)
-                                    .font(.harness(.caption2))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
+                    FactoryIndexLine(number: String(format: "%02d", index + 1),
+                                     title: item.detail.isEmpty ? item.title : "\(item.title)\n\(item.detail)",
+                                     state: item.isNew ? "追加" : "", tone: item.isNew ? .now : .normal)
                 }
             }
-            Label("AI案は未検証です。採用後もビルドとテストの合格が必要です。", systemImage: "checkmark.shield")
-                .font(.harness(.caption2))
-                .foregroundStyle(.secondary)
-            HStack {
-                Button("破棄") { session.discard() }
-                    .controlSize(.small)
-                    .accessibilityIdentifier(HarnessAccessibilityID.workPlanReplanDiscard)
-                Spacer()
+            Text("AI案は未検証です。採用後もビルドとテストの合格が必要です。").factoryCaption()
+            HStack(spacing: 18) {
                 Button("この案を採用") { isConfirmingAdoption = true }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.factoryBox)
                     .accessibilityIdentifier(HarnessAccessibilityID.workPlanReplanAdopt)
+                FactoryTextLink(title: "破棄", isDim: true) { session.discard() }
+                    .accessibilityIdentifier(HarnessAccessibilityID.workPlanReplanDiscard)
             }
         }
     }

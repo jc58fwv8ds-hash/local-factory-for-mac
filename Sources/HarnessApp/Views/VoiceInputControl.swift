@@ -8,16 +8,11 @@ struct VoiceInputControl: View {
 
     var body: some View {
         Button(action: {}) {
-            HStack(spacing: 5) {
-                Image(systemName: iconName)
-                Text("入力")
-                    .font(.harness(.caption2, weight: .semibold))
-            }
-            .foregroundStyle(iconColor)
-            .padding(.horizontal, 9)
-            .frame(height: 28)
-            .background(backgroundColor, in: Rectangle())
-            .contentShape(Rectangle())
+            Text(session.phase == .listening ? "聞いています" : "音声入力")
+                .font(.harness(size: 11)).tracking(2.8)
+                .foregroundStyle(iconColor).liveGlow(session.phase == .listening)
+                .padding(.vertical, 6).padding(.horizontal, 2)
+                .contentShape(Rectangle())
         }
         .buttonStyle(VoicePressButtonStyle { isPressed in
             if isPressed {
@@ -33,21 +28,12 @@ struct VoiceInputControl: View {
         .accessibilityIdentifier(HarnessAccessibilityID.commandVoicePushToTalk)
     }
 
-    private var iconName: String {
-        if session.availability == .requiresMacOS26 { return "mic.slash" }
-        return session.isPressed ? "waveform" : "mic"
-    }
-
     private var iconColor: Color {
         switch session.phase {
-        case .listening: .white
-        case .failed: .red
-        default: .primary
+        case .listening: FactoryDesign.live
+        case .failed: FactoryDesign.failed
+        default: FactoryDesign.dim
         }
-    }
-
-    private var backgroundColor: Color {
-        session.phase == .listening ? .accentColor : .secondary.opacity(0.12)
     }
 
     private var helpText: String {
@@ -64,21 +50,8 @@ struct VoiceConversationControl: View {
     private var session: VoiceConversationSession { store.voiceConversation }
 
     var body: some View {
-        Button {
-            store.toggleVoiceConversation()
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: controlIcon)
-                Text(controlLabel)
-                    .font(.harness(.caption2, weight: .semibold))
-            }
-            .foregroundStyle(session.isActive ? .white : .primary)
-            .padding(.horizontal, 9)
-            .frame(height: 28)
-            .background(session.isActive ? Color.accentColor : .secondary.opacity(0.12))
-            .clipShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        Button(controlLabel) { store.toggleVoiceConversation() }
+        .buttonStyle(.factoryLink(session.isActive ? FactoryDesign.live : FactoryDesign.dim, tracking: 2.8))
         .disabled(!session.isActive && cannotStart)
         .help(controlHelp)
         .accessibilityLabel(controlHelp)
@@ -97,13 +70,9 @@ struct VoiceConversationControl: View {
         if session.phase == .speaking { return "話す" }
         return session.isActive
             ? "終了"
-            : "会話・\(store.voiceLibrary.selectedProfile.displayName)"
+            : "音声会話・\(store.voiceLibrary.selectedProfile.displayName)"
     }
 
-    private var controlIcon: String {
-        if session.phase == .speaking { return "mic.fill" }
-        return session.isActive ? "waveform.circle.fill" : "waveform.circle"
-    }
 
     private var controlHelp: String {
         if session.phase == .speaking { return "読み上げを止めて話す。声での割り込みもできます" }
@@ -119,78 +88,50 @@ struct VoiceConversationControl: View {
     }
 }
 
+/// What a voice feature is doing: state, the words heard so far, and the way to end it.
+private struct VoiceStatusLine: View {
+    let state: String
+    let color: Color
+    let transcript: String?
+    let isVolatile: Bool
+    var note: String?
+    let button: String
+    let help: String
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(state).font(.harness(size: 11)).tracking(1.1).foregroundStyle(color)
+                if let transcript, !transcript.isEmpty {
+                    Text(transcript).font(.harness(size: 13)).lineLimit(2)
+                        .foregroundStyle(isVolatile ? FactoryDesign.dim : FactoryDesign.bodyText)
+                }
+                if let note { Text(note).factoryCaption().lineLimit(1) }
+            }
+            Spacer(minLength: 8)
+            Button(button, action: action).help(help).accessibilityIdentifier(identifier)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 struct VoiceConversationStatus: View {
     @Bindable var store: WorkspaceStore
 
     private var session: VoiceConversationSession { store.voiceConversation }
 
     var body: some View {
-        HStack(spacing: 9) {
-            Image(systemName: statusIcon)
-                .foregroundStyle(session.phase == .failed ? .red : .accentColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(phaseLabel)
-                    .font(.harness(.caption2, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text(session.message)
-                    .font(.harness(.caption2, weight: .semibold))
-                if let text = session.transcript?.text, !text.isEmpty {
-                    Text(text)
-                        .font(.harness(.caption2))
-                        .foregroundStyle(
-                            session.transcript?.stability == .volatile
-                                ? .secondary
-                                : .primary
-                        )
-                        .lineLimit(2)
-                }
-                if let metrics = session.lastMetrics {
-                    Text("直前：\(VoiceConversationMetricsFormatter.summary(for: metrics))")
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 8)
-            if session.isActive {
-                Text("端末内音声")
-                    .font(.harness(.caption2))
-                    .foregroundStyle(.secondary)
-            }
-            Button {
-                if session.isActive {
-                    store.toggleVoiceConversation()
-                } else {
-                    store.dismissVoiceConversationStatus()
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "xmark")
-                    if session.isActive {
-                        Text("終了")
-                    }
-                }
-                .font(.harness(.caption2, weight: .bold))
-                .padding(.horizontal, session.isActive ? 7 : 2)
-                .frame(height: 24)
-                .background(.secondary.opacity(session.isActive ? 0.12 : 0), in: Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(session.isActive ? "ボイスモードを終了" : "閉じる")
-            .accessibilityIdentifier(HarnessAccessibilityID.commandVoiceConversationStop)
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .accessibilityElement(children: .contain)
-    }
-
-    private var statusIcon: String {
-        switch session.phase {
-        case .listening: "ear"
-        case .thinking: "sparkles"
-        case .speaking: "speaker.wave.2.fill"
-        case .failed: "exclamationmark.circle"
-        default: "waveform"
+        VoiceStatusLine(
+            state: "\(phaseLabel) ／ \(session.message)\(session.isActive ? " ／ 端末内音声" : "")",
+            color: session.phase == .failed ? FactoryDesign.failed : session.isActive ? FactoryDesign.live : FactoryDesign.caption,
+            transcript: session.transcript?.text, isVolatile: session.transcript?.stability == .volatile,
+            note: session.lastMetrics.map { "直前：\(VoiceConversationMetricsFormatter.summary(for: $0))" },
+            button: session.isActive ? "終了" : "閉じる", help: session.isActive ? "ボイスモードを終了" : "閉じる",
+            identifier: HarnessAccessibilityID.commandVoiceConversationStop
+        ) {
+            if session.isActive { store.toggleVoiceConversation() } else { store.dismissVoiceConversationStatus() }
         }
     }
 
@@ -214,57 +155,18 @@ struct VoiceTranscriptStatus: View {
     private var session: VoiceCaptureSession { store.voiceCapture }
 
     var body: some View {
-        HStack(spacing: 9) {
-            Image(systemName: statusIcon)
-                .foregroundStyle(statusColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.message)
-                    .font(.harness(.caption2, weight: .semibold))
-                if let text = session.transcript?.text, !text.isEmpty {
-                    Text(text)
-                        .font(.harness(.caption2))
-                        .foregroundStyle(
-                            session.transcript?.stability == .volatile
-                                ? .secondary
-                                : .primary
-                        )
-                        .lineLimit(2)
-                }
+        VoiceStatusLine(
+            state: session.message,
+            color: session.phase == .failed ? FactoryDesign.failed : session.phase == .listening ? FactoryDesign.live : FactoryDesign.caption,
+            transcript: session.transcript?.text, isVolatile: session.transcript?.stability == .volatile,
+            button: session.isPressed ? "取り消す" : "閉じる", help: session.isPressed ? "音声入力を取り消す" : "閉じる",
+            identifier: HarnessAccessibilityID.commandVoiceCancel
+        ) {
+            if session.isPressed || session.phase == .listening || session.phase == .transcribing {
+                store.cancelVoiceInput()
+            } else {
+                store.dismissVoiceStatus()
             }
-            Spacer(minLength: 8)
-            Button {
-                if session.isPressed || session.phase == .listening || session.phase == .transcribing {
-                    store.cancelVoiceInput()
-                } else {
-                    store.dismissVoiceStatus()
-                }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.harness(size: 10, weight: .bold))
-            }
-            .buttonStyle(.plain)
-            .help(session.isPressed ? "音声入力を取り消す" : "閉じる")
-            .accessibilityIdentifier(HarnessAccessibilityID.commandVoiceCancel)
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .accessibilityElement(children: .contain)
-    }
-
-    private var statusIcon: String {
-        switch session.phase {
-        case .listening: "waveform"
-        case .failed: "exclamationmark.circle"
-        case .reviewingTranscript: "checkmark.circle"
-        default: "mic"
-        }
-    }
-
-    private var statusColor: Color {
-        switch session.phase {
-        case .failed: .red
-        case .reviewingTranscript: .green
-        default: .accentColor
         }
     }
 }

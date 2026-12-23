@@ -21,9 +21,14 @@ struct ContinuityCameraButton: NSViewRepresentable {
 
         init() {
             super.init(frame: .zero)
-            image = NSImage(systemSymbolName: "camera", accessibilityDescription: "iPhone で撮影")
             isBordered = false
-            imagePosition = .imageOnly
+            attributedTitle = NSAttributedString(
+                string: "iPhone で撮影",
+                attributes: [
+                    .font: HarnessTypography.resolvedFont(size: 11, weight: .regular),
+                    .foregroundColor: NSColor(white: 0.54, alpha: 1),
+                    .kern: 2.8
+                ])
             toolTip = "iPhone で撮影・書類をスキャン"
             target = self
             action = #selector(showMenu)

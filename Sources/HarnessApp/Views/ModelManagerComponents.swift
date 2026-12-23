@@ -1,7 +1,37 @@
 import HarnessCore
 import SwiftUI
 
+/// A numbered row of the Models screen: name, two lines about it, what can be done at the right end.
+private struct ModelRow<Trailing: View>: View {
+    let number: Int
+    let title: String
+    let lines: [(text: String, isWarning: Bool)]
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Text(String(format: "%02d", number)).font(.harness(size: 10)).tracking(2)
+                .foregroundStyle(FactoryDesign.muted).frame(width: 44, alignment: .leading).padding(.top, 3)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.harness(size: 13)).foregroundStyle(FactoryDesign.rowText)
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text(line.text).font(.harness(size: 11)).tracking(0.7)
+                        .foregroundStyle(line.isWarning ? FactoryDesign.failed : FactoryDesign.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 18) { trailing }.padding(.top, -4)
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .rowHover(shakes: false)
+        .factoryLine(.bottom)
+    }
+}
+
 struct CatalogCard: View {
+    let number: Int
     let entry: ModelCatalogEntry
     let assessment: ModelFitAssessment
     let isInstalled: Bool
@@ -9,141 +39,48 @@ struct CatalogCard: View {
     let install: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Rectangle()
-                    .fill(Color.accentColor.opacity(0.1))
-                    .overlay {
-                        Image(systemName: entry.isRecommended ? "brain.fill" : "hare.fill")
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    .frame(width: 40, height: 40)
-                Spacer()
-                Text(fitTitle)
-                        .font(.harness(.caption2, weight: .bold))
-                        .foregroundStyle(fitColor)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(fitColor.opacity(0.1), in: Rectangle())
-            }
-
-            Text(entry.displayName)
-                .font(.harness(.subheadline, weight: .semibold))
-            Text(entry.summary)
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("\(entry.parameterLabel) ・ 約\(entry.estimatedSizeGB.formatted())GB")
-                .font(.harness(.caption2).monospacedDigit())
-                .foregroundStyle(.secondary)
-            Text(fitDescription)
-                .font(.harness(.caption2))
-                .foregroundStyle(fitColor)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if entry.isRecommended {
-                Button(isInstalled ? "インストール済み" : "インストール", action: install)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(isInstalled || isBusy)
-            } else {
-                Button(isInstalled ? "インストール済み" : "インストール", action: install)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(isInstalled || isBusy)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 206, alignment: .topLeading)
-        .managerCard()
-    }
-
-    private var fitTitle: String {
-        switch assessment.level {
-        case .suitable: "適合"
-        case .constrained: "要注意"
-        case .notRecommended: "非推奨"
-        case .insufficientStorage: "容量不足"
-        case .unknown: "未確認"
+        ModelRow(number: number, title: entry.displayName,
+                 lines: [(entry.summary, false), ("\(entry.parameterLabel) ／ 約\(entry.estimatedSizeGB.formatted()) GB ／ \(fit)", isUnfit)]) {
+            Button(isInstalled ? "インストール済み" : "インストール", action: install).disabled(isInstalled || isBusy)
         }
     }
 
-    private var fitDescription: String {
-        switch assessment.level {
-        case .suitable:
-            "このMacで無理なく利用できる見込みです"
-        case .constrained:
-            "同時に使うアプリを減らすと安定します"
-        case .notRecommended:
-            "小さいモデルの利用を推奨します"
-        case .insufficientStorage:
-            "安全な取得に必要な空きがありません"
-        case .unknown:
-            "容量情報を確認してから導入してください"
-        }
-    }
+    private var isUnfit: Bool { assessment.level == .notRecommended || assessment.level == .insufficientStorage }
 
-    private var fitColor: Color {
+    private var fit: String {
         switch assessment.level {
-        case .suitable: .green
-        case .constrained: .orange
-        case .notRecommended, .insufficientStorage: .red
-        case .unknown: .secondary
+        case .suitable: "この Mac で無理なく使える見込みです"
+        case .constrained: "同時に使うアプリを減らすと安定します"
+        case .notRecommended: "この Mac には重すぎます。小さいモデルをすすめます"
+        case .insufficientStorage: "安全な取得に必要な空き容量がありません"
+        case .unknown: "容量を確認できていません"
         }
     }
 }
 
 struct InstalledModelRow: View {
+    let number: Int
     let model: InstalledModel
     let isSelected: Bool
     let select: () -> Void
     let remove: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "cube.transparent.fill")
-                .font(.harness(.title3))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 32)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(model.displayName)
-                    .font(.harness(.subheadline, weight: .medium))
-                Text("\(model.runtime.rawValue) ・ \(model.sizeLabel)")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-                if model.capabilities?.contains(.imageUnderstanding) == true {
-                    Label("画像を確認できます", systemImage: "photo")
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.secondary)
-                }
+        ModelRow(number: number, title: model.displayName, lines: [(facts, false)]) {
+            if model.runtime == .ollama {
+                Button("削除", action: remove).buttonStyle(.factoryLink(FactoryDesign.quiet)).help("モデルを削除")
             }
-            Spacer()
             if isSelected {
-                Label("使用中", systemImage: "checkmark.circle.fill")
-                    .font(.harness(.caption, weight: .semibold))
-                    .foregroundStyle(.green)
+                Text("使用中").font(.harness(size: 11)).tracking(2.4).foregroundStyle(.white).padding(.vertical, 6)
             } else {
                 Button("使用する", action: select)
-                    .controlSize(.small)
-            }
-            if model.runtime == .ollama {
-                Button(action: remove) {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .help("モデルを削除")
             }
         }
-        .padding(13)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
-}
 
-extension View {
-    func managerCard() -> some View {
-        self
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(white: 0.035), in: Rectangle())
-            .overlay(Rectangle().stroke(.quaternary))
+    private var facts: String {
+        [model.runtime.rawValue, model.sizeLabel, model.capabilities?.contains(.imageUnderstanding) == true ? "画像を確認できます" : nil]
+            .compactMap { $0 }.joined(separator: " ／ ")
     }
 }

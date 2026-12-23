@@ -2,6 +2,96 @@ import HarnessCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The file-edit sheet's content, shared by the inspector and the app scene (the autopilot run is presented
+/// from the scene so it starts even when the inspector is not mounted, 2026-12-16).
+@MainActor
+func fileChangeReviewView(
+    store: WorkspaceStore,
+    context: FileEditContext,
+    onRequestExternalReview: @escaping (UUID, String, ProjectValidationReport, BuildFailureAnalysis?) -> Void
+) -> FileChangeReviewView {
+    FileChangeReviewView(
+        rootPath: context.rootPath,
+        model: context.model,
+        editor: store.fileEditor,
+        gitCheckpointProvider: store.gitCheckpointProvider,
+        inferenceProvider: store.inferenceProvider,
+        validationProvider: store.validationProvider,
+        initialRelativePath: context.initialRelativePath,
+        initialInstruction: context.initialInstruction,
+        repairPlan: context.repairPlan,
+        currentRepairTargetID: context.currentRepairTargetID,
+        artifactPlan: context.artifactPlan,
+        startsAutopilotPlan: context.startsAutopilotPlan,
+        onAutopilotReport: { store.autopilotReported($0) },
+        onAutopilotEnded: { store.autopilotEnded(good: $0, closed: $1) },
+        onApplied: {
+            store.recordAppliedFileChange($0, projectID: context.projectID)
+        },
+        onReverted: {
+            store.recordRevertedFileChange($0, projectID: context.projectID)
+        },
+        onValidationStarted: {
+            store.recordValidationStarted(projectID: context.projectID)
+        },
+        onValidation: {
+            store.recordValidation($0, projectID: context.projectID)
+        },
+        onRepairProgress: {
+            store.recordRepairProgress($0, projectID: context.projectID)
+        },
+        onArtifactPlanStarted: {
+            store.recordArtifactPlanStarted($0, projectID: context.projectID)
+        },
+        onArtifactProgress: {
+            store.recordArtifactPlanProgress($0, projectID: context.projectID)
+        },
+        replanProject: { store.library.records.first { $0.id == context.projectID }?.project },
+        onApplyReplan: {
+            store.applyWorkPlanReplan($0, projectID: context.projectID)
+        },
+        reviewMode: store.library.records.first { $0.id == context.projectID }?.project.creationLoop.reviewMode ?? .localOnly,
+        onRequestExternalReview: { report, analysis in
+            onRequestExternalReview(
+                context.projectID,
+                context.rootPath,
+                report,
+                analysis
+            )
+        },
+        onGenerationEvent: {
+            store.recordFileEditGeneration(
+                $0,
+                projectID: context.projectID
+            )
+        },
+        onPlanGenerationEvent: {
+            store.recordArtifactPlanGeneration(
+                $0,
+                projectID: context.projectID
+            )
+        }
+    )
+}
+
+@MainActor
+func externalReviewView(store: WorkspaceStore, context: ExternalReviewContext) -> ExternalReviewView {
+    let project = store.library.records.first {
+        $0.id == context.projectID
+    }?.project ?? store.project
+    return ExternalReviewView(
+        project: project,
+        rootPath: context.rootPath,
+        report: context.report,
+        analysis: context.analysis,
+        sourceProvider: store.sourceContextProvider,
+        handoff: store.externalReviewHandoff,
+        onImport: {
+            store.recordExternalReview($0, projectID: context.projectID)
+        }
+    )
+}
+
 extension View {
     func activityInspectorPresentation(
         store: WorkspaceStore,
@@ -116,68 +206,7 @@ private struct ActivityInspectorPresentation: ViewModifier {
     }
 
     private func fileChangeReview(_ context: FileEditContext) -> some View {
-        FileChangeReviewView(
-            rootPath: context.rootPath,
-            model: context.model,
-            editor: store.fileEditor,
-            gitCheckpointProvider: store.gitCheckpointProvider,
-            inferenceProvider: store.inferenceProvider,
-            validationProvider: store.validationProvider,
-            initialRelativePath: context.initialRelativePath,
-            initialInstruction: context.initialInstruction,
-            repairPlan: context.repairPlan,
-            currentRepairTargetID: context.currentRepairTargetID,
-            artifactPlan: context.artifactPlan,
-            startsAutopilotPlan: context.startsAutopilotPlan,
-            onAutopilotReport: { store.autopilotReported($0) },
-            onAutopilotEnded: { store.autopilotEnded(good: $0, closed: $1) },
-            onApplied: {
-                store.recordAppliedFileChange($0, projectID: context.projectID)
-            },
-            onReverted: {
-                store.recordRevertedFileChange($0, projectID: context.projectID)
-            },
-            onValidationStarted: {
-                store.recordValidationStarted(projectID: context.projectID)
-            },
-            onValidation: {
-                store.recordValidation($0, projectID: context.projectID)
-            },
-            onRepairProgress: {
-                store.recordRepairProgress($0, projectID: context.projectID)
-            },
-            onArtifactPlanStarted: {
-                store.recordArtifactPlanStarted($0, projectID: context.projectID)
-            },
-            onArtifactProgress: {
-                store.recordArtifactPlanProgress($0, projectID: context.projectID)
-            },
-            replanProject: { project(for: context.projectID) },
-            onApplyReplan: {
-                store.applyWorkPlanReplan($0, projectID: context.projectID)
-            },
-            reviewMode: reviewMode(for: context.projectID),
-            onRequestExternalReview: { report, analysis in
-                onBeginExternalReview(
-                    context.projectID,
-                    context.rootPath,
-                    report,
-                    analysis
-                )
-            },
-            onGenerationEvent: {
-                store.recordFileEditGeneration(
-                    $0,
-                    projectID: context.projectID
-                )
-            },
-            onPlanGenerationEvent: {
-                store.recordArtifactPlanGeneration(
-                    $0,
-                    projectID: context.projectID
-                )
-            }
-        )
+        fileChangeReviewView(store: store, context: context, onRequestExternalReview: onBeginExternalReview)
     }
 
     private func projectValidation(_ context: ValidationContext) -> some View {
@@ -213,20 +242,7 @@ private struct ActivityInspectorPresentation: ViewModifier {
     }
 
     private func externalReview(_ context: ExternalReviewContext) -> some View {
-        let project = store.library.records.first {
-            $0.id == context.projectID
-        }?.project ?? store.project
-        return ExternalReviewView(
-            project: project,
-            rootPath: context.rootPath,
-            report: context.report,
-            analysis: context.analysis,
-            sourceProvider: store.sourceContextProvider,
-            handoff: store.externalReviewHandoff,
-            onImport: {
-                store.recordExternalReview($0, projectID: context.projectID)
-            }
-        )
+        externalReviewView(store: store, context: context)
     }
 
     private func reviewMode(for projectID: UUID) -> CreationLoopReviewMode {

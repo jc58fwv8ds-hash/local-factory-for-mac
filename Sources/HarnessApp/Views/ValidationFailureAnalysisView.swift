@@ -6,65 +6,32 @@ struct ValidationFailureAnalysisView: View {
     let onRequestRepair: (BuildRepairPlan, BuildRepairTarget) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            Label("失敗ログの解析", systemImage: "stethoscope")
-                .font(.harness(.subheadline, weight: .semibold))
-
+        FactoryEntry(label: "Failure — 失敗ログの解析") {
             if let plan = analysis.repairPlan {
-                Text("\(plan.targets.count)ファイル・\(analysis.diagnostics.count)件を、1ファイルずつ承認できる修正計画にしました。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-
-                ForEach(plan.targets.prefix(5)) { target in
-                    targetButton(target, plan: plan)
-                }
-
+                Text("\(plan.targets.count)ファイル・\(analysis.diagnostics.count)件を、1ファイルずつ承認できる修正計画にしました。").factoryBody()
+                ForEach(plan.targets.prefix(5)) { targetRow($0, plan: plan) }
                 if plan.targets.count > 5 || plan.unresolvedErrorCount > 0 {
-                    Text(remainingDescription(plan))
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.secondary)
+                    Text(remainingDescription(plan)).factoryCaption().padding(.top, 10)
                 }
             } else {
-                Text("編集対象を安全に特定できませんでした。生ログを確認し、必要ならファイル編集を手動で開いてください。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
+                Text("編集対象を安全に特定できませんでした。生ログを確認し、必要ならファイル編集を手動で開いてください。").factoryBody()
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.07), in: Rectangle())
-        .overlay(Rectangle().stroke(Color.orange.opacity(0.25)))
     }
 
-    private func targetButton(
-        _ target: BuildRepairTarget,
-        plan: BuildRepairPlan
-    ) -> some View {
-        Button {
-            onRequestRepair(plan, target)
-        } label: {
-            HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "doc.badge.gearshape")
-                    .foregroundStyle(.orange)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(target.relativePath)
-                        .font(.harness(.caption, weight: .semibold).monospaced())
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(targetSummary(target))
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-                Spacer()
-                Text("修正")
-                    .font(.harness(.caption, weight: .semibold))
+    private func targetRow(_ target: BuildRepairTarget, plan: BuildRepairPlan) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(target.relativePath)
+                    .font(.system(size: 12, design: .monospaced)).foregroundStyle(FactoryDesign.rowText)
+                    .lineLimit(1).truncationMode(.middle)
+                Text(targetSummary(target)).factoryCaption().lineLimit(2)
             }
-            .padding(8)
-            .background(.background.opacity(0.5), in: Rectangle())
-            .contentShape(Rectangle())
+            Spacer(minLength: 0)
+            Button("修正") { onRequestRepair(plan, target) }
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 9)
+        .factoryLine(.bottom)
     }
 
     private func targetSummary(_ target: BuildRepairTarget) -> String {

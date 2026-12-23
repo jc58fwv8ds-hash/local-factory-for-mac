@@ -8,33 +8,35 @@ struct ChatQuestionsSection: View {
 
     var body: some View {
         if change.questions.isEmpty {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("作り始める前に、読み方で結果が変わる点がないか確かめています。")
-                    .font(.harness(.caption)).foregroundStyle(.secondary)
-            }
+            FactoryProgress(text: "作り始める前に、読み方で結果が変わる点がないか確かめています")
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text("作り始める前に確かめたい点です。分かるところだけ答えてください(空欄はおまかせ)。")
-                    .font(.harness(.caption)).foregroundStyle(.secondary)
+                    .factoryBody(dim: true).padding(.bottom, 12)
                 ForEach(Array(change.questions.enumerated()), id: \.offset) { index, point in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(index + 1). \(point.question)").font(.harness(.caption)).textSelection(.enabled)
-                        TextField("答え(例: はい / いいえ、〜です)", text: binding(index))
-                            .textFieldStyle(.roundedBorder).font(.harness(.caption))
-                            .accessibilityIdentifier(HarnessAccessibilityID.chatQuestionAnswer(index))
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        Text(String(format: "%02d", index + 1)).font(.harness(size: 10)).tracking(2)
+                            .foregroundStyle(FactoryDesign.muted).frame(width: 44, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(point.question).font(.harness(size: 13)).lineSpacing(5)
+                                .foregroundStyle(FactoryDesign.rowText).textSelection(.enabled)
+                            FactoryField(prompt: "答え(例: はい / いいえ、〜です)", text: binding(index))
+                                .accessibilityIdentifier(HarnessAccessibilityID.chatQuestionAnswer(index))
+                        }
                     }
+                    .padding(.vertical, 11)
+                    .factoryLine(.top)
                 }
-                HStack {
+                FactoryLinks {
                     Button("この答えで作る") { store.buildWithAnswers(change, answers: answers) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.factoryBox).padding(.trailing, 6)
                         .accessibilityIdentifier(HarnessAccessibilityID.chatQuestionBuild)
                     Button("おまかせで作る") { store.buildWithAnswers(change, answers: []) }
                         .accessibilityIdentifier(HarnessAccessibilityID.chatQuestionSkip)
-                    Spacer()
                     Button("やめる", role: .cancel) { store.discardChatChange(change) }
                 }
             }
+            .frame(maxWidth: FactoryText.entryWidth, alignment: .leading)
         }
     }
 

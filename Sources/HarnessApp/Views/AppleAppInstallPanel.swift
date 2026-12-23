@@ -11,73 +11,38 @@ struct AppleAppInstallPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             if let app = session.selectedApp {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        appSummary(app)
-                        targetSection(app)
-                        if needsSigningSetup(app) {
-                            signingSetup
-                        }
+                    VStack(alignment: .leading, spacing: 26) {
+                        summary(app)
+                        targets(app)
+                        if needsSigningSetup(app) || needsAutomaticSigningSetup(app) { signing(app) }
                         activity
                     }
-                    .padding(22)
+                    .padding(.horizontal, 26).padding(.vertical, 30)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Divider()
                 footer(app)
             } else {
-                ContentUnavailableView(
-                    "アプリを選択",
-                    systemImage: "hand.tap",
-                    description: Text("左のタイルからインストールするアプリを選びます。")
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(24)
+                Text("一覧からアプリを選ぶと、入れる端末をここで決められます。").factoryBody(dim: true)
+                    .padding(.horizontal, 26).padding(.vertical, 30)
+                Spacer(minLength: 0)
             }
         }
-        .background(Color(white: 0.02))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func appSummary(_ app: InstallableAppleApp) -> some View {
-        HStack(spacing: 13) {
-            compactIcon(app)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("インストール先")
-                    .font(.harness(.caption, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text(app.displayName)
-                    .font(.harness(.title2, weight: .bold))
-                    .lineLimit(2)
+    private func summary(_ app: InstallableAppleApp) -> some View {
+        HStack(spacing: 16) {
+            AppleAppPicture(app: app, side: 48)
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Install").factoryLabel()
+                Text(app.displayName).font(.harness(size: 18)).foregroundStyle(FactoryDesign.title).lineLimit(2)
             }
         }
     }
 
-    @ViewBuilder
-    private func compactIcon(_ app: InstallableAppleApp) -> some View {
-        if let data = app.iconData, let image = NSImage(data: data) {
-            Image(nsImage: image)
-                .resizable()
-                .scaledToFit()
-                .clipShape(Rectangle())
-                .frame(width: 54, height: 54)
-        } else {
-            Rectangle()
-                .fill(Color.accentColor.gradient)
-                .overlay {
-                    Image(systemName: "square.stack.3d.up.fill")
-                        .font(.harness(.title3))
-                        .foregroundStyle(.white)
-                }
-                .frame(width: 54, height: 54)
-        }
-    }
-
-    private func targetSection(_ app: InstallableAppleApp) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("端末を選択")
-                .font(.harness(.headline))
-            Text("必要な端末だけを選んでください。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-
+    private func targets(_ app: InstallableAppleApp) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Device — 入れる端末").factoryLabel()
             ForEach(AppleAppPlatform.allCases, id: \.self) { platform in
                 InstallTargetRow(
                     platform: platform,
@@ -90,93 +55,66 @@ struct AppleAppInstallPanel: View {
                     onSelectDevice: { session.selectDevice($0, for: platform) }
                 )
             }
-
-            if session.selectedPlatforms.contains(.appleWatch),
-               app.configuration(for: .appleWatch)?.watchRelationship == .requiresCompanion,
-               app.configuration(for: .iPhone) != nil {
-            }
         }
     }
 
-    private var signingSetup: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("最初の1回だけ", systemImage: "person.badge.key.fill")
-                .font(.harness(.subheadline, weight: .semibold))
-                .foregroundStyle(.orange)
-            Text("XcodeでApple AccountのPersonal Teamを選ぶと、無料で実機へ入れられます。パスワードはLocal Factoryへ渡りません。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-            Button("Xcodeで無料署名を設定", action: onOpenXcode)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+    private func signing(_ app: InstallableAppleApp) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            FactoryAttention(title: "無料署名", lines: [needsSigningSetup(app)
+                ? "Automatically manage signingとBundle Identifierを確認してください。"
+                : "インストール時に無料署名を自動で設定します。パスワードはLocal Factoryへ渡りません。"])
+            FactoryLinks { Button("Xcodeで開く", action: onOpenXcode) }
         }
-        .padding(12)
-        .background(.orange.opacity(0.075), in: Rectangle())
     }
 
     @ViewBuilder
     private var activity: some View {
         if session.phase == .installing, let platform = session.activePlatform {
-            VStack(alignment: .leading, spacing: 9) {
-                ProgressView()
-                Text(session.installStage?.displayName(for: platform) ?? "準備しています…")
-                    .font(.harness(.caption, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.accentColor.opacity(0.065), in: Rectangle())
+            FactoryProgress(text: session.installStage?.displayName(for: platform) ?? "準備しています")
         } else if !session.reports.isEmpty {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(session.reports, id: \.platform) { report in
-                    Label(
-                        "\(report.platform.displayName)へインストール済み",
-                        systemImage: "checkmark.seal.fill"
-                    )
-                    .font(.harness(.caption, weight: .semibold))
-                    .foregroundStyle(.green)
+                    FactoryIndexLine(title: report.platform.displayName, state: "入りました", tone: .done)
                 }
             }
         }
     }
 
     private func footer(_ app: InstallableAppleApp) -> some View {
-        VStack(spacing: 10) {
-            Button(action: onInstall) {
-                Label(installButtonTitle, systemImage: "arrow.down.app.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .disabled(!session.canInstall)
-            .accessibilityIdentifier(HarnessAccessibilityID.appLibraryInstall)
-
-            Text(footerGuidance(app))
-                .font(.harness(.caption2))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        HStack(spacing: 14) {
+            Text(footerGuidance(app)).factoryCaption().frame(maxWidth: .infinity, alignment: .leading)
+            Button(installButtonTitle, action: onInstall).buttonStyle(.factoryMain)
+                .disabled(!session.canInstall)
+                .accessibilityIdentifier(HarnessAccessibilityID.appLibraryInstall)
         }
-        .padding(18)
+        .padding(.horizontal, 26).padding(.vertical, 18)
+        .factoryLine(.top)
     }
 
+    /// What blocks the install before it starts. A missing team does not: the install sets it up itself.
     private func needsSigningSetup(_ app: InstallableAppleApp) -> Bool {
         session.installationOrder.contains { platform in
             guard let configuration = app.configuration(for: platform) else { return false }
             return configuration.signingStyle != .automatic
-                || !configuration.hasDevelopmentTeam
                 || !configuration.hasUsableBundleIdentifier
         }
     }
 
+    private func needsAutomaticSigningSetup(_ app: InstallableAppleApp) -> Bool {
+        session.installationOrder.contains { platform in
+            app.configuration(for: platform)?.hasDevelopmentTeam == false
+        }
+    }
+
     private var installButtonTitle: String {
-        if session.phase == .installing { return "インストール中…" }
-        let count = session.installationOrder.count
-        return count > 1 ? "2台へインストール" : "インストール"
+        if session.phase == .installing { return "入れています" }
+        return session.installationOrder.count > 1 ? "2台へ入れる" : "入れる"
     }
 
     private func footerGuidance(_ app: InstallableAppleApp) -> String {
         if session.installationOrder.isEmpty { return "インストールする端末を選択してください" }
-        if needsSigningSetup(app) { return "無料署名の設定後にインストールできます" }
+        if needsSigningSetup(app) { return session.installBlockReason ?? "署名設定の確認が必要です" }
+        if needsAutomaticSigningSetup(app) { return "インストール時に無料署名を自動設定します" }
         let missing = session.installationOrder.filter { session.selectedDevice(for: $0) == nil }
         if !missing.isEmpty {
             return "\(missing.map(\.displayName).joined(separator: "と"))を接続して一覧を更新してください"
@@ -196,60 +134,30 @@ private struct InstallTargetRow: View {
     let onSelectDevice: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button(action: onToggle) {
-                HStack(spacing: 11) {
-                    Image(systemName: platform == .iPhone ? "iphone.gen3" : "applewatch")
-                        .font(.harness(.title3))
-                        .foregroundStyle(configuration == nil ? .secondary : Color.accentColor)
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(platform.displayName)
-                            .font(.harness(.subheadline, weight: .semibold))
-                        Text(statusText)
-                            .font(.harness(.caption2))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    Spacer()
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(isSelected ? Color.accentColor : .secondary.opacity(0.5))
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(isOn: Binding(get: { isSelected }, set: { _ in onToggle() })) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(platform.displayName).font(.harness(size: 13)).foregroundStyle(FactoryDesign.rowText)
+                    Text(statusText).factoryCaption()
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(configuration == nil || isBusy)
-
             if isSelected, devices.count > 1 {
-                Picker("端末", selection: selectedDeviceBinding) {
-                    ForEach(devices) { device in
-                        Text(device.name).tag(device.id)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .controlSize(.small)
+                FactoryChoice(label: "端末", options: devices.map { ($0.id, $0.name) }, selection: selectedDeviceBinding)
             }
         }
-        .padding(12)
-        .background(
-            Color.accentColor.opacity(isSelected ? 0.08 : 0.025),
-            in: Rectangle()
-        )
-        .overlay {
-            Rectangle()
-                .stroke(
-                    isSelected ? Color.accentColor.opacity(0.32) : Color.secondary.opacity(0.16)
-                )
-        }
-        .opacity(configuration == nil ? 0.58 : 1)
+        .padding(.vertical, 10)
+        .factoryLine(.bottom)
     }
 
     private var statusText: String {
         guard let configuration else { return "このアプリは対応していません" }
         guard let selectedDevice else { return "端末が接続されていません" }
-        if configuration.signingStyle != .automatic || !configuration.hasDevelopmentTeam {
-            return "無料署名の設定が必要です"
+        if configuration.signingStyle != .automatic {
+            return "Automatically manage signingが無効です"
+        }
+        if !configuration.hasDevelopmentTeam {
+            return "\(selectedDevice.name)・接続済み（無料署名は自動設定）"
         }
         return "\(selectedDevice.name)・接続済み"
     }

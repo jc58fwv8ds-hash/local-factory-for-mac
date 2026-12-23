@@ -6,66 +6,36 @@ struct ProjectFormFields: View {
     let showsStage: Bool
 
     var body: some View {
-        Form {
-            TextField("プロジェクト名", text: $draft.name)
+        FactoryEntry(label: "Project — 名前と内容", spacing: 20) {
+            FactoryFormField(label: "プロジェクト名", text: $draft.name)
                 .accessibilityIdentifier(HarnessAccessibilityID.projectFormName)
-            TextField("どんなものを作りますか？", text: $draft.summary, axis: .vertical)
-                .lineLimit(2...4)
+            FactoryFormField(label: "どんなものを作りますか？", text: $draft.summary, lineLimit: 2...4)
                 .accessibilityIdentifier(HarnessAccessibilityID.projectFormSummary)
-
-            Section("対象") {
-                HStack(spacing: 10) {
-                    ForEach(TargetPlatform.allCases) { target in
-                        TargetPlatformButton(
-                            target: target,
-                            isSelected: draft.targets.contains(target)
-                        ) {
-                            toggle(target)
-                        }
-                    }
+        }
+        FactoryEntry(label: "Target — 対象", isLast: !showsStage) {
+            HStack(spacing: 26) {
+                ForEach(TargetPlatform.allCases) { target in
+                    Toggle(target.rawValue, isOn: isTarget(target)).font(.harness(size: 13))
                 }
             }
-
-            if showsStage {
-                Picker("制作ステージ", selection: $draft.stage) {
+        }
+        if showsStage {
+            FactoryEntry(label: "Stage — 制作ステージ", isLast: true) {
+                HStack(spacing: 22) {
                     ForEach(ProjectStage.allCases) { stage in
-                        Text(stage.rawValue).tag(stage)
+                        Button(stage.rawValue) { draft.stage = stage }
+                            .buttonStyle(.factoryMode(isSelected: draft.stage == stage))
+                            .accessibilityAddTraits(draft.stage == stage ? .isSelected : [])
                     }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
-    private func toggle(_ target: TargetPlatform) {
-        if let index = draft.targets.firstIndex(of: target) {
-            draft.targets.remove(at: index)
-        } else {
-            draft.targets.append(target)
+    private func isTarget(_ target: TargetPlatform) -> Binding<Bool> {
+        Binding(get: { draft.targets.contains(target) }) { isOn in
+            draft.targets.removeAll { $0 == target }
+            if isOn { draft.targets.append(target) }
         }
-    }
-}
-
-private struct TargetPlatformButton: View {
-    let target: TargetPlatform
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                Text(target.rawValue)
-            }
-            .font(.harness(.caption, weight: .medium))
-            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(
-                isSelected ? Color.accentColor.opacity(0.1) : Color.secondary.opacity(0.07),
-                in: Rectangle()
-            )
-        }
-        .buttonStyle(.plain)
     }
 }

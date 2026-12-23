@@ -8,7 +8,8 @@ struct ExplainedResponseText: NSViewRepresentable {
     let model: ModelSelection?
     let service: any TermExplanationProviding
     var isSuspended = false
-    var style: HarnessTextStyle = .subheadline
+    var style: HarnessTextStyle = .entry
+    var isDim = false
 
     func makeCoordinator() -> TermExplanationPresenter {
         TermExplanationPresenter(service: service)
@@ -42,9 +43,15 @@ struct ExplainedResponseText: NSViewRepresentable {
         let font = HarnessTypography.resolvedFont(size: style.size, weight: style.defaultWeight)
         if view.string != text || view.font != font {
             context.coordinator.dismiss()
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineSpacing = style == .entry ? FactoryText.entryLineSpacing : 0
             view.textStorage?.setAttributedString(NSAttributedString(
                 string: text,
-                attributes: [.font: font, .foregroundColor: NSColor.labelColor]
+                attributes: [
+                    .font: font,
+                    .foregroundColor: NSColor(white: isDim ? 0.74 : 0.91, alpha: 1),
+                    .paragraphStyle: paragraph
+                ]
             ))
             view.termIndex = ResponseTermIndex(text: text)
             view.invalidateIntrinsicContentSize()

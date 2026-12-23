@@ -5,36 +5,28 @@ struct EmptyProjectView: View {
     @Bindable var store: WorkspaceStore
 
     var body: some View {
-        VStack(spacing: 15) {
-            Image(systemName: store.workspaceMode == .chat ? "bubble.left.and.text.bubble.right" : "folder.badge.plus")
-                .font(.harness(size: 44, weight: .light))
-                .foregroundStyle(Color.accentColor)
+        VStack(alignment: .leading, spacing: 0) {
             if store.workspaceMode == .chat {
-                Text("チャットを始めましょう")
-                    .font(.harness(.title2, weight: .bold))
-                Text("会話・文章・画像・動画はここで。アプリを作るときは上の「コード」に切り替えます。")
-                    .font(.harness(.subheadline))
-                    .foregroundStyle(.secondary)
-                Button("新しいチャット") { store.startNewChat() }
-                    .buttonStyle(.bordered)
+                FactoryHead(eyebrow: "Chat", title: "チャットを始めましょう",
+                            sub: "会話・画像・動画はここで。アプリを作るときは CODE に切り替えます。")
+                FactoryTextLink(title: "新しいチャット") { store.startNewChat() }
+                    .padding(.top, 18)
             } else {
-                Text("プロジェクトを始めましょう")
-                    .font(.harness(.title2, weight: .bold))
-                Text("新しく作るか、既存のソースフォルダをLocal Factoryへ追加できます。")
-                    .font(.harness(.subheadline))
-                    .foregroundStyle(.secondary)
-                HStack {
-                    Button("プロジェクトを見る") {
+                FactoryHead(eyebrow: "Projects", title: "プロジェクトを始めましょう",
+                            sub: "新しく作るか、既存のソースフォルダを Local Factory へ追加できます。")
+                HStack(spacing: 24) {
+                    FactoryTextLink(title: "プロジェクトを見る") {
                         store.selectedSection = .projects
                     }
-                    .buttonStyle(.bordered)
-                    Button("新規プロジェクト") {
+                    FactoryTextLink(title: "新規プロジェクト") {
                         store.isShowingNewProject = true
                     }
-                    .buttonStyle(.bordered)
                 }
+                .padding(.top, 18)
             }
+            Spacer()
         }
-        .padding(40)
+        .padding(.horizontal, 30).padding(.top, 30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

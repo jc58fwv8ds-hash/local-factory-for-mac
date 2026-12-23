@@ -19,20 +19,13 @@ struct AppleAppLibraryView: View {
     var body: some View {
         HStack(spacing: 0) {
             library
-            Divider().opacity(0.55)
+            Rectangle().fill(FactoryDesign.hairline).frame(width: 1)
             AppleAppInstallPanel(
                 session: session,
                 onOpenXcode: openSelectedAppInXcode,
                 onInstall: { session.installSelected() }
             )
             .frame(width: 338)
-        }
-        .background {
-            LinearGradient(
-                colors: [Color(white: 0.035), Color.accentColor.opacity(0.025)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
         }
         .onChange(of: session.reports.count) { _, _ in installRecords = DeviceInstallRecordStore.standard.load() }
         .task {
@@ -45,16 +38,25 @@ struct AppleAppLibraryView: View {
     }
 
     private var library: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
-                header
-                feedback
-                expiringInstalls
-                content
+        FactoryScreen {
+            FactoryHead(eyebrow: "Apps — Library", title: "Apps", sub: Text(connections)) {
+                Button("更新") {
+                    session.updateSources(store.appleAppSources)
+                    session.refresh()
+                }
+                .disabled(session.isBusy)
+                .accessibilityIdentifier(HarnessAccessibilityID.appLibraryRefresh)
             }
-            .padding(32)
+            feedback
+            expiringInstalls
+            content
         }
         .accessibilityIdentifier(HarnessAccessibilityID.appLibrary)
+    }
+
+    private var connections: String {
+        AppleAppPlatform.allCases.map { "\($0.displayName) \(session.devices(for: $0).isEmpty ? "未接続" : "接続済み")" }
+            .joined(separator: " ／ ")
     }
 
     /// Apps on a device whose signature runs out (free account: weekly), each with one 入れ直す button.
@@ -62,59 +64,20 @@ struct AppleAppLibraryView: View {
     private var expiringInstalls: some View {
         let due = installRecords.filter { $0.expiryNote() != nil }.sorted { ($0.daysLeft() ?? 0) < ($1.daysLeft() ?? 0) }
         if !due.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("署名の期限").font(.harness(.headline))
+            FactoryEntry(label: "Signature — 署名の期限") {
                 ForEach(due) { record in
-                    HStack(spacing: 10) {
-                        Image(systemName: record.needsReinstall() ? "exclamationmark.triangle.fill" : "clock")
-                            .foregroundStyle(record.needsReinstall() ? Color.red : Color.secondary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(record.appName).font(.harness(.subheadline, weight: .semibold))
-                            Text(record.expiryNote() ?? "").font(.harness(.caption)).foregroundStyle(.secondary)
-                        }
-                        Spacer()
+                    HStack(alignment: .firstTextBaseline, spacing: 18) {
+                        Text(record.appName).font(.harness(size: 13)).foregroundStyle(FactoryDesign.rowText)
+                        Text(record.expiryNote() ?? "").font(.harness(size: 11)).tracking(0.6)
+                            .foregroundStyle(record.needsReinstall() ? FactoryDesign.failed : FactoryDesign.caption)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Button("入れ直す") {
                             if let problem = session.reinstall(record) { session.errorMessage = problem }
                         }
-                        .buttonStyle(.bordered)
                         .disabled(session.isBusy)
                     }
-                    .padding(10)
-                    .background(Color.primary.opacity(0.04), in: Rectangle())
+                    .factoryLine(.bottom)
                 }
-            }
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            HStack(alignment: .top, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("アプリを選ぶ")
-                        .font(.harness(.title, weight: .bold))
-                }
-                Spacer()
-                Button {
-                    session.updateSources(store.appleAppSources)
-                    session.refresh()
-                } label: {
-                    Label("更新", systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(.bordered)
-                .disabled(session.isBusy)
-                .accessibilityIdentifier(HarnessAccessibilityID.appLibraryRefresh)
-            }
-
-            HStack(spacing: 8) {
-                DeviceSummaryPill(
-                    platform: .iPhone,
-                    count: session.devices(for: .iPhone).count
-                )
-                DeviceSummaryPill(
-                    platform: .appleWatch,
-                    count: session.devices(for: .appleWatch).count
-                )
-                Spacer()
             }
         }
     }
@@ -122,44 +85,30 @@ struct AppleAppLibraryView: View {
     @ViewBuilder
     private var feedback: some View {
         if let error = session.errorMessage {
-            Label(error, systemImage: "exclamationmark.triangle.fill")
-                .font(.harness(.caption))
-                .foregroundStyle(.red)
-                .padding(11)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.red.opacity(0.07), in: Rectangle())
+            FactoryAttention(title: "うまくいきませんでした", lines: [error], isFailure: true).padding(.top, 24)
         } else if let status = session.statusMessage, !session.apps.isEmpty {
-            Label(status, systemImage: "checkmark.circle.fill")
-                .font(.harness(.caption))
-                .foregroundStyle(.green)
+            Text(status).factoryCaption().padding(.top, 18)
         }
     }
 
     @ViewBuilder
     private var content: some View {
         if session.phase == .loading && session.apps.isEmpty {
-            VStack(spacing: 12) {
-                ProgressView().controlSize(.large)
-                Text("アプリを探しています…")
-                    .font(.harness(.headline))
-            }
-            .frame(maxWidth: .infinity, minHeight: 360)
+            FactoryProgress(text: "アプリを探しています").padding(.vertical, 26)
         } else if store.appleAppSources.isEmpty {
-            emptySourceState
+            FactoryEntry(label: "Empty", isLast: true, spacing: 8) {
+                Text("プロジェクトにXcodeのソースフォルダを接続すると、ここへ並びます。").factoryBody(dim: true)
+                FactoryLinks { Button("プロジェクトを開く") { store.selectedSection = .projects } }
+            }
         } else if session.apps.isEmpty {
-            ContentUnavailableView(
-                "インストールできるアプリがありません",
-                systemImage: "square.stack.3d.up.slash",
-                description: Text("Xcodeで共有schemeを作成してから、一覧を更新してください。")
-            )
-            .frame(maxWidth: .infinity, minHeight: 360)
+            FactoryEntry(label: "Empty", isLast: true) {
+                Text("入れられるアプリがありません。Xcodeで共有schemeを作ってから、更新してください。").factoryBody(dim: true)
+            }
         } else {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 220, maximum: 285), spacing: 18)],
-                spacing: 18
-            ) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 260), spacing: 18, alignment: .top)],
+                      alignment: .leading, spacing: 26) {
                 ForEach(session.apps) { app in
-                    VStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                         AppleAppTile(
                             app: app,
                             isSelected: app.id == session.selectedAppID,
@@ -170,34 +119,12 @@ struct AppleAppLibraryView: View {
                             session.selectApp(app.id)
                         }
                         // Beside the tile, not inside it: a button inside a button is pressed along with the outer one.
-                        Button {
-                            session.installOnEveryDevice(app.id)
-                        } label: {
-                            Label("つないでいる端末に入れる", systemImage: "arrow.down.app.fill").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(session.isBusy)
+                        Button("つないでいる端末に入れる") { session.installOnEveryDevice(app.id) }.disabled(session.isBusy)
                     }
                 }
             }
+            .padding(.vertical, 26)
         }
-    }
-
-    private var emptySourceState: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "square.stack.3d.up.badge.a")
-                .font(.harness(size: 44, weight: .light))
-                .foregroundStyle(Color.accentColor)
-            Text("まずアプリのソースを追加します")
-                .font(.harness(.title2, weight: .bold))
-            Text("プロジェクトにXcodeのソースフォルダを接続すると、ここへ自動で並びます。")
-                .font(.harness(.subheadline))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button("プロジェクトを開く") { store.selectedSection = .projects }
-                .buttonStyle(.bordered)
-        }
-        .frame(maxWidth: .infinity, minHeight: 360)
     }
 
     private func openSelectedAppInXcode() {
@@ -207,24 +134,5 @@ struct AppleAppLibraryView: View {
         } catch {
             session.present(error: error)
         }
-    }
-
-}
-
-private struct DeviceSummaryPill: View {
-    let platform: AppleAppPlatform
-    let count: Int
-
-    var body: some View {
-        Label(
-            count == 0 ? "\(platform.displayName) 未接続" : "\(platform.displayName) 接続済み",
-            systemImage: platform == .iPhone ? "iphone.gen3" : "applewatch"
-        )
-        .font(.harness(.caption, weight: .semibold))
-        .foregroundStyle(count == 0 ? Color.secondary : Color.green)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(.background.opacity(0.72), in: Rectangle())
-        .overlay(Rectangle().stroke(.quaternary))
     }
 }

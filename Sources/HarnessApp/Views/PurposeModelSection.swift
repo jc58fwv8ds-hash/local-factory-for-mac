@@ -8,13 +8,11 @@ struct PurposeModelSection: View {
     @State private var chosen: [ModelPurpose: String] = [:]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("用途ごとのモデル", systemImage: "square.stack.3d.up").font(.harness(.headline))
-            Text("チャットの会話と、入力欄で「画像を作る」「動画を作る」を選んだときに使うモデルです。印の付いたモデルは安全のための制限が少ないものです。コードのモードでは使いません。")
-                .font(.harness(.caption)).foregroundStyle(.secondary)
+        FactoryEntry(label: "By purpose — 用途ごとのモデル", spacing: 14) {
+            Text("チャットの会話と、画像・動画の制作で使うモデルです。印の付いたモデルは安全のための制限が少ないものです。コードのモードでは使いません。")
+                .factoryBody(dim: true)
             if settings.catalog == .empty {
-                Text("追加のモデルの一覧(purpose-models.json)がありません。")
-                    .font(.harness(.caption)).foregroundStyle(.secondary)
+                Text("追加のモデルの一覧（purpose-models.json）がありません。").factoryCaption()
             } else {
                 ForEach(ModelPurpose.allCases.filter { $0 != .writing && (($0 != .video && $0 != .conversation) || !settings.catalog.options(for: $0).isEmpty) },
                         id: \.self) { purpose in
@@ -33,22 +31,18 @@ struct PurposeModelSection: View {
             chosen[purpose] = id
             settings.choose(id.isEmpty ? nil : id, for: purpose)
         })
-        return VStack(alignment: .leading, spacing: 4) {
-            Picker(purpose.title, selection: binding) {
-                Text(purpose == .writing || purpose == .conversation ? "プロジェクトのモデル(既定)" : "選ばない").tag("")
-                ForEach(options) { option in
-                    // A menu item shows text only: the mark goes in front of the name; the colored badge is shown below.
-                    Text((option.badge.map { "【\($0)】" } ?? "") + option.label).tag(option.id)
-                }
+        let none = purpose == .writing || purpose == .conversation ? "プロジェクトのモデル（既定）" : "選ばない"
+        // A menu item shows text only: the mark goes in front of the name.
+        let choices = [(value: "", name: none)] + options.map { (value: $0.id, name: ($0.badge.map { "【\($0)】" } ?? "") + $0.label) }
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 18) {
+                Text(purpose.title).font(.harness(size: 13)).foregroundStyle(FactoryDesign.rowText)
+                Spacer(minLength: 0)
+                FactoryChoice(label: purpose.title, options: choices, selection: binding)
             }
-            .pickerStyle(.menu)
-            .frame(maxWidth: 420, alignment: .leading)
-            if let option = options.first(where: { $0.id == chosen[purpose] }) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if let badge = option.badge { PurposeBadge(text: badge) }
-                    if let note = option.note { Text(note).font(.harness(.caption2)).foregroundStyle(.secondary) }
-                }
-            }
+            if let note = options.first(where: { $0.id == chosen[purpose] })?.note { Text(note).factoryCaption() }
         }
+        .padding(.bottom, 8)
+        .factoryLine(.bottom)
     }
 }

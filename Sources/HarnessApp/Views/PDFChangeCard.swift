@@ -1,57 +1,48 @@
 import AppKit
 import SwiftUI
 
-/// The card under a PDF edit: the steps in words, the resulting pages as pictures, and apply (new file) / discard / undo.
+/// The entry under a PDF edit: the steps in words, the resulting pages as pictures, and apply (new file) / discard / undo.
 struct PDFChangeCard: View {
     let change: PDFChange
     @Bindable var store: WorkspaceStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "doc.richtext")
-                Text("PDF の編集").font(.harness(.subheadline, weight: .semibold))
-                Text(change.files.map(\.lastPathComponent).joined(separator: "、")).font(.harness(.caption)).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
-            }
-            switch change.status {
-            case .running:
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("操作を考えています。ファイルはまだ変更していません。").font(.harness(.caption)).foregroundStyle(.secondary)
-                }
-            case .failed(let message):
-                Text(message).font(.harness(.caption)).foregroundStyle(.secondary)
-            case .discarded:
-                Text("この編集案は使いません。").font(.harness(.caption)).foregroundStyle(.secondary)
-            case .ready, .applied:
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(change.steps.enumerated()), id: \.offset) { index, step in
-                        Text("\(index + 1). \(step)").font(.harness(.caption))
+        FactoryEntry(label: "Factory — PDF の編集", note: change.files.map(\.lastPathComponent).joined(separator: "、")) {
+            VStack(alignment: .leading, spacing: 12) {
+                switch change.status {
+                case .running:
+                    FactoryProgress(text: "操作を考えています。ファイルはまだ変更していません")
+                case .failed(let message):
+                    FactoryAttention(title: "作れませんでした", lines: [message], isFailure: true)
+                case .discarded:
+                    Text("この編集案は使いません。").factoryBody(dim: true)
+                case .ready, .applied:
+                    VStack(spacing: 0) {
+                        ForEach(Array(change.steps.enumerated()), id: \.offset) { index, step in
+                            FactoryIndexLine(number: String(format: "%02d", index + 1), title: step)
+                        }
                     }
-                    Text("できあがり: \(change.pageCount) ページ").font(.harness(.caption2)).foregroundStyle(.secondary)
-                }
-                HStack(spacing: 6) {
-                    ForEach(Array(change.thumbnails.enumerated()), id: \.offset) { _, image in
-                        Image(nsImage: image).resizable().scaledToFit().frame(height: 110)
-                            .overlay(Rectangle().stroke(.quaternary))
+                    .factoryLine(.top)
+                    Text("できあがり: \(change.pageCount) ページ").factoryCaption()
+                    HStack(spacing: 14) {
+                        ForEach(Array(change.thumbnails.enumerated()), id: \.offset) { _, image in
+                            Image(nsImage: image).resizable().scaledToFit().frame(height: 110)
+                                .overlay(Rectangle().stroke(FactoryDesign.tileLine))
+                        }
                     }
-                }
-                HStack(spacing: 8) {
-                    if change.status == .ready {
-                        Button("適用する(新しいファイルに書き出す)") { store.applyPDFChange(change) }.buttonStyle(.bordered)
-                        Button("やめる") { store.discardPDFChange(change) }
-                    } else if case .applied(let url) = change.status {
-                        Button("開く") { NSWorkspace.shared.open(url) }
-                        Button("Finder で表示") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                        Button("取り消す") { store.revertPDFChange(change) }
+                    FactoryLinks {
+                        if change.status == .ready {
+                            Button("適用する(新しいファイルに書き出す)") { store.applyPDFChange(change) }
+                                .buttonStyle(.factoryBox).padding(.trailing, 6)
+                            Button("やめる") { store.discardPDFChange(change) }
+                        } else if case .applied(let url) = change.status {
+                            Button("開く") { NSWorkspace.shared.open(url) }
+                            Button("Finder で表示") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                            Button("取り消す") { store.revertPDFChange(change) }
+                        }
                     }
                 }
-                .controlSize(.small)
             }
         }
-        .padding(12)
-        .background(.background, in: Rectangle())
-        .overlay(Rectangle().stroke(.quaternary))
     }
 }

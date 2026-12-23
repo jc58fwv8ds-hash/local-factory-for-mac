@@ -15,55 +15,20 @@ struct ExistingProjectAppStarterView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("iPhoneアプリの土台")
-                    .font(.harness(.title2, weight: .bold))
-                Text("\(projectName)へ、ビルドできるSwiftUIアプリを安全に作成して接続します。")
-                    .font(.harness(.subheadline))
-                    .foregroundStyle(.secondary)
+        FactorySheet(eyebrow: "Projects — iPhone app", title: "iPhoneアプリの土台", sub: projectName, onClose: { dismiss() }) {
+            FactoryEntry(label: "App — 名前", isLast: true, spacing: 20) {
+                Text("ビルドできるSwiftUIアプリを安全に作成して接続します。作成・保管・接続・診断まで Local Factory が行います。").factoryBody(dim: true)
+                FactoryFormField(label: "製品名（アプリ名とXcodeプロジェクト名に使います）", prompt: "英字で始まる英数字", text: $productName)
+                FactoryFormField(label: "組織ID", prompt: "例: local.harness", text: $organizationIdentifier)
             }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("製品名")
-                    .font(.harness(.caption, weight: .semibold))
-                TextField("英字で始まる英数字", text: $productName)
-                    .textFieldStyle(.roundedBorder)
-                Text("アプリ名とXcodeプロジェクト名に使います。")
-                    .font(.harness(.caption2))
-                    .foregroundStyle(.secondary)
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("組織ID")
-                    .font(.harness(.caption, weight: .semibold))
-                TextField("例: local.harness", text: $organizationIdentifier)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            Label("作成・保管・接続・診断までLocal Factoryが安全に行います", systemImage: "wand.and.stars")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-
-            HStack {
-                Spacer()
-                Button("キャンセル") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button("作成") {
-                    if onCreate(productName, organizationIdentifier) {
-                        dismiss()
-                    }
-                }
-                .buttonStyle(.bordered)
+        } footer: {
+            Spacer(minLength: 0)
+            Button("作成 →") { if onCreate(productName, organizationIdentifier) { dismiss() } }
+                .buttonStyle(.factoryMain)
                 .keyboardShortcut(.defaultAction)
-                .disabled(
-                    productName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        || organizationIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                )
-            }
+                .disabled([productName, organizationIdentifier].contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         }
-        .padding(26)
-        .frame(width: 520, height: 430)
+        .frame(width: 600, height: 520)
     }
 
     private static func productName(from projectName: String) -> String {

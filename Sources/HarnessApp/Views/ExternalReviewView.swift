@@ -29,154 +29,67 @@ struct ExternalReviewView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    privacyNotice
-                    packetSection
-                    responseSection
-                }
-                .padding(20)
+        FactorySheet(eyebrow: "Review", title: "通常ChatGPTで追加レビュー",
+                     sub: "送信内容を確認し、結果をLocal Factoryへ戻す手動連携です。", onClose: { dismiss() }) {
+            FactoryEntry(label: "Privacy — 自動送信しません") {
+                Text("成果物と検査結果は下で確認できます。資格情報らしき行と絶対パスを除外し、あなたがボタンを押したときだけクリップボードへコピーします。ChatGPT側での送信もあなたが行います。")
+                    .factoryBody().accessibilityIdentifier(HarnessAccessibilityID.externalReview)
             }
-            Divider()
-            footer
+            packetSection
+            FactoryEntry(label: "Reply — ChatGPTの回答を戻す", isLast: true, spacing: 12) {
+                Text("ChatGPTの回答をここへ貼り付けると、Local Factoryの会話履歴へ修正案として取り込みます。ファイルは変更しません。").factoryBody(dim: true)
+                TextEditor(text: $session.importedResponse)
+                    .font(.harness(size: 13)).lineSpacing(5)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 130)
+                    .padding(7)
+                    .overlay(Rectangle().stroke(FactoryDesign.glassLineStrong))
+                    .accessibilityIdentifier(HarnessAccessibilityID.externalReviewResponse)
+            }
+        } footer: {
+            Button("依頼文だけコピー") { session.copyReviewRequest() }
+                .disabled(session.packet == nil)
+            if let message = session.handoffMessage { Text(message).factoryCaption() }
+            Spacer(minLength: 0)
+            Button("コピーしてChatGPTを開く") { session.copyAndOpenChatGPT() }
+                .disabled(session.packet == nil)
+                .accessibilityIdentifier(HarnessAccessibilityID.externalReviewOpen)
+            Button("回答をLocal Factoryへ取り込む") {
+                onImport(session.importedResponse)
+                dismiss()
+            }
+            .buttonStyle(.factoryBox)
+            .disabled(!session.canImport)
+            .accessibilityIdentifier(HarnessAccessibilityID.externalReviewImport)
         }
         .frame(minWidth: 820, minHeight: 680)
         .task { await session.prepare() }
     }
 
-    private var header: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "bubble.left.and.text.bubble.right.fill")
-                .font(.harness(.title2))
-                .foregroundStyle(Color.accentColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("通常ChatGPTで追加レビュー")
-                    .font(.harness(.headline))
-                    .accessibilityIdentifier(HarnessAccessibilityID.externalReview)
-                Text("送信内容を確認し、結果をLocal Factoryへ戻す手動連携です。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("閉じる") { dismiss() }
-                .keyboardShortcut(.cancelAction)
-        }
-        .padding(16)
-    }
-
-    private var privacyNotice: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Label("自動送信しません", systemImage: "hand.raised.fill")
-                .font(.harness(.subheadline, weight: .semibold))
-            Text("成果物と検査結果は下で確認できます。資格情報らしき行と絶対パスを除外し、あなたがボタンを押したときだけクリップボードへコピーします。ChatGPT側での送信もあなたが行います。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.08), in: Rectangle())
-    }
-
-    @ViewBuilder
     private var packetSection: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Label("レビュー依頼文", systemImage: "doc.text.magnifyingglass")
-                    .font(.harness(.subheadline, weight: .semibold))
-                Spacer()
-                if let packet = session.packet {
-                    Text("\(packet.includedSourceFileCount)ファイル ・ \(packet.content.count)文字")
-                        .font(.harness(.caption2).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
-
+        FactoryEntry(label: "Request — レビュー依頼文", spacing: 10) {
             if session.isPreparing {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text("成果物と検査結果から安全なレビュー包を作っています…")
-                        .font(.harness(.caption))
-                }
-                .frame(maxWidth: .infinity, minHeight: 180)
+                FactoryProgress(text: "成果物と検査結果から安全なレビュー包を作っています")
             } else if let packet = session.packet {
                 ScrollView([.horizontal, .vertical]) {
                     Text(packet.content)
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(FactoryDesign.link)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(minHeight: 180, maxHeight: 260)
                 .padding(10)
-                .background(Color.black, in: Rectangle())
-
-                HStack(spacing: 8) {
-                    if packet.redactedLineCount > 0 {
-                        Label("\(packet.redactedLineCount)行を除外", systemImage: "eye.slash")
-                    }
-                    if packet.wasTruncated {
-                        Label("容量上限で一部省略", systemImage: "scissors")
-                    }
-                }
-                .font(.harness(.caption2))
-                .foregroundStyle(.secondary)
+                .overlay(Rectangle().stroke(FactoryDesign.glassLine))
+                Text([
+                    "\(packet.includedSourceFileCount)ファイル", "\(packet.content.count)文字",
+                    packet.redactedLineCount > 0 ? "\(packet.redactedLineCount)行を除外" : nil,
+                    packet.wasTruncated ? "容量上限で一部省略" : nil
+                ].compactMap { $0 }.joined(separator: "　")).factoryCaption()
             }
-
             if let warning = session.preparationWarning {
-                Label(warning, systemImage: "exclamationmark.triangle.fill")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.orange)
+                FactoryAttention(title: "依頼文について", lines: [warning])
             }
         }
-    }
-
-    private var responseSection: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Label("ChatGPTの回答を戻す", systemImage: "arrow.uturn.backward.circle")
-                .font(.harness(.subheadline, weight: .semibold))
-            Text("ChatGPTの回答をここへ貼り付けると、Local Factoryの会話履歴へ修正案として取り込みます。ファイルは変更しません。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-            TextEditor(text: $session.importedResponse)
-                .font(.harness(.body))
-                .frame(minHeight: 130)
-                .padding(7)
-                .background(Color.black, in: Rectangle())
-                .overlay(Rectangle().stroke(.quaternary))
-                .accessibilityIdentifier(HarnessAccessibilityID.externalReviewResponse)
-        }
-    }
-
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let message = session.handoffMessage {
-                Text(message)
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            HStack {
-                Button("依頼文だけコピー") { session.copyReviewRequest() }
-                    .disabled(session.packet == nil)
-                Spacer()
-                Button("コピーしてChatGPTを開く") {
-                    session.copyAndOpenChatGPT()
-                }
-                .buttonStyle(.bordered)
-                .disabled(session.packet == nil)
-                .accessibilityIdentifier(HarnessAccessibilityID.externalReviewOpen)
-                Button("回答をLocal Factoryへ取り込む") {
-                    onImport(session.importedResponse)
-                    dismiss()
-                }
-                .buttonStyle(.bordered)
-                .disabled(!session.canImport)
-                .accessibilityIdentifier(HarnessAccessibilityID.externalReviewImport)
-            }
-        }
-        .padding(16)
     }
 }

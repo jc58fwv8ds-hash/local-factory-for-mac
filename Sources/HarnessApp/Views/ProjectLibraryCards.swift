@@ -1,7 +1,9 @@
 import HarnessCore
 import SwiftUI
 
+/// A project of the library, one row: number, name, what it is about, how far it is.
 struct ActiveProjectCard: View {
+    let number: Int
     let record: ProjectRecord
     let isSelected: Bool
     let onOpen: () -> Void
@@ -10,161 +12,85 @@ struct ActiveProjectCard: View {
     let onTrash: () -> Void
 
     var body: some View {
-        Button(action: onOpen) {
-            VStack(alignment: .leading, spacing: 15) {
-                cardHeader
-                projectDescription
-                progressSummary
-                ProgressView(value: record.project.progress).tint(Color.accentColor)
-            }
-            .padding(17)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background.opacity(0.82), in: Rectangle())
-            .overlay {
-                Rectangle()
-                    .stroke(isSelected ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.16))
-            }
+        ProjectRow(number: number, name: record.project.name, isSelected: isSelected,
+                   lines: [record.project.summary.isEmpty ? "説明はまだありません" : record.project.summary, meta], onOpen: onOpen) {
+            Button("開く", action: onOpen).accessibilityLabel("\(record.project.name)を開く")
+            Button("編集", action: onEdit)
+            Button("保管", action: onArchive)
+            Button("ゴミ箱へ", action: onTrash).buttonStyle(.factoryLink(FactoryDesign.quiet))
         }
-        .buttonStyle(.plain)
-        .hoverGrainShake()
-        .sandCrumble()
-        .contextMenu { projectMenu }
-    }
-
-    private var cardHeader: some View {
-        HStack {
-            Image(systemName: record.origin == .imported ? "folder.fill" : "hammer.fill")
-                .font(.harness(.title3))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 38, height: 38)
-                .background(Color.accentColor.opacity(0.1), in: Rectangle())
-            if record.origin == .imported {
-                CompactSourceHealthBadge(inspection: record.sourceInspection)
-            }
-            Spacer()
-            if isSelected {
-                Text("選択中")
-                    .font(.harness(.caption2, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(Color.accentColor.opacity(0.1), in: Rectangle())
-            }
-            Menu { projectMenu } label: {
-                Image(systemName: "ellipsis").frame(width: 28, height: 28)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+        .contextMenu {
+            Button("開く", action: onOpen)
+            Button("プロジェクト情報を編集", action: onEdit)
+            Button("アーカイブ", action: onArchive)
+            Divider()
+            Button("ゴミ箱へ移動", role: .destructive, action: onTrash)
         }
     }
 
-    private var projectDescription: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(record.project.name).font(.harness(.title3, weight: .bold)).lineLimit(1)
-            Text(record.project.summary.isEmpty ? "説明はまだありません" : record.project.summary)
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-                .frame(minHeight: 32, alignment: .topLeading)
-        }
+    private var meta: String {
+        [record.project.stage.rawValue, "\(Int(record.project.progress * 100))%", record.origin == .imported ? source : nil]
+            .compactMap { $0 }.joined(separator: " ／ ")
     }
 
-    private var progressSummary: some View {
-        HStack {
-            Label(record.project.stage.rawValue, systemImage: "flag.fill")
-            Spacer()
-            Text("\(Int(record.project.progress * 100))%").monospacedDigit()
-        }
-        .font(.harness(.caption, weight: .medium))
-        .foregroundStyle(.secondary)
-    }
-
-    @ViewBuilder
-    private var projectMenu: some View {
-        Button("開く", action: onOpen)
-        Button("プロジェクト情報を編集", action: onEdit)
-        Button("アーカイブ", action: onArchive)
-        Divider()
-        Button("ゴミ箱へ移動", role: .destructive, action: onTrash)
-    }
-}
-
-private struct CompactSourceHealthBadge: View {
-    let inspection: SourceInspection?
-
-    var body: some View {
-        Label(title, systemImage: symbol)
-            .font(.harness(.caption2, weight: .semibold))
-            .foregroundStyle(color)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(color.opacity(0.08), in: Rectangle())
-    }
-
-    private var title: String {
-        switch inspection?.health {
+    private var source: String {
+        switch record.sourceInspection?.health {
         case .healthy: "ソース確認済み"
-        case .limited: "一部確認"
-        case .missing: "ソース不明"
-        case .unreadable: "読取不可"
-        case nil: "未診断"
-        }
-    }
-
-    private var symbol: String {
-        switch inspection?.health {
-        case .healthy: "checkmark.circle.fill"
-        case .limited: "ellipsis.circle.fill"
-        case .missing: "questionmark.folder.fill"
-        case .unreadable: "exclamationmark.triangle.fill"
-        case nil: "clock"
-        }
-    }
-
-    private var color: Color {
-        switch inspection?.health {
-        case .healthy: .green
-        case .limited: .orange
-        case .missing, .unreadable: .red
-        case nil: .secondary
+        case .limited: "ソースは一部だけ確認"
+        case .missing: "ソースが見つからない"
+        case .unreadable: "ソースを読めない"
+        case nil: "ソースは未診断"
         }
     }
 }
 
 struct LifecycleProjectRow: View {
+    let number: Int
     let record: ProjectRecord
     let onRestore: () -> Void
     let onTrash: () -> Void
     let onRemove: () -> Void
 
     var body: some View {
-        HStack(spacing: 13) {
-            Image(systemName: record.lifecycle == .trashed ? "trash" : "archivebox")
-                .foregroundStyle(.secondary)
-                .frame(width: 38, height: 38)
-                .background(.secondary.opacity(0.08), in: Rectangle())
-            VStack(alignment: .leading, spacing: 3) {
-                Text(record.project.name).font(.harness(.subheadline, weight: .semibold))
-                Text(record.sourceLocation ?? record.project.summary)
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
+        ProjectRow(number: number, name: record.project.name, isSelected: false,
+                   lines: [record.sourceLocation ?? record.project.summary].filter { !$0.isEmpty }, onOpen: nil) {
             Button("復元", action: onRestore)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             if record.lifecycle == .archived {
-                Button("ゴミ箱へ", role: .destructive, action: onTrash)
-                    .buttonStyle(.borderless)
-                    .controlSize(.small)
+                Button("ゴミ箱へ", action: onTrash).buttonStyle(.factoryLink(FactoryDesign.quiet))
             } else {
-                Button("一覧から削除", role: .destructive, action: onRemove)
-                    .buttonStyle(.borderless)
-                    .controlSize(.small)
+                Button("一覧から削除", action: onRemove).buttonStyle(.factoryLink(FactoryDesign.quiet))
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+    }
+}
+
+private struct ProjectRow<Links: View>: View {
+    let number: Int
+    let name: String
+    let isSelected: Bool
+    let lines: [String]
+    let onOpen: (() -> Void)?
+    @ViewBuilder let links: Links
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Text(String(format: "%02d", number)).font(.harness(size: 11)).tracking(3.3)
+                .foregroundStyle(FactoryDesign.dim).frame(width: 52, alignment: .leading).padding(.top, 2)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(name).font(.harness(size: 13.5)).tracking(0.54)
+                    .foregroundStyle(isSelected ? .white : FactoryDesign.action).lineLimit(1)
+                ForEach(lines, id: \.self) { Text($0).factoryCaption().lineLimit(1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 18) { links }.padding(.top, -4)
+        }
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
+        .onTapGesture { onOpen?() }
+        .rowHover()
+        .overlay(alignment: .leading) { if isSelected { Rectangle().fill(.white).frame(width: 1).offset(x: -14) } }
+        .factoryLine(.bottom)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -100,8 +100,12 @@ struct FileChangeReviewView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
+            FactoryHead(eyebrow: "Code — Review", title: "ファイルの編集",
+                        sub: Text("変更または新規作成の案を、差分確認後に1ファイルだけ保存します。")) {
+                Button("閉じる") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 30).padding(.top, 28).padding(.bottom, 20)
+            .factoryLine(.bottom)
             HStack(spacing: 0) {
                 FileChangeFileList(
                     session: session,
@@ -109,7 +113,7 @@ struct FileChangeReviewView: View {
                     onBeginArtifactPlan: { isShowingArtifactPlanner = true }
                 )
                 .frame(width: 250)
-                Divider()
+                .overlay(alignment: .trailing) { Rectangle().fill(FactoryDesign.glassLine).frame(width: 1) }
                 if isShowingArtifactPlanner {
                     ArtifactPlanComposer(
                         planner: artifactPlanner,
@@ -140,6 +144,7 @@ struct FileChangeReviewView: View {
                 }
             }
         }
+        .factoryWindow()
         .frame(minWidth: 920, minHeight: 680)
         .task {
             if session.files.isEmpty { await session.loadFiles() }
@@ -204,25 +209,6 @@ struct FileChangeReviewView: View {
                 Text(confirmationMessage(for: proposal))
             }
         }
-    }
-
-    private var header: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "doc.badge.gearshape")
-                .font(.harness(.title2))
-                .foregroundStyle(Color.accentColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("安全なファイル編集")
-                    .font(.harness(.headline))
-                Text("変更または新規作成の案を、差分確認後に1ファイルだけ保存します。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("完了") { dismiss() }
-                .keyboardShortcut(.cancelAction)
-        }
-        .padding(16)
     }
 
     private func startArtifactPlan(_ plan: ArtifactCreationPlan, autopilot: Bool = false) {

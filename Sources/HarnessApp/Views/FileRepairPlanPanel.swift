@@ -9,59 +9,18 @@ struct FileRepairPlanPanel: View {
     var body: some View {
         if let plan = session.repairPlan,
            let current = session.currentRepairTarget {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("段階的な修正計画", systemImage: "list.number")
-                        .font(.harness(.caption, weight: .semibold))
-                    Spacer()
-                    Text("\(completedCount)/\(plan.targets.count)ファイル")
-                        .font(.harness(.caption2).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack(spacing: 8) {
-                    Image(systemName: currentSymbol)
-                        .foregroundStyle(currentColor)
-                    Text(current.relativePath)
-                        .font(.harness(.caption).monospaced())
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer()
-                    if session.canContinueRepairPlan {
-                        Button("次の未対応ファイル") {
-                            Task {
-                                await session.continueToNextRepairTarget()
-                                if let progress = session.repairProgress {
-                                    onProgress(progress)
-                                }
-                            }
-                        }
-                        .controlSize(.small)
-                    }
-                }
-
-                Text(statusDescription)
-                    .font(.harness(.caption2))
-                    .foregroundStyle(.secondary)
+            FactoryPlanLine(label: "Repair — 段階的な修正計画", done: completedCount, total: plan.targets.count,
+                            path: current.relativePath, status: statusDescription,
+                            next: session.canContinueRepairPlan ? "次の未対応ファイル" : nil) {
+                await session.continueToNextRepairTarget()
+                if let progress = session.repairProgress { onProgress(progress) }
             }
-            .padding(9)
-            .background(Color.accentColor.opacity(0.055), in: Rectangle())
-            .overlay(Rectangle().stroke(Color.accentColor.opacity(0.16)))
         }
     }
 
     private var completedCount: Int {
         guard let plan = session.repairPlan else { return 0 }
         return plan.targets.filter { session.completedRepairTargetIDs.contains($0.id) }.count
-    }
-
-    private var currentSymbol: String {
-        if session.validation.report?.succeeded == true { return "checkmark.seal.fill" }
-        return session.isApplied ? "checkmark.circle.fill" : "pencil.circle.fill"
-    }
-
-    private var currentColor: Color {
-        session.validation.report?.succeeded == true ? .green : Color.accentColor
     }
 
     private var statusDescription: String {
@@ -78,5 +37,35 @@ struct FileRepairPlanPanel: View {
             return "計画内の対象をすべて承認しました。再検証結果を確認してください。"
         }
         return "一括保存は行いません。このファイルの差分だけを先に承認します。"
+    }
+}
+
+/// Where a plan of several files stands: how many are done, the file in turn, the way to the next one.
+struct FactoryPlanLine: View {
+    let label: String
+    let done: Int
+    let total: Int
+    let path: String
+    let status: String
+    let next: String?
+    let onNext: () async -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(label.uppercased()).factoryLabel().lineLimit(1)
+                Spacer(minLength: 0)
+                Text("\(done) / \(total)").factoryCaption().monospacedDigit()
+            }
+            HStack(spacing: 18) {
+                Text(path).font(.system(size: 12, design: .monospaced)).foregroundStyle(FactoryDesign.rowText)
+                    .lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+                if let next { Button(next) { Task { await onNext() } } }
+            }
+            Text(status).factoryCaption()
+        }
+        .padding(.vertical, 10)
+        .factoryLine(.top).factoryLine(.bottom)
     }
 }

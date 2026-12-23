@@ -1,280 +1,145 @@
 import HarnessCore
 import SwiftUI
 
+/// The Models screen: what is installed and used, what fits this Mac, which model does which work (a sheet before).
 struct ModelManagerView: View {
     @Bindable var store: WorkspaceStore
-    @Environment(\.dismiss) private var dismiss
 
     private var manager: ModelManagerStore { store.modelManager }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    engineSection
-                    acquisitionResumeSection
-                    ModelOperationBanner(manager: manager)
-                    recommendedSection
-                    installedSection
-                    PurposeModelSection()
-                    Divider()
-                    ContentGuardSection()
-                    HelperNodeSection()
-                    customSection
-                    runtimeSection
+        FactoryScreen {
+            FactoryHead(eyebrow: "Models — On this Mac", title: "Models",
+                        sub: Text("使用中 \(store.effectiveModel?.displayName ?? "なし")")) {
+                HStack(spacing: 18) {
+                    Button(manager.isRefreshing ? "確認中" : "更新") { manager.refresh() }
+                        .disabled(manager.isRefreshing || manager.isInstalling)
+                        .accessibilityIdentifier(HarnessAccessibilityID.modelRefresh)
+                    Button("戻る") { store.selectedSection = .home }
+                        .accessibilityIdentifier(HarnessAccessibilityID.modelDone)
                 }
-                .padding(24)
             }
+            .accessibilityIdentifier(HarnessAccessibilityID.modelManager)
+            running
+            installed
+            recommended
+            PurposeModelSection()
+            HelperNodeSection()
+            engines
         }
-        .frame(width: 780, height: 720)
         .onAppear {
             manager.prepare(preferredRuntime: store.project.selectedModel?.runtime)
             manager.refresh()
         }
-        .alert(
-            "モデルをインストール",
-            isPresented: Binding(
-                get: { manager.pendingInstallation != nil },
-                set: { if !$0 { manager.pendingInstallation = nil } }
-            )
-        ) {
-            Button("キャンセル", role: .cancel) {
-                manager.pendingInstallation = nil
-            }
-            Button(installConfirmationLabel) {
-                manager.confirmInstall()
-            }
-        } message: {
-            Text(installConfirmationMessage)
+        .alert("モデルをインストール", isPresented: isShown(manager.pendingInstallation != nil) { manager.pendingInstallation = nil }) {
+            Button("キャンセル", role: .cancel) { manager.pendingInstallation = nil }
+            Button(installConfirmationLabel) { manager.confirmInstall() }
+        } message: { Text(installConfirmationMessage) }
+        .alert("モデルを削除", isPresented: isShown(manager.pendingRemoval != nil) { manager.pendingRemoval = nil }) {
+            Button("キャンセル", role: .cancel) { manager.pendingRemoval = nil }
+            Button("削除", role: .destructive) { manager.confirmRemoval() }
+        } message: { Text("モデル本体をディスクから削除します。プロジェクト記憶や設定は残ります。") }
+    }
+
+    private func isShown(_ value: Bool, close: @escaping () -> Void) -> Binding<Bool> {
+        Binding(get: { value }, set: { if !$0 { close() } })
+    }
+
+    // MARK: - A download that runs or was cut off
+
+    @ViewBuilder private var running: some View {
+        if let checkpoint = manager.acquisitionCheckpoint, !manager.isInstalling {
+            ModelAcquisitionResumeNotice(checkpoint: checkpoint, canResume: manager.canResumeInstallation,
+                                         onResume: manager.resumeInstallation, onDiscard: manager.discardAcquisitionCheckpoint)
+                .padding(.top, 24)
         }
-        .alert(
-            "モデルを削除",
-            isPresented: Binding(
-                get: { manager.pendingRemoval != nil },
-                set: { if !$0 { manager.pendingRemoval = nil } }
-            )
-        ) {
-            Button("キャンセル", role: .cancel) {
-                manager.pendingRemoval = nil
+        ModelOperationBanner(manager: manager).padding(.top, 24)
+    }
+
+    // MARK: - Installed
+
+    private var installed: some View {
+        FactoryEntry(label: "Installed — インストール済み", note: manager.inventory.models.isEmpty ? nil : "\(manager.inventory.models.count) モデル") {
+            if manager.inventory.models.isEmpty {
+                Text(manager.isRefreshing ? "モデルを確認しています。"
+                    : "まだモデルはありません。下の候補から選ぶと、Local Factory がダウンロードと設定を行います。").factoryBody(dim: true)
             }
-            Button("削除", role: .destructive) {
-                manager.confirmRemoval()
+            ForEach(Array(manager.inventory.models.enumerated()), id: \.element.id) { index, model in
+                InstalledModelRow(number: index + 1, model: model,
+                                  isSelected: store.project.selectedModel?.identifier == model.identifier,
+                                  select: { store.selectModel(model) }, remove: { manager.requestRemoval(model) })
             }
-        } message: {
-            Text("モデル本体をディスクから削除します。プロジェクト記憶や設定は残ります。")
         }
     }
 
-    @ViewBuilder
-    private var acquisitionResumeSection: some View {
-        if let checkpoint = manager.acquisitionCheckpoint,
-           !manager.isInstalling {
-            ModelAcquisitionResumeNotice(
-                checkpoint: checkpoint,
-                canResume: manager.canResumeInstallation,
-                onResume: manager.resumeInstallation,
-                onDiscard: manager.discardAcquisitionCheckpoint
-            )
-        }
-    }
+    // MARK: - Candidates
 
-    private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("AIモデル")
-                    .font(.harness(.title2, weight: .bold))
-                    .accessibilityIdentifier(HarnessAccessibilityID.modelManager)
-                Text("モデルは交換できます。プロジェクトの記憶と安全設定はLocal Factory側に残ります。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if manager.isRefreshing {
-                ProgressView()
-                    .controlSize(.small)
-            }
-            Button {
-                manager.refresh()
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .help("一覧を更新")
-            .disabled(manager.isRefreshing || manager.isInstalling)
-            .accessibilityIdentifier(HarnessAccessibilityID.modelRefresh)
-
-            Button("完了") { dismiss() }
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier(HarnessAccessibilityID.modelDone)
-        }
-        .padding(22)
-    }
-
-    private var engineSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("インストール先", systemImage: "cpu")
-
+    private var recommended: some View {
+        FactoryEntry(label: "For this Mac — おすすめ", note: manager.hostResourceSummary) {
             if manager.installableRuntimes.isEmpty {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: "shippingbox")
-                        .font(.harness(.title2))
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("内蔵AIランタイムを準備中")
-                            .font(.harness(.subheadline, weight: .semibold))
-                        Text("現在は rem5(既定)・Backburner・Ollama・LM Studio のいずれかが必要です。将来はLocal Factoryだけでモデルを導入・実行できるようにします。")
-                            .font(.harness(.caption))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .managerCard()
+                Text("モデルを動かすには、いまは rem5（既定）・Backburner・Ollama・LM Studio のいずれかが必要です。").factoryBody(dim: true)
             } else {
-                Picker(
-                    "ランタイム",
-                    selection: Binding(
-                        get: { manager.selectedRuntime },
-                        set: { manager.selectedRuntime = $0 }
-                    )
-                ) {
-                    ForEach(manager.installableRuntimes) { runtime in
-                        Text(runtime.rawValue).tag(runtime)
-                    }
+                HStack(spacing: 14) {
+                    Text("インストール先").factoryCaption()
+                    FactoryChoice(label: "ランタイム", options: manager.installableRuntimes.map { ($0, $0.rawValue) },
+                                  selection: Binding(get: { manager.selectedRuntime }, set: { manager.selectedRuntime = $0 }))
+                        .accessibilityIdentifier(HarnessAccessibilityID.modelRuntime)
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier(HarnessAccessibilityID.modelRuntime)
+                .padding(.bottom, 4)
             }
+            ForEach(Array(manager.catalog.enumerated()), id: \.element.id) { index, entry in
+                let assessment = manager.fitAssessment(for: entry)
+                CatalogCard(number: index + 1, entry: entry, assessment: assessment, isInstalled: isInstalled(entry),
+                            isBusy: manager.blocksNewInstallation || !assessment.canInstall) { manager.requestInstall(entry) }
+            }
+            FactoryFold(title: "モデル ID を指定して入れる") {
+                FactoryLineField(prompt: manager.selectedRuntime == .ollama
+                                 ? "例：hf.co/lmstudio-community/Qwen3.8-27B-GGUF:Q4_K_M" : "モデル ID または Hugging Face URL",
+                                 text: Binding(get: { manager.customIdentifier }, set: { manager.customIdentifier = $0 })) {
+                    Button("インストール") { manager.requestCustomInstall() }
+                        .disabled(manager.blocksNewInstallation || !manager.hasInstallableRuntime)
+                }
+            }
+            .padding(.top, 14)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(HarnessAccessibilityID.modelResources)
     }
 
-    private var recommendedSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                sectionTitle("このMacにおすすめ", systemImage: "sparkles")
-                Spacer()
-                Text(manager.hostResourceSummary)
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(HarnessAccessibilityID.modelResources)
+    // MARK: - Engines
 
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(manager.catalog) { entry in
-                    let assessment = manager.fitAssessment(for: entry)
-                    CatalogCard(
-                        entry: entry,
-                        assessment: assessment,
-                        isInstalled: isInstalled(entry),
-                        isBusy: manager.blocksNewInstallation || !assessment.canInstall,
-                        install: { manager.requestInstall(entry) }
-                    )
-                }
-            }
-            .accessibilityElement(children: .contain)
-        }
-    }
-
-    private var installedSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                sectionTitle("インストール済み", systemImage: "internaldrive")
-                Spacer()
-                if !manager.inventory.models.isEmpty {
-                    Text("\(manager.inventory.models.count)モデル")
-                        .font(.harness(.caption))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if manager.isRefreshing && manager.inventory.models.isEmpty {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text("モデルを確認しています…")
-                        .font(.harness(.caption))
-                        .foregroundStyle(.secondary)
-                }
-                .managerCard()
-            } else if manager.inventory.models.isEmpty {
-                Text("まだモデルはありません。上の候補から選ぶと、Local Factoryがダウンロードと設定を行います。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-                    .managerCard()
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(manager.inventory.models.enumerated()), id: \.element.id) { index, model in
-                        InstalledModelRow(
-                            model: model,
-                            isSelected: store.project.selectedModel?.identifier == model.identifier,
-                            select: { store.selectModel(model) },
-                            remove: { manager.requestRemoval(model) }
-                        )
-                        if index < manager.inventory.models.count - 1 {
-                            Divider().padding(.leading, 48)
-                        }
-                    }
-                }
-                .background(Color(white: 0.035), in: Rectangle())
-                .overlay(Rectangle().stroke(.quaternary))
-            }
-        }
-    }
-
-    private var customSection: some View {
-        DisclosureGroup("モデルIDを指定") {
-            HStack(spacing: 10) {
-                TextField(
-                    manager.selectedRuntime == .ollama
-                        ? "例: hf.co/lmstudio-community/Qwen3.8-27B-GGUF:Q4_K_M"
-                        : "モデルIDまたはHugging Face URL",
-                    text: Binding(
-                        get: { manager.customIdentifier },
-                        set: { manager.customIdentifier = $0 }
-                    )
-                )
-                .textFieldStyle(.roundedBorder)
-
-                Button("インストール") {
-                    manager.requestCustomInstall()
-                }
-                .disabled(manager.blocksNewInstallation || !manager.hasInstallableRuntime)
-            }
-            .padding(.top, 10)
-        }
-        .font(.harness(.subheadline, weight: .medium))
-    }
-
-    private var runtimeSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("AIエンジン", systemImage: "gearshape.2")
-
+    private var engines: some View {
+        FactoryEntry(label: "Engines — AI エンジン", isLast: true) {
             ForEach(manager.inventory.runtimes) { report in
-                HStack(spacing: 12) {
-                    Circle()
-                        .fill(runtimeColor(report.availability))
-                        .frame(width: 9, height: 9)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(report.runtime.kind.rawValue)
-                            .font(.harness(.caption, weight: .semibold))
-                        Text(report.detail)
-                            .font(.harness(.caption2))
-                            .foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(report.runtime.kind.rawValue).font(.harness(size: 13)).foregroundStyle(FactoryDesign.rowText)
+                        Text(report.detail).factoryCaption()
                     }
-                    Spacer()
-                    if report.runtime.isInstalled,
-                       report.availability != .ready,
-                       report.runtime.kind != .harness {
-                        Button("起動") {
-                            manager.openRuntime(report.runtime.kind)
-                        }
-                        .controlSize(.small)
+                    Spacer(minLength: 0)
+                    if report.runtime.isInstalled, report.availability != .ready, report.runtime.kind != .harness {
+                        Button("起動") { manager.openRuntime(report.runtime.kind) }
                     }
+                    Text(state(report.availability)).font(.harness(size: 11)).tracking(1.1)
+                        .foregroundStyle(report.availability == .failed ? FactoryDesign.failed : FactoryDesign.dim)
                 }
-                .padding(.horizontal, 4)
+                .padding(.vertical, 10)
+                .factoryLine(.bottom)
             }
         }
     }
+
+    private func state(_ availability: RuntimeAvailability) -> String {
+        switch availability {
+        case .ready: "使用できます"
+        case .installedButStopped: "停止中"
+        case .timedOut: "応答なし"
+        case .notInstalled: "未導入"
+        case .failed: "失敗"
+        }
+    }
+
+    // MARK: - Words
 
     private var installConfirmationLabel: String {
         guard let entry = manager.pendingInstallation else { return "ダウンロード" }
@@ -298,19 +163,5 @@ struct ModelManagerView: View {
             let normalized = model.identifier.lowercased()
             return entry.matchingTokens.allSatisfy { normalized.contains($0.lowercased()) }
         }
-    }
-
-    private func runtimeColor(_ availability: RuntimeAvailability) -> Color {
-        switch availability {
-        case .ready: .green
-        case .installedButStopped, .timedOut: .orange
-        case .notInstalled: .secondary.opacity(0.45)
-        case .failed: .red
-        }
-    }
-
-    private func sectionTitle(_ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .font(.harness(.headline))
     }
 }

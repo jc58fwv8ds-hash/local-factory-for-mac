@@ -10,50 +10,14 @@ struct VoiceCapsuleCard: View {
     private var reference: VoiceReferenceDescriptor? { manifest.references.first }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "waveform.badge.shield.lefthalf.filled")
-                    .font(.harness(size: 20, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                Spacer()
-                Menu {
-                    Button("声モデルを削除", role: .destructive) {
-                        isConfirmingDeletion = true
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .menuStyle(.borderlessButton)
-                .frame(width: 24)
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                Text(manifest.displayName)
-                    .font(.harness(.headline, weight: .semibold))
-                    .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsule(manifest.id))
-                Text("端末内Voice Capsule")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-                if let reference {
-                    Text(sampleDetail(reference))
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            Spacer(minLength: 4)
-            Label(capsuleStatus, systemImage: capsuleStatusSymbol)
-                .font(.harness(.caption, weight: .semibold))
-                .foregroundStyle(.secondary)
+        VoiceRow(name: manifest.displayName, lines: [reference.map(sampleDetail), capsuleStatus].compactMap { $0 }) {
             if reference?.transcriptContentHash == nil {
-                Button("文字起こしを追加") {
-                    isShowingTranscriptEditor = true
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleTranscriptAdd)
+                Button("文字起こしを追加") { isShowingTranscriptEditor = true }
+                    .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleTranscriptAdd)
             }
+            Button("削除") { isConfirmingDeletion = true }.buttonStyle(.factoryLink(FactoryDesign.quiet))
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 188, alignment: .topLeading)
-        .background(.secondary.opacity(0.055), in: Rectangle())
+        .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsule(manifest.id))
         .confirmationDialog(
             "\(manifest.displayName)を削除しますか？",
             isPresented: $isConfirmingDeletion,
@@ -88,11 +52,5 @@ struct VoiceCapsuleCard: View {
         return store.voiceEngine.readiness.canSynthesize
             ? "実音声テスト後に選択可能"
             : "Qwen3-TTSの準備が必要"
-    }
-
-    private var capsuleStatusSymbol: String {
-        reference?.transcriptContentHash == nil
-            ? "text.badge.xmark"
-            : "clock.badge.checkmark"
     }
 }

@@ -11,18 +11,27 @@ struct SimulatorView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    safetyNotice
-                    content
-                }
-                .padding(20)
+        FactorySheet(eyebrow: "Simulator", title: "Simulator確認",
+                     sub: "起動状態を確認し、画面を一時的に取得します。", onClose: { dismiss() }) {
+            FactoryEntry(label: "Command — 固定されたSimulator操作", spacing: 10) {
+                Text("simctl list  →  必要時のみ boot  →  io screenshot")
+                    .font(.system(size: 12, design: .monospaced)).foregroundStyle(FactoryDesign.rowText)
+                Text("端末の作成・削除・初期化・終了は行いません。画像はメモリ上だけで表示します。").factoryCaption()
             }
-            Divider()
-            footer
+            content
+        } footer: {
+            Text("利用可能 \(session.devices.count)台").factoryCaption()
+            Spacer(minLength: 0)
+            Button("一覧を更新") { session.refresh() }.disabled(session.isBusy)
+            if let device = session.selectedDevice {
+                if device.state == .booted {
+                    Button("スクリーンショットを取得") { session.captureSelected() }
+                        .buttonStyle(.factoryBox).disabled(session.isBusy)
+                } else {
+                    Button("この端末を起動") { session.bootSelected() }
+                        .buttonStyle(.factoryBox).disabled(session.isBusy || device.state == .other)
+                }
+            }
         }
         .frame(minWidth: 760, minHeight: 620)
         .task {
@@ -33,146 +42,49 @@ struct SimulatorView: View {
         .onDisappear { session.stop() }
     }
 
-    private var header: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "iphone.gen3")
-                .font(.harness(.title2))
-                .foregroundStyle(Color.accentColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Simulator確認")
-                    .font(.harness(.headline))
-                Text("起動状態を確認し、画面を一時的に取得します。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("完了") { dismiss() }
-                .keyboardShortcut(.cancelAction)
-        }
-        .padding(16)
-    }
-
-    private var safetyNotice: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Label("固定されたSimulator操作", systemImage: "lock.shield")
-                .font(.harness(.subheadline, weight: .semibold))
-            Text("simctl list  →  必要時のみ boot  →  io screenshot")
-                .font(.harness(.caption).monospaced())
-            Text("端末の作成・削除・初期化・終了は行いません。画像はメモリ上だけで表示します。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.06), in: Rectangle())
-    }
-
     @ViewBuilder
     private var content: some View {
-        if session.phase == .loading && session.devices.isEmpty {
-            progressContent("利用可能なSimulatorを確認しています…")
-        } else if session.devices.isEmpty {
-            ContentUnavailableView(
-                "利用可能なSimulatorがありません",
-                systemImage: "iphone.slash",
-                description: Text("XcodeのSettings > ComponentsまたはDevice Hubを確認してください。")
-            )
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 70)
-        } else {
-            deviceWorkspace
-        }
-
         if let errorMessage = session.errorMessage {
-            Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                .font(.harness(.caption))
-                .foregroundStyle(.red)
-                .fixedSize(horizontal: false, vertical: true)
-        } else if let statusMessage = session.statusMessage {
-            Label(statusMessage, systemImage: "checkmark.circle.fill")
-                .font(.harness(.caption))
-                .foregroundStyle(.green)
+            FactoryAttention(title: "Simulatorを操作できませんでした", lines: [errorMessage], isFailure: true)
         }
-    }
-
-    private var deviceWorkspace: some View {
-        HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("端末")
-                    .font(.harness(.subheadline, weight: .semibold))
+        if session.devices.isEmpty {
+            FactoryEntry(label: "Devices — 端末", isLast: true) {
+                if session.phase == .loading {
+                    FactoryProgress(text: "利用可能なSimulatorを確認しています")
+                } else {
+                    Text("利用可能なSimulatorがありません。XcodeのSettings > ComponentsまたはDevice Hubを確認してください。").factoryBody()
+                }
+            }
+        } else {
+            FactoryEntry(label: "Devices — 端末") {
                 ForEach(session.devices) { device in
-                    SimulatorDeviceRow(
-                        device: device,
-                        isSelected: device.id == session.selectedDeviceID
-                    ) {
+                    SimulatorDeviceRow(device: device, isSelected: device.id == session.selectedDeviceID) {
                         session.selectDevice(device.id)
                     }
                 }
             }
-            .frame(width: 260)
-
-            screenshotPreview
-                .frame(maxWidth: .infinity, minHeight: 360)
+            FactoryEntry(label: "Screen — 画面", isLast: true, spacing: 10) {
+                screenshotPreview
+                if session.errorMessage == nil, let statusMessage = session.statusMessage {
+                    Text(statusMessage).factoryCaption()
+                }
+            }
         }
     }
 
     @ViewBuilder
     private var screenshotPreview: some View {
         if session.phase == .booting {
-            progressContent("Simulatorを起動しています…")
+            FactoryProgress(text: "Simulatorを起動しています")
         } else if session.phase == .capturing {
-            progressContent("スクリーンショットを取得しています…")
+            FactoryProgress(text: "スクリーンショットを取得しています")
         } else if let screenshot = session.screenshot,
                   let image = NSImage(data: screenshot.pngData) {
-            VStack(spacing: 9) {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .clipShape(Rectangle())
-                    .shadow(color: .black.opacity(0.12), radius: 12, y: 5)
-                Text("\(screenshot.device.name)・\(screenshot.capturedAt, style: .time)")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
+            Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 420, alignment: .leading)
+            Text("\(screenshot.device.name)・\(screenshot.capturedAt, style: .time)").factoryCaption()
         } else {
-            ContentUnavailableView(
-                "画面はまだ取得していません",
-                systemImage: "camera.viewfinder",
-                description: Text("起動中の端末を選び、スクリーンショットを取得してください。")
-            )
+            Text("画面はまだ取得していません。起動中の端末を選び、スクリーンショットを取得してください。").factoryBody(dim: true)
         }
-    }
-
-    private func progressContent(_ title: String) -> some View {
-        VStack(spacing: 12) {
-            ProgressView().controlSize(.large)
-            Text(title)
-                .font(.harness(.headline))
-        }
-        .frame(maxWidth: .infinity, minHeight: 260)
-    }
-
-    private var footer: some View {
-        HStack {
-            Text("利用可能: \(session.devices.count)台")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("一覧を更新") { session.refresh() }
-                .disabled(session.isBusy)
-            if let device = session.selectedDevice {
-                if device.state == .booted {
-                    Button("スクリーンショットを取得") { session.captureSelected() }
-                        .buttonStyle(.bordered)
-                        .disabled(session.isBusy)
-                } else {
-                    Button("この端末を起動") { session.bootSelected() }
-                        .buttonStyle(.bordered)
-                        .disabled(session.isBusy || device.state == .other)
-                }
-            }
-        }
-        .padding(16)
     }
 }
 
@@ -183,28 +95,19 @@ private struct SimulatorDeviceRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 9) {
-                Image(systemName: device.state == .booted ? "iphone.gen3.radiowaves.left.and.right" : "iphone.gen3")
-                    .foregroundStyle(device.state == .booted ? .green : Color.accentColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(device.name)
-                        .font(.harness(.caption, weight: .semibold))
-                    Text("\(device.runtimeName)・\(device.state.displayName)")
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.accentColor)
-                }
+            HStack(alignment: .firstTextBaseline, spacing: 18) {
+                Text(device.name).font(.harness(size: 13))
+                    .foregroundStyle(isSelected ? .white : FactoryDesign.muted)
+                Text(device.runtimeName).factoryCaption()
+                Spacer(minLength: 0)
+                Text(device.state.displayName).font(.harness(size: 11))
+                    .foregroundStyle(device.state == .booted ? FactoryDesign.link : FactoryDesign.caption)
             }
-            .padding(9)
-            .background(
-                Color.accentColor.opacity(isSelected ? 0.1 : 0.025),
-                in: Rectangle()
-            )
+            .padding(.vertical, 9)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .factoryLine(.bottom, isSelected ? FactoryDesign.glassLineStrong : FactoryDesign.glassLine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

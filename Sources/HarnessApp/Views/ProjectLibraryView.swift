@@ -49,33 +49,24 @@ struct ProjectLibraryView: View {
     }
 
     private var libraryContent: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 22) {
-                ProjectLibraryHeader(
-                    activeCount: store.library.activeRecords.count,
-                    archivedCount: store.library.archivedRecords.count,
-                    trashedCount: store.library.trashedRecords.count,
-                    onImport: { isImporting = true },
-                    onCreate: { store.isShowingNewProject = true }
-                )
-
-                ProjectLibraryControls(
-                    searchText: $searchText,
-                    scope: $scope,
-                    sort: $sort
-                )
-
-                projectContent
+        FactoryScreen {
+            FactoryHead(eyebrow: "Projects — Library", title: "Projects", sub: Text(counts)) {
+                HStack(spacing: 18) {
+                    Button("既存フォルダを追加") { isImporting = true }
+                        .accessibilityIdentifier(HarnessAccessibilityID.projectImport)
+                    Button("新規プロジェクト") { store.isShowingNewProject = true }.buttonStyle(.factoryBox)
+                        .accessibilityIdentifier(HarnessAccessibilityID.projectCreate)
+                }
             }
-            .padding(32)
+            .accessibilityIdentifier(HarnessAccessibilityID.projectLibrary)
+            ProjectLibraryControls(searchText: $searchText, scope: $scope, sort: $sort)
+            projectContent
         }
-        .background {
-            LinearGradient(
-                colors: [Color(white: 0.035), Color.accentColor.opacity(0.025)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
+    }
+
+    private var counts: String {
+        ["制作中 \(store.library.activeRecords.count)", "保管 \(store.library.archivedRecords.count)",
+         "ゴミ箱 \(store.library.trashedRecords.count)"].joined(separator: " ／ ")
     }
 
     @ViewBuilder
@@ -85,73 +76,30 @@ struct ProjectLibraryView: View {
                 hasSearch: !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                 onCreate: { store.isShowingNewProject = true }
             )
-        } else {
-            if !visibleActiveRecords.isEmpty {
-                activeSection(records: visibleActiveRecords)
-            }
-            if !visibleArchivedRecords.isEmpty {
-                lifecycleSection(
-                    title: "アーカイブ",
-                    subtitle: "休止中のプロジェクト",
-                    records: visibleArchivedRecords
-                )
-            }
-            if !visibleTrashedRecords.isEmpty {
-                lifecycleSection(
-                    title: "ゴミ箱",
-                    subtitle: "Local Factoryの登録情報だけを保管。元のソースは削除されません。",
-                    records: visibleTrashedRecords
-                )
-            }
         }
-    }
-
-    private func activeSection(records: [ProjectRecord]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ProjectSectionHeading(
-                title: "制作中",
-                subtitle: "\(records.count)件のアクティブなプロジェクト"
-            )
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 285), spacing: 16)],
-                spacing: 16
-            ) {
-                ForEach(records) { record in
-                    ActiveProjectCard(
-                        record: record,
-                        isSelected: store.library.selectedProjectID == record.id,
-                        onOpen: { store.selectProject(record.id) },
-                        onEdit: { editTarget = record },
-                        onArchive: { store.archiveProject(record.id) },
-                        onTrash: { trashTarget = record }
-                    )
+        if !visibleActiveRecords.isEmpty {
+            FactoryEntry(label: "In production — 制作中") {
+                ForEach(Array(visibleActiveRecords.enumerated()), id: \.element.id) { index, record in
+                    ActiveProjectCard(number: index + 1, record: record,
+                                      isSelected: store.library.selectedProjectID == record.id,
+                                      onOpen: { store.selectProject(record.id) }, onEdit: { editTarget = record },
+                                      onArchive: { store.archiveProject(record.id) }, onTrash: { trashTarget = record })
                 }
             }
         }
+        lifecycle("Archive — 保管", visibleArchivedRecords)
+        lifecycle("Trash — ゴミ箱", visibleTrashedRecords, note: "登録情報だけを残しています。元のソースは消していません。")
     }
 
-    private func lifecycleSection(
-        title: String,
-        subtitle: String,
-        records: [ProjectRecord]
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ProjectSectionHeading(title: title, subtitle: subtitle)
-            VStack(spacing: 0) {
+    @ViewBuilder
+    private func lifecycle(_ label: String, _ records: [ProjectRecord], note: String? = nil) -> some View {
+        if !records.isEmpty {
+            FactoryEntry(label: label, note: note) {
                 ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
-                    LifecycleProjectRow(
-                        record: record,
-                        onRestore: { store.restoreProject(record.id) },
-                        onTrash: { trashTarget = record },
-                        onRemove: { removalTarget = record }
-                    )
-                    if index < records.count - 1 {
-                        Divider().padding(.leading, 62)
-                    }
+                    LifecycleProjectRow(number: index + 1, record: record, onRestore: { store.restoreProject(record.id) },
+                                        onTrash: { trashTarget = record }, onRemove: { removalTarget = record })
                 }
             }
-            .background(.background.opacity(0.72), in: Rectangle())
-            .overlay(Rectangle().stroke(.quaternary))
         }
     }
 

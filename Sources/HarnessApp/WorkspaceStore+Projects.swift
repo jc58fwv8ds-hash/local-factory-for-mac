@@ -92,7 +92,7 @@ extension WorkspaceStore {
     /// Deleted from the sidebar: the next chat or project of this mode opens, not one of the other mode.
     /// The sidebar's 出力フォルダ (2026-11-05): where this chat's images and videos go, or the connected folder of a code project.
     func openOutputFolder() {
-        if workspaceMode == .code, let path = library.selectedRecord?.sourceLocation {
+        if workspaceMode == .code, ![.images, .film].contains(selectedSection), let path = library.selectedRecord?.sourceLocation {
             NSWorkspace.shared.open(URL(fileURLWithPath: path))
             return
         }

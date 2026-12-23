@@ -3,8 +3,6 @@ import HarnessCore
 import SwiftUI
 
 extension CommandComposer {
-    // MARK: - Mock composer pieces
-
     var autopilotAvailable: Bool {
         store.workspaceMode == .code && store.library.selectedRecord?.sourceLocation != nil
     }
@@ -12,6 +10,8 @@ extension CommandComposer {
     func submit() {
         if store.isGenerating {
             store.stopGeneration()
+        } else if instructionIsEmpty {
+            fieldIsFocused = true
         } else if autopilotSelected, autopilotAvailable,
                   let record = store.library.selectedRecord {
             AutopilotRequests.shared.request(store.instruction, projectID: record.id)
@@ -28,98 +28,73 @@ extension CommandComposer {
     }
 
     var submitButton: some View {
-        Button(action: submit) {
-            Text(submitTitle)
-                .font(.harness(size: 11, weight: .light)).tracking(2.6)
-                .foregroundStyle(instructionIsEmpty && !store.isGenerating ? FactoryDesign.muted : Color.white)
-                .padding(.horizontal, 22).padding(.vertical, 11)
-                .overlay(Rectangle().stroke(Color(white: 0.29)))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .hoverGrainShake()
-        .disabled(!store.isGenerating && (instructionIsEmpty || store.visualAttachments.isImporting))
-        .help(store.isGenerating ? "生成を停止" : autopilotSelected ? "計画から検証まで自動で進めます" : "AIへ送信")
-        .accessibilityIdentifier(autopilotSelected && !store.isGenerating
-                                 ? HarnessAccessibilityID.composerAutopilot
-                                 : HarnessAccessibilityID.commandSubmit)
+        Button(submitTitle, action: submit)
+            .buttonStyle(.factoryMain)
+            .disabled(!store.isGenerating && store.visualAttachments.isImporting)
+            .help(store.isGenerating ? "生成を停止" : autopilotSelected ? "計画から検証まで自動で進めます" : "AIへ送信")
+            .accessibilityIdentifier(autopilotSelected && !store.isGenerating
+                                     ? HarnessAccessibilityID.composerAutopilot
+                                     : HarnessAccessibilityID.commandSubmit)
     }
 
-    /// Conversation / Autopilot in code mode; Conversation / Image / Film in chat
-    /// (the purposes that exist — Draft has no feature behind it, so it is not shown).
-    @ViewBuilder var modesRow: some View {
+    /// The mock's row, selected in white with a blue line. Its Draft is not here: writing left the menu on 2026-11-07
+    /// (WorkspaceStore+Mode), a conversation writes too.
+    var modesRow: some View {
         HStack(spacing: 26) {
             if store.workspaceMode == .code {
-                modeButton("CONVERSATION", selected: !autopilotSelected) { autopilotSelected = false }
-                if autopilotAvailable {
-                    modeButton("AUTOPILOT", selected: autopilotSelected) { autopilotSelected = true }
-                }
+                modeButton("CONVERSATION", selected: !autopilotSelected || !autopilotAvailable) { autopilotSelected = false }
+                modeButton("AUTOPILOT", selected: autopilotSelected && autopilotAvailable) { autopilotSelected = true }
+                    .disabled(!autopilotAvailable)
+                    .help(autopilotAvailable ? "計画から検証まで自動で進めます" : "ソースのフォルダを読み込んだプロジェクトで使えます")
+                modeButton("IMAGE / FILM", selected: false) { store.selectedSection = .images }
             } else {
                 modeButton("CONVERSATION", selected: store.composerPurpose == .conversation) {
                     store.composerPurpose = .conversation
                 }
-                if store.availablePurposes.contains(.image) {
-                    modeButton("IMAGE", selected: store.composerPurpose == .image) {
-                        store.composerPurpose = .image
+                if store.availablePurposes.contains(.image) || store.availablePurposes.contains(.video) {
+                    modeButton("IMAGE / FILM", selected: isGenerationPurpose) {
+                        if !isGenerationPurpose { store.composerPurpose = store.availablePurposes.contains(.image) ? .image : .video }
                     }
                 }
-                if store.availablePurposes.contains(.video) {
-                    modeButton("FILM", selected: store.composerPurpose == .video) {
-                        store.composerPurpose = .video
-                    }
-                }
-                PurposeModelChip(purpose: store.composerPurpose, settings: store.purposeSettings)
             }
             Spacer(minLength: 0)
-            VoiceConversationControl(store: store)
-            VoiceInputControl(store: store)
         }
     }
 
-    func modeButton(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.harness(size: 10.5, weight: .light)).tracking(3)
-                .foregroundStyle(selected ? Color.white : Color(white: 0.44))
-                .padding(.bottom, 5)
-                .overlay(alignment: .bottom) {
-                    if selected { Rectangle().fill(FactoryDesign.live).frame(height: 1) }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .hoverGrainShake()
+    private var isGenerationPurpose: Bool { store.composerPurpose == .image || store.composerPurpose == .video }
+
+    private func modeButton(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).font(.harness(size: 10.5)) }
+            .buttonStyle(.factoryMode(isSelected: selected))
+            .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     var attachRow: some View {
         HStack(spacing: 24) {
             Menu {
-                Button("写真ライブラリから選ぶ", systemImage: "photo.on.rectangle") {
+                Button("写真ライブラリから選ぶ") {
                     isShowingPhotoLibrary = true
                 }
-                Button("画像ファイルを選ぶ", systemImage: "photo") {
+                Button("画像ファイルを選ぶ") {
                     isShowingImageImporter = true
                 }
-                Button("クリップボードから貼る", systemImage: "doc.on.clipboard") {
+                Button("クリップボードから貼る") {
                     store.pasteVisualAttachment()
                 }
                 Divider()
-                Button("文書を選ぶ(PDF・Word・Excel・CSV)", systemImage: "doc.text") {
+                Button("文書を選ぶ(PDF・Word・Excel・CSV)") {
                     isShowingDocumentImporter = true
                 }
-                Button("フォルダを選ぶ(名前の一括変更など)", systemImage: "folder") {
+                Button("フォルダを選ぶ(名前の一括変更など)") {
                     isShowingFolderImporter = true
                 }
-                Button("セリフの音声ファイルを選ぶ(動画の口を合わせる)", systemImage: "waveform") {
+                Button("セリフの音声ファイルを選ぶ(動画の口を合わせる)") {
                     isShowingVoiceImporter = true
                 }
             } label: {
                 Text("添付ファイル")
-                    .font(.harness(size: 11, weight: .light)).tracking(2.6)
-                    .foregroundStyle(FactoryDesign.muted)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
+            .menuStyle(.button).menuIndicator(.hidden)
             .fixedSize()
             .disabled(store.isGenerating || store.visualAttachments.isImporting)
             .help("画像・文書・セリフの音声ファイルを添付")
@@ -127,42 +102,48 @@ extension CommandComposer {
             .photosPicker(isPresented: $isShowingPhotoLibrary, selection: $photoItems, maxSelectionCount: 4, matching: .images)
             .onChange(of: photoItems) { _, items in importPhotos(items) }
 
-            HStack(spacing: 6) {
-                ContinuityCameraButton { data, name in
-                    store.importVisualImageData(data, displayName: name, source: .continuityCamera)
-                }
-                .frame(width: 20, height: 20)
-                .disabled(store.isGenerating || store.visualAttachments.isImporting)
-                Text("iPhone で撮影")
-                    .font(.harness(size: 11, weight: .light)).tracking(2.6)
-                    .foregroundStyle(FactoryDesign.muted)
+            ContinuityCameraButton { data, name in
+                store.importVisualImageData(data, displayName: name, source: .continuityCamera)
             }
+            .fixedSize()
+            .disabled(store.isGenerating || store.visualAttachments.isImporting)
+
+            if store.workspaceMode == .chat, isGenerationPurpose {
+                HStack(spacing: 14) {
+                    attachToggle("画像", selected: store.composerPurpose == .image) { store.composerPurpose = .image }
+                    if store.availablePurposes.contains(.video) {
+                        attachToggle("動画", selected: store.composerPurpose == .video) { store.composerPurpose = .video }
+                    }
+                }
+            }
+
+            VoiceConversationControl(store: store)
+            VoiceInputControl(store: store)
 
             if store.workspaceMode == .chat, store.composerPurpose == .video {
-                Picker("長さ", selection: $videoSeconds) {
-                    ForEach(VideoLength.choices, id: \.self) { Text("\($0) 秒").tag($0) }
-                }
-                .fixedSize()
-                .font(.harness(.caption))
-                .help("動画の長さ")
-                Picker("セリフ", selection: $videoSpeech) {
-                    ForEach(VideoSpeech.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .labelsHidden()
-                .fixedSize()
-                .font(.harness(.caption))
-                .disabled(store.attachedVoice != nil)
-                .accessibilityIdentifier(HarnessAccessibilityID.composerVideoSpeech)
-                Button { isShowingVoiceImporter = true } label: {
-                    Text(store.attachedVoice == nil ? "音声を添付" : "音声あり")
-                        .font(.harness(size: 11, weight: .light)).tracking(2.2)
-                        .foregroundStyle(FactoryDesign.muted)
-                }
-                .buttonStyle(.plain)
-                .disabled(store.isGenerating)
+                FactoryChoice(label: "動画の長さ", options: VideoLength.choices.map { ($0, "\($0) 秒") },
+                              selection: $videoSeconds, color: FactoryDesign.dim)
+                FactoryChoice(label: "セリフ", options: VideoSpeech.allCases.map { ($0, $0.title) },
+                              selection: $videoSpeech, color: FactoryDesign.dim)
+                    .disabled(store.attachedVoice != nil)
+                    .accessibilityIdentifier(HarnessAccessibilityID.composerVideoSpeech)
+                Button(store.attachedVoice == nil ? "音声を添付" : "音声あり") { isShowingVoiceImporter = true }
+                    .disabled(store.isGenerating)
             }
             Spacer(minLength: 0)
+            if store.workspaceMode == .chat {
+                PurposeModelChip(purpose: store.composerPurpose, settings: store.purposeSettings)
+            } else {
+                attachToggle("詳細", selected: isInspectorVisible) { isInspectorVisible.toggle() }
+            }
         }
+        .buttonStyle(.factoryLink(FactoryDesign.dim, tracking: 2.8))
+        .padding(.leading, -2).padding(.vertical, -6)
     }
 
+    private func attachToggle(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.factoryLink(selected ? .white : FactoryDesign.dim, tracking: 2.8))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
 }

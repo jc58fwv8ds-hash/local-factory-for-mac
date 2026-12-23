@@ -10,65 +10,31 @@ struct ArtifactPlanComposer: View {
     @Binding var autopilotRequested: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("複数ファイルの成果物計画", systemImage: "point.3.connected.trianglepath.dotted")
-                .font(.harness(.headline))
-            Text("ローカルAIが目的を2〜8件の新規ファイルへ分解します。内容は1件ずつ差分確認し、一括保存しません。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            TextField(
-                "例：設定を読み込んで検証する小さなSwift機能を追加して",
-                text: $planner.instruction,
-                axis: .vertical
-            )
-            .lineLimit(2...5)
-            .textFieldStyle(.roundedBorder)
-            .disabled(planner.isGenerating)
-
-            HStack {
-                Button {
-                    planner.isGenerating
-                        ? planner.stop()
-                        : planner.generate(existingPaths: existingPaths)
-                } label: {
-                    Label(
-                        planner.isGenerating ? "停止" : "AIで計画を作成",
-                        systemImage: planner.isGenerating ? "stop.fill" : "sparkles"
-                    )
-                }
-                .buttonStyle(.bordered)
-                .disabled(!planner.isGenerating && !planner.canGenerate)
-                if onStartAutopilot != nil, !planner.isGenerating {
-                    Button {
-                        autopilotRequested = true
-                        planner.generate(existingPaths: existingPaths)
-                    } label: {
-                        Label("計画からおまかせで作る", systemImage: "wand.and.stars")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                FactoryEntry(label: "Plan — 複数ファイルの成果物計画", isLast: true, spacing: 14) {
+                    Text("ローカルAIが目的を2〜8件の新規ファイルへ分解します。内容は1件ずつ差分確認し、一括保存しません。").factoryBody(dim: true)
+                    FactoryFormField(label: "作りたいもの", prompt: "例：設定を読み込んで検証する小さなSwift機能を追加して",
+                                     text: $planner.instruction, lineLimit: 2...5)
+                        .disabled(planner.isGenerating)
+                    HStack(spacing: 18) {
+                        if planner.isGenerating {
+                            FactoryProgress(text: "計画を作っています")
+                            Button("停止") { planner.stop() }
+                        } else {
+                            Button("計画だけ作る") { planner.generate(existingPaths: existingPaths) }
+                                .disabled(!planner.canGenerate)
+                            if onStartAutopilot != nil { autopilotButton }
+                        }
                     }
-                    .buttonStyle(.bordered)
-                    .disabled(!planner.canGenerate)
-                    .help("必要なファイルを考えて、1つずつ作り、ビルドとテストで確かめ、失敗したら直すまでを自動で進めます。")
-                    .accessibilityIdentifier(HarnessAccessibilityID.artifactPlanAutopilot)
+                    if let error = planner.errorMessage {
+                        FactoryAttention(title: "計画を作れませんでした", lines: [error], isFailure: true)
+                    }
                 }
-                if planner.isGenerating {
-                    ProgressView().controlSize(.small)
-                }
-                Spacer()
+                if let plan = planner.plan { planPreview(plan) }
             }
-
-            if let plan = planner.plan {
-                planPreview(plan)
-            }
-            if let error = planner.errorMessage {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.red)
-            }
-            Spacer()
+            .padding(.horizontal, 30)
         }
-        .padding(18)
         .onChange(of: planner.plan) { _, plan in
             if autopilotRequested, let plan, let onStartAutopilot {
                 autopilotRequested = false
@@ -80,44 +46,39 @@ struct ArtifactPlanComposer: View {
         }
     }
 
-    private func planPreview(_ plan: ArtifactCreationPlan) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("計画プレビュー")
-                    .font(.harness(.subheadline, weight: .semibold))
-                Spacer()
-                Text("\(plan.targets.count)ファイル")
-                    .font(.harness(.caption).monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(Array(plan.targets.enumerated()), id: \.element.id) { index, target in
-                HStack(alignment: .top, spacing: 9) {
-                    Text("\(index + 1)")
-                        .font(.harness(.caption2).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(width: 18)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(target.relativePath)
-                            .font(.harness(.caption, weight: .semibold).monospaced())
-                        Text(target.instruction)
-                            .font(.harness(.caption2))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(3)
-                    }
-                }
-            }
-            HStack {
-                Spacer()
-                Button("1ファイルずつ確かめながら進める") { onStart(plan) }
-                    .buttonStyle(.bordered)
-                if let onStartAutopilot {
-                    Button("この計画をおまかせで作る") { onStartAutopilot(plan) }
-                        .buttonStyle(.bordered)
-                }
-            }
+    private var autopilotButton: some View {
+        Button("おまかせで作る →") {
+            autopilotRequested = true
+            planner.generate(existingPaths: existingPaths)
         }
-        .padding(12)
-        .background(Color.accentColor.opacity(0.055), in: Rectangle())
-        .overlay(Rectangle().stroke(Color.accentColor.opacity(0.16)))
+        .buttonStyle(.factoryMain)
+        .disabled(!planner.canGenerate)
+        .help("必要なファイルを考えて、1つずつ作り、ビルドとテストで確かめ、失敗したら直すまでを自動で進めます。")
+        .accessibilityIdentifier(HarnessAccessibilityID.artifactPlanAutopilot)
+    }
+
+    private func planPreview(_ plan: ArtifactCreationPlan) -> some View {
+        FactoryEntry(label: "Targets — 作るファイル", isLast: true, note: "\(plan.targets.count) ファイル") {
+            ForEach(Array(plan.targets.enumerated()), id: \.element.id) { index, target in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        Text(String(format: "%02d", index + 1)).font(.harness(size: 10)).tracking(2)
+                            .foregroundStyle(FactoryDesign.muted).frame(width: 44, alignment: .leading)
+                        Text(target.relativePath).font(.system(size: 12, design: .monospaced)).foregroundStyle(FactoryDesign.rowText)
+                    }
+                    Text(target.instruction).factoryCaption().lineLimit(3).padding(.leading, 44)
+                }
+                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .factoryLine(.bottom)
+            }
+            HStack(spacing: 18) {
+                Button("1ファイルずつ確かめながら進める") { onStart(plan) }
+                if let onStartAutopilot {
+                    Button("この計画をおまかせで作る →") { onStartAutopilot(plan) }.buttonStyle(.factoryMain)
+                }
+            }
+            .padding(.top, 18)
+        }
     }
 }

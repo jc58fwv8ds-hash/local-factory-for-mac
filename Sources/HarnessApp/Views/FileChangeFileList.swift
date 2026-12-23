@@ -7,102 +7,59 @@ struct FileChangeFileList: View {
     let onBeginArtifactPlan: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("編集可能なファイル")
-                .font(.harness(.caption, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-                .padding(.top, 12)
-
-            Button {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("FILES — 編集できるファイル").factoryLabel().lineLimit(1).padding(.bottom, 8)
+            Button("新規ファイルを追加") {
                 onEditingTarget()
                 session.beginNewFile()
-            } label: {
-                Label("新規ファイルを追加", systemImage: "doc.badge.plus")
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(.horizontal, 10)
-            .disabled(session.isBusy || session.isLockedByAppliedChange || session.artifactPlan != nil)
+            .disabled(isLocked)
             .accessibilityIdentifier(HarnessAccessibilityID.sourceNewFile)
+            Button("複数ファイルの計画", action: onBeginArtifactPlan)
+                .disabled(isLocked)
+                .accessibilityIdentifier(HarnessAccessibilityID.sourceArtifactPlan)
 
-            Button(action: onBeginArtifactPlan) {
-                Label("複数ファイル計画", systemImage: "point.3.connected.trianglepath.dotted")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(.horizontal, 10)
-            .disabled(session.isBusy || session.isLockedByAppliedChange || session.artifactPlan != nil)
-            .accessibilityIdentifier(HarnessAccessibilityID.sourceArtifactPlan)
-
-            if session.isLoading && session.files.isEmpty {
-                Spacer()
-                ProgressView("ファイルを確認中…")
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity)
-                Spacer()
-            } else if session.files.isEmpty {
-                ContentUnavailableView(
-                    "編集可能なファイルなし",
-                    systemImage: "doc.slash",
-                    description: Text("UTF-8のソースまたは設定ファイルを確認してください。")
-                )
+            if session.files.isEmpty {
+                Text(session.isLoading ? "ファイルを確認しています" : "編集できるファイルがありません。UTF-8のソースまたは設定ファイルを確認してください。")
+                    .factoryCaption().padding(.top, 16)
+                Spacer(minLength: 0)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 4) {
-                        ForEach(session.files) { file in
-                            fileButton(file)
-                        }
+                    LazyVStack(spacing: 0) {
+                        ForEach(session.files) { fileRow($0) }
                     }
-                    .padding(.horizontal, 8)
                 }
+                .padding(.top, 14)
             }
-
-            Label("最大500ファイル・各512KB", systemImage: "shield.lefthalf.filled")
-                .font(.harness(.caption2))
-                .foregroundStyle(.secondary)
-                .padding(12)
+            Text("最大500ファイル、各512KB").factoryCaption().padding(.top, 12)
         }
-        .background(.secondary.opacity(0.035))
+        .padding(.leading, 30).padding(.trailing, 14).padding(.vertical, 18)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func fileButton(_ file: EditableSourceFile) -> some View {
-        Button {
+    private var isLocked: Bool { session.isBusy || session.isLockedByAppliedChange || session.artifactPlan != nil }
+
+    private func fileRow(_ file: EditableSourceFile) -> some View {
+        let isSelected = !session.isCreatingNewFile && session.selectedPath == file.relativePath
+        return Button {
             onEditingTarget()
             Task { await session.select(file.relativePath) }
         } label: {
-            HStack(spacing: 9) {
-                Image(systemName: "doc.text")
-                    .foregroundStyle(
-                        !session.isCreatingNewFile && session.selectedPath == file.relativePath
-                            ? Color.accentColor
-                            : .secondary
-                    )
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(file.relativePath)
-                        .font(.harness(.caption).monospaced())
-                        .lineLimit(2)
-                    Text(ByteCountFormatter.string(
-                        fromByteCount: Int64(file.byteCount),
-                        countStyle: .file
-                    ))
-                    .font(.harness(.caption2))
-                    .foregroundStyle(.tertiary)
-                }
-                Spacer()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(file.relativePath)
+                    .font(.system(size: 11, design: .monospaced)).lineLimit(2)
+                    .foregroundStyle(isSelected ? Color.black : FactoryDesign.rowText)
+                Text(ByteCountFormatter.string(fromByteCount: Int64(file.byteCount), countStyle: .file))
+                    .font(.harness(size: 10)).foregroundStyle(isSelected ? Color.black.opacity(0.6) : FactoryDesign.muted)
             }
-            .padding(8)
-            .background(
-                !session.isCreatingNewFile && session.selectedPath == file.relativePath
-                    ? Color.accentColor.opacity(0.1)
-                    : Color.clear,
-                in: Rectangle()
-            )
+            .padding(.vertical, 9).padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(isSelected ? Color.white : .clear)
+            .factoryLine(.bottom)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(session.isBusy || session.isLockedByAppliedChange || session.artifactPlan != nil)
+        .disabled(isLocked)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

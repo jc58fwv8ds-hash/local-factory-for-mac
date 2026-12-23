@@ -251,6 +251,7 @@ struct BackburnerAwareInferenceProvider: ModelInferenceProvider {
         await InferenceIndicator.shared.begin(.waiting)
         let lease: ModelRuntimeCoordinator.Lease
         do { lease = try await ModelRuntimes.shared.acquire(target) } catch {
+            await InferenceIndicator.shared.finish()   // or the light of the work area stays on with nothing running
             return AsyncThrowingStream { $0.finish(throwing: error) }
         }
         do {

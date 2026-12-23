@@ -24,18 +24,12 @@ struct FileChangeValidationPanel: View {
         if let status = validation.recoveryStatus { ValidationRecoveryNotice(status: status) }
         if isApplied, !validation.isRunning, !validation.canAutomaticallyStart, validation.report == nil {
             Button("状況を確認して再検証", action: onRetry)
-                .buttonStyle(.bordered)
         }
         if validation.isSupportKnown {
             if validation.isSupported {
                 supportedContent
             } else {
-                Label(
-                    "保存後の自動検証はSwift PackageまたはXcodeプロジェクトに対応しています。",
-                    systemImage: "wrench.and.screwdriver"
-                )
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
+                Text("保存後の自動検証はSwift PackageまたはXcodeプロジェクトに対応しています。").factoryCaption()
             }
         }
     }
@@ -44,40 +38,23 @@ struct FileChangeValidationPanel: View {
     private var supportedContent: some View {
         if !isApplied {
             if requiresFinalPlanValidation {
-                Label(
-                    "計画途中では検証せず、全ファイル承認後にプロジェクト全体を必ず検証します。",
-                    systemImage: "checklist.checked"
-                )
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
+                Text("計画途中では検証せず、全ファイル承認後にプロジェクト全体を必ず検証します。").factoryCaption()
             } else {
                 Toggle(isOn: $isEnabled) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("保存後に自動検証")
-                            .font(.harness(.caption, weight: .semibold))
-                        Text(validation.support?.automaticDescription ?? "対応する固定コマンドを実行します。")
-                            .font(.harness(.caption2))
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("保存後に自動検証").font(.harness(size: 12.5))
+                        Text(validation.support?.automaticDescription ?? "対応する固定コマンドを実行します。").factoryCaption()
                     }
                 }
-                .toggleStyle(.switch)
-                .controlSize(.small)
             }
         } else if validation.isRunning {
-            validationCard(color: .accentColor) {
-                HStack(spacing: 9) {
-                    ProgressView().controlSize(.small)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("変更後のプロジェクト検証を実行中")
-                            .font(.harness(.caption, weight: .semibold))
-                        Text("完了するまでファイルの復元をロックします。")
-                            .font(.harness(.caption2))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("停止") { validation.stop() }
-                        .controlSize(.small)
+            HStack(alignment: .firstTextBaseline, spacing: 18) {
+                VStack(alignment: .leading, spacing: 5) {
+                    FactoryProgress(text: "変更後のプロジェクトを検証しています")
+                    Text("完了するまでファイルの復元をロックします。").factoryCaption()
                 }
+                Spacer(minLength: 0)
+                Button("停止") { validation.stop() }
             }
         } else if let report = validation.report {
             let assessment = report.succeeded ? nil : ValidationFailureClassifier.classify(
@@ -104,13 +81,7 @@ struct FileChangeValidationPanel: View {
                 )
                 if assessment?.permitsCodeChanges == true, let onContinueRepair,
                    let plan = validation.failureAnalysis?.repairPlan, let first = plan.targets.first {
-                    Button {
-                        onContinueRepair(plan)
-                    } label: {
-                        Label("このエラーで続けて直す(\(first.relativePath))", systemImage: "wrench.and.screwdriver")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    Button("このエラーで続けて直す（\(first.relativePath)）") { onContinueRepair(plan) }
                     .accessibilityIdentifier(HarnessAccessibilityID.fileChangeContinueRepair)
                 }
                 if assessment?.permitsCodeChanges == true {
@@ -125,94 +96,47 @@ struct FileChangeValidationPanel: View {
                 }
             }
         } else if let error = validation.errorMessage {
-            validationCard(color: .orange) {
-                HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(error)
-                            .font(.harness(.caption, weight: .semibold))
-                        Text("変更は保持されています。再検証するか、下のボタンで元に戻せます。")
-                            .font(.harness(.caption2))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("再検証", action: onRetry)
-                        .controlSize(.small)
-                }
+            HStack(alignment: .top, spacing: 18) {
+                FactoryAttention(title: error, lines: ["変更は保持されています。再検証するか、下のボタンで元に戻せます。"], isFailure: true)
+                Spacer(minLength: 0)
+                Button("再検証", action: onRetry)
             }
         } else {
-            Label(
-                "保存後の自動検証をスキップしました。",
-                systemImage: "forward.fill"
-            )
-            .font(.harness(.caption))
-            .foregroundStyle(.secondary)
+            Text("保存後の自動検証をスキップしました。").factoryCaption()
         }
     }
 
-    private func reportCard(_ report: ProjectValidationReport) -> some View {
-        let color: Color = report.succeeded ? .green : .orange
-        return validationCard(color: color) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 9) {
-                    Image(systemName: report.succeeded
-                        ? "checkmark.seal.fill"
-                        : "exclamationmark.triangle.fill")
-                        .foregroundStyle(color)
-                    Text(report.succeeded
-                        ? "変更後の検証に合格しました"
-                        : "変更後の検証に失敗しました")
-                        .font(.harness(.caption, weight: .semibold))
-                    Spacer()
-                    if !report.succeeded {
-                        Button("再検証", action: onRetry)
-                            .controlSize(.small)
-                    }
+    @ViewBuilder private func reportCard(_ report: ProjectValidationReport) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 18) {
+                if report.succeeded {
+                    Text("変更後の検証に合格しました").font(.harness(size: 12.5)).foregroundStyle(.white)
+                } else {
+                    FactoryAttention(title: "変更後の検証に失敗しました",
+                                     lines: ["現在の変更は保持されています。下の「検証失敗を元に戻す」で安全に復元できます。"], isFailure: true)
                 }
-                HStack(spacing: 12) {
-                    ForEach(report.checks.indices, id: \.self) { index in
-                        let check = report.checks[index]
-                        Label(
-                            "\(check.kind.displayName) · \(duration(check.duration))",
-                            systemImage: check.succeeded
-                                ? "checkmark.circle.fill"
-                                : "xmark.circle.fill"
-                        )
-                        .font(.harness(.caption2))
-                        .foregroundStyle(check.succeeded ? .green : .red)
+                Spacer(minLength: 0)
+                if !report.succeeded { Button("再検証", action: onRetry) }
+            }
+            .padding(.bottom, 6)
+            ForEach(report.checks.indices, id: \.self) { index in
+                let check = report.checks[index]
+                FactoryIndexLine(number: String(format: "%02d", index + 1), title: "\(check.kind.displayName)　\(duration(check.duration))",
+                                 state: check.succeeded ? "合格" : "失敗", tone: check.succeeded ? .done : .normal)
+            }
+            if !report.succeeded, let output = failureOutput(report) {
+                FactoryFold(title: "エラー出力") {
+                    ScrollView {
+                        Text(output)
+                            .font(.system(size: 11, design: .monospaced)).foregroundStyle(FactoryDesign.link)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .frame(maxHeight: 100)
                 }
-                if !report.succeeded {
-                    Text("現在の変更は保持されています。下の「検証失敗を元に戻す」で安全に復元できます。")
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.secondary)
-                    if let output = failureOutput(report) {
-                        DisclosureGroup("エラー出力") {
-                            ScrollView {
-                                Text(output)
-                                    .font(.system(size: 11, design: .monospaced))
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .frame(maxHeight: 100)
-                        }
-                        .font(.harness(.caption2))
-                    }
-                }
+                .padding(.top, 8)
             }
         }
-    }
-
-    private func validationCard<Content: View>(
-        color: Color,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        content()
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(color.opacity(0.07), in: Rectangle())
-            .overlay(Rectangle().stroke(color.opacity(0.18)))
     }
 
     private func duration(_ value: TimeInterval) -> String {

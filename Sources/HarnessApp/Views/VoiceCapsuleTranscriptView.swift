@@ -18,74 +18,24 @@ struct VoiceCapsuleTranscriptView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            VStack(alignment: .leading, spacing: 16) {
-                Label("見本音声で実際に話している言葉を、そのまま入力してください", systemImage: "quote.bubble")
-                    .font(.harness(.subheadline, weight: .semibold))
-                Text("言い換えや要約ではなく、助詞や言いよどみも含めて音声と合わせると、声の再現が安定します。内容はこのMacだけに保存します。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-                TextField(
-                    "例：今日は新しいアイデアについて話します。",
-                    text: $transcript,
-                    axis: .vertical
-                )
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(5...10)
-                .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleTranscriptAddField)
-                HStack {
-                    Text("一度追加した内容の編集は、次の安全な更新機能で対応します")
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.tertiary)
-                    Spacer()
-                    Text("\(transcript.count) / \(VoiceCapsuleTranscriptPolicy.maximumCharacters)")
-                        .font(.harness(.caption2))
-                        .foregroundStyle(
-                            transcript.count <= VoiceCapsuleTranscriptPolicy.maximumCharacters
-                                ? Color.secondary
-                                : Color.red
-                        )
-                }
-                if let errorMessage {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .font(.harness(.caption))
-                        .foregroundStyle(.red)
-                }
+        FactorySheet(eyebrow: "Voices — Transcript", title: "文字起こしを追加", sub: manifest.displayName, onClose: { isPresented = false }) {
+            FactoryEntry(label: "Words — 話している言葉", isLast: true, spacing: 12) {
+                Text("見本音声で実際に話している言葉を、助詞や言いよどみも含めてそのまま入力してください。内容はこのMacだけに保存します。").factoryBody(dim: true)
+                FactoryField(prompt: "例：今日は新しいアイデアについて話します。", text: $transcript, lineLimit: 3...10)
+                    .padding(.vertical, 12).factoryLine(.bottom, FactoryDesign.glassLineStrong)
+                    .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleTranscriptAddField)
+                FactoryCount(count: transcript.count, limit: VoiceCapsuleTranscriptPolicy.maximumCharacters)
+                Text("一度追加した内容は、まだ編集できません。").factoryCaption()
+                if let errorMessage { FactoryAttention(title: "追加できませんでした", lines: [errorMessage], isFailure: true) }
             }
-            .padding(24)
-            Spacer()
-            Divider()
-            HStack {
-                Label("見本音声と元MP3は変更しません", systemImage: "lock.shield")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("キャンセル") { isPresented = false }
-                Button(isSaving ? "保存中…" : "文字起こしを追加") { save() }
-                    .buttonStyle(.bordered)
-                    .disabled(!canSave)
-                    .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleTranscriptAddSave)
-            }
-            .padding(20)
+        } footer: {
+            Text("見本音声と元のMP3は変更しません").factoryCaption()
+            Spacer(minLength: 0)
+            Button(isSaving ? "保存しています" : "追加") { save() }.buttonStyle(.factoryMain)
+                .disabled(!canSave)
+                .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleTranscriptAddSave)
         }
         .frame(width: 620, height: 480)
-    }
-
-    private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("文字起こしを追加")
-                    .font(.harness(.title3, weight: .semibold))
-                Text(manifest.displayName)
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("閉じる") { isPresented = false }
-        }
-        .padding(20)
     }
 
     private func save() {

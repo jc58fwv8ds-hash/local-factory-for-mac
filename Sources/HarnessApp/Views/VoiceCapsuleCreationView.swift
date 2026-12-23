@@ -25,25 +25,20 @@ struct VoiceCapsuleCreationView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    sourceSection
-                    nameSection
-                    transcriptSection
-                    consentSection
-                    if let errorMessage {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.harness(.caption))
-                            .foregroundStyle(.red)
-                    }
-                }
-                .padding(24)
+        FactorySheet(eyebrow: "Voices — Own voice", title: "声モデルを作る", sub: "見本音声をこのMacの中だけに保存します", onClose: { isPresented = false }) {
+            sourceSection
+            nameSection
+            transcriptSection
+            consentSection
+            if let errorMessage {
+                FactoryAttention(title: "うまくいきませんでした", lines: [errorMessage], isFailure: true).padding(.vertical, 18)
             }
-            Divider()
-            footer
+        } footer: {
+            Text("元のMP3は変更しません").factoryCaption()
+            Spacer(minLength: 0)
+            Button(isWorking ? "作っています" : "作る") { create() }.buttonStyle(.factoryMain)
+                .disabled(!canCreate)
+                .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleCreate)
         }
         .frame(width: 650, height: 700)
         .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleCreator)
@@ -55,116 +50,43 @@ struct VoiceCapsuleCreationView: View {
         }
     }
 
-    private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("MP3から声モデルを作る")
-                    .font(.harness(.title3, weight: .semibold))
-                Text("見本音声を端末内のVoice Capsuleとして保存します")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("閉じる") { isPresented = false }
-        }
-        .padding(20)
-    }
-
     private var sourceSection: some View {
-        formSection(title: "1　声の見本") {
-            VStack(alignment: .leading, spacing: 10) {
-                Button {
-                    isShowingImporter = true
-                } label: {
-                    Label(
-                        selectedURL == nil ? "MP3を選ぶ" : "別のMP3を選ぶ",
-                        systemImage: "waveform.badge.plus"
-                    )
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleChooseMP3)
-                if isWorking && inspection == nil {
-                    ProgressView("音声を確認しています…")
-                        .controlSize(.small)
-                } else if let inspection {
-                    HStack(spacing: 10) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(inspection.displayName)
-                                .font(.harness(.subheadline, weight: .semibold))
-                            Text("\(inspection.durationLabel)・\(inspection.channelCount)ch・\(Int(inspection.sampleRate))Hz")
-                                .font(.harness(.caption))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                Text("話し声がはっきりした3〜30秒、50MB以内のMP3を使ってください。保存時に24kHz・モノラルへ整えます。")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
+        FactoryEntry(label: "01 — 声の見本", spacing: 10) {
+            Text("話し声がはっきりした3〜30秒、50MB以内のMP3を使ってください。保存するときに24kHz・モノラルへ整えます。").factoryBody(dim: true)
+            if isWorking && inspection == nil {
+                FactoryProgress(text: "音声を確認しています")
+            } else if let inspection {
+                FactoryIndexLine(title: inspection.displayName,
+                                 state: "\(inspection.durationLabel) ／ \(inspection.channelCount)ch ／ \(Int(inspection.sampleRate))Hz", stateWidth: 200)
+            }
+            FactoryLinks {
+                Button(selectedURL == nil ? "MP3を選ぶ" : "別のMP3を選ぶ") { isShowingImporter = true }
+                    .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleChooseMP3)
             }
         }
     }
 
     private var nameSection: some View {
-        formSection(title: "2　声の名前") {
-            TextField("例：自分の声", text: $displayName)
-                .textFieldStyle(.roundedBorder)
+        FactoryEntry(label: "02 — 声の名前", spacing: 8) {
+            FactoryLineField(prompt: "例：自分の声", text: $displayName) { FactoryCount(count: displayName.count, limit: 80) }
                 .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleName)
-            Text("\(displayName.count) / 80")
-                .font(.harness(.caption2))
-                .foregroundStyle(displayName.count <= 80 ? Color.secondary : Color.red)
         }
     }
 
     private var transcriptSection: some View {
-        formSection(title: "3　見本音声の文字起こし（任意）") {
-            TextField("話している内容をできるだけ正確に入力", text: $transcript, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(2...5)
+        FactoryEntry(label: "03 — 見本音声の文字起こし（任意）", spacing: 8) {
+            FactoryField(prompt: "話している内容をできるだけ正確に", text: $transcript, lineLimit: 1...5)
+                .padding(.vertical, 10).factoryLine(.bottom, FactoryDesign.glassLineStrong)
                 .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleTranscript)
-            Text("保存だけなら空欄でも大丈夫です。Qwen3-TTSで声を再現するときは、正確な文字起こしが必要です。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
+            Text("保存だけなら空欄でも構いません。Qwen3-TTSで声を再現するときは、正確な文字起こしが必要です。").factoryCaption()
         }
     }
 
     private var consentSection: some View {
-        formSection(title: "4　利用権限") {
-            Toggle(isOn: $confirmsRights) {
-                Text("私は本人、またはこの声を使う許可を受けた権利者です")
-                    .font(.harness(.subheadline, weight: .semibold))
-            }
-            .toggleStyle(.checkbox)
-            .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleConsent)
-            Text("Local Factoryは権利を取得しません。Voice CapsuleはこのMacだけに保存し、合成音声であることを表示します。外部共有は話者確認が整うまで利用できません。")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var footer: some View {
-        HStack {
-            Label("元のMP3は変更しません", systemImage: "lock.shield")
-                .font(.harness(.caption))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("キャンセル") { isPresented = false }
-            Button(isWorking ? "作成中…" : "声モデルを作成") { create() }
-                .buttonStyle(.bordered)
-                .disabled(!canCreate)
-                .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleCreate)
-        }
-        .padding(20)
-    }
-
-    private func formSection<Content: View>(
-        title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(title).font(.harness(.headline, weight: .semibold))
-            content()
+        FactoryEntry(label: "04 — 使う権利", isLast: true, spacing: 8) {
+            Toggle("私は本人、またはこの声を使う許可を受けた権利者です", isOn: $confirmsRights)
+                .accessibilityIdentifier(HarnessAccessibilityID.voiceCapsuleConsent)
+            Text("Local Factoryは権利を取得しません。声モデルはこのMacだけに保存し、合成音声であることを表示します。外部への共有は、話者の確認が整うまで使えません。").factoryCaption()
         }
     }
 

@@ -6,24 +6,6 @@ struct FileDiffPreview: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                DiffCountBadge(
-                    title: "+\(proposal.summary.addedLineCount)",
-                    color: .green
-                )
-                DiffCountBadge(
-                    title: "−\(proposal.summary.removedLineCount)",
-                    color: .red
-                )
-                Spacer()
-                Text("保存前の差分")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
-            .padding(10)
-
-            Divider()
-
             ScrollView([.horizontal, .vertical]) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(proposal.diffLines.enumerated()), id: \.offset) { _, line in
@@ -34,9 +16,7 @@ struct FileDiffPreview: View {
             }
             .defaultScrollAnchor(.topLeading)
         }
-        .background(Color.black)
-        .clipShape(Rectangle())
-        .overlay(Rectangle().stroke(.quaternary))
+        .overlay(Rectangle().stroke(FactoryDesign.glassLineStrong))
     }
 }
 
@@ -48,24 +28,24 @@ private struct FileDiffRow: View {
             lineNumber(line.oldLineNumber)
             lineNumber(line.newLineNumber)
             Text(prefix)
-                .foregroundStyle(prefixColor)
                 .frame(width: 22)
             Text(line.text.isEmpty ? " " : line.text)
+                .strikethrough(line.kind == .removal)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: true, vertical: false)
                 .padding(.trailing, 12)
         }
         .font(.system(size: 11, design: .monospaced))
         .frame(minHeight: 20)
-        .background(backgroundColor)
+        .foregroundStyle(textColor)
+        .background(line.kind == .addition ? FactoryDesign.glassLineMedium : .clear)
     }
 
     private func lineNumber(_ value: Int?) -> some View {
         Text(value.map(String.init) ?? "")
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(FactoryDesign.muted)
             .frame(width: 44, alignment: .trailing)
             .padding(.trailing, 8)
-            .background(.secondary.opacity(0.035))
     }
 
     private var prefix: String {
@@ -76,33 +56,12 @@ private struct FileDiffRow: View {
         }
     }
 
-    private var prefixColor: Color {
+    /// No colour: what comes in is white on a light ground, what goes out is struck and dim.
+    private var textColor: Color {
         switch line.kind {
-        case .context: .secondary
-        case .removal: .red
-        case .addition: .green
+        case .context: FactoryDesign.caption
+        case .removal: FactoryDesign.quiet
+        case .addition: .white
         }
-    }
-
-    private var backgroundColor: Color {
-        switch line.kind {
-        case .context: .clear
-        case .removal: .red.opacity(0.09)
-        case .addition: .green.opacity(0.09)
-        }
-    }
-}
-
-private struct DiffCountBadge: View {
-    let title: String
-    let color: Color
-
-    var body: some View {
-        Text(title)
-            .font(.harness(.caption, weight: .semibold).monospacedDigit())
-            .foregroundStyle(color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(color.opacity(0.1), in: Rectangle())
     }
 }

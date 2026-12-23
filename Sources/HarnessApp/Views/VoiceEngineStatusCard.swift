@@ -6,65 +6,19 @@ struct VoiceEngineStatusCard: View {
     @Bindable var store: VoiceEngineStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                ZStack {
-                    Rectangle()
-                        .fill(statusColor.opacity(0.12))
-                        .frame(width: 46, height: 46)
-                    Image(systemName: statusSymbol)
-                        .font(.harness(size: 20, weight: .semibold))
-                        .foregroundStyle(statusColor)
-                }
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 7) {
-                        Text("ローカル音声エンジン")
-                            .font(.harness(.subheadline, weight: .semibold))
-                            .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineStatus)
-                        Text(statusTitle)
-                            .font(.harness(.caption2, weight: .semibold))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(statusColor.opacity(0.12), in: Rectangle())
-                            .foregroundStyle(statusColor)
-                    }
-                    Text(statusDetail)
-                        .font(.harness(.caption))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("\(store.catalogEntry.displayName) ・ \(store.catalogEntry.runtimeName)")
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.tertiary)
-                }
-                Spacer(minLength: 12)
-                actionControls
-            }
+        FactoryEntry(label: "Engine — ローカル音声エンジン", note: statusTitle, spacing: 10) {
+            Text(statusDetail).factoryBody(dim: true)
+                .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineStatus)
+            Text("\(store.catalogEntry.displayName) ／ \(store.catalogEntry.runtimeName)").factoryCaption()
             if let progress = store.installationProgress {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let fraction = progress.fraction {
-                        ProgressView(value: fraction)
-                    } else {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                    Text(progress.status)
-                        .font(.harness(.caption2))
-                        .foregroundStyle(.secondary)
-                }
+                FactoryProgress(share: progress.fraction, text: progress.status)
             }
-            if let message = store.operationMessage, !store.isInstalling {
-                Label(message, systemImage: "checkmark.circle")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.secondary)
-            }
+            if let message = store.operationMessage, !store.isInstalling { Text(message).factoryCaption() }
             if let error = store.errorMessage {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .font(.harness(.caption))
-                    .foregroundStyle(.red)
+                FactoryAttention(title: "うまくいきませんでした", lines: [error], isFailure: true)
             }
+            FactoryLinks { actions }
         }
-        .padding(16)
-        .background(.secondary.opacity(0.065), in: Rectangle())
         .alert("Qwen3-TTSをこのMacへ導入", isPresented: $store.pendingInstallation) {
             Button("キャンセル", role: .cancel) {}
             Button("取得を開始") { store.confirmInstallation() }
@@ -86,50 +40,28 @@ struct VoiceEngineStatusCard: View {
     }
 
     @ViewBuilder
-    private var actionControls: some View {
-        if store.isBenchmarking {
-            Label("性能を測定中", systemImage: "gauge.with.dots.needle.50percent")
-                .font(.harness(.caption, weight: .semibold))
-                .foregroundStyle(.secondary)
-        } else if store.isInstalling {
-            Button("停止", systemImage: "stop.fill") { store.stopInstallation() }
-                .buttonStyle(.bordered)
+    private var actions: some View {
+        if store.isInstalling {
+            Button("停止") { store.stopInstallation() }
                 .disabled(store.installationProgress?.phase == .deleting)
                 .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineStop)
+        } else if store.isBenchmarking {
+            EmptyView()
         } else if store.hasResumableInstallation, !store.readiness.canSynthesize {
-            VStack(alignment: .trailing, spacing: 7) {
-                Button("続きから再開", systemImage: "arrow.clockwise") {
-                    store.resumeInstallation()
-                }
-                .buttonStyle(.bordered)
+            Button("続きから再開") { store.resumeInstallation() }
                 .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineResume)
-                Button("途中データを破棄", role: .destructive) {
-                    store.pendingDiscard = true
-                }
-                .buttonStyle(.plain)
-                .font(.harness(.caption))
+            Button("途中データを破棄") { store.pendingDiscard = true }.buttonStyle(.factoryLink(FactoryDesign.quiet))
                 .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineDiscard)
-            }
         } else if store.readiness.phase == .notInstalled {
-            Button("導入する", systemImage: "arrow.down.circle") {
-                store.requestInstallation()
-            }
-            .buttonStyle(.bordered)
-            .disabled(store.preflight?.canInstall != true)
-            .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineInstall)
+            Button("導入する") { store.requestInstallation() }
+                .disabled(store.preflight?.canInstall != true)
+                .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineInstall)
         } else {
-            VStack(alignment: .trailing, spacing: 7) {
-                Button("再確認", systemImage: "arrow.clockwise") {
-                    Task { await store.refresh() }
-                }
-                .buttonStyle(.bordered)
+            Button("再確認") { Task { await store.refresh() } }
                 .disabled(store.isRefreshing)
                 .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineRefresh)
-                Button("削除", role: .destructive) { store.pendingRemoval = true }
-                    .buttonStyle(.plain)
-                    .font(.harness(.caption))
-                    .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineRemove)
-            }
+            Button("削除") { store.pendingRemoval = true }.buttonStyle(.factoryLink(FactoryDesign.quiet))
+                .accessibilityIdentifier(HarnessAccessibilityID.voiceEngineRemove)
         }
     }
 
@@ -176,28 +108,6 @@ struct VoiceEngineStatusCard: View {
             "端末内アダプターの診断に合格しました。実音声の品質検査後、会話の声として選べます。"
         case .failed:
             "音声エンジンの状態を確認できませんでした。標準のMac音声は引き続き使えます。"
-        }
-    }
-
-    private var statusSymbol: String {
-        if store.isBenchmarking { return "gauge.with.dots.needle.50percent" }
-        if store.isInstalling { return "arrow.down.circle.fill" }
-        return switch store.readiness.phase {
-        case .ready: "checkmark.shield.fill"
-        case .failed: "exclamationmark.triangle.fill"
-        case .unsupportedHardware: "cpu"
-        default: "waveform.badge.magnifyingglass"
-        }
-    }
-
-    private var statusColor: Color {
-        if store.isBenchmarking { return .blue }
-        if store.isInstalling { return .blue }
-        return switch store.readiness.phase {
-        case .ready: .green
-        case .failed: .red
-        case .unsupportedHardware: .secondary
-        default: .orange
         }
     }
 

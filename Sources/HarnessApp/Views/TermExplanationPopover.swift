@@ -6,32 +6,25 @@ struct TermExplanationPopover: View {
     let onClose: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "text.book.closed")
-                    .foregroundStyle(Color.accentColor)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(display.word)
-                    .font(.harness(.headline))
+                    .font(.harness(size: 14)).foregroundStyle(.white)
                     .lineLimit(2)
                     .accessibilityIdentifier(HarnessAccessibilityID.termExplanation)
-                Spacer()
-                Button(action: onClose) { Image(systemName: "xmark") }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .help("解説を閉じる")
+                Spacer(minLength: 0)
+                Button("閉じる", action: onClose)
                     .accessibilityLabel("解説を閉じる")
             }
-            HStack(alignment: .top, spacing: 8) {
-                if display.isLoading { ProgressView().controlSize(.small) }
-                Text(display.body)
-                    .font(.harness(.body))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(display.body)
+                .font(.harness(size: 12.5)).lineSpacing(6)
+                .foregroundStyle(display.isLoading ? FactoryDesign.caption : FactoryDesign.bodyText)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
+        .padding(18)
         .frame(width: 320, alignment: .leading)
-        .background(Color.black.ignoresSafeArea())
+        .factoryWindow()
         .onHover(perform: onHover)
     }
 }

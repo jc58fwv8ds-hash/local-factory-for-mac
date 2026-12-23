@@ -4,78 +4,35 @@ import SwiftUI
 /// via `onSelect` rather than mutating `store` itself — the caller decides what selecting a project means
 /// (see AgentView's sheet, and ProjectListTests for the exact contract this view is held to).
 struct ProjectListView: View {
+    @Environment(\.dismiss) private var dismiss
     @Bindable var store: AgentStore
     @State private var searchText = ""
     var onSelect: (UUID) -> Void = { _ in }
 
     var body: some View {
-        NavigationStack {
-            List {
-                if filteredSummaries.isEmpty {
-                    emptyStateRow
-                } else {
-                    ForEach(filteredSummaries) { summary in
-                        projectRow(summary)
+        VStack(alignment: .leading, spacing: 0) {
+            FactoryHead(eyebrow: "Remote — Projects", title: "プロジェクト", sub: nil as Text?) { Button("閉じる") { dismiss() } }
+            FactoryField(prompt: "プロジェクト名で検索", text: $searchText).padding(.vertical, 14).factoryLine(.bottom, FactoryDesign.searchLine)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Array(filteredSummaries.enumerated()), id: \.element.id) { index, summary in
+                        IndexRow(number: String(format: "%02d", index + 1), name: summary.name,
+                                 meta: summary.lastOpened.formatted(date: .abbreviated, time: .shortened),
+                                 isSelected: store.activeProject?.id == summary.id) { onSelect(summary.id) }
+                    }
+                    if filteredSummaries.isEmpty {
+                        Text("一致するプロジェクトがありません").factoryBody(dim: true).padding(.vertical, 24)
                     }
                 }
             }
-            .searchable(text: $searchText, prompt: "プロジェクト名で検索")
-            .navigationTitle("プロジェクト")
         }
+        .padding(30)
+        .frame(width: 520, height: 560)
+        .background(FactoryDesign.black)
     }
 
     private var filteredSummaries: [ProjectSummary] {
         guard !searchText.isEmpty else { return store.projectList }
         return store.projectList.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
     }
-
-    @ViewBuilder
-    private func projectRow(_ summary: ProjectSummary) -> some View {
-        Button {
-            onSelect(summary.id)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "folder.fill")
-                    .foregroundStyle(.teal)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(summary.name)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text(summary.lastOpened.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if store.activeProject?.id == summary.id {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.blue)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var emptyStateRow: some View {
-        HStack {
-            Spacer()
-            VStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .font(.title2)
-                    .foregroundStyle(.tertiary)
-                Text("一致するプロジェクトがありません")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 24)
-            Spacer()
-        }
-    }
-}
-
-// MARK: - Preview
-
-#Preview {
-    ProjectListView(store: AgentStore())
 }

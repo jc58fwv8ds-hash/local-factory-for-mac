@@ -73,14 +73,8 @@ struct ActivityInspectorView: View {
             }
             .padding(.horizontal, 20)
         }
-        .background(FactoryDesign.black)
-        .onChange(of: AutopilotRequests.shared.pending) { _, request in
-            guard let request, let record = store.library.records.first(where: { $0.id == request.projectID }),
-                  record.sourceLocation != nil else { return }
-            AutopilotRequests.shared.pending = nil
-            beginFileEdit(record, initialInstruction: AutopilotPurpose.instruction(request.text, summary: record.project.summary, root: record.sourceLocation),
-                          startsAutopilotPlan: true)
-        }
+        // 「おまかせ」 requests are consumed by WorkspaceStore, not here (2026-12-16: this view is not always
+        // mounted, and pending requests used to wait forever when it was hidden).
         .activityInspectorPresentation(
             store: store,
             isSelectingSourceFolder: $isSelectingSourceFolder,
@@ -108,65 +102,38 @@ struct ActivityInspectorView: View {
     }
 
     private var statusCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                InspectorLabel(title: "NOW")
-                Spacer()
-                Text("\(Int(store.project.progress * 100))%")
-                    .font(.harness(size: 11, weight: .light).monospacedDigit())
-                    .foregroundStyle(FactoryDesign.muted)
+        InspectorSection(title: "Now", state: "\(Int(store.project.progress * 100))%") {
+            Text(store.project.currentActivity).font(.harness(size: 13)).lineSpacing(4)
+                .foregroundStyle(FactoryDesign.rowText).lineLimit(2)
+            GeometryReader { place in
+                Rectangle().fill(FactoryDesign.glassLineStrong)
+                Rectangle().fill(FactoryDesign.link).frame(width: place.size.width * min(1, max(0, store.project.progress)))
             }
-            Text(store.project.currentActivity)
-                .font(.harness(size: 13.5, weight: .light))
-                .foregroundStyle(FactoryDesign.text)
-                .lineLimit(2)
-            ProgressView(value: store.project.progress)
-                .tint(FactoryDesign.live)
-                .controlSize(.small)
+            .frame(height: 1)
+            .accessibilityHidden(true)
             if store.project.creationLoop.phase == .awaitingHarnessReview
                 || store.project.creationLoop.phase == .awaitingExternalReview,
                let record = store.library.selectedRecord {
-                Button("検証結果を確認する") { beginValidation(record) }
-                    .buttonStyle(.plain)
-                    .font(.harness(size: 11.5, weight: .light)).tracking(1.6)
-                    .foregroundStyle(Color.white)
-                    .hoverGrainShake()
+                Button("検証結果を確認する") { beginValidation(record) }.buttonStyle(.factoryLink(.white)).padding(.leading, -2)
             }
         }
-        .inspectorCard()
     }
 
     private var modelCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                InspectorLabel(title: "MODEL")
-                Spacer()
-                Text(store.project.selectedModel != nil ? "接続済み" : store.hasConfiguredModel ? "自動" : "未接続")
-                    .font(.harness(size: 11, weight: .light))
-                    .foregroundStyle(store.hasConfiguredModel ? FactoryDesign.live : .orange)
-            }
+        InspectorSection(title: "Model", state: store.project.selectedModel != nil ? "接続済み" : store.hasConfiguredModel ? "自動" : "未接続") {
             if let model = store.effectiveModel {
-                Text(model.displayName)
-                    .font(.harness(size: 13, weight: .light))
-                    .foregroundStyle(FactoryDesign.text)
-                    .lineLimit(2)
+                Text(model.displayName).font(.harness(size: 12.5)).foregroundStyle(FactoryDesign.rowText).lineLimit(2)
             }
             if let checkpoint = store.modelManager.acquisitionCheckpoint {
                 Text(store.modelManager.isInstalling
                      ? "\(checkpoint.request.displayName)を取得中"
-                     : "\(checkpoint.request.displayName)の取得を再開できます")
-                    .font(.harness(size: 11.5, weight: .light))
-                    .foregroundStyle(FactoryDesign.live)
+                     : "\(checkpoint.request.displayName)の取得を再開できます").factoryCaption()
             }
             Button(store.project.selectedModel == nil ? "モデルを追加" : "モデルを管理") {
                 store.isShowingModelManager = true
             }
-            .buttonStyle(.plain)
-            .font(.harness(size: 11.5, weight: .light)).tracking(1.6)
-            .foregroundStyle(FactoryDesign.dim)
-            .hoverGrainShake()
+            .padding(.leading, -2)
         }
-        .inspectorCard()
     }
 
     private func handleSourceSelection(_ result: Result<[URL], Error>) {

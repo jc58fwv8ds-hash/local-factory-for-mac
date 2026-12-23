@@ -50,7 +50,7 @@ struct RemainingTimeLabel: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             Text(JobTimeEstimates.text(expected: JobTimeEstimates().expected(kind), elapsed: context.date.timeIntervalSince(startedAt)))
-                .font(.harness(.caption)).foregroundStyle(.secondary).monospacedDigit()
+                .factoryCaption().monospacedDigit()
         }
     }
 }

@@ -9,44 +9,12 @@ struct ArtifactCreationPlanPanel: View {
     var body: some View {
         if let plan = session.artifactPlan,
            let current = plan.currentTarget {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("段階的な成果物計画", systemImage: "point.3.connected.trianglepath.dotted")
-                        .font(.harness(.caption, weight: .semibold))
-                    Spacer()
-                    Text("\(plan.completedCount)/\(plan.targets.count)ファイル")
-                        .font(.harness(.caption2).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack(spacing: 8) {
-                    Image(systemName: session.isApplied
-                        ? "checkmark.circle.fill"
-                        : "doc.badge.plus")
-                        .foregroundStyle(Color.accentColor)
-                    Text(current.relativePath)
-                        .font(.harness(.caption).monospaced())
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer()
-                    if session.canContinueArtifactPlan {
-                        Button("次のファイル") {
-                            Task {
-                                await session.continueToNextArtifactTarget()
-                                if let plan = session.artifactPlan { onProgress(plan) }
-                            }
-                        }
-                        .controlSize(.small)
-                    }
-                }
-
-                Text(statusDescription(plan))
-                    .font(.harness(.caption2))
-                    .foregroundStyle(.secondary)
+            FactoryPlanLine(label: "Plan — 段階的な成果物計画", done: plan.completedCount, total: plan.targets.count,
+                            path: current.relativePath, status: statusDescription(plan),
+                            next: session.canContinueArtifactPlan ? "次のファイル" : nil) {
+                await session.continueToNextArtifactTarget()
+                if let plan = session.artifactPlan { onProgress(plan) }
             }
-            .padding(9)
-            .background(Color.accentColor.opacity(0.055), in: Rectangle())
-            .overlay(Rectangle().stroke(Color.accentColor.opacity(0.16)))
         }
     }
 

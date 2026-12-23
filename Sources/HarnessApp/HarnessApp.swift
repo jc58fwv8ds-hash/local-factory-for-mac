@@ -6,7 +6,6 @@ import SwiftUI
 struct HarnessApp: App {
     @NSApplicationDelegateAdaptor(HarnessApplicationDelegate.self) private var appDelegate
     @State private var store: WorkspaceStore
-    @State private var appearance = AppearanceSettings()
 
     init() {
         let store = WorkspaceStore(
@@ -55,18 +54,15 @@ struct HarnessApp: App {
                 .sheet(item: Binding(get: { store.autopilotExternalReviewContext }, set: { store.autopilotExternalReviewContext = $0 })) { context in
                     externalReviewView(store: store, context: context)
                 }
-                .font(.harness(.body))
-                .environment(appearance)
-                .tint(FactoryDesign.live)
-                .preferredColorScheme(.dark)
+                .factoryWindow()
         }
         .defaultSize(width: 1_380, height: 860)
         .windowStyle(.hiddenTitleBar)
         // 「設定…」(⌘,): what is stopped and why, straight from the menu (2026-11-02, the user's request).
         Settings {
-            ScrollView { ContentGuardSection().padding(24) }
+            FactoryScreen { ContentGuardSection() }
                 .frame(width: 620, height: 640)
-                .font(.harness(.body))
+                .factoryWindow()
         }
         .commands {
             CommandGroup(replacing: .newItem) {

@@ -11,10 +11,11 @@ struct CommandComposer: View {
     @State var isShowingVoiceImporter = false
     @State var isShowingPhotoLibrary = false
     @State var photoItems: [PhotosPickerItem] = []
-    @FocusState private var fieldIsFocused: Bool
+    @FocusState var fieldIsFocused: Bool
     /// Code mode's mode row: a plain conversation, or autopilot (the old
     /// 「おまかせで作る」 button, now the mock's Autopilot mode + 作る →).
     @State var autopilotSelected = false
+    @AppStorage(StudioLayout.inspectorKey) var isInspectorVisible = false
     @AppStorage(VideoLength.settingKey) var videoSeconds = VideoLength.defaultSeconds
     @AppStorage(VideoSpeech.settingKey) var videoSpeech = VideoSpeech.auto
     @AppStorage(VideoSpeech.scriptKey) private var videoScript = ""
@@ -23,77 +24,34 @@ struct CommandComposer: View {
         store.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// Mock Screen 01: a line above, the kinds of work, the line to write in with 「作る →」, the attachments below.
     var body: some View {
-        VStack(spacing: 0) {
-            VisualAttachmentStrip(session: store.visualAttachments) {
-                store.removeVisualAttachment($0)
-            }
-            if !store.documentAttachments.isEmpty { documentStrip }
-            if let voice = store.attachedVoice { voiceChip(voice) }
-            if store.workspaceMode == .chat, store.composerPurpose == .video, videoSpeech == .script, store.attachedVoice == nil {
-                scriptEditor
-            }
-            if let folder = store.attachedFolder {
-                HStack(spacing: 6) {
-                    Image(systemName: "folder")
-                    Text(folder.lastPathComponent).font(.harness(.caption, weight: .medium))
-                    Text("「名前を連番にして」のように頼めます").font(.harness(.caption2)).foregroundStyle(.secondary)
-                    Button { store.attachedFolder = nil } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.borderless)
-                        .help("フォルダの添付をやめる")
+        VStack(alignment: .leading, spacing: 0) {
+            attachments
+            modesRow.padding(.bottom, 14)
+            if store.isGenerating {
+                HStack(spacing: 14) {
+                    Text(store.generationStatusMessage).factoryCaption()
+                    if let start = store.generationStartedAt { RemainingTimeLabel(kind: store.generationJobKind, startedAt: start) }
                 }
-                .padding(.horizontal, 30)
-                .padding(.top, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 6)
             }
-
-            if store.voiceConversation.showsStatus {
-                VoiceConversationStatus(store: store)
-            } else if store.voiceCapture.showsStatus {
-                VoiceTranscriptStatus(store: store)
-            }
-
-            // Mock Screen 01 composer: mode row, hairline input with a boxed
-            // 作る →, attachment links underneath. No card, no chip row.
-            VStack(alignment: .leading, spacing: 0) {
-                modesRow
-                    .padding(.bottom, 14)
-                if store.isGenerating {
-                    HStack(spacing: 8) {
-                        Text(store.generationStatusMessage)
-                            .font(.harness(.caption2))
-                            .foregroundStyle(.secondary)
-                        if let start = store.generationStartedAt { RemainingTimeLabel(kind: store.generationJobKind, startedAt: start) }
-                    }
-                    .padding(.bottom, 6)
-                }
-                StageLine(indicator: .shared)
-                HStack(alignment: .center, spacing: 18) {
-                    TextField(
-                        store.workspaceMode == .chat ? "メッセージを入力" : "作りたいもの、直したいことを書く",
-                        text: $store.instruction,
-                        axis: .vertical
-                    )
-                    .textFieldStyle(.plain)
-                    .font(.harness(size: 13.5, weight: .light))
+            StageLine(indicator: .shared)
+            HStack(spacing: 18) {
+                FactoryField(prompt: store.workspaceMode == .chat ? "メッセージを入力" : "作りたいもの、直したいことを書く",
+                             text: $store.instruction, tracking: 0.8, promptColor: FactoryDesign.muted, lineLimit: 1...6)
                     .focused($fieldIsFocused)
                     .accessibilityIdentifier(HarnessAccessibilityID.commandField)
-                    .lineLimit(1...6)
                     .disabled(store.isGenerating)
                     .onSubmit { submit() }
-                    submitButton
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { fieldIsFocused = true }
-                attachRow
-                    .padding(.top, 12)
+                submitButton
             }
-            .padding(.horizontal, 30)
-            .padding(.top, 18)
-            .padding(.bottom, 22)
+            .contentShape(Rectangle())
+            .onTapGesture { fieldIsFocused = true }
+            attachRow.padding(.top, 12)
         }
-        .background(Color.clear)
-        .overlay(alignment: .top) { Rectangle().fill(FactoryDesign.hairline).frame(height: 1) }
+        .padding(.horizontal, 30).padding(.top, 18).padding(.bottom, 22)
+        .factoryLine(.top, FactoryDesign.glassLineStrong)
         .fileImporter(
             isPresented: $isShowingImageImporter,
             allowedContentTypes: [.png, .jpeg, .webP, .heic, .heif],
@@ -109,13 +67,6 @@ struct CommandComposer: View {
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result { store.attachDocuments(urls) }
-        }
-        .alert("確認", isPresented: Binding(get: { store.pendingConsent != nil }, set: { if !$0 { store.pendingConsent = nil } }),
-               presenting: store.pendingConsent) { pending in
-            Button("続ける") { store.consentGiven(pending) }
-            Button("やめる", role: .cancel) { store.pendingConsent = nil }
-        } message: { pending in
-            Text(pending.reason)
         }
         .fileImporter(isPresented: $isShowingVoiceImporter, allowedContentTypes: [.audio]) { result in
             if case .success(let url) = result { store.attachVoice(url) }
@@ -139,69 +90,56 @@ struct CommandComposer: View {
     }
 
 
+    /// What goes with the next instruction, above the kinds of work.
+    @ViewBuilder private var attachments: some View {
+        VisualAttachmentStrip(session: store.visualAttachments) { store.removeVisualAttachment($0) }
+        ForEach(store.documentAttachments) { document in
+            attachment(document.displayName, "\(document.kind)・\(document.summary)", help: "添付をやめる") { store.removeDocument(document.id) }
+        }
+        if let voice = store.attachedVoice {
+            attachment(voice.name, (voice.seconds.map { "\(Int($0.rounded())) 秒　" } ?? "") + "次の動画のセリフになります(口の動きを合わせます)",
+                       help: "音声ファイルの添付をやめる") { store.removeVoice() }
+        }
+        if store.workspaceMode == .chat, store.composerPurpose == .video, videoSpeech == .script, store.attachedVoice == nil {
+            scriptEditor
+        }
+        if let folder = store.attachedFolder {
+            attachment(folder.lastPathComponent, "「名前を連番にして」のように頼めます", help: "フォルダの添付をやめる") { store.attachedFolder = nil }
+        }
+        if store.voiceConversation.showsStatus {
+            VoiceConversationStatus(store: store).padding(.bottom, 14)
+        } else if store.voiceCapture.showsStatus {
+            VoiceTranscriptStatus(store: store).padding(.bottom, 14)
+        }
+    }
+
+    /// An attached file: name, what was read or what it is for, and the way to take it off.
+    private func attachment(_ name: String, _ note: String, help: String, remove: @escaping () -> Void) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text(name).font(.harness(size: 12)).foregroundStyle(FactoryDesign.rowText).lineLimit(1).truncationMode(.middle)
+            Text(note).factoryCaption().lineLimit(1)
+            Button("外す", action: remove).buttonStyle(.factoryLink(FactoryDesign.quiet)).help(help).accessibilityLabel(help)
+            Spacer(minLength: 0)
+        }
+        .padding(.bottom, 10)
+    }
+
     /// The lines for the next video, one per row as 「名前: セリフ」; each name gets a voice of their own.
     private var scriptEditor: some View {
         let lines = VideoScript.parse(videoScript)
         let speakers = VideoScript.speakers(lines).filter { !$0.isEmpty }
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: "text.bubble")
-                Text("セリフ").font(.harness(.caption, weight: .medium))
-                Text(speakers.isEmpty ? "1行に「名前: セリフ」。名前ごとに別の声になります(男・夫・彼氏などの名前は男性の声)"
-                     : "\(lines.count) 行・\(speakers.count) 人(\(speakers.joined(separator: "、")))")
-                    .font(.harness(.caption2)).foregroundStyle(.secondary)
-            }
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("セリフ　" + (speakers.isEmpty ? "1行に「名前: セリフ」。名前ごとに別の声になります(男・夫・彼氏などの名前は男性の声)"
+                 : "\(lines.count) 行・\(speakers.count) 人(\(speakers.joined(separator: "、")))")).factoryCaption()
             TextEditor(text: $videoScript)
-                .font(.harness(.body))
+                .font(.harness(size: 13)).foregroundStyle(FactoryDesign.text)
                 .frame(minHeight: 54, maxHeight: 110)
                 .scrollContentBackground(.hidden)
-                .padding(4)
-                .background(.quaternary.opacity(0.4), in: Rectangle())
+                .padding(6)
+                .overlay { Rectangle().strokeBorder(FactoryDesign.glassLineStrong) }
                 .accessibilityIdentifier(HarnessAccessibilityID.composerVideoScript)
         }
-        .padding(.horizontal, 30)
-        .padding(.top, 8)
-    }
-
-    /// The attached voice file: its name and length; the next video's mouth moves to it.
-    private func voiceChip(_ voice: AttachedVoice) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "waveform")
-            Text(voice.name).font(.harness(.caption, weight: .medium)).lineLimit(1).truncationMode(.middle)
-            if let seconds = voice.seconds { Text("\(Int(seconds.rounded())) 秒").font(.harness(.caption2)).foregroundStyle(.secondary) }
-            Text("次の動画のセリフになります(口の動きを合わせます)").font(.harness(.caption2)).foregroundStyle(.secondary)
-            Button { store.removeVoice() } label: { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.borderless)
-                .help("音声ファイルの添付をやめる")
-        }
-        .padding(.horizontal, 30)
-        .padding(.top, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Attached documents as small chips: name, what was read, and a remove button.
-    private var documentStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(store.documentAttachments) { document in
-                    HStack(spacing: 6) {
-                        Image(systemName: document.kind == "PDF" ? "doc.richtext" : document.kind == "Excel" ? "tablecells" : "doc.text")
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(document.displayName).font(.harness(.caption, weight: .medium)).lineLimit(1)
-                            Text("\(document.kind)・\(document.summary)").font(.harness(.caption2)).foregroundStyle(.secondary)
-                        }
-                        Button { store.removeDocument(document.id) } label: { Image(systemName: "xmark.circle.fill") }
-                            .buttonStyle(.borderless)
-                            .help("添付をやめる")
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.primary.opacity(0.05), in: Rectangle())
-                }
-            }
-            .padding(.horizontal, 30)
-            .padding(.top, 10)
-        }
+        .padding(.bottom, 14)
     }
 
     /// Photos library picks arrive as transferable items; each is read as image data and attached like a pasted image.
@@ -225,11 +163,7 @@ private struct StageLine: View {
         TimelineView(.periodic(from: .now, by: indicator.isActive ? 0.25 : 3600)) { context in
             let text = indicator.stages.summary(at: context.date)
             if !text.isEmpty {
-                Text(text)
-                    .font(.harness(.caption2))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .lineLimit(1)
+                Text(text).factoryCaption().monospacedDigit().lineLimit(1).padding(.bottom, 6)
             }
         }
     }

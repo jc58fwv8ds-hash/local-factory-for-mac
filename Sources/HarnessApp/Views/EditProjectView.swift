@@ -15,37 +15,22 @@ struct EditProjectView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("プロジェクト情報を編集")
-                    .font(.harness(.title2, weight: .bold))
-                Text("名前、説明、対象端末、現在の制作ステージを変更できます。")
-                    .font(.harness(.subheadline))
-                    .foregroundStyle(.secondary)
-            }
-
+        FactorySheet(eyebrow: "Projects — Edit", title: "プロジェクト情報",
+                     sub: "名前、説明、対象端末、現在の制作ステージを変更できます。", onClose: { dismiss() }) {
             ProjectFormFields(draft: $draft, showsStage: true)
-
-            HStack {
-                if let sourceLocation = record.sourceLocation {
-                    Label(sourceLocation, systemImage: "folder")
-                        .font(.harness(.caption))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Button("キャンセル") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button("保存") {
-                    onSave(draft)
-                    dismiss()
-                }
-                .buttonStyle(.bordered)
-                .keyboardShortcut(.defaultAction)
-                .disabled(!draft.isValid)
+        } footer: {
+            if let sourceLocation = record.sourceLocation {
+                Text(sourceLocation).factoryCaption().lineLimit(1).truncationMode(.middle)
             }
+            Spacer(minLength: 0)
+            Button("保存 →") {
+                onSave(draft)
+                dismiss()
+            }
+            .buttonStyle(.factoryMain)
+            .keyboardShortcut(.defaultAction)
+            .disabled(!draft.isValid)
         }
-        .padding(26)
-        .frame(width: 640, height: 520)
+        .frame(width: 640, height: 640)
     }
 }

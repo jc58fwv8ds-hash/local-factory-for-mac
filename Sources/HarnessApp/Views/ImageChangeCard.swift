@@ -9,37 +9,29 @@ struct ImageChangeCard: View {
     let stop: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: change.isVideo ? "film" : "photo.artframe")
-                Text(change.isVideo ? "動画" : "画像").font(.harness(.subheadline, weight: .semibold))
-                Spacer()
-                if let prompt = change.prompt, prompt != change.instruction {
-                    Image(systemName: "info.circle").foregroundStyle(.secondary).help(prompt)
-                }
-                if change.isRunning { Button("止める", systemImage: "stop.fill", action: stop).controlSize(.small) }
-            }
+        FactoryEntry(label: change.isVideo ? "Film" : "Image", note: change.isRunning ? "作業中" : nil) {
             switch change.status {
             case .running(let step):
                 JobProgress(step: step, kind: change.jobKind, startedAt: change.startedAt, output: change.output)
+                FactoryLinks { Button("止める", action: stop) }
             case .stopped:
-                Text("止めました。").font(.harness(.caption)).foregroundStyle(.secondary)
+                Text("止めました。").factoryBody(dim: true)
             case .failed(let message):
-                Text(message).font(.harness(.caption)).foregroundStyle(.secondary)
+                FactoryAttention(title: "生成できませんでした", lines: [message], isFailure: true)
             case .ready:
                 EmptyView()
             }
+            if let prompt = change.prompt, prompt != change.instruction {
+                Text("プロンプト：\(prompt)").factoryCaption().lineLimit(2).help(prompt).padding(.top, 10)
+            }
         }
-        .padding(12)
-        .background(.background, in: Rectangle())
-        .overlay(Rectangle().stroke(.quaternary))
     }
 }
 
-/// A running job, updated every second (2026-11-08, the user: show progress as a bar or a turning mark). A bar of the
-/// script's own steps when it reports them; else a bar of the time so far against the usual time, which stops short of the
-/// end and says so when the job runs longer; else a turning mark with the time so far.
-private struct JobProgress: View {
+/// A running job, updated every second (2026-11-08, the user: show its progress). The script's own steps when it reports
+/// them; else the time so far against the usual time, which stops short of the end and says so when the job runs longer;
+/// else the time so far alone.
+struct JobProgress: View {
     let step: String
     let kind: String?
     let startedAt: Date
@@ -48,24 +40,17 @@ private struct JobProgress: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let elapsed = context.date.timeIntervalSince(startedAt)
-            let reported = output.flatMap(GenerationProgress.read(for:))
             let expected = kind.flatMap { JobTimeEstimates().expected($0) }
-            VStack(alignment: .leading, spacing: 6) {
-                if let reported {
-                    ProgressView(value: reported.fraction)
-                    Text("\(reported.label)(\(reported.step)/\(reported.of))・経過 \(JobTimeEstimates.duration(elapsed))")
-                } else if let expected {
-                    ProgressView(value: min(elapsed / expected, 0.95))
-                    Text(step + "・" + (elapsed < expected ? "残り およそ \(JobTimeEstimates.duration(expected - elapsed))"
-                                        : "いつもより長くかかっています(経過 \(JobTimeEstimates.duration(elapsed)))"))
-                } else {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text(step + "・経過 \(JobTimeEstimates.duration(elapsed))")
-                    }
-                }
+            if let reported = output.flatMap(GenerationProgress.read(for:)) {
+                FactoryProgress(share: reported.fraction,
+                                text: "\(reported.label)(\(reported.step)/\(reported.of))・経過 \(JobTimeEstimates.duration(elapsed))")
+            } else if let expected {
+                FactoryProgress(share: min(elapsed / expected, 0.95),
+                                text: step + "・" + (elapsed < expected ? "残り およそ \(JobTimeEstimates.duration(expected - elapsed))"
+                                                    : "いつもより長くかかっています(経過 \(JobTimeEstimates.duration(elapsed)))"))
+            } else {
+                FactoryProgress(text: step + "・経過 \(JobTimeEstimates.duration(elapsed))")
             }
-            .font(.harness(.caption)).foregroundStyle(.secondary).monospacedDigit()
         }
     }
 }
@@ -80,7 +65,7 @@ struct GeneratedMediaView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !GeneratedMedia.exists(url) {
-                Text("ファイルが見つかりません: \(url.lastPathComponent)").font(.harness(.caption)).foregroundStyle(.secondary)
+                Text("ファイルが見つかりません: \(url.lastPathComponent)").factoryBody(dim: true)
             } else {
                 if url.pathExtension == "mp4" {
                     VideoPreview(url: url).frame(height: 360).clipShape(Rectangle())
@@ -88,15 +73,15 @@ struct GeneratedMediaView: View {
                     Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 420)
                         .clipShape(Rectangle())
                 }
-                HStack(spacing: 8) {
+                if let recipe = WorkspaceStore.savedRecipe(for: url) {
+                    Text("プロンプト：\(recipe.prompt)").factoryCaption().lineLimit(2).help(recipe.prompt)
+                        .frame(maxWidth: FactoryText.entryWidth, alignment: .leading)
+                }
+                FactoryLinks {
                     Button("Finder で表示") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                     Button("開く") { NSWorkspace.shared.open(url) }
-                    if let recipe = WorkspaceStore.savedRecipe(for: url) {
-                        Image(systemName: "info.circle").foregroundStyle(.secondary).help(recipe.prompt)
-                    }
-                    if !steps.isEmpty { Toggle("途中", isOn: $showsSteps).toggleStyle(.button) }
+                    if !steps.isEmpty { Button(showsSteps ? "途中を閉じる" : "途中") { showsSteps.toggle() } }
                 }
-                .controlSize(.small)
                 if showsSteps { StepsRow(steps: steps) }
             }
         }
@@ -121,7 +106,7 @@ private struct StepsRow: View {
                         }
                         .clipShape(Rectangle())
                         .onTapGesture { NSWorkspace.shared.open(step) }
-                        Text(step.deletingPathExtension().lastPathComponent).font(.harness(.caption)).foregroundStyle(.secondary)
+                        Text(step.deletingPathExtension().lastPathComponent).factoryCaption()
                     }
                 }
             }

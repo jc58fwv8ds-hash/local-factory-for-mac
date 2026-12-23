@@ -4,8 +4,8 @@ import HarnessCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// 学習: the material for teaching a model something new (2026-11-08). Sets on the left, named for what they teach; the
-/// chosen set's pictures and videos on the right. Drop pictures, videos or whole folders anywhere on it, or pick them.
+/// 学習: the material for teaching a model something new (2026-11-08), reached from Film. The sets, named for what they
+/// teach, then the chosen set's pictures and videos. Drop pictures, videos or whole folders anywhere on it, or pick them.
 struct TrainingView: View {
     @State private var sets: [TrainingMaterials.Set] = []
     @State private var chosen: String?
@@ -21,68 +21,46 @@ struct TrainingView: View {
     private var current: TrainingMaterials.Set? { sets.first { $0.name == chosen } }
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("学習").font(.harness(.title3, weight: .semibold))
-                List(selection: $chosen) {
-                    ForEach(sets) { set in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(set.name)
-                            Text("画像 \(set.pictures)・動画 \(set.videos)").font(.harness(.caption)).foregroundStyle(.secondary)
-                        }
-                        .tag(set.name)
-                        .contextMenu { Button("ゴミ箱に入れる", role: .destructive) { removeSet(set.name) } }
-                    }
-                }
-                .listStyle(.sidebar)
-                HStack {
-                    TextField("覚えさせたいもの(例:浴衣)", text: $newName).onSubmit(addSet)
-                    Button("追加", action: addSet).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+        FactoryScreen {
+            FactoryHead(eyebrow: "Film — Training", title: "学習", sub: Text(counts)) {
+                if current != nil { Button("ファイルを選ぶ", action: pick) }
             }
-            .padding(16)
-            .frame(width: 240)
+            HStack(spacing: 22) {
+                ForEach(sets) { set in
+                    Button(set.name) { chosen = set.name }.buttonStyle(.factoryMode(isSelected: set.name == chosen))
+                        .accessibilityAddTraits(set.name == chosen ? .isSelected : [])
+                        .contextMenu { Button("ゴミ箱に入れる", role: .destructive) { removeSet(set.name) } }
+                }
+                FactoryField(prompt: "覚えさせたいもの（例：浴衣）", text: $newName).onSubmit(addSet)
+                Button("追加", action: addSet).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.vertical, 18)
+            .factoryLine(.top, FactoryDesign.glassLineStrong)
+            .factoryLine(.bottom, FactoryDesign.glassLineStrong)
+            .padding(.top, 24)
 
-            Divider()
-
-            VStack(alignment: .leading, spacing: 12) {
-                if let current {
-                    HStack {
-                        Text(current.name).font(.harness(.title3, weight: .semibold))
-                        Spacer()
-                        Button("ファイルを選ぶ", systemImage: "plus", action: pick)
-                    }
-                    if current.files.isEmpty {
-                        dropHint
-                    } else {
-                        ScrollView {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], spacing: 10) {
-                                ForEach(current.files, id: \.self) { file in
-                                    MaterialTile(file: file, swapFace: faceCheck.isRunning ? nil : { swapVideo = file }) { remove(file) }
-                                }
-                            }
+            FactoryEntry(label: current.map { "Set — \($0.name)" } ?? "Set", isLast: true, note: current.map(note), spacing: 14) {
+                if let current, !current.files.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 12)], alignment: .leading, spacing: 18) {
+                        ForEach(current.files, id: \.self) { file in
+                            MaterialTile(file: file, swapFace: faceCheck.isRunning ? nil : { swapVideo = file }) { remove(file) }
                         }
                     }
                 } else {
-                    dropHint
+                    Text(current == nil ? "上で名前を付けて追加し、画像や動画、フォルダをここへ置いてください。"
+                         : "画像や動画、フォルダをここへ置いてください。").factoryBody(dim: true)
                 }
-                if let message { Text(message).font(.harness(.caption)).foregroundStyle(.secondary) }
+                if let message { Text(message).factoryCaption() }
                 if faceCheck.isRunning, let video = faceCheck.video {
-                    HStack {
-                        ProgressView().controlSize(.small)
-                        Text("「\(video.lastPathComponent)」の顔を入れ替えています" + (faceCheck.progress.map { "(\($0))" } ?? ""))
-                            .font(.harness(.caption)).foregroundStyle(.secondary)
-                        Button("止める") { faceCheck.stop() }.font(.harness(.caption))
-                    }
+                    FactoryProgress(text: "「\(video.lastPathComponent)」の顔を入れ替えています" + (faceCheck.progress.map { "（\($0)）" } ?? ""))
+                    FactoryLinks { Button("止める") { faceCheck.stop() } }
                 } else if let result = faceCheck.result {
-                    Text(result).font(.harness(.caption)).foregroundStyle(.secondary)
+                    Text(result).factoryCaption()
                 }
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(isTargeted ? Color.accentColor.opacity(0.08) : .clear)
-            .onDrop(of: [.fileURL], isTargeted: $isTargeted, perform: drop)
         }
+        .overlay { if isTargeted { Rectangle().strokeBorder(.white, lineWidth: 1) } }
+        .onDrop(of: [.fileURL], isTargeted: $isTargeted, perform: drop)
         .onAppear(perform: reload)
         .alert("顔だけ入れ替えて確かめる", isPresented: Binding(get: { swapVideo != nil }, set: { if !$0 { swapVideo = nil } }),
                presenting: swapVideo) { video in
@@ -101,16 +79,11 @@ struct TrainingView: View {
         faceCheck.start(face: face, video: video) { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     }
 
-    private var dropHint: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "square.and.arrow.down.on.square").font(.harness(.title)).foregroundStyle(.secondary)
-            Text(sets.isEmpty || current == nil ? "左で名前を付けて追加し、画像や動画、フォルダをここにドラッグします。"
-                 : "画像や動画、フォルダをここにドラッグします。")
-                .foregroundStyle(.secondary)
-            if current != nil { Button("ファイルを選ぶ", action: pick) }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private var counts: String {
+        "素材 \(sets.count) 組 ／ 画像 \(sets.reduce(0) { $0 + $1.pictures }) ／ 動画 \(sets.reduce(0) { $0 + $1.videos })"
     }
+
+    private func note(_ set: TrainingMaterials.Set) -> String { "画像 \(set.pictures) ／ 動画 \(set.videos)" }
 
     private func reload() {
         sets = materials.sets()
@@ -181,34 +154,31 @@ private struct MaterialTile: View {
     let remove: () -> Void
     @State private var image: NSImage?
 
+    private var isVideo: Bool { TrainingMaterials.videoTypes.contains(file.pathExtension.lowercased()) }
+
     var body: some View {
-        VStack(spacing: 4) {
-            ZStack(alignment: .topTrailing) {
-                Group {
-                    if let image { Image(nsImage: image).resizable().scaledToFill() } else { Color.secondary.opacity(0.15) }
-                }
-                .frame(width: 120, height: 120).clipped().clipShape(Rectangle())
-                .overlay(alignment: .bottomLeading) {
-                    if TrainingMaterials.videoTypes.contains(file.pathExtension.lowercased()) {
-                        Image(systemName: "play.fill").padding(6).foregroundStyle(.white).shadow(radius: 2)
-                    }
-                }
-                Button(action: remove) { Image(systemName: "xmark.circle.fill").font(.harness(.title3)) }
-                    .buttonStyle(.plain).padding(4).help("ゴミ箱に入れる")
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if TrainingMaterials.videoTypes.contains(file.pathExtension.lowercased()), let swapFace {
-                    Button(action: swapFace) { Image(systemName: "face.dashed").font(.harness(.title3)) }
-                        .buttonStyle(.plain).padding(6).foregroundStyle(.white).shadow(radius: 2)
+        VStack(alignment: .leading, spacing: 6) {
+            Color.clear
+                .overlay { if let image { Image(nsImage: image).resizable().scaledToFill() } else { FactoryDesign.emptyTile } }
+                .frame(width: 120, height: 160).clipped()
+                .overlay { Rectangle().strokeBorder(FactoryDesign.tileLine, lineWidth: 1) }
+                .contentShape(Rectangle())
+                .tileHover()
+            Text(file.lastPathComponent).factoryCaption()
+                .lineLimit(1).truncationMode(.middle).frame(width: 120, alignment: .leading)
+            HStack(spacing: 12) {
+                Button("削除", action: remove).help("ゴミ箱に入れる")
+                if isVideo, let swapFace {
+                    Button("顔を確かめる", action: swapFace)
                         .help("音はそのままで、顔だけ入れ替えた動画を作って確かめる")
                         .accessibilityIdentifier(HarnessAccessibilityID.trainingFaceSwap)
                 }
             }
-            Text(file.lastPathComponent).font(.harness(.caption)).lineLimit(1).truncationMode(.middle).frame(width: 120)
+            .padding(.leading, -2)
         }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(file) }
         .contextMenu {
-            if TrainingMaterials.videoTypes.contains(file.pathExtension.lowercased()), let swapFace {
+            if isVideo, let swapFace {
                 Button("顔だけ入れ替えて確かめる…", action: swapFace)
             }
         }
