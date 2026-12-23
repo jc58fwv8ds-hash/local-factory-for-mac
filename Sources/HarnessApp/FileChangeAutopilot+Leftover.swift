@@ -241,6 +241,7 @@ extension FileChangeAutopilot {
         return RunVerdict(saved: savedFiles.count, repairRounds: repairRounds,
                           stillFailingBefore: report.succeeded ? [] : setAsideFiles.map(name),
                           leftOut: fixedLeftover ? [] : stepChecked.filter { $0.value > StepCheck.maximumChecks }.keys.map(name),
+                          removed: removedFiles.filter { !FileManager.default.fileExists(atPath: rootPath + "/" + $0) }.map(name),
                           unverified: stepUnverified.filter { savedFiles.contains($0) }.map(name),
                           unusable: staticFindings(root: URL(fileURLWithPath: rootPath), savedFiles: savedFiles).map(\.asRemaining),
                           fixedLeftover: fixedLeftover, environmentUnverified: environmentUnverified)
@@ -265,20 +266,21 @@ extension FileChangeAutopilot {
         }
     }
 
-    /// Removes a build-breaking file this run created (untracked by git) after repairs are exhausted,
-    /// keeping a copy beside the project, then revalidates. Tracked files are never removed here.
+    /// Removes a build-breaking file this run created after repairs are exhausted, keeping a copy beside the project, then
+    /// revalidates. A file that was there before is never removed (2026-12-23: 「not tracked by Git」 was taken for 「made by
+    /// this run」; a project made here has no Git, so the app's only screen was taken out and the run said 「できました」).
     func removeRunCreatedBlocker(_ session: FileChangeSession, plan: BuildRepairPlan) -> Bool {
         let root = URL(fileURLWithPath: session.rootPath)
-        for target in plan.targets where savedFiles.contains(target.relativePath) {
+        for target in plan.targets where createdFiles.contains(target.relativePath) {
             let file = root.appendingPathComponent(target.relativePath)
-            guard FileManager.default.fileExists(atPath: file.path),
-                  !Self.isGitTracked(target.relativePath, root: root) else { continue }
+            guard FileManager.default.fileExists(atPath: file.path) else { continue }
             let kept = root.appendingPathComponent(".harness-removed")
                 .appendingPathComponent(target.relativePath)
             try? FileManager.default.createDirectory(
                 at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: kept)
             guard (try? FileManager.default.moveItem(at: file, to: kept)) != nil else { continue }
+            removedFiles.append(target.relativePath)
             onReport?("直し続けても通らなかったので、この制作で作った\((target.relativePath as NSString).lastPathComponent)を外して確かめ直します(コピーは .harness-removed に残しました)。")
             session.validation.start(onComplete: { _ in })
             return true
@@ -289,17 +291,6 @@ extension FileChangeAutopilot {
     /// Resets the repair-round counter when the property setter is inaccessible from this extension.
     private func resetRepairRounds() {
         repairRounds = 0
-    }
-
-    static func isGitTracked(_ relativePath: String, root: URL) -> Bool {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["-C", root.path, "ls-files", "--error-unmatch", "--", relativePath]
-        process.standardOutput = Pipe()
-        process.standardError = Pipe()
-        guard (try? process.run()) != nil else { return true }
-        process.waitUntilExit()
-        return process.terminationStatus == 0
     }
 
     /// Unclassified failure -> the model diagnoses from raw evidence; same apply/verify loop (2026-12-13).

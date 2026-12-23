@@ -24,6 +24,8 @@ final class FileChangeAutopilot {
     private(set) var savedFiles: [String] = []
     /// The saved files as they were before the run. A project made here is no Git repository that could tell.
     private(set) var textsBefore: [String: String] = [:]
+    /// The saved files that were not there before the run, and those of them taken out again because they kept breaking the build.
+    private(set) var createdFiles: Set<String> = []; var removedFiles: [String] = []
     /// What the same run had to change before it came to the request.
     private(set) var repairedFirst: [String] = []
     var lastApplied: FileChangeProposal?
@@ -67,7 +69,7 @@ final class FileChangeAutopilot {
         rootPath = session.rootPath
         repairRounds = 0
         retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
-        savedFiles = []; textsBefore = [:]; lastApplied = nil
+        savedFiles = []; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
         stepChecked = [:]; stepUnverified = []
         raisedTarget = false
         status = "案を作っています…"
@@ -82,7 +84,7 @@ final class FileChangeAutopilot {
         Self.keepTestsRequested(request, root: rootPath); if Self.testsRequested(root: rootPath) { setAsideFiles = [] }
         repairRounds = 0
         retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
-        savedFiles = []; textsBefore = [:]; lastApplied = nil
+        savedFiles = []; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
         stepChecked = [:]; stepUnverified = []
         raisedTarget = false
         afterPassing = next; repairedFirst = []
@@ -176,6 +178,7 @@ final class FileChangeAutopilot {
         if let change = session.appliedChange?.proposal {
             let path = change.relativePath
             savedFiles.append(path); lastApplied = change
+            if change.operation == .creation, textsBefore[path] == nil { createdFiles.insert(path) }
             textsBefore[path] = textsBefore[path] ?? change.originalContent
             onReport?("\((path as NSString).lastPathComponent) を\(repairRounds == 0 ? "作りました" : "直しました")。")
         }
@@ -276,7 +279,7 @@ final class FileChangeAutopilot {
             if afterPassing == nil, !savedFiles.isEmpty || Self.hasPendingRepair(root: rootPath) {
                 Self.setPendingRepair(true, root: rootPath)
             }
-            return finish("\(Self.maximumRepairRounds) 回直しても通りませんでした。" + Self.leftoverErrors(lastFailedPlan)
+            return finish("\(repairRounds) 回直しても通りませんでした。" + Self.leftoverErrors(lastFailedPlan)
                 + "\n「続けて」と書けば、作ったものはそのままで、このエラーの直しを続けます。様子や直し方の指示を足してもかまいません。")
         }
         repairRounds += 1; if repairRounds == 1 { RepairHistory.shared.reset(root: rootPath) }

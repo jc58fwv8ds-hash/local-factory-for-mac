@@ -10,6 +10,10 @@ extension FileChangeSession {
         // 2026-11-25: the same request again (same file, same text, same instruction) carries what was tried (TriedEdits).
         let triedKey = document.map { TriedEdits.key(path: $0.relativePath, content: $0.content, instruction: instruction) }
         if let triedKey, let note = TriedEdits.shared.note(for: triedKey) { instruction += note }
+        // The names in the files this run wrote before this one; a new file is shown the files themselves.
+        if autopilot.isOn, let path = document?.relativePath,
+           let own = ProjectOutline.reference(for: aiInstruction, target: path, writtenBefore: autopilot.savedFiles,
+                                              projectRoot: URL(fileURLWithPath: rootPath)) { instruction += "\n\n" + own }
         let creationPath = newFileRelativePath.trimmingCharacters(in: .whitespacesAndNewlines)
         let existingDocument = document
         let createsFile = isCreatingNewFile

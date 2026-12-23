@@ -12,6 +12,8 @@ public struct RunVerdict: Equatable, Sendable {
     public var stillFailingBefore: [String]
     /// Files of the plan left unchanged because the change would not do what the step asked.
     public var leftOut: [String]
+    /// New files of this run taken out again because the build kept failing on them.
+    public var removed: [String]
     /// Files saved although the check of their step gave no answer that could be read.
     public var unverified: [String]
     /// What would not work on the iPhone although it builds and passes, and is still there after its repair: the file and why.
@@ -21,12 +23,13 @@ public struct RunVerdict: Equatable, Sendable {
     /// Verification could not run because of the environment (its plain-words title); the change is unverified.
     public var environmentUnverified: String?
 
-    public init(saved: Int, repairRounds: Int, stillFailingBefore: [String] = [], leftOut: [String] = [],
+    public init(saved: Int, repairRounds: Int, stillFailingBefore: [String] = [], leftOut: [String] = [], removed: [String] = [],
                 unverified: [String] = [], unusable: [String] = [], fixedLeftover: Bool = false, environmentUnverified: String? = nil) {
         self.saved = saved
         self.repairRounds = repairRounds
         self.stillFailingBefore = stillFailingBefore.sorted()
         self.leftOut = leftOut.sorted()
+        self.removed = removed.sorted()
         self.unverified = unverified.sorted()
         self.unusable = unusable.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         self.fixedLeftover = fixedLeftover
@@ -35,7 +38,7 @@ public struct RunVerdict: Equatable, Sendable {
 
     /// Every test passed and every step was checked and went in.
     public var isFullPass: Bool {
-        stillFailingBefore.isEmpty && leftOut.isEmpty && unverified.isEmpty && unusable.isEmpty && environmentUnverified == nil
+        stillFailingBefore.isEmpty && leftOut.isEmpty && removed.isEmpty && unverified.isEmpty && unusable.isEmpty && environmentUnverified == nil
     }
 
     public var message: String {
@@ -65,6 +68,10 @@ public struct RunVerdict: Equatable, Sendable {
         if !unverified.isEmpty {
             lines.append("未確認: \(unverified.joined(separator: "、")) は、頼まれたとおりの変更かを確かめる返事が読めなかったので、"
                 + "確かめられないまま保存しました。")
+        }
+        if !removed.isEmpty {
+            lines.append("外したもの: \(removed.joined(separator: "、")) は、直し続けてもビルドが通らなかったので外しました(コピーは .harness-removed にあります)。"
+                + "頼まれたことの一部が入っていません。「続けて」と書けば、もう一度作ります。")
         }
         if !leftOut.isEmpty {
             lines.append("入れられなかった変更: \(leftOut.joined(separator: "、")) は、書き直しても頼まれたとおりにならなかったので元のままです。"

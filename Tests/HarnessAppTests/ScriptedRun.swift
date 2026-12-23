@@ -14,9 +14,10 @@ final class ScriptedRun {
     private var lastCheck: Date?
 
     /// `iPhone`: the folder has the project of an iPhone app, so that what only an iPhone shows is looked for.
-    /// `steps`: how many of the two files the plan names.
+    /// `steps`: how many of the two files the plan names. `failures`: how many checks fail, each at First.swift.
+    /// `creating`: First.swift is not there before the run, and the checks fail for as long as it is there.
     init(first: String = "let first = 1", steps: Int = 2, written: [String: [String]], checked: [String], repairing: Bool = false,
-         failingFirst: Bool = false, failingAfter: Bool = false, iPhone: Bool = false) async throws {
+         failingFirst: Bool = false, failingAfter: Bool = false, iPhone: Bool = false, failures: Int = 0, creating: Bool = false) async throws {
         // Its own text in every run: what was tried on a file is remembered by its text.
         self.first = first + "\n// \(UUID())\n"
         model = ScriptedWriter(written: written, checked: checked)
@@ -24,7 +25,7 @@ final class ScriptedRun {
         if iPhone {
             try Data("IPHONEOS_DEPLOYMENT_TARGET = 18.0;".utf8).write(to: root.appendingPathComponent("App.xcodeproj/project.pbxproj"))
         }
-        try Data(self.first.utf8).write(to: root.appendingPathComponent("First.swift"))
+        if !creating { try Data(self.first.utf8).write(to: root.appendingPathComponent("First.swift")) }
         try Data("let second = 1\n".utf8).write(to: root.appendingPathComponent("Second.swift"))
         let targets = [ArtifactCreationTarget(relativePath: "First.swift", instruction: "一つ目の段階"),
                        ArtifactCreationTarget(relativePath: "Second.swift", instruction: "二つ目の段階")]
@@ -32,7 +33,7 @@ final class ScriptedRun {
         let session = FileChangeSession(
             rootPath: root.path, model: ModelSelection(identifier: "scripted", displayName: "台本", runtime: .backburner),
             editor: ProjectFileEditor(), gitCheckpointProvider: NoCheckpoints(), inferenceProvider: model,
-            validationProvider: Passing(after: failingFirst || failingAfter ? 1 : 0),
+            validationProvider: Passing(after: failingFirst || failingAfter ? 1 : failures, whileFirstIsThere: creating),
             onGenerationEvent: { event in if case .started = event { return }; generated?() })
         await session.loadFiles()
         let autopilot = session.autopilot
@@ -56,7 +57,7 @@ final class ScriptedRun {
             await session.startArtifactPlan(plan)
             autopilot.start(session)
         }
-        for _ in 0..<600 where good == nil {
+        for _ in 0..<(failures > 1 || creating ? 3_000 : 600) where good == nil {
             try await Task.sleep(for: .milliseconds(10))
             // A run that only skipped files at its end starts the check itself.
             if !session.validation.isRunning, autopilot.isOn { await tellCheck(session) }
@@ -93,7 +94,7 @@ actor ScriptedWriter: ModelInferenceProvider {
             questions.append(text)
             answer = checked.isEmpty ? "" : checked.removeFirst()
         } else {
-            let path = ["First.swift", "Second.swift"].first { text.hasPrefix("対象ファイル: \($0)") } ?? "?"
+            let path = ["First.swift", "Second.swift"].first { text.hasPrefix("対象ファイル: \($0)") || text.hasPrefix("新規ファイル: \($0)") } ?? "?"
             asked.append((path, text))
             answer = written[path]?.isEmpty == false ? written[path]!.removeFirst() : ""
         }
@@ -103,10 +104,11 @@ actor ScriptedWriter: ModelInferenceProvider {
 
 private actor Passing: ProjectValidating {
     private var failures: Int
-    init(after failures: Int) { self.failures = failures }
+    private let whileFirstIsThere: Bool
+    init(after failures: Int, whileFirstIsThere: Bool) { (self.failures, self.whileFirstIsThere) = (failures, whileFirstIsThere) }
     func support(rootPath: String) async -> ProjectValidationSupport? { .init(system: .swiftPackage) }
     func validate(rootPath: String) async throws -> ProjectValidationReport {
-        let passed = failures == 0
+        let passed = whileFirstIsThere ? !FileManager.default.fileExists(atPath: rootPath + "/First.swift") : failures == 0
         failures = max(0, failures - 1)
         return .init(startedAt: .now, finishedAt: .now, checks: [ProjectValidationCheck(
             kind: .build, succeeded: passed, exitCode: passed ? 0 : 1,

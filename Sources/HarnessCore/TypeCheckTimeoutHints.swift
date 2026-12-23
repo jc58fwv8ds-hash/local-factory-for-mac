@@ -2,13 +2,15 @@ import Foundation
 
 /// 「unable to type-check this expression in reasonable time」 hides the real error: a name that does not exist inside
 /// a long SwiftUI expression (2026-11-23: 14Translate's subtitle list used `.scrollToID(…)` and `controller.translations`,
-/// neither real; two writers could not fix it from the message alone, and the batch stopped).
+/// neither real; two writers could not fix it from the message alone, and the batch stopped). So does 「failed to produce
+/// diagnostic for expression」 (2026-12-23: `DSCornerRadius.card`, where the project has sm, md, lg and pill).
 public enum TypeCheckTimeoutHints {
     public static let mark = "式の中に実在しない名前がある"
+    static let messages = ["unable to type-check this expression", "failed to produce diagnostic for expression"]
 
     public static func hint(messages: [String], lines: [String], errorLines: [Int], projectRoot: URL,
                             sdkDeclares: (String) -> Bool = { SDKSwiftInterfaceLookup.shared.declaresFunction($0) }) -> String? {
-        guard messages.contains(where: { $0.contains("unable to type-check this expression") }) else { return nil }
+        guard messages.contains(where: { message in Self.messages.contains { message.contains($0) } }) else { return nil }
         let texts = TestFailureAnalyzer.swiftFiles(under: projectRoot).compactMap {
             try? String(contentsOf: projectRoot.appendingPathComponent($0), encoding: .utf8)
         }
@@ -27,6 +29,12 @@ public enum TypeCheckTimeoutHints {
                 let names = members.map { String($0.prefix { $0 != "(" }) }
                 guard !members.isEmpty, !names.contains(pair.1) else { continue }
                 let line = "- \(pair.0).\(pair.1): \(type) に \(pair.1) はありません(あるのは: \(members.prefix(20).joined(separator: ", ")))"
+                if !found.contains(line) { found.append(line) }
+            }
+            for pair in pairs(#"\b([A-Z]\w*)\.([a-z]\w*)\b"#, in: region) where !["self", "init", "allCases"].contains(pair.1) {
+                let names = ProjectOutline.members(of: pair.0, projectRoot: projectRoot)
+                guard !names.isEmpty, !names.contains(pair.1) else { continue }
+                let line = "- \(pair.0).\(pair.1): \(pair.0) に \(pair.1) はありません(あるのは: \(names.prefix(20).joined(separator: ", ")))"
                 if !found.contains(line) { found.append(line) }
             }
         }
