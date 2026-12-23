@@ -12,6 +12,7 @@ extension FileChangeAutopilot {
             + UnshownButtonShapeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + LookOnlyCheck.diagnostics(request: Self.currentRequest(root: rootPath), rootURL: root, savedFiles: savedFiles, before: before)
+            + MeasuredLookCheck.diagnostics(request: Self.currentRequest(root: rootPath), rootURL: root, savedFiles: savedFiles)
     }
 
     /// What a file's change takes away although only another look was asked for; found without asking a model.
@@ -24,6 +25,11 @@ extension FileChangeAutopilot {
         return lost.isEmpty ? nil : LookOnlyCheck.message(lost)
     }
 
+    /// What a file's change leaves of the old look although a picture's measured rules came with the request.
+    func leftOfOldLook(_ session: FileChangeSession, _ proposal: FileChangeProposal) -> String? {
+        MeasuredLookCheck.left(request: session.artifactPlan?.instruction ?? "", path: proposal.relativePath, text: proposal.proposedContent)
+    }
+
     /// The file to repair next, without what was already repaired this run: the same diagnostic again means the check or the
     /// repair is wrong, and repairing again only damages working code (2026-12-12: BackburnerServer.swift, three rounds).
     /// One file at a time, and only that one counts as repaired: the others come in the next rounds.
@@ -33,7 +39,10 @@ extension FileChangeAutopilot {
         return BuildRepairTarget(relativePath: path, diagnostics: open.filter { $0.relativePath == path })
     }
 
-    static func key(_ found: BuildFailureDiagnostic) -> String { found.relativePath + "|" + found.message }
+    /// A rest of the old look counts once per file: its message quotes the code, which each repair changes.
+    static func key(_ found: BuildFailureDiagnostic) -> String {
+        found.relativePath + "|" + (found.message.hasPrefix(MeasuredLookCheck.opening) ? MeasuredLookCheck.opening : found.message)
+    }
 }
 
 extension BuildFailureDiagnostic {

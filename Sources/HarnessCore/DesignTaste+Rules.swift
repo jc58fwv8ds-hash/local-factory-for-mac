@@ -80,17 +80,20 @@ extension DesignTaste {
         使い方:
         \(usage.map { "- " + $0 }.joined(separator: "\n"))
 
-        Look.swift の内容:
+        \(Self.lookFileMark)
         \(lookFile)
         """
     }
 
+    /// Both are looked for in a request, to tell what a file has to follow.
+    static let lookFileMark = "Look.swift の内容:", noBold = ".bold() は外す"
+
     private var usage: [String] {
         [
             "どの画面にも(シートで開く画面にも)、.navigationTitle が付いている部品(List、Form、Group、VStack など)に .lookScreen() を付ける。NavigationStack の外側には付けない。",
-            frame == nil ? nil : "一覧の 1 件や、まとまりを囲む枠: 今の .padding()、.background(…)、.cornerRadius、.clipShape、.shadow を外して、代わりに .lookCard() を付ける。List の行には、続けて .lookRow() も付ける。.swipeActions などはそのまま残す。",
+            frame == nil ? nil : "一覧の 1 件や、まとまりを囲む枠: 今の .padding()、.background(…)、.cornerRadius、.clipShape、.shadow を外して、代わりに .lookCard() を付ける(List の行の地と区切り線もこれで消える)。.swipeActions などはそのまま残す。",
             "目立つボタン: 今の .buttonStyle(.borderedProminent) などを外して、代わりに .lookButton() を付ける。",
-            ".font(…) は Look.heading(見出し・名前)、Look.bodyText(本文)、Look.small(補足) のどれかに置き換える。" + (letters?.isHeadingBold == true ? "" : ".bold() は外す。"),
+            "文字の .font(…) は Look.heading(見出し・名前)、Look.bodyText(本文)、Look.small(補足) のどれかに置き換える。" + (letters?.isHeadingBold == true ? "" : Self.noBold + "。"),
             accent == nil ? "緑や青などの色で目立たせてある文字は、色を外して文字の色にする(警告の赤は残す)。"
                 : "数や状態を示す小さな文字で、今は緑や青などの色で目立たせてあるもの: その色を外して、代わりに .lookTag() を付ける(警告の赤は残す)。",
         ].compactMap { $0 }

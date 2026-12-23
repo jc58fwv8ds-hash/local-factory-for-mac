@@ -3,7 +3,8 @@ import Foundation
 /// The measured rules as a Swift file for the app (2026-12-23: told in words, each file of the plan made up its own names and
 /// values for them, and nine repairs went over names that were not there). Tried in the iPhone Simulator, iOS 27, 2026-12-24:
 /// a text colour on the outermost view also colours the words on a filled button; a list in groups cuts off square corners;
-/// `.fontWeight(.regular)` outside also takes the bold out of `.headline` inside.
+/// `.fontWeight(.regular)` outside also takes the bold out of `.headline` inside; the settings for a list's row do nothing outside
+/// a list, so they go with the card (told as a step of their own, they were left out, and white bands stayed behind the cards).
 extension DesignTaste {
     var lookFile: String {
         let main = block?.face ?? text ?? TasteColor(0, 0, 0), onMain = block?.text ?? ground, ink = text ?? TasteColor(0, 0, 0)
@@ -44,13 +45,12 @@ extension DesignTaste {
         if let frame {
             let shape = "RoundedRectangle(cornerRadius: Look.radius)"
             lines += [
-                "", "    /// 内容を囲む枠。", "    func lookCard() -> some View {",
+                "", "    /// 内容を囲む枠。List の行では、行の地と区切り線も消す。", "    func lookCard() -> some View {",
                 "        padding(Look.inset)",
                 "            .background(Look.face, in: \(shape))",
                 frame.line == nil ? nil : "            .overlay(\(shape).strokeBorder(Look.line, lineWidth: Look.lineWidth))",
                 frame.hasShadow ? "            .shadow(color: .black.opacity(0.12), radius: 8, y: 4)" : nil,
-                "    }", "", "    /// List の行: 行の地と区切り線を消し、左右の余白をとる。", "    func lookRow() -> some View {",
-                "        listRowBackground(Color.clear).listRowSeparator(.hidden)",
+                "            .listRowBackground(Color.clear).listRowSeparator(.hidden)",
                 "            .listRowInsets(EdgeInsets(top: 6, leading: Look.margin, bottom: 6, trailing: Look.margin))",
                 "    }",
             ].compactMap { $0 }

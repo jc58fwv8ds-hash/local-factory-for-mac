@@ -109,7 +109,8 @@ extension FileChangeAutopilot {
         stepChecked[proposal.relativePath, default: 0] += 1
         let last = stepChecked[proposal.relativePath, default: 0] >= StepCheck.maximumChecks
         status = "頼まれたとおりの変更かを確かめています…"
-        let lost = lostForLook(session, proposal)
+        // At the last check a rest of the old look is no reason to leave the file as it was: it is repaired and told at the end.
+        let lost = lostForLook(session, proposal) ?? (last ? nil : leftOfOldLook(session, proposal))
         let verdict = if let lost { StepCheck.Verdict.missing(lost) } else { StepCheck.verdict(from: await answer(session, model: model, to: StepCheck.request(
             step: step, path: proposal.relativePath, diff: StepCheck.diffText(proposal.diffLines), file: proposal.proposedContent))) }
         guard isOn else { return apply() }

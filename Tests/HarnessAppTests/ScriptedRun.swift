@@ -47,6 +47,7 @@ final class ScriptedRun {
             autopilot.applied(session)
             if !session.canContinueArtifactPlan { session.validation.start(onComplete: { [unowned self] _ in Task { await self.tellCheck(session) } }) }
         } } } }
+        FileChangeAutopilot.keepTestsRequested(instruction, root: root.path)
         let plan = ArtifactCreationPlan(instruction: instruction, targets: Array(targets.prefix(steps)))
         if repairing {
             await session.select("First.swift")
@@ -73,7 +74,10 @@ final class ScriptedRun {
         await session.autopilot.validationFinished(session)
     }
 
-    deinit { try? FileManager.default.removeItem(at: root) }
+    deinit {
+        try? FileManager.default.removeItem(at: root)
+        UserDefaults.standard.removeObject(forKey: "harness.autopilot.request." + root.path)
+    }
 
     func text(_ name: String) -> String { (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? "" }
 }

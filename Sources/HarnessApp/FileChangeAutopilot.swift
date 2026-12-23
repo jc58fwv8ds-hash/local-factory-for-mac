@@ -35,6 +35,8 @@ final class FileChangeAutopilot {
     /// Static-check diagnostics already repaired once this run; the same one again means the check or the repair
     /// is wrong, and repairing again only damages working code (2026-12-12: BackburnerServer.swift, three rounds).
     var repairedStaticChecks: Set<String> = []
+    /// While something that only the code shows is repaired: the check before it, in which the build and tests passed.
+    var passedBeforeRepair: ProjectValidationReport?
     var planRetried = false
     /// Files of the plan whose change was checked against their step (once each; 2026-11-16).
     var stepChecked: [String: Int] = [:]
@@ -70,7 +72,7 @@ final class FileChangeAutopilot {
         repairRounds = 0
         retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
         savedFiles = []; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
-        stepChecked = [:]; stepUnverified = []
+        stepChecked = [:]; stepUnverified = []; passedBeforeRepair = nil
         raisedTarget = false
         status = "案を作っています…"
         session.askAI()
@@ -85,7 +87,7 @@ final class FileChangeAutopilot {
         repairRounds = 0
         retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
         savedFiles = []; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
-        stepChecked = [:]; stepUnverified = []
+        stepChecked = [:]; stepUnverified = []; passedBeforeRepair = nil
         raisedTarget = false
         afterPassing = next; repairedFirst = []
         lastFailedPlan = nil
@@ -147,6 +149,12 @@ final class FileChangeAutopilot {
                 return
             }
             session.secondWriter = nil
+            // The build passed before this repair: the run goes on from there, and its end names what is left.
+            if passedBeforeRepair != nil {
+                retriedUnchanged = false
+                Task { await validationFinished(session) }
+                return
+            }
             // A test repair both writers left unchanged, while a test request runs: once more, told that nothing changed
             // (2026-11-17: the reading tests' repair ended after one round with 「変更内容がありません」).
             if Self.testsRequested(root: rootPath), session.aiInstruction.hasPrefix(BuildRepairTarget.instructionOpening),
@@ -193,7 +201,8 @@ final class FileChangeAutopilot {
 
     /// The build and tests finished.
     func validationFinished(_ session: FileChangeSession) async {
-        guard isOn, let report = session.validation.report else { return }
+        guard isOn, let report = session.validation.report ?? passedBeforeRepair else { return }
+        passedBeforeRepair = nil
         if report.succeeded { setAsideFiles = [] }
         let assessment = ValidationFailureClassifier.classify(report: report, analysis: session.validation.failureAnalysis)
         let environmentOnly = !report.succeeded && assessment.domain.isEnvironmentOnly
@@ -204,7 +213,7 @@ final class FileChangeAutopilot {
         }
         let root = URL(fileURLWithPath: session.rootPath)
         if passed, repairRounds < Self.maximumRepairRounds, let target = nextStaticRepair(root: root, savedFiles: savedFiles) {
-            repairedStaticChecks.formUnion(target.diagnostics.map(Self.key))
+            repairedStaticChecks.formUnion(target.diagnostics.map(Self.key)); passedBeforeRepair = report
             repairRounds += 1
             let name = (target.relativePath as NSString).lastPathComponent
             status = "iPhone で動かすと困る所を直しています(\(target.relativePath))…"
