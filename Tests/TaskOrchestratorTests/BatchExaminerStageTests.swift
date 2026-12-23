@@ -172,6 +172,37 @@ struct BatchExaminerStageTests {
         #expect(failures.first?.expected == "[]")
     }
 
+    /// 2026-12-23 (Stage 4): a run stopped at the time limit leaves no output, and nothing in it had failed.
+    @Test func testsWithoutAResultAreUnfinishedOnlyWhenTheRunStoppedEarly() {
+        let tests = "@Test func examiner_a() {}\n@Test func examiner_b() {}\n"
+        let crashed = "✔ Test examiner_a() passed after 0.001 seconds.\nMeter.swift:3: Fatal error: Negative count not allowed"
+        #expect(BatchExaminerStage.unfinishedExaminerTests(tests, in: "") == ["examiner_a", "examiner_b"])
+        #expect(BatchExaminerStage.unfinishedExaminerTests(tests, in: crashed) == ["examiner_b"])
+        // As recorded: SwiftPM's warning printed into a result line of a run that reached its end.
+        let garbled = """
+        ✔ Test examiner_a() passed after 0.001 seconds.
+        ✔ Test examiner_bwarning: '--build-system native' has been deprecated and will be removed in a future release.
+        () passed after 0.001 seconds.
+        ✔ Test run with 2 tests in 0 suites passed after 0.013 seconds.
+        """
+        #expect(BatchExaminerStage.unfinishedExaminerTests(tests, in: garbled).isEmpty)
+        #expect(BatchExaminerStage.brokenExaminerTests(["examiner_a", "examiner_b"], in: garbled).isEmpty)
+    }
+
+    @Test func aFixBreaksAPassingTestWhenItFailsOrTheRunStopsBeforeItsResult() {
+        let passing = ["examiner_a", "examiner_b"]
+        let failed = """
+        ✔ Test examiner_a() passed after 0.001 seconds.
+        ✘ Test examiner_b() recorded an issue at ExaminerScenarioTests.swift:9:5: Expectation failed: (observed → 10) == 9
+        ✘ Test examiner_b() failed after 0.001 seconds with 1 issue.
+        ✘ Test run with 2 tests in 0 suites failed after 0.002 seconds with 1 issue.
+        """
+        #expect(BatchExaminerStage.brokenExaminerTests(passing, in: failed) == ["examiner_b"])
+        #expect(BatchExaminerStage.brokenExaminerTests(["examiner_a"], in: failed).isEmpty)
+        #expect(BatchExaminerStage.brokenExaminerTests(passing, in: "✔ Test examiner_a() passed after 0.001 seconds.\nFatal error") == ["examiner_b"])
+        #expect(BatchExaminerStage.brokenExaminerTests(passing, in: "") == passing)
+    }
+
     @Test func theCautionNamesTheSituationInWordsWithTheMeasuredValues() {
         let failure = BatchExaminerStage.ExpectationFailure(expression: "payouts.map(\\.withholding)", expected: "[5, 4]", actual: "[5, 5]")
         let answer = "...\nCASE: 売上99円をAとBで半分ずつ分ける。\nWHAT: 各人の源泉徴収額\nVALUE: [5, 4]"

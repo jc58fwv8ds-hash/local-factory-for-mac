@@ -221,4 +221,97 @@ struct BatchPipelineReplayTests {
         #expect(prompts.last { $0.contains("Plan before editing") }?.contains("could not be read as the required JSON") == true)
         #expect(source.contains("min(v, 10)"))
     }
+
+    // 2026-12-23 (Stage 4): the examination and the repair after it, on frozen examiner tests.
+    static let examinerTests = """
+        import Testing
+        @testable import Meter
+
+        @Test func examiner_negative() {
+            #expect(Meter().level(-4) == 0)
+        }
+        @Test func examiner_nine() {
+            #expect(Meter().level(9) == 9)
+        }
+
+        """
+
+    /// `body` replaces the package's `return v` and must pass the visible tests.
+    func examination(_ name: String, body: String, output: String) async throws -> [String: Any] {
+        let (root, directory, cleanup) = try fixture(name)
+        defer { cleanup() }
+        try Self.meter.replacingOccurrences(of: "return v", with: body)
+            .write(to: root.appendingPathComponent(Self.sourcePath), atomically: true, encoding: .utf8)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let record = BatchRunRecord(url: directory.appendingPathComponent("record.json"), start: Date(), values: [:])
+        let finding = try await BatchExaminerStage.confirmFindings(
+            .init(tests: Self.examinerTests, kinds: ["examiner_negative": "expect", "examiner_nine": "expect"], propertyRules: [:],
+                  output: output, format: "compact", statedAssumptions: [], weak: [], pruned: [], target: "MeterTests", before: ""),
+            reverificationEnabled: false, candidate: candidate, root: root, directory: directory, model: "scripted",
+            objective: Self.objective, visibleTests: [Self.testPath: Self.test], record: record, examineStart: 0)
+        #expect(finding == nil)
+        return try #require(record["examinerCheck"] as? [String: Any])
+    }
+
+    @Test func anExaminationStoppedAtTheTimeLimitIsIncompleteNotPassed() async throws {
+        let check = try await examination("exam-hang", body: "while v < 0 { _ = v }\n        return min(v, 10)", output: "")
+        #expect(check["outcome"] as? String == "examinerIncomplete", "\(check)")
+        #expect(check["unfinished"] as? [String] == ["examiner_negative"])
+    }
+
+    @Test func anExaminationThatFinishesTestByTestIsPassed() async throws {
+        let check = try await examination("exam-pass", body: "return max(0, min(v, 10))", output: "")
+        #expect(check["outcome"] as? String == "examinerPassed", "\(check)")
+        #expect(check["unfinished"] as? [String] == [])
+    }
+
+    func repair(_ name: String, edits: [String]) async throws -> (check: [String: Any], source: String, prompts: [String], accepted: Int) {
+        let (root, directory, cleanup) = try fixture(name)
+        defer { cleanup() }
+        try Self.capped.write(to: root.appendingPathComponent(Self.sourcePath), atomically: true, encoding: .utf8)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let record = BatchRunRecord(url: directory.appendingPathComponent("record.json"), start: Date(), values: [:])
+        let finding = BatchExaminerStage.Finding(feedback: "level(-4) must be 0", confirmed: ["examiner_negative"],
+            verdicts: ["examiner_negative": "code_wrong"], examples: [], tests: Self.examinerTests, target: "MeterTests",
+            visibleTests: [Self.testPath: Self.test], candidate: candidate, entries: [], invariantRules: [], passing: ["examiner_nine"])
+        let script = Script(plans: [], edits: edits)
+        let accepted = try await PilotModelSeam.$script.withValue(.init(respond: { try await script.respond($0) })) {
+            var budget = RequirementCoverage.Budget()
+            return try await BatchExaminerStage.repair(finding, root: root, directory: directory, model: "scripted",
+                objective: Self.objective, permitted: [Self.sourcePath], protected: [Self.testPath], maxEdits: 2, maxLines: 10,
+                editor: RecordedProjectFileEditor(directory: directory.appendingPathComponent("edits")),
+                isolated: IsolatedPackageExecution(candidate: candidate, root: root, taskID: "b1-\(name)",
+                                                   protectedPaths: [Self.testPath], stable: candidate),
+                evidence: directory.appendingPathComponent("isolation"), budget: &budget, record: record)
+        }
+        return (try #require(record["examinerCheck"] as? [String: Any]),
+                try String(contentsOf: root.appendingPathComponent(Self.sourcePath), encoding: .utf8), await script.allPrompts(), accepted.count)
+    }
+    static let capped = meter.replacingOccurrences(of: "return v", with: "return min(v, 10)")
+
+    @Test func aFixThatBreaksAPassingExaminerTestIsNotKeptAndTheNextRoundIsTold() async throws {
+        let (check, source, prompts, accepted) = try await repair("repair-breaks", edits: [
+            Self.edit("return min(v, 10)", "return v < 0 ? 0 : (v > 3 ? 10 : v)"),
+            Self.edit("return v < 0 ? 0 : (v > 3 ? 10 : v)", "return max(0, min(v, 10))")])
+        let rounds = try #require(check["repairRounds"] as? [[String: Any]])
+        #expect(check["outcome"] as? String == "applied round 2", "\(check)")
+        #expect(rounds.map { $0["outcome"] as? String } == ["examinerTestsBroken", "applied"])
+        #expect(rounds.first?["broken"] as? [String] == ["examiner_nine"])
+        #expect(prompts.last?.contains("it broke tests that passed before it") == true)
+        #expect(prompts.last?.contains("Meter().level(9) == 9") == true)
+        #expect(source.contains("max(0, min(v, 10))"))
+        #expect(accepted > 0)
+    }
+
+    @Test func fixesThatOnlyTradeOneFailureForAnotherAreRolledBack() async throws {
+        let (check, source, _, accepted) = try await repair("repair-trades", edits: [
+            Self.edit("return min(v, 10)", "return v < 0 ? 0 : (v > 3 ? 10 : v)"),
+            Self.edit("return v < 0 ? 0 : (v > 3 ? 10 : v)", "if v == 9 { return 8 }\n        return max(0, min(v, 10))"),
+            Self.edit("if v == 9 { return 8 }", "let odd = [9: 7, 7: 9]\n        if let other = odd[v] { return other }")])
+        let rounds = try #require(check["repairRounds"] as? [[String: Any]])
+        #expect((check["outcome"] as? String)?.hasPrefix("rolledBack round 3 (examiner tests that passed before no longer pass") == true, "\(check)")
+        #expect(rounds.map { $0["outcome"] as? String } == Array(repeating: "examinerTestsBroken", count: 3))
+        #expect(source == Self.capped)
+        #expect(accepted == 0)
+    }
 }

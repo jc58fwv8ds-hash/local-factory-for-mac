@@ -322,6 +322,30 @@ extension BatchExaminerStage {
         return started.subtracting(finished).sorted()
     }
 
+    /// True once Swift Testing printed its closing "Test run with N tests …" line: every test ran.
+    static func reachedEnd(_ output: String) -> Bool {
+        !SecondCandidate.matches(#"(Test run with \d+ tests?)"#, in: output).isEmpty
+    }
+
+    /// Examiner tests without a result because their run stopped early: at the time limit (then there is no output at all),
+    /// by a crash, or before it was built (2026-12-23, s-215: an endless loop in the new code was recorded as
+    /// examinerPassed). In a run that reached its end a missing result line does not count: SwiftPM's stderr warning is
+    /// printed into the middle of one line of most long outputs.
+    static func unfinishedExaminerTests(_ tests: String, in output: String) -> [String] {
+        guard !reachedEnd(output) else { return [] }
+        let finished = Set(SecondCandidate.matches(#"[✔✘] Test (examiner_\w+)\(\)"#, in: output))
+        return Set(SecondCandidate.matches(#"func (examiner_\w+)\("#, in: tests)).subtracting(finished).sorted()
+    }
+
+    /// The tests of `passing` (passed before a fix) that the run after it does not show passing any more: failed, or without
+    /// a result in a run that stopped early.
+    static func brokenExaminerTests(_ passing: [String], in output: String) -> [String] {
+        let failed = Set(SecondCandidate.matches(#"✘ Test (examiner_\w+)\(\)"#, in: output))
+        let passed = Set(SecondCandidate.matches(#"✔ Test (examiner_\w+)\(\) passed"#, in: output))
+        let ended = reachedEnd(output)
+        return passing.filter { failed.contains($0) || !(ended || passed.contains($0)) }
+    }
+
     /// A synthetic failure block for a test that crashed in isolation, in the shape
     /// expectationFailures parses, so the blind recheck can still confirm the expected
     /// value from the request before any repair is asked for.

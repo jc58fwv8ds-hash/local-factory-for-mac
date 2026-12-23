@@ -99,12 +99,13 @@ enum ExaminerRepairDiagnosis {
     /// so round 2 is judged against what round 1 actually did (chappy: record
     /// whether the same fix was repeated, and what the observed value became).
     static func attemptSummary(round: Int, diagnosis: [String: String], files: [String],
-                               stillFailing: [String], observedAfter: [String]) -> String {
+                               stillFailing: [String], observedAfter: [String], broken: [String] = []) -> String {
         var parts = ["round \(round): files \(files.joined(separator: ", "))"]
         if let cause = diagnosis["CAUSE"] { parts.append("cause stated: \(cause)") }
         if let plan = diagnosis["FIX_PLAN"] { parts.append("fix planned: \(plan)") }
         parts.append(stillFailing.isEmpty ? "examiner tests passed"
                      : "still failing: \(stillFailing.joined(separator: ", "))")
+        if !broken.isEmpty { parts.append("passed before, no longer passing: \(broken.joined(separator: ", "))") }
         if !observedAfter.isEmpty { parts.append("observed after fix: " + observedAfter.joined(separator: "; ")) }
         return "- " + parts.joined(separator: " | ")
     }

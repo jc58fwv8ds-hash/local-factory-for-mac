@@ -9,8 +9,8 @@ import HarnessExecution
 /// previous fix, observed value after) is recorded so round 2 is judged against round 1.
 extension BatchExaminerStage {
     /// Up to three fixes by the builder, which may decline. A fix is kept only if it builds, the package's
-    /// tests pass and the confirmed examiner tests now pass; otherwise every examiner fix is rolled back
-    /// and the tested state stands.
+    /// tests pass, the confirmed examiner tests now pass and those that passed before it still do; otherwise
+    /// every examiner fix is rolled back and the tested state stands.
     static func repair(_ finding: Finding, root: URL, directory: URL, model: String, objective: String, permitted: [String],
                        protected: Set<String>, maxEdits: Int, maxLines: Int, editor: RecordedProjectFileEditor,
                        isolated: IsolatedPackageExecution, evidence: URL, budget: inout RequirementCoverage.Budget,
@@ -29,7 +29,7 @@ extension BatchExaminerStage {
         // "roll back everything" unless the still-failing test(s) and the resolved test(s) are
         // shown independent first. Tracks the last round's stillFailing so that check can run
         // once after the loop, instead of guessing mid-loop.
-        var lastStillFailing = confirmed
+        var lastStillFailing = confirmed, lastKeptPassing = false
         func rollbackAll() async throws { for t in applied.reversed() { _ = try await t.run(root: root, direction: .rollback) } }
         for round in 1...3 {
             let suffix = (cycle == 1 ? "" : "-c\(cycle)") + (round == 1 ? "" : "-\(round)")
@@ -187,30 +187,48 @@ extension BatchExaminerStage {
             let stillFailing = confirmed.filter { name in
                 !SecondCandidate.matches(#"✔ Test (examiner_\w+)\(\) passed"#, in: recheck).contains(name)
             }
-            lastStillFailing = stillFailing
-            let observedAfter = stillFailing.flatMap { name in
+            // The rest of the examiner file ran too: a fix that breaks what was right is not kept
+            // (2026-12-23, Stage 4: 3 of 7 kept fixes had broken 8 passing tests in this very run,
+            // which nobody read).
+            let notPassing = brokenExaminerTests(finding.passing, in: recheck)
+            // A confirmed test that still crashes leaves the others without a result; the fix did not break those.
+            let broken = stillFailing.isEmpty ? notPassing : notPassing.filter { recheck.contains("✘ Test \($0)()") }
+            (lastStillFailing, lastKeptPassing) = (stillFailing, notPassing.isEmpty)
+            let observedAfter = (stillFailing + broken).flatMap { name in
                 expectationFailures(of: name, in: recheck).map { "\(name): expected \($0.expected), observed \($0.actual)" }
             }
             rounds.append(["round": round, "diagnosis": diagnosis, "files": proposals.map(\.relativePath),
                            "similarityToPrevious": similarity ?? -1,
-                           "outcome": stillFailing.isEmpty ? "applied" : "examinerTestsStillFail",
-                           "stillFailing": stillFailing, "observedAfter": observedAfter])
-            if stillFailing.isEmpty {
+                           "outcome": !stillFailing.isEmpty ? "examinerTestsStillFail" : broken.isEmpty ? "applied" : "examinerTestsBroken",
+                           "stillFailing": stillFailing, "broken": broken, "observedAfter": observedAfter])
+            if stillFailing.isEmpty, broken.isEmpty {
                 _ = budget.consume(.examinerRepair)
                 record.append("recoveryActions", "examinerRepair")
                 try note(["outcome": "applied round \(round)", "confirmed": confirmed, "verdicts": verdicts, "examples": examples,
                           "files": accepted.map(\.relativePath), "preRepairEvidence": "examiner-repair-prerepair\(suffix).json"])
                 return accepted
             }
-            outcome = "rolledBack round \(round) (examiner tests still fail: \(stillFailing.joined(separator: ", ")))"
+            outcome = "rolledBack round \(round) (" + (stillFailing.isEmpty
+                ? "examiner tests that passed before no longer pass: \(broken.joined(separator: ", "))"
+                : "examiner tests still fail: \(stillFailing.joined(separator: ", "))") + ")"
             previousAttempts.append(ExaminerRepairDiagnosis.attemptSummary(
                 round: round, diagnosis: diagnosis, files: proposals.map(\.relativePath),
-                stillFailing: stillFailing, observedAfter: observedAfter))
-            feedback = "Your previous fix did not make the reviewer's test pass. After it, the test still fails:\n"
-                + stillFailing.map { testBody($0, in: finding.tests) + "\n" + failureDetail($0, in: recheck) }.joined(separator: "\n\n")
-                + "\n\n" + ExaminerRepairDiagnosis.structuredBlock(
-                    entries: finding.entries.filter { stillFailing.contains($0.test) },
-                    invariantRules: finding.invariantRules.filter { stillFailing.contains($0.test) })
+                stillFailing: stillFailing, observedAfter: observedAfter, broken: broken))
+            let details = { (names: [String]) in
+                names.map { testBody($0, in: finding.tests) + "\n" + failureDetail($0, in: recheck) }.joined(separator: "\n\n")
+            }
+            let crash = reachedEnd(recheck) ? nil : recheck.components(separatedBy: "\n").first { $0.contains("Fatal error") }
+            let brokenDetails = "tests that passed before it and no longer pass"
+                + (broken.count > 3 ? " (3 of \(broken.count))" : "") + ":\n" + details(Array(broken.prefix(3)))
+                + (crash.map { "\nThe test run crashed: " + $0 } ?? "")
+            feedback = (stillFailing.isEmpty
+                ? "Your previous fix made the reviewer's test pass, but it broke " + brokenDetails
+                    + "\n\nKeep the reviewer's test passing and restore the behaviour these tests check."
+                : "Your previous fix did not make the reviewer's test pass. After it, the test still fails:\n"
+                    + details(stillFailing) + (broken.isEmpty ? "" : "\n\nIt also broke " + brokenDetails)
+                    + "\n\n" + ExaminerRepairDiagnosis.structuredBlock(
+                        entries: finding.entries.filter { stillFailing.contains($0.test) },
+                        invariantRules: finding.invariantRules.filter { stillFailing.contains($0.test) }))
                 + "\n\nPrevious attempts:\n" + previousAttempts.joined(separator: "\n")
                 + "\n\nFind the actual cause in the code and fix it. If the test expects something the request does not ask for, "
                 + "return {\"edits\":[]}."
@@ -224,8 +242,9 @@ extension BatchExaminerStage {
         // shared-state analysis — chappy's own caution that "not sharing a file" does not prove
         // independence) and is a safe no-op whenever everything lives in one file, which most of
         // this suite's tasks do. It only ever keeps accepted, never changes what gets rolled back.
+        // Nothing is kept unless the last run also showed every examiner test that had passed still passing.
         let resolvedTests = Set(confirmed).subtracting(lastStillFailing)
-        if !resolvedTests.isEmpty, !lastStillFailing.isEmpty {
+        if !resolvedTests.isEmpty, !lastStillFailing.isEmpty, lastKeptPassing {
             let currentFiles = (try? files.reduce(into: [String: String]()) {
                 $0[$1] = try String(contentsOf: root.appendingPathComponent($1), encoding: .utf8)
             }) ?? [:]

@@ -90,6 +90,8 @@ enum BatchExaminerStage {
         /// Measured failures in structured form for the repair diagnosis (2026-12-18).
         let entries: [ExaminerRepairDiagnosis.Entry]
         let invariantRules: [(test: String, rule: String, violations: [String])]
+        /// Examiner tests that passed on the code before the repair; a fix must keep them passing.
+        var passing: [String] = []
     }
 
     /// Runs the examiner file on a throwaway copy of `root` (OS sandbox); returns the test output.
@@ -354,26 +356,31 @@ enum BatchExaminerStage {
                 try await runPruning("reverified")
             }
         }
-        // A crashed examiner run is not a pass (2026-12-19 s-171: negative-count trap,
-        // no completed test, recorded examinerPassed). Isolate each examiner test in its
-        // own run; a test that crashes alone becomes a synthetic failure for the blind
-        // recheck, the rest report normally.
-        if !crashedExaminerTests(in: output).isEmpty {
+        // An examiner run that stopped early is not a pass (2026-12-19 s-171: negative-count
+        // trap, no completed test, recorded examinerPassed; 2026-12-23 s-215: the same for a run
+        // stopped at the time limit, whose output is empty). Isolate each test without a result
+        // in its own run; a test that crashes alone becomes a synthetic failure for the blind
+        // recheck, the rest report normally. A test that gives no result alone either, or is not
+        // reached (12 runs at most, and 3 that use up the whole time limit), stays unfinished.
+        var unfinished = unfinishedExaminerTests(tests, in: output)
+        if !unfinished.isEmpty {
             let header = tests.components(separatedBy: "@Test").first ?? ""
-            let names = Array(Set(SecondCandidate.matches(#"func (examiner_\w+)\("#, in: tests))).sorted().prefix(12)
-            var isolated = ""
-            for name in names {
+            var isolated = "", withoutOutput = 0
+            for name in unfinished.prefix(12) where withoutOutput < 3 {
                 let subset = header + testBody(name, in: tests) + "\n"
                 let single = try await runExam(subset, candidate: candidate, root: root, target: target,
                                                visibleTests: visibleTests,
                                                evidence: directory.appendingPathComponent("examiner-isolated-\(name)"))
                 isolated += single + "\n"
-                if !crashedExaminerTests(in: single).isEmpty,
-                   !single.contains("✘ Test \(name)()") {
+                if single.isEmpty { withoutOutput += 1 }
+                if !crashedExaminerTests(in: single).isEmpty {
                     isolated += syntheticCrashFailure(name: name, in: tests) + "\n"
+                } else if !unfinishedExaminerTests(subset, in: single).isEmpty {
+                    continue
                 }
+                unfinished.removeAll { $0 == name }
             }
-            output = isolated
+            output += "\n" + isolated
         }
         // Kept for audit (2026-10-10: two alarms on C2 could not be checked by hand because the tests were not saved).
         try? tests.write(to: directory.appendingPathComponent("examiner-tests.swift"), atomically: true, encoding: .utf8)
@@ -389,8 +396,12 @@ enum BatchExaminerStage {
         // (does the request require this rule?) before it can alarm, below.
         let invariantFailures = failing.filter { kinds[$0] == "invariant" }
         let failed = failing.filter { kinds[$0] != "property" && kinds[$0] != "invariant" }
+        let passing = Set(SecondCandidate.matches(#"✔ Test (examiner_\w+)\(\) passed"#, in: output)).sorted()
         guard !failed.isEmpty || !invariantFailures.isEmpty else {
-            try note(["outcome": "examinerPassed", "pruned": pruned, "format": format, "properties": properties, "weak": weak,
+            // Passed only when there was a test and every test gave a result.
+            let complete = unfinished.isEmpty && tests.contains("func examiner_")
+            try note(["outcome": complete ? "examinerPassed" : "examinerIncomplete", "unfinished": unfinished,
+                      "pruned": pruned, "format": format, "properties": properties, "weak": weak,
                       "assumptions": statedAssumptions, "reverified": reverified]); return nil
         }
 
@@ -514,12 +525,12 @@ enum BatchExaminerStage {
         }
         guard !confirmed.isEmpty else {
             try note(["outcome": "failuresNotConfirmed", "verdicts": verdicts, "pruned": pruned, "blind": blind,
-                      "format": format, "properties": properties, "weak": weak,
+                      "unfinished": unfinished, "format": format, "properties": properties, "weak": weak,
                       "invariants": invariantVerdicts, "invariantChecks": invariantChecks,
                       "assumptions": statedAssumptions, "reverified": reverified]); return nil
         }
         try note(["outcome": "confirmed", "confirmed": confirmed, "verdicts": verdicts, "examples": examples, "blind": blind,
-                  "format": format, "properties": properties, "weak": weak,
+                  "unfinished": unfinished, "format": format, "properties": properties, "weak": weak,
                   "invariants": invariantVerdicts, "invariantChecks": invariantChecks,
                   "assumptions": statedAssumptions, "reverified": reverified])
 
@@ -538,8 +549,10 @@ enum BatchExaminerStage {
             + "\n\n" + structured
             + "\n\nIf the request asks for what this test expects, fix the code. If the test expects something the request does "
             + "not ask for or miscalculates, return {\"edits\":[]}."
-        return Finding(feedback: feedback, confirmed: confirmed, verdicts: verdicts, examples: examples, tests: tests,
+        // An unfinished test would stop every run after a fix as well, and no fix could be kept.
+        return Finding(feedback: feedback, confirmed: confirmed, verdicts: verdicts, examples: examples,
+                       tests: removingTests(named: Set(unfinished), from: tests),
                        target: target, visibleTests: visibleTests, candidate: candidate,
-                       entries: entries, invariantRules: invariantRules)
+                       entries: entries, invariantRules: invariantRules, passing: passing)
     }
 }
