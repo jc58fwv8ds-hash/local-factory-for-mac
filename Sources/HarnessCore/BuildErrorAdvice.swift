@@ -13,6 +13,13 @@ public enum BuildErrorAdvice {
         (#"(isEmpty|→ \"\")[^\[]*\[記録: [^\]]*llama"#,
          "直し方: 文章を作るモデルの結果が空のときは、指示文の先頭に文頭の記号(BOS)が要るのに付けていないことが多いです。"
             + "llama_tokenize の add_special を true にしているか、終わりの判定(EOG や区切りの記号)で最初の 1 語目から止めていないかを確かめてください。"),
+        // 2026-12-24: `@Query(sort: \Plant.nextWateringDate)` on a computed property builds and ends the app at launch; a
+        // repair that added the name as `@Transient` changed nothing.
+        (#"Couldn't find \\\w+\.\w+ on \w+ with fields"#,
+         "直し方: SwiftData の @Query や SortDescriptor や #Predicate に使えるのは、保存している項目(上の with fields の後の名前)だけです。"
+            + "計算で求める項目や @Transient の項目を使うと、ビルドは通っても開いた時に落ちます。@Query からその項目を外して "
+            + "`@Query private var 一覧: [型]` のように取り出し、並べ替えは画面に出す所で `一覧.sorted { $0.項目 < $1.項目 }` と書いてください。"
+            + "型の側に項目を足しても直りません。"),
         // 2026-11-18: a new list screen took `@ObservedObject var store: TranscriptStore`, a plain class; six repairs kept
         // the wrapper and the batch of seven requests stopped.
         (#"requires that '([^']+)' conform to 'ObservableObject'"#,

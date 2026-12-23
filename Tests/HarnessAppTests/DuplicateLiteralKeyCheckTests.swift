@@ -33,6 +33,11 @@ struct CompileFailureFilesTests {
         #expect(found.map(\.relativePath) == ["Tests/JapaneseSpeakerTests.swift"])
         #expect(found.first?.message.contains("isEnabled") == true)
     }
+
+    @Test func aFileThatCompiledIsNotAFailedOne() {
+        let output = "SwiftCompile normal arm64 Compiling\\ ATests.swift /Users/me/App/Tests/ATests.swift (in target 'T')\nerror: the app crashed"
+        #expect(CompileFailureFiles.diagnostics(output: output, rootURL: URL(fileURLWithPath: "/Users/me/App"), kind: .xcodeTest).isEmpty)
+    }
 }
 
 struct FileChangeBudgetTests {

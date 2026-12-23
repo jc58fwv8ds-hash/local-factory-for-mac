@@ -9,8 +9,10 @@ public enum CompileFailureFiles {
             .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             .prefix(8)
         guard let regex = try? NSRegularExpression(pattern: #"SwiftCompile \S+ \S+ (?:Compiling\\ \S+ )?(/.+?\.swift)"#) else { return [] }
+        // Only the closing list: a file that compiled is on such a line too (2026-12-24: a crash was put down to a test file).
+        guard let list = output.range(of: "The following build commands failed:") else { return [] }
         var files: [String] = []
-        for line in output.components(separatedBy: "\n") {
+        for line in output[list.upperBound...].components(separatedBy: "\n") {
             guard let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
                   let range = Range(match.range(at: 1), in: line) else { continue }
             let path = line[range].replacingOccurrences(of: "\\ ", with: " ")

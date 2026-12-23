@@ -104,6 +104,10 @@ public enum BuildFailureAnalyzer {
         diagnostics = MissingMemberRetarget.retarget(diagnostics, rootURL: rootURL)
         // A closure sent to a project actor's method that does not take it as @Sendable: the declaration's file (2026-11-19).
         diagnostics = SendableClosureRetarget.retarget(diagnostics, rootURL: rootURL)
+        // The app crashed while the tests ran: the project's line that did it (2026-12-24).
+        if diagnostics.isEmpty {
+            for check in failedChecks { diagnostics += CrashPlace.diagnostics(output: check.output, rootURL: rootURL, kind: check.kind) }
+        }
         // Errors xcodebuild could not place (inside a macro such as #expect): the files of its 「The following build commands
         // failed: SwiftCompile … File.swift」 list get them (2026-11-12: JapaneseSpeakerTests' #expect errors named no file).
         if diagnostics.isEmpty {
