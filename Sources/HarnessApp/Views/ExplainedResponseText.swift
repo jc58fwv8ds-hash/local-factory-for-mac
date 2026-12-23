@@ -16,7 +16,9 @@ struct ExplainedResponseText: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> ResponseTextView {
-        let view = ResponseTextView(frame: .zero)
+        // The same layout as the one its height is measured with. The newer one only guesses where text outside the view stands,
+        // and lines come out taller: a chat opened on a long answer showed an empty screen (2026-12-24).
+        let view = ResponseTextView(usingTextLayoutManager: false)
         view.isEditable = false
         view.isSelectable = true
         view.isRichText = false
