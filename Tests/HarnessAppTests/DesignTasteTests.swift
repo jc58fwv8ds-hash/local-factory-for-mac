@@ -168,20 +168,57 @@ struct DesignTasteTests {
 
     /// Given to a writer as it is, so it must be Swift; what an iPhone shows of it was looked at in the simulator.
     @Test func theLookFileIsReadBySwift() throws {
-        let pages = [DrawnPage(), DrawnPage(font: "HiraMinProN-W3", headingFont: "HiraMinProN-W6", card: ("#FFFFFF", nil, 0, 0, true)), DrawnPage(card: nil, button: nil, accent: nil)]
+        let pages = [DrawnPage(), DrawnPage(size: CGSize(width: 1440, height: 1700), font: "HiraMinProN-W3", headingFont: "HiraMinProN-W6", card: ("#FFFFFF", nil, 0, 0, true)), DrawnPage(card: nil, button: nil, accent: nil)]
         for page in pages {
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Look-\(UUID().uuidString).swift")
-            defer { try? FileManager.default.removeItem(at: file) }
-            try Data(try measured(page).lookFile.utf8).write(to: file)
-            let swift = Process(), output = Pipe()
-            swift.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-            swift.arguments = ["swiftc", "-typecheck", "-swift-version", "6", file.path]
-            swift.standardError = output
-            try swift.run()
-            let said = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            swift.waitUntilExit()
-            #expect(swift.terminationStatus == 0, "\(said)")
+            let look = try measured(page).lookFile
+            let (status, said) = try Self.swiftc(look, ["-typecheck"])
+            #expect(status == 0, "\(said)")
+            // What stands in `#if os(iOS)` is read for an iPhone only.
+            let (phone, saidThere) = try Self.swiftc(look, ["-typecheck", "-target", "arm64-apple-ios17.0-simulator"], sdk: "iphonesimulator")
+            #expect(phone == 0, "\(saidThere)")
         }
+    }
+
+    /// The row's own file and the list around it both put the card on, and a frame stood in a frame (seen in a real run, 2026-12-24).
+    @Test func aCardInACardIsOneFrame() throws {
+        let sizes = """
+        import AppKit
+        @main struct Sizes {
+            @MainActor static func size(_ view: some View) -> CGSize { NSHostingView(rootView: view).fittingSize }
+            @MainActor static func main() {
+                print(size(Text("行")) == size(Text("行").lookCard()), size(Text("行").lookCard()) == size(Text("行").lookCard().lookCard()), size(HStack { Text("行").lookCard() }.lookCard()) == size(Text("行").lookCard()))
+            }
+        }
+        """
+        let program = FileManager.default.temporaryDirectory.appendingPathComponent("card-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: program) }
+        let (status, said) = try Self.swiftc(try measured(DrawnPage()).lookFile + "\n" + sizes, ["-parse-as-library", "-o", program.path])
+        try #require(status == 0, "\(said)")
+        #expect(try Self.output(of: program, []).1 == "false true true\n")
+    }
+
+    /// The system keeps a screen's title 16 points from the edge; with a wider margin the cards stood 16 points further in than it.
+    @Test func theTitleStandsInLineWithTheRest() throws {
+        let wide = try measured(DrawnPage(size: CGSize(width: 1440, height: 1700))), usual = try measured(DrawnPage())
+        #expect(wide.sideMargin > 16 && wide.lookFile.contains("indent.firstLineHeadIndent = Look.margin - 16") && wide.lookFile.contains(".paragraphStyle: indent]"))
+        #expect(usual.sideMargin == 16 && !usual.lookFile.contains("indent"))
+    }
+
+    /// Reads one Swift text with the compiler.
+    private static func swiftc(_ text: String, _ options: [String], sdk: String = "macosx") throws -> (Int32, String) {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Look-\(UUID().uuidString).swift")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data(text.utf8).write(to: file)
+        return try output(of: URL(fileURLWithPath: "/usr/bin/xcrun"), ["-sdk", sdk, "swiftc", "-swift-version", "6"] + options + [file.path])
+    }
+
+    private static func output(of program: URL, _ arguments: [String]) throws -> (Int32, String) {
+        let process = Process(), pipe = Pipe()
+        (process.executableURL, process.arguments, process.standardOutput, process.standardError) = (program, arguments, pipe, pipe)
+        try process.run()
+        let said = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        return (process.terminationStatus, said)
     }
 
     @Test func theLookFileIsForAnIPhoneAppInSwiftUIOnly() throws {

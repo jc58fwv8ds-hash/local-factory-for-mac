@@ -5,6 +5,8 @@ import Foundation
 /// a text colour on the outermost view also colours the words on a filled button; a list in groups cuts off square corners;
 /// `.fontWeight(.regular)` outside also takes the bold out of `.headline` inside; the settings for a list's row do nothing outside
 /// a list, so they go with the card (told as a step of their own, they were left out, and white bands stayed behind the cards).
+/// Told file by file, the row's own file and the list around it both put the card on: a frame stood in a frame, so the card knows
+/// when it is inside one. A screen's title stays 16 points from the edge whatever the rest does, so it is moved in by its text.
 extension DesignTaste {
     var lookFile: String {
         let main = block?.face ?? text ?? TasteColor(0, 0, 0), onMain = block?.text ?? ground, ink = text ?? TasteColor(0, 0, 0)
@@ -29,7 +31,8 @@ extension DesignTaste {
             "    /// 画面の題名(.navigationTitle)の書体と色。",
             "    @MainActor static let titles: Void = {",
             "        func font(_ size: CGFloat) -> UIFont { UIFontMetrics.default.scaledFont(for: \(titleFont(isBold: isBold))) }",
-            "        UINavigationBar.appearance().largeTitleTextAttributes = [.font: font(\(Self.number(headingSize))), .foregroundColor: UIColor(Look.text)]",
+            sideMargin > 16 ? "        let indent = NSMutableParagraphStyle(); indent.firstLineHeadIndent = Look.margin - 16" : nil,
+            "        UINavigationBar.appearance().largeTitleTextAttributes = [.font: font(\(Self.number(headingSize))), .foregroundColor: UIColor(Look.text)\(sideMargin > 16 ? ", .paragraphStyle: indent" : "")]",
             "        UINavigationBar.appearance().titleTextAttributes = [.font: font(17), .foregroundColor: UIColor(Look.text)]",
             "    }()",
             "    #endif",
@@ -41,19 +44,12 @@ extension DesignTaste {
             "        return font(Look.bodyText)" + (isBold || letters?.isBodyBold == true ? "" : ".fontWeight(.regular)") + ".foregroundStyle(Look.text).tint(Look.main)",
             "            .listStyle(.plain).scrollContentBackground(.hidden).background(Look.ground).preferredColorScheme(\(isLight ? ".light" : ".dark"))",
             "    }",
-        ]
-        if let frame {
-            let shape = "RoundedRectangle(cornerRadius: Look.radius)"
+        ].compactMap { $0 }
+        if frame != nil {
             lines += [
-                "", "    /// 内容を囲む枠。List の行では、行の地と区切り線も消す。", "    func lookCard() -> some View {",
-                "        padding(Look.inset)",
-                "            .background(Look.face, in: \(shape))",
-                frame.line == nil ? nil : "            .overlay(\(shape).strokeBorder(Look.line, lineWidth: Look.lineWidth))",
-                frame.hasShadow ? "            .shadow(color: .black.opacity(0.12), radius: 8, y: 4)" : nil,
-                "            .listRowBackground(Color.clear).listRowSeparator(.hidden)",
-                "            .listRowInsets(EdgeInsets(top: 6, leading: Look.margin, bottom: 6, trailing: Look.margin))",
-                "    }",
-            ].compactMap { $0 }
+                "", "    /// 内容を囲む枠。List の行では、行の地と区切り線も消す。枠の中でもう一度付けても、枠は一つだけ出る。",
+                "    func lookCard() -> some View { modifier(LookCard()) }",
+            ]
         }
         lines += [
             "", "    /// 目立つボタン。", "    func lookButton() -> some View {",
@@ -68,7 +64,24 @@ extension DesignTaste {
                 "    }",
             ]
         }
-        return (lines + ["}"]).joined(separator: "\n")
+        return (lines + ["}"] + card).joined(separator: "\n")
+    }
+
+    private var card: [String] {
+        guard let frame else { return [] }
+        let shape = "RoundedRectangle(cornerRadius: Look.radius)"
+        return [
+            "", "struct LookCard: ViewModifier {", "    @Environment(\\.isInLookCard) private var isInside", "",
+            "    func body(content: Content) -> some View {", "        if isInside {", "            content", "        } else {",
+            "            content.environment(\\.isInLookCard, true).padding(Look.inset)",
+            "                .background(Look.face, in: \(shape))",
+            frame.line == nil ? nil : "                .overlay(\(shape).strokeBorder(Look.line, lineWidth: Look.lineWidth))",
+            frame.hasShadow ? "                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)" : nil,
+            "                .listRowBackground(Color.clear).listRowSeparator(.hidden)",
+            "                .listRowInsets(EdgeInsets(top: 6, leading: Look.margin, bottom: 6, trailing: Look.margin))",
+            "        }", "    }", "}", "",
+            "extension EnvironmentValues {", "    @Entry var isInLookCard = false", "}",
+        ].compactMap { $0 }
     }
 
     /// A button of the usual size is 34 points high.
