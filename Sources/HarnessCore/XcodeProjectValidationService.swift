@@ -5,12 +5,14 @@ public struct XcodeProjectValidationService: ProjectValidating, Sendable {
     private let environmentResolver = XcodeCommandEnvironmentResolver()
     private let runner: any ValidationCommandRunning
     private let simulatorService: any TestSimulatorHosting
+    private let room: MemoryRoom
 
-    public init() { self.init(runner: ValidationCommandRunner(), simulators: LocalSimulatorService()) }
+    public init() { self.init(runner: ValidationCommandRunner(), simulators: LocalSimulatorService(), room: MemoryRoom()) }
 
-    init(runner: any ValidationCommandRunning, simulators: any TestSimulatorHosting) {
+    init(runner: any ValidationCommandRunning, simulators: any TestSimulatorHosting, room: MemoryRoom) {
         self.runner = runner
         simulatorService = simulators
+        self.room = room
     }
 
     public func support(rootPath: String) async -> ProjectValidationSupport? {
@@ -162,11 +164,12 @@ public struct XcodeProjectValidationService: ProjectValidating, Sendable {
                "-disableAutomaticPackageResolution"] + XcodeIsolation.buildSettings
     }
 
-    private func isolatedEnvironment(_ environment: [String: String], derivedDataURL: URL) -> [String: String] {
+    func isolatedEnvironment(_ environment: [String: String], derivedDataURL: URL) -> [String: String] {
         let temporary = derivedDataURL.appendingPathComponent("tmp", isDirectory: true)
         try? FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         var copy = environment
         copy["TMPDIR"] = temporary.path + "/"
+        copy.merge(XcodeIsolation.environment) { $1 }
         return copy
     }
 
@@ -209,6 +212,7 @@ public struct XcodeProjectValidationService: ProjectValidating, Sendable {
         guard let destination else {
             return unavailableTestCheck("利用できるiPhone Simulatorがありません。XcodeのComponentsを確認してください。")
         }
+        let waited = try await room.wait()
         let result = try await SimulatorPreparation(host: simulatorService).run(on: destination) {
             try await runner.run(
                 kind: .xcodeTest,
@@ -225,6 +229,7 @@ public struct XcodeProjectValidationService: ProjectValidating, Sendable {
         }
         UserDefaults.standard.set(destination.id, forKey: XcodeTestDestinationSelector.lastDeviceKey)
         let context = "[Local Factory] \(destination.name)（\(destination.runtimeName)）でテスト(隔離・通信なし)"
+            + (waited.map { "。モデルがメモリを空けるのを \($0.components.seconds) 秒待ってから始めました" } ?? "")
         return ProjectValidationCheck(
             kind: .xcodeTest,
             succeeded: result.exitCode == 0,

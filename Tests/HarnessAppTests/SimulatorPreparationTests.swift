@@ -9,10 +9,10 @@ import Testing
                                          runtimeName: "iOS 27.0", state: .shutdown)
 
     /// The check's own test step, with a simulator and an `xcodebuild` that behave as measured.
-    private func check(_ simulator: FakeSimulator) async throws -> ProjectValidationCheck {
+    private func check(_ simulator: FakeSimulator, room: MemoryRoom = MemoryRoom(read: { nil })) async throws -> ProjectValidationCheck {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("simulator-preparation-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
-        return try await XcodeProjectValidationService(runner: FakeXcodebuild(simulator: simulator), simulators: simulator).testCheck(
+        return try await XcodeProjectValidationService(runner: FakeXcodebuild(simulator: simulator), simulators: simulator, room: room).testCheck(
             rootURL: folder, container: XcodeProjectContainer(kind: .project, relativePath: "App.xcodeproj"), scheme: "App",
             derivedDataURL: folder, environment: [:])
     }
@@ -61,6 +61,20 @@ import Testing
         #expect(await simulator.log == ["start", "off"])
     }
 
+    /// The model has just answered and still holds the memory: neither the simulator nor the test starts before there is room.
+    @Test func theModelMakesRoomFirst() async throws {
+        let simulator = FakeSimulator(device, minutesToReady: 0), memory = FakeMemory(gigabytes: 32, lockedFor: 3)
+        let done = try await check(simulator, room: MemoryRoom(step: .milliseconds(1)) {
+            #expect(await simulator.log.isEmpty)
+            return await memory.read()
+        })
+        #expect(done.succeeded)
+        #expect(await memory.readings == 4)
+        #expect(await simulator.log == ["start", "ready", "test", "off"])
+        #expect(done.output.contains("モデルがメモリを空けるのを"))
+        #expect(try await !check(FakeSimulator(device, minutesToReady: 0)).output.contains("モデルが"))
+    }
+
     @Test func theReasonSaysThatItGoesOn() {
         #expect(SimulatorServiceError.notReady(minutes: 10).localizedDescription.contains("続きから準備します"))
     }
@@ -76,6 +90,30 @@ import Testing
         let report = try await XcodeProjectValidationService().validate(rootPath: app.rootPath)
         #expect(report.checks.map(\.kind) == [.xcodeBuild, .xcodeTest])
         for check in report.checks { #expect(check.succeeded, "\(check.kind): \(check.output.suffix(1500))") }
+
+        // Nobody is left behind who refuses the next build of this Mac, such as the user's own in Xcode. That one writes where
+        // the check may not: not into the temporary folder.
+        let outside = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent(parent.lastPathComponent)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let build = try await ValidationCommandRunner().run(
+            kind: .xcodeBuild, executableURL: URL(fileURLWithPath: "/usr/bin/xcodebuild"),
+            arguments: ["build", "-project", "SimulatorProbe.xcodeproj", "-scheme", "SimulatorProbe", "-derivedDataPath", outside.path,
+                        "-destination", "generic/platform=iOS Simulator", "CODE_SIGNING_ALLOWED=NO"],
+            currentDirectoryURL: URL(fileURLWithPath: app.rootPath), environment: ProcessInfo.processInfo.environment)
+        #expect(build.exitCode == 0, "\(build.output.suffix(1500))")
+    }
+}
+
+/// All but 2 GB are locked for so many readings, then only what the system itself needs.
+private actor FakeMemory {
+    private(set) var readings = 0
+    private let physical: UInt64, lockedFor: Int
+    init(gigabytes: UInt64, lockedFor: Int) { physical = gigabytes << 30; self.lockedFor = lockedFor }
+
+    func read() -> MemoryRoom.Reading {
+        readings += 1
+        return .init(physical: physical, locked: readings <= lockedFor ? physical - 2 << 30 : 3 << 30)
     }
 }
 

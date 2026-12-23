@@ -1,6 +1,6 @@
 import Foundation
-import HarnessCore
 import Testing
+@testable import HarnessCore
 
 /// 2026-10-12 review: Xcode projects were built and tested without the OS sandbox. Now build and test run inside one
 /// with no network and writes only to the run's folder and macOS's per-user temporary and cache folders.
@@ -29,6 +29,16 @@ struct XcodeIsolationTests {
         let profile = XcodeIsolation.profile(workDirectory: work)
 
         #expect(profile.contains("org.swift.swiftpm"))
+    }
+
+    /// 2026-12-23: a helper of `actool` born in here outlived the check and refused every other build of the Mac.
+    @Test func theAssetCompilerLeavesNoHelperBehind() {
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("XcodeIsolation-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: work) }
+        let environment = XcodeProjectValidationService().isolatedEnvironment(["PATH": "/usr/bin"], derivedDataURL: work)
+        #expect(environment["IBToolNeverDeque"] == "1")
+        #expect(environment["PATH"] == "/usr/bin")
+        #expect(environment["TMPDIR"] == work.path + "/tmp/")
     }
 
     @Test func aSandboxedCommandCannotWriteOutsideOrReachTheNetwork() throws {

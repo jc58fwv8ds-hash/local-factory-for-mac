@@ -11,6 +11,12 @@ public enum XcodeIsolation {
     /// Swift macro plugins put themselves in a sandbox, which a sandboxed process may not do; the outer one stays.
     public static let buildSettings = ["OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox"]
 
+    /// `actool` and `ibtool` hand their work to a helper (`ibtoold`) that outlives the build and serves the next one of this
+    /// Mac, whoever starts it. Born in here it stays in here: for minutes afterwards every other build with an asset
+    /// catalog, also one in Xcode itself, failed with 「You don’t have permission to save the file
+    /// “GeneratedAssetSymbols.swift”」 (2026-12-23, measured). With this they do the work themselves and leave nobody behind.
+    public static let environment = ["IBToolNeverDeque": "1"]
+
     public static func profile(workDirectory: URL) -> String {
         func quote(_ path: String) -> String {
             "\"" + path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
