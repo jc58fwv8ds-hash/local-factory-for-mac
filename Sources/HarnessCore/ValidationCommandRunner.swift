@@ -2,7 +2,12 @@ import Foundation
 
 typealias ValidationCommandResult = BoundedCommandResult
 
-struct ValidationCommandRunner: Sendable {
+protocol ValidationCommandRunning: Sendable {
+    func run(kind: ProjectValidationKind, executableURL: URL, arguments: [String], currentDirectoryURL: URL?,
+             environment: [String: String]) async throws -> ValidationCommandResult
+}
+
+struct ValidationCommandRunner: ValidationCommandRunning {
     private let runner = BoundedCommandRunner()
 
     func run(

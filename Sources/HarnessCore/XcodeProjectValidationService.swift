@@ -3,10 +3,15 @@ import Foundation
 public struct XcodeProjectValidationService: ProjectValidating, Sendable {
     private let locator = XcodeProjectLocator()
     private let environmentResolver = XcodeCommandEnvironmentResolver()
-    private let runner = ValidationCommandRunner()
-    private let simulatorService = LocalSimulatorService()
+    private let runner: any ValidationCommandRunning
+    private let simulatorService: any TestSimulatorHosting
 
-    public init() {}
+    public init() { self.init(runner: ValidationCommandRunner(), simulators: LocalSimulatorService()) }
+
+    init(runner: any ValidationCommandRunning, simulators: any TestSimulatorHosting) {
+        self.runner = runner
+        simulatorService = simulators
+    }
 
     public func support(rootPath: String) async -> ProjectValidationSupport? {
         guard let container = locator.locate(rootPath: rootPath) else { return nil }
@@ -182,7 +187,7 @@ public struct XcodeProjectValidationService: ProjectValidating, Sendable {
             ]
     }
 
-    private func testCheck(
+    func testCheck(
         rootURL: URL,
         container: XcodeProjectContainer,
         scheme: String,
@@ -204,18 +209,20 @@ public struct XcodeProjectValidationService: ProjectValidating, Sendable {
         guard let destination else {
             return unavailableTestCheck("利用できるiPhone Simulatorがありません。XcodeのComponentsを確認してください。")
         }
-        let result = try await runner.run(
-            kind: .xcodeTest,
-            executableURL: URL(fileURLWithPath: "/usr/bin/sandbox-exec"),
-            arguments: isolated(testArguments(
-                container: container,
-                scheme: scheme,
-                derivedDataURL: derivedDataURL,
-                destinationID: destination.id
-            ), derivedDataURL: derivedDataURL),
-            currentDirectoryURL: rootURL,
-            environment: isolatedEnvironment(environment, derivedDataURL: derivedDataURL)
-        )
+        let result = try await SimulatorPreparation(host: simulatorService).run(on: destination) {
+            try await runner.run(
+                kind: .xcodeTest,
+                executableURL: URL(fileURLWithPath: "/usr/bin/sandbox-exec"),
+                arguments: isolated(testArguments(
+                    container: container,
+                    scheme: scheme,
+                    derivedDataURL: derivedDataURL,
+                    destinationID: destination.id
+                ), derivedDataURL: derivedDataURL),
+                currentDirectoryURL: rootURL,
+                environment: isolatedEnvironment(environment, derivedDataURL: derivedDataURL)
+            )
+        }
         UserDefaults.standard.set(destination.id, forKey: XcodeTestDestinationSelector.lastDeviceKey)
         let context = "[Local Factory] \(destination.name)（\(destination.runtimeName)）でテスト(隔離・通信なし)"
         return ProjectValidationCheck(

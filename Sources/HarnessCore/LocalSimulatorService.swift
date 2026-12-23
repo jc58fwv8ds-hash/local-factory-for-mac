@@ -1,6 +1,6 @@
 import Foundation
 
-public struct LocalSimulatorService: SimulatorProviding, Sendable {
+public struct LocalSimulatorService: SimulatorProviding, TestSimulatorHosting, Sendable {
     private let environmentResolver = XcodeCommandEnvironmentResolver()
     private let runner = BoundedCommandRunner()
     private static let xcrunURL = URL(fileURLWithPath: "/usr/bin/xcrun")
@@ -99,6 +99,39 @@ public struct LocalSimulatorService: SimulatorProviding, Sendable {
         guard statusResult.exitCode == 0 else {
             throw SimulatorServiceError.serviceUnavailable(summary(of: statusResult.output))
         }
+    }
+
+    func start(_ device: SimulatorDevice) async throws -> Bool {
+        let identifier = try validatedIdentifier(device.id)
+        let result = try await run(arguments: ["simctl", "boot", identifier], environment: try await simulatorEnvironment())
+        guard result.exitCode != 0 else { return true }
+        guard result.output.contains("current state: Boot") else {
+            throw SimulatorServiceError.serviceUnavailable(summary(of: result.output))
+        }
+        return false
+    }
+
+    /// `bootstatus` says the start is done while the list of apps is still being rebuilt; `listapps` answers only once it
+    /// is, and an app installed meanwhile waits just as long (measured 2026-12-23: 3 s against 58 s).
+    func waitUntilReady(_ device: SimulatorDevice, limit: Duration) async throws {
+        let identifier = try validatedIdentifier(device.id)
+        let environment = try await simulatorEnvironment()
+        let end = ContinuousClock.now + limit
+        for arguments in [["simctl", "bootstatus", identifier], ["simctl", "listapps", identifier]] {
+            let result: BoundedCommandResult
+            do {
+                result = try await BoundedCommandRunner(timeout: max(.zero, end - .now))
+                    .run(executableURL: Self.xcrunURL, arguments: arguments, environment: environment)
+            } catch BoundedCommandError.timedOut {
+                throw SimulatorServiceError.notReady(minutes: Int(limit.components.seconds / 60))
+            }
+            guard result.exitCode == 0 else { throw SimulatorServiceError.serviceUnavailable(summary(of: result.output)) }
+        }
+    }
+
+    func shutDown(_ device: SimulatorDevice) async {
+        guard let identifier = try? validatedIdentifier(device.id), let environment = try? await simulatorEnvironment() else { return }
+        _ = try? await run(arguments: ["simctl", "shutdown", identifier], environment: environment)
     }
 
     public func captureScreenshot(of device: SimulatorDevice) async throws -> SimulatorScreenshot {

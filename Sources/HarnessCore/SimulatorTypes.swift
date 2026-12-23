@@ -55,6 +55,7 @@ public enum SimulatorServiceError: LocalizedError, Equatable, Sendable {
     case deviceNotBooted
     case screenshotInvalid
     case timedOut
+    case notReady(minutes: Int)
 
     public var errorDescription: String? {
         switch self {
@@ -72,6 +73,8 @@ public enum SimulatorServiceError: LocalizedError, Equatable, Sendable {
             "Simulatorから有効なPNG画像を取得できませんでした。"
         case .timedOut:
             "Simulator操作が3分で完了しなかったため停止しました。"
+        case let .notReady(minutes):
+            "iPhone Simulatorの準備が\(minutes)分で終わりませんでした。起動したままにして、続きから準備します。"
         }
     }
 }
