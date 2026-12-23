@@ -80,9 +80,11 @@ extension BatchPipelineReplayTests {
     }
 
     @Test func killAtEveryBoundaryOfAReplannedRunResumesSafely() async throws {
-        // Two different wrong edits (an identical second proposal stops at propose: replanRepeated).
-        // context + two full attempts of plan/propose/apply/build/test; no requirement gate.
-        try await killResume("kill-replan", plans: [Self.plan(), Self.plan()],
-            edits: [Self.edit("return v", "return min(v, 9)"), Self.edit("return v", "return min(v, 8)")], expectedBoundaries: 2 + 2 * 10)
+        // Three different wrong edits (an identical second proposal stops at propose: replanRepeated): the first replan
+        // and the verification follow-up are used up, so the third verification failure ends the task.
+        // context + three full attempts of plan/propose/apply/build/test; no requirement gate.
+        try await killResume("kill-replan", plans: [Self.plan(), Self.plan(), Self.plan()],
+            edits: [Self.edit("return v", "return min(v, 9)"), Self.edit("return v", "return min(v, 8)"),
+                    Self.edit("return v", "return min(v, 7)")], expectedBoundaries: 2 + 3 * 10)
     }
 }

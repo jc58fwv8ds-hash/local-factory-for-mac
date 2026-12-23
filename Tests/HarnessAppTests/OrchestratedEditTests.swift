@@ -204,7 +204,7 @@ private enum Scripted {
                 let item: [String: Any] = ["requirement": "Meter.level returns at most 10", "source_clause_ids": ids.isEmpty ? ["C1"] : ids,
                     "relevant_symbols": ["Meter.level"], "editable_targets": ["Sources/Meter/Meter.swift"],
                     "read_only_evidence": [String](), "rationale": "level must clamp its input to 10",
-                    "coverage": "complete", "no_change_reason": NSNull()]
+                    "example": "9 → 9 / 10 → 10 / 11 → 10", "coverage": "complete", "no_change_reason": NSNull()]
                 return String(decoding: try JSONSerialization.data(withJSONObject: ["requirements": [item]]), as: UTF8.self)
             case .structuredEditBatch?:
                 return String(decoding: try JSONSerialization.data(withJSONObject: ["edits": [["operation": "replace_exact",

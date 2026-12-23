@@ -7,6 +7,8 @@ import HarnessKernel
 /// Source context comes from ContextSelector. Without `allowedFiles` (D2), write permission
 /// is exactly the selected non-test, non-protected files: no task-specific allowlist.
 package enum TaskOrchestrator {
+    /// A resumed run undoes the edits of every attempt up to this one (`rollBackAll`).
+    static let maximumAttempts = 4
     static func runTaskLogged(candidate: URL, root: URL, key: String, model: String, output: URL) async throws {
         guard root.path.hasPrefix(candidate.path + "/work/") else { throw Failure.scope }
         let task = try JSONDecoder().decode(Task.self, from: Data(contentsOf: root.appendingPathComponent("task.json")))
@@ -170,7 +172,7 @@ package enum TaskOrchestrator {
         // Attempt 3 is reachable only through the repeated-replan recovery below, and
         // attempt 4 only through the second-verification-failure follow-up; every other
         // failure path breaks out earlier. Recoveries are single-use budget items.
-        attempts: for attempt in 1...4 {
+        attempts: for attempt in 1...Self.maximumAttempts {
             let dir = output.appendingPathComponent("attempt-\(attempt)")
             record["attempt"] = attempt; record["phase"] = "planning"; try record.save()
             try await ledger.begin("plan")

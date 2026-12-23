@@ -59,7 +59,8 @@ struct BatchPipelineReplayTests {
         let ids = ObjectiveClauses.segment(objective).filter(\.mandatoryCandidate).map(\.clauseID)
         let item: [String: Any] = ["requirement": "Meter.level returns at most 10", "source_clause_ids": ids.isEmpty ? ["C1"] : ids,
             "relevant_symbols": ["Meter.level"], "editable_targets": [sourcePath], "read_only_evidence": [String](),
-            "rationale": "level must clamp its input to 10", "coverage": "complete", "no_change_reason": NSNull()]
+            "rationale": "level must clamp its input to 10", "example": "9 → 9 / 10 → 10 / 11 → 10",
+            "coverage": "complete", "no_change_reason": NSNull()]
         return String(decoding: try! JSONSerialization.data(withJSONObject: ["requirements": [item]]), as: UTF8.self)
     }
     static func edit(_ old: String, _ new: String, file: String = sourcePath) -> String {
@@ -131,12 +132,19 @@ struct BatchPipelineReplayTests {
         #expect(source == Self.meter)                                        // no edit left behind
     }
 
-    @Test func hangingTestRunIsRecordedAsTestExecutionNotCompile() async throws {
-        // Builds, then never returns: the isolated test run is stopped by its timeout.
-        let (record, source, _) = try await run("hang", plans: [Self.plan()],
-            edits: [Self.edit("return v", "while v >= 0 { _ = v }\n        return min(v, 10)")])
-        #expect(record["phase"] as? String == "failed:testExecution", "\(record)")
-        #expect((record["failureClass"] as? String)?.hasPrefix("Test execution") == true)
+    /// A run stopped by its timeout is the candidate's own hang: one runtime repair, then the task ends (2026-12-19).
+    @Test func hangingTestRunIsRecordedAsTimeoutNotCompile() async throws {
+        // Both edits build, then never return.
+        let (record, source, prompts) = try await run("hang", plans: [Self.plan()],
+            edits: [Self.edit("return v", "while v >= 0 { _ = v }\n        return min(v, 10)"),
+                    Self.edit("return v", "var n = v\n        repeat { n = min(n, 10) } while n <= 10\n        return n")])
+        let attempts = record["attempts"] as? [[String: Any]] ?? []
+        #expect(attempts.map { $0["firstCompile"] as? String } == ["PASS", "PASS"], "\(record)")
+        #expect(attempts.map { $0["verificationFailureClass"] as? String } == ["TEST_TIMEOUT", "TEST_TIMEOUT"])
+        #expect(record["recoveryActions"] as? [String] == ["runtimeRepair"])
+        #expect(prompts.last?.contains("Classification: TEST_TIMEOUT") == true)
+        #expect(record["phase"] as? String == "failed:verification")
+        #expect(record["harnessResult"] as? String == "HARNESS_FAIL")
         #expect(record["rollbackResult"] as? String == RollbackOutcome.ATTEMPTED_SUCCESS.rawValue)
         #expect(source == Self.meter)
     }
@@ -173,10 +181,17 @@ struct BatchPipelineReplayTests {
     }
 
     @Test func editToProtectedTestIsRejected() async throws {
-        let (record, source, _) = try await run("protected", plans: [Self.plan()],
-            edits: [Self.edit("#expect(Meter().level(12) == 10)", "#expect(true)", file: Self.testPath)])
+        // The refusal is shown once (proposalRepair); aiming at the same protected file again ends the task.
+        let (record, source, prompts) = try await run("protected", plans: [Self.plan()],
+            edits: [Self.edit("#expect(Meter().level(12) == 10)", "#expect(true)", file: Self.testPath),
+                    Self.edit("#expect(Meter().level(12) == 10)", "#expect(12 > 10)", file: Self.testPath)])
+        let refusal = "it edited protected files that must not change: \(Self.testPath)"
         #expect(record["harnessResult"] as? String == "HARNESS_FAIL", "\(record)")
-        #expect((record["phase"] as? String)?.hasPrefix("failed:") == true)
+        #expect(record["phase"] as? String == "failed:proposal")
+        #expect((record["proposalRejection"] as? String)?.contains(refusal) == true)
+        #expect(record["recoveryActions"] as? [String] == ["proposalRepair"])
+        #expect(record["modelProposalCount"] as? Int == 2)
+        #expect(prompts.last?.contains(refusal) == true)
         #expect(source == Self.meter)
     }
 

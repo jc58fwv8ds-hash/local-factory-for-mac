@@ -58,7 +58,7 @@ extension TaskOrchestrator {
     /// "NOT_NEEDED" when nothing was prepared, "PASS" when every prepared transaction ends unapplied.
     static func rollBackAll(root: URL, output: URL) async -> String {
         var any = false
-        for attempt in (1...2).reversed() {
+        for attempt in (1...maximumAttempts).reversed() {
             for name in ["transaction-repair", "transaction"] {
                 let dir = output.appendingPathComponent("attempt-\(attempt)/\(name)")
                 guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("transaction.json").path) else { continue }
