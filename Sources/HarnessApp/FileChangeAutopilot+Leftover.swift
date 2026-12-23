@@ -239,13 +239,14 @@ extension FileChangeAutopilot {
     /// (2026-11-25 review: 「ビルドとテストに合格しました」 was said with set-aside tests still failing).
     func verdict(fixedLeftover: Bool, report: ProjectValidationReport,
                  environmentUnverified: String? = nil) -> RunVerdict {
-        let name: (String) -> String = { ($0 as NSString).lastPathComponent }
+        let name: (String) -> String = { ($0 as NSString).lastPathComponent }, root = URL(fileURLWithPath: rootPath)
         return RunVerdict(saved: savedFiles.count, repairRounds: repairRounds,
                           stillFailingBefore: report.succeeded ? [] : setAsideFiles.map(name),
                           leftOut: fixedLeftover ? [] : stepChecked.filter { $0.value > StepCheck.maximumChecks }.keys.map(name),
                           removed: removedFiles.filter { !FileManager.default.fileExists(atPath: rootPath + "/" + $0) }.map(name),
                           unverified: stepUnverified.filter { savedFiles.contains($0) }.map(name),
-                          unusable: staticFindings(root: URL(fileURLWithPath: rootPath), savedFiles: savedFiles).map(\.asRemaining),
+                          unusable: (UncompiledFileCheck.diagnostics(rootURL: root, savedFiles: savedFiles)
+                              + staticFindings(root: root, savedFiles: savedFiles)).map(\.asRemaining),
                           fixedLeftover: fixedLeftover, environmentUnverified: environmentUnverified)
     }
 

@@ -102,15 +102,16 @@ public enum ArtifactPlanResponseParser {
         }
 
         let existing = Set(existingPaths.map { $0.lowercased() })
-        let availableDirectories = Set(
-            ArtifactPlanDirectoryPolicy.availableDirectories(from: existingPaths)
-                .map { $0.lowercased() }
-        )
+        let directories = ArtifactPlanDirectoryPolicy.availableDirectories(from: existingPaths)
+        let availableDirectories = Set(directories.map { $0.lowercased() })
         var seen = Set<String>()
         // The same file named twice is one step with both instructions (2026-11-16: a plan named PlamoTranslator.swift twice,
         // the whole plan was refused, and the run waited without a word).
         var merged: [FilePayload] = []
-        for file in payload.files {
+        for named in payload.files {
+            let path = named.path.trimmingCharacters(in: .whitespacesAndNewlines)
+            let file = existing.contains(path.lowercased()) ? named : FilePayload(
+                path: ArtifactPlanDirectoryPolicy.correctedSpelling(of: path, directories: directories), instruction: named.instruction)
             let key = file.path.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if let index = merged.firstIndex(where: { $0.path.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == key }) {
                 merged[index] = FilePayload(path: merged[index].path, instruction: merged[index].instruction + "\n" + file.instruction)
