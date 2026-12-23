@@ -1,0 +1,19 @@
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift
++++ after-m3/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift
+@@ -15,10 +15,12 @@
+                 }
+ 
+                 Section {
+-                    Slider(value: $interval, in: 1...30, step: 1)
+-                    Text("間隔: \(Int(interval))日")
+-                        .font(.headline)
+-                        .frame(maxWidth: .infinity, alignment: .center)
++                    VStack(spacing: 8) {
++                        Text("間隔: \(Int(interval))日")
++                            .font(.headline)
++                            .frame(maxWidth: .infinity, alignment: .center)
++                        Slider(value: $interval, in: 1...30, step: 1)
++                    }
+                 }
+             }
+             .navigationTitle("植物を追加")

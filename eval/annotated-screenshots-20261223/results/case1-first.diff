@@ -1,0 +1,33 @@
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/DesignSystem.swift
++++ after-n1/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/DesignSystem.swift
+@@ -31,4 +31,17 @@
+     func cardStyle() -> some View {
+         modifier(CardStyle())
+     }
+-}
+\ No newline at end of file
++}
++
++struct WaterButtonStyle: ButtonStyle {
++    func makeBody(configuration: Configuration) -> some View {
++        configuration.label
++            .font(.subheadline)
++            .foregroundColor(.white)
++            .padding(.horizontal, 16)
++            .padding(.vertical, 8)
++            .background(Color.blue)
++            .clipShape(RoundedRectangle(cornerRadius: 8))
++            .opacity(configuration.isPressed ? 0.8 : 1.0)
++    }
++}
+\ No newline at end of file
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift
++++ after-n1/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift
+@@ -34,6 +34,7 @@
+                     onWater()
+                 }
+                 .buttonStyle(.borderedProminent)
++                .clipShape(RoundedRectangle(cornerRadius: 10))
+             }
+         }
+         .padding()

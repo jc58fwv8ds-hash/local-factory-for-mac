@@ -1,0 +1,22 @@
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/DesignSystem.swift
++++ after-n2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/DesignSystem.swift
+@@ -15,7 +15,7 @@
+ struct Theme {
+     static let plantGreen = Color(red: 0.30, green: 0.69, blue: 0.42)
+     static let overdueRed = Color.red
+-    static let cardBackground = Color(.secondarySystemGroupedBackground)
++    static let cardBackground = Color.white
+ }
+ 
+ struct CardStyle: ViewModifier {
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift
++++ after-n2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift
+@@ -39,7 +39,7 @@
+         .padding()
+         .background(
+             RoundedRectangle(cornerRadius: 16)
+-                .fill(.thinMaterial)
++                .fill(.white)
+         )
+         .swipeActions(edge: .trailing) {
+             Button(role: .destructive) {

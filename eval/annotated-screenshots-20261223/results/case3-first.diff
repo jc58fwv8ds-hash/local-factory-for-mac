@@ -1,0 +1,30 @@
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift
++++ after-n3/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/ContentView.swift
+@@ -42,6 +42,8 @@
+             }
+             .sheet(isPresented: $showingAddSheet) {
+                 AddPlantSheet()
++                    .presentationDetents([.medium])
++                    .presentationDragIndicator(.visible)
+             }
+             .confirmationDialog(
+                 "「\(plantToDelete?.name ?? "")」を削除しますか？",
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift
++++ after-n3/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/AddPlantSheet.swift
+@@ -15,10 +15,12 @@
+                 }
+ 
+                 Section {
+-                    Slider(value: $interval, in: 1...30, step: 1)
+-                    Text("間隔: \(Int(interval))日")
+-                        .font(.headline)
+-                        .frame(maxWidth: .infinity, alignment: .center)
++                    VStack(spacing: 8) {
++                        Text("間隔: \(Int(interval))日")
++                            .font(.headline)
++                        Slider(value: $interval, in: 1...30, step: 1)
++                    }
++                    .padding(.vertical, 8)
+                 }
+             }
+             .navigationTitle("植物を追加")

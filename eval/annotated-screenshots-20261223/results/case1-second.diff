@@ -1,0 +1,10 @@
+--- after-b2/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift
++++ after-m1/ShokubutsuMizuyariKanriSuru4/ShokubutsuMizuyariKanriSuru4/Views/PlantRowView.swift
+@@ -34,6 +34,7 @@
+                     onWater()
+                 }
+                 .buttonStyle(.borderedProminent)
++                .buttonBorderShape(.roundedRectangle(radius: 8))
+             }
+         }
+         .padding()
