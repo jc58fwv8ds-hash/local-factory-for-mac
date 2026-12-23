@@ -22,6 +22,8 @@ final class FileChangeAutopilot {
     /// When a run ends: whether it ended well, and whether the person closed it (then nothing waiting should start).
     @ObservationIgnored var onEnded: ((_ good: Bool, _ closed: Bool) -> Void)?
     private(set) var savedFiles: [String] = []
+    /// The saved files as they were before the run. A project made here is no Git repository that could tell.
+    private(set) var textsBefore: [String: String] = [:]
     /// What the same run had to change before it came to the request.
     private(set) var repairedFirst: [String] = []
     var lastApplied: FileChangeProposal?
@@ -65,7 +67,7 @@ final class FileChangeAutopilot {
         rootPath = session.rootPath
         repairRounds = 0
         retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
-        savedFiles = []; lastApplied = nil
+        savedFiles = []; textsBefore = [:]; lastApplied = nil
         stepChecked = [:]; stepUnverified = []
         raisedTarget = false
         status = "案を作っています…"
@@ -80,7 +82,7 @@ final class FileChangeAutopilot {
         Self.keepTestsRequested(request, root: rootPath); if Self.testsRequested(root: rootPath) { setAsideFiles = [] }
         repairRounds = 0
         retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
-        savedFiles = []; lastApplied = nil
+        savedFiles = []; textsBefore = [:]; lastApplied = nil
         stepChecked = [:]; stepUnverified = []
         raisedTarget = false
         afterPassing = next; repairedFirst = []
@@ -171,8 +173,10 @@ final class FileChangeAutopilot {
     /// A file was saved: in a plan of several files the next one comes before any check.
     func applied(_ session: FileChangeSession) {
         guard isOn else { return }
-        if let path = session.appliedChange?.proposal.relativePath {
-            savedFiles.append(path); lastApplied = session.appliedChange?.proposal
+        if let change = session.appliedChange?.proposal {
+            let path = change.relativePath
+            savedFiles.append(path); lastApplied = change
+            textsBefore[path] = textsBefore[path] ?? change.originalContent
             onReport?("\((path as NSString).lastPathComponent) を\(repairRounds == 0 ? "作りました" : "直しました")。")
         }
         if session.canContinueArtifactPlan {

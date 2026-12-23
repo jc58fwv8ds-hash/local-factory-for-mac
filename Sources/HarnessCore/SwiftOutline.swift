@@ -72,16 +72,23 @@ struct SwiftOutline {
     /// Both are modifiers of the same view, one after the other with only modifiers between.
     func areOnOneView(_ one: Range<Int>, _ other: Range<Int>) -> Bool {
         let (first, second) = one.lowerBound < other.lowerBound ? (one, other) : (other, one)
-        var end = first.upperBound
-        while end < second.lowerBound {
-            let rest = code.range(of: #"^\s*\.\w+"#, options: .regularExpression, range: NSRange(location: end, length: count - end))
-            guard rest.location != NSNotFound else { return false }
-            let dot = code.range(of: ".", options: [], range: rest).location
-            if dot == second.lowerBound { return true }
-            guard let call = calls(#"\.\w+\s*"#, in: dot..<count).first, call.lowerBound == dot else { return false }
-            end = call.upperBound
+        return modifiers(after: first.upperBound).contains { $0.lowerBound == second.lowerBound }
+    }
+
+    /// What can be pressed and takes a `.buttonStyle`, each with its closures and without its modifiers.
+    func buttons(in range: Range<Int>) -> [Range<Int>] {
+        calls(#"\b(Button|NavigationLink|Link|Menu|ShareLink|PhotosPicker)\s*(?=[({])"#, in: range)
+    }
+
+    /// The modifiers that follow a view, in their order: `.padding()`, `.tint(.red)`, …
+    func modifiers(after end: Int) -> [Range<Int>] {
+        var found: [Range<Int>] = [], end = end
+        while case let next = code.range(of: #"^\s*\.\w+\s*"#, options: .regularExpression, range: NSRange(location: end, length: count - end)),
+              next.location != NSNotFound {
+            found.append(code.range(of: ".", options: [], range: next).location..<callEnd(next.upperBound))
+            end = callEnd(next.upperBound)
         }
-        return false
+        return found
     }
 
     /// Where these views are made: `AddView(`.
@@ -98,6 +105,11 @@ struct SwiftOutline {
             guard let word = rest.range(of: #"^\s*"[^"\\]+""#, options: .regularExpression) else { return nil }
             return rest[word].trimmingCharacters(in: CharacterSet(charactersIn: "\" \n\t"))
         }
+    }
+
+    /// `.clipShape` of `.clipShape(Circle())`.
+    func name(of modifier: Range<Int>) -> String {
+        code.substring(with: code.range(of: #"\.\w+"#, options: .regularExpression, range: NSRange(modifier)))
     }
 
     func line(of offset: Int) -> Int { text.substring(to: offset).components(separatedBy: "\n").count }
@@ -117,12 +129,15 @@ struct SwiftOutline {
 
     /// Each call with its parentheses and all its trailing closures (`{ … } detail: { … }`).
     private func calls(_ pattern: String, in range: Range<Int>) -> [Range<Int>] {
-        ranges(pattern, in: range).map { match in
-            var end = match.range.upperBound
-            if character(end) == "(", let inside = block(at: end) { end = inside.upperBound }
-            while let next = opening(after: end), let inside = block(at: next) { end = inside.upperBound }
-            return match.range.location..<end
-        }
+        ranges(pattern, in: range).map { $0.range.location..<callEnd($0.range.upperBound) }
+    }
+
+    /// Behind the parentheses that open here, if any, and the closures after them.
+    private func callEnd(_ start: Int) -> Int {
+        var end = start
+        if character(end) == "(", let inside = block(at: end) { end = inside.upperBound }
+        while let next = opening(after: end), let inside = block(at: next) { end = inside.upperBound }
+        return end
     }
 
     /// The brace that opens the next trailing closure, with or without its label.
