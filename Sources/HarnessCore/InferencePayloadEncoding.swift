@@ -13,38 +13,49 @@ public enum InferencePayloadEncoder {
         let temperature = request.temperature ?? (request.structuredOutput == nil ? 0.25 : 0)
         switch request.runtime {
         case .ollama:
-            return try JSONEncoder().encode(
+            return try encoded(
                 OllamaInferencePayload(
                     model: request.modelIdentifier,
                     messages: ollamaMessages(for: request),
                     stream: true,
                     think: false,
-                    format: schema,
+                    format: schema.map { _ in SchemaPlace() },
                     options: OllamaOptions(
                         numPredict: request.maximumOutputTokens,
                         temperature: temperature,
                         numCtx: request.minimumContextTokens
                     )
-                )
+                ),
+                schema: schema
             )
         case .lmStudio, .backburner:
             // A server without a grammar decoder validates a response_format reply before sending any of it: nothing
             // streams, so the first-token watchdog cut off 4 of 30 tasks, and 4 more ended on its "did not return valid
             // JSON". With HARNESS_OPENAI_SCHEMA_IN_PROMPT=1 the schema goes into the prompt instead.
             let schemaInPrompt = schema != nil && schemaInPrompt && request.runtime == .lmStudio
-            return try JSONEncoder().encode(
+            return try encoded(
                 OpenAIInferencePayload(
                     model: request.modelIdentifier,
                     messages: openAIMessages(for: request, schemaInstruction: schemaInPrompt ? try schema.map(schemaInstruction) : nil),
                     temperature: temperature,
                     stream: true,
                     maxTokens: request.maximumOutputTokens,
-                    responseFormat: schemaInPrompt ? nil : schema.map(OpenAIResponseFormat.init)
-                )
+                    responseFormat: schemaInPrompt || schema == nil ? nil : OpenAIResponseFormat()
+                ),
+                schema: schema
             )
         case .harness:
             throw InferenceError.unsupportedRuntime(.harness)
         }
+    }
+
+    /// The payload with the schema at its place, its fields in the declared order.
+    private static func encoded(_ payload: some Encodable, schema: InferenceJSONSchema?) throws -> Data {
+        var body = try JSONEncoder().encode(payload)
+        if let schema, let place = body.range(of: Data("\"\(SchemaPlace.mark)\"".utf8)) {
+            body.replaceSubrange(place, with: Data(try InferenceSchemaText.text(of: schema.schema).utf8))
+        }
+        return body
     }
 
     private static func ollamaMessages(for request: InferenceRequest) -> [OllamaMessage] {
@@ -90,12 +101,22 @@ public enum InferencePayloadEncoder {
     }
 }
 
+/// Stands in a payload where the schema goes.
+private struct SchemaPlace: Encodable {
+    static let mark = "schema-" + UUID().uuidString
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(Self.mark)
+    }
+}
+
 private struct OllamaInferencePayload: Encodable {
     let model: String
     let messages: [OllamaMessage]
     let stream: Bool
     let think: Bool
-    let format: InferenceJSONSchema?
+    let format: SchemaPlace?
     let options: OllamaOptions
 }
 
@@ -180,11 +201,7 @@ private struct OpenAIContentPart: Encodable {
 
 private struct OpenAIResponseFormat: Encodable {
     let type = "json_schema"
-    let jsonSchema: JSONSchemaBody
-
-    init(schema: InferenceJSONSchema) {
-        jsonSchema = JSONSchemaBody(schema: schema)
-    }
+    let jsonSchema = JSONSchemaBody()
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -194,6 +211,6 @@ private struct OpenAIResponseFormat: Encodable {
     struct JSONSchemaBody: Encodable {
         let name = "harness_response"
         let strict = true
-        let schema: InferenceJSONSchema
+        let schema = SchemaPlace()
     }
 }

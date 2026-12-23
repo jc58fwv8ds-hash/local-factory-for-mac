@@ -1,6 +1,6 @@
 import Foundation
 
-public enum InferenceStructuredOutput: String, Equatable, Sendable {
+public enum InferenceStructuredOutput: String, CaseIterable, Equatable, Sendable {
     case localRequirementReview
     case structuredEditBatch
     case fileContent
@@ -46,34 +46,24 @@ enum InferenceJSONSchema: Encodable {
         }
     }
 
-    func encode(to encoder: Encoder) throws {
+    var schema: any Encodable {
         switch self {
-        case .localRequirementReview:
-            try LocalRequirementReviewSchema().encode(to: encoder)
-        case .structuredEditBatch:
-            try EditBatchSchema().encode(to: encoder)
-        case .fileContent:
-            try FileContentSchema().encode(to: encoder)
-        case .artifactPlan:
-            try ArtifactPlanSchema().encode(to: encoder)
-        case .computerPlan:
-            try ComputerPlanSchema().encode(to: encoder)
-        case .replySuggestions:
-            try ReplySuggestionsSchema().encode(to: encoder)
-        case .workPlanReplan:
-            try WorkPlanReplanSchema().encode(to: encoder)
-        case .repairReview:
-            try RepairReviewSchema().encode(to: encoder)
-        case .structuredEdit:
-            try StructuredEditSchema().encode(to: encoder)
-        case .coveragePlan:
-            try CoveragePlanSchema().encode(to: encoder)
-        case .targetDiscoveryRequest:
-            try TargetDiscoveryRequestSchema().encode(to: encoder)
-        case .targetNomination:
-            try TargetNominationSchema().encode(to: encoder)
+        case .localRequirementReview: LocalRequirementReviewSchema()
+        case .structuredEditBatch: EditBatchSchema()
+        case .fileContent: FileContentSchema()
+        case .artifactPlan: ArtifactPlanSchema()
+        case .computerPlan: ComputerPlanSchema()
+        case .replySuggestions: ReplySuggestionsSchema()
+        case .workPlanReplan: WorkPlanReplanSchema()
+        case .repairReview: RepairReviewSchema()
+        case .structuredEdit: StructuredEditSchema()
+        case .coveragePlan: CoveragePlanSchema()
+        case .targetDiscoveryRequest: TargetDiscoveryRequestSchema()
+        case .targetNomination: TargetNominationSchema()
         }
     }
+
+    func encode(to encoder: Encoder) throws { try schema.encode(to: encoder) }
 }
 
 private struct TargetDiscoveryRequestSchema: Encodable {
