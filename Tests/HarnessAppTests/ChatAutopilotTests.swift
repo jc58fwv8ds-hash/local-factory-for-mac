@@ -14,8 +14,9 @@ extension AutopilotConsumptionTests {
         }
 
         struct Answer: ModelInferenceProvider {
+            var text: String?
             func events(for request: InferenceRequest) async -> AsyncThrowingStream<String, Error> {
-                AsyncThrowingStream { $0.yield("こう作る案があります。" + UUID().uuidString); $0.finish() }
+                AsyncThrowingStream { $0.yield(text ?? "こう作る案があります。" + UUID().uuidString); $0.finish() }
             }
         }
 
@@ -27,11 +28,12 @@ extension AutopilotConsumptionTests {
 
         /// A chat on the screen, and the projects named, each with a folder of its own.
         init(projects: [(name: String, summary: String)] = [], talk: [(ConversationRole, String)] = [],
-             phone: any PhysicalDeviceProviding = LocalPhysicalDeviceService()) throws {
+             phone: any PhysicalDeviceProviding = LocalPhysicalDeviceService(), answer: String? = nil) throws {
             AutopilotRequests.shared.pending = nil
             try FileManager.default.createDirectory(at: base.appendingPathComponent("elsewhere"), withIntermediateDirectories: true)
             var chat = Self.record("チャット", summary: "チャット", source: nil)
             chat.kind = .chat
+            if answer != nil { chat.project.selectedModel = ModelSelection(identifier: "scripted", displayName: "台本", runtime: .backburner) }
             chat.project.conversation = talk.map { ConversationMessage(role: $0, content: $1, origin: $0 == .user ? .user : .localModel) }
             chatID = chat.id
             var records = [chat]
@@ -42,7 +44,7 @@ extension AutopilotConsumptionTests {
             }
             let repository = WorkspaceRepository(fileURL: base.appendingPathComponent("workspace.json"))
             try repository.saveLibrary(ProjectLibrary(records: records, selectedProjectID: chat.id))
-            store = WorkspaceStore(repository: repository, inferenceProvider: Answer(), physicalDeviceProvider: phone,
+            store = WorkspaceStore(repository: repository, inferenceProvider: Answer(text: answer), physicalDeviceProvider: phone,
                                    directorySelector: Picker(url: base.appendingPathComponent("elsewhere")), managedProjectDirectory: ManagedProjectDirectory(baseDirectory: base))
             store.workspaceMode = .chat
             store.installRecords = DeviceInstallRecordStore(file: base.appendingPathComponent("installs/device-installs.json"))

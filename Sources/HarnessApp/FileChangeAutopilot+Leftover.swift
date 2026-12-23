@@ -109,8 +109,9 @@ extension FileChangeAutopilot {
         stepChecked[proposal.relativePath, default: 0] += 1
         let last = stepChecked[proposal.relativePath, default: 0] >= StepCheck.maximumChecks
         status = "頼まれたとおりの変更かを確かめています…"
-        let verdict = StepCheck.verdict(from: await answer(session, model: model, to: StepCheck.request(
-            step: step, path: proposal.relativePath, diff: StepCheck.diffText(proposal.diffLines), file: proposal.proposedContent)))
+        let lost = lostForLook(session, proposal)
+        let verdict = if let lost { StepCheck.Verdict.missing(lost) } else { StepCheck.verdict(from: await answer(session, model: model, to: StepCheck.request(
+            step: step, path: proposal.relativePath, diff: StepCheck.diffText(proposal.diffLines), file: proposal.proposedContent))) }
         guard isOn else { return apply() }
         let missing: String
         switch verdict {

@@ -85,8 +85,10 @@ extension WorkspaceStore {
         if !images.isEmpty { note("付けてもらった画面写真を\(images.count > 1 ? " \(images.count) 枚とも" : "")見ています。書き込みがあれば、それも読みます。", to: id) }
         if trouble { note(crash ? "アプリが止まった原因を、iPhone から調べています。" : "うまく動かない原因を調べています。", to: id) }
         Task { [weak self] in
-            let seen = images.isEmpty ? nil : await self?.describeScreenshots(images, request: text)
-            let picturesText = ([seen.map { "画面写真から読み取ったこと:\n" + $0 }].compactMap { $0 } + pictures.transcripts).joined(separator: "\n\n")
+            // A picture given for its look goes as measured values, without what is written or shown on it.
+            let taste = await self?.tasteRequest(text, images: images, root: root, projectID: id)
+            let seen = images.isEmpty || taste != nil ? nil : await self?.describeScreenshots(images, request: text)
+            let picturesText = taste ?? ([seen.map { "画面写真から読み取ったこと:\n" + $0 }].compactMap { $0 } + pictures.transcripts).joined(separator: "\n\n")
             let context = crash ? await self?.crashContext(root: root) ?? nil : nil
             // What the app wrote while it ran on the iPhone (2026-11-13), and what it shows.
             let console = trouble ? DeviceConsoleLog.tail(projectRoot: root) : []
@@ -110,7 +112,7 @@ extension WorkspaceStore {
                 .joined(separator: "\n")
             // One request back from the splitter is the message itself, not the splitter's shorter retelling of it
             // (2026-11-16: 「その案で作って」 came back alone, without the request and the answer it had been given with).
-            let split = several ? await self?.splitRequests(text, pictures: seen) ?? [text] : [text]
+            let split = several && !LookOnlyCheck.isAsked(taste ?? "") ? await self?.splitRequests(text, pictures: seen) ?? [text] : [text]
             let items = split.count > 1 ? split : [text]
             if items.count > 1, let self {
                 self.note("依頼を \(items.count) 件に分けました。順に進めます。\n" + items.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n"), to: id)

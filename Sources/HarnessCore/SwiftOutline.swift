@@ -120,6 +120,8 @@ struct SwiftOutline {
 
     func matches(_ pattern: String, in range: Range<Int>? = nil) -> Bool { !ranges(pattern, in: range).isEmpty }
 
+    func occurrences(of pattern: String) -> Int { ranges(pattern).count }
+
     // MARK: - Blocks
 
     private func ranges(_ pattern: String, in range: Range<Int>? = nil) -> [NSTextCheckingResult] {

@@ -17,7 +17,8 @@ final class ScriptedRun {
     /// `steps`: how many of the two files the plan names. `failures`: how many checks fail, each at First.swift.
     /// `creating`: First.swift is not there before the run, and the checks fail for as long as it is there.
     init(first: String = "let first = 1", steps: Int = 2, written: [String: [String]], checked: [String], repairing: Bool = false,
-         failingFirst: Bool = false, failingAfter: Bool = false, iPhone: Bool = false, failures: Int = 0, creating: Bool = false) async throws {
+         failingFirst: Bool = false, failingAfter: Bool = false, iPhone: Bool = false, failures: Int = 0, creating: Bool = false,
+         instruction: String = "二つ直して") async throws {
         // Its own text in every run: what was tried on a file is remembered by its text.
         self.first = first + "\n// \(UUID())\n"
         model = ScriptedWriter(written: written, checked: checked)
@@ -46,7 +47,7 @@ final class ScriptedRun {
             autopilot.applied(session)
             if !session.canContinueArtifactPlan { session.validation.start(onComplete: { [unowned self] _ in Task { await self.tellCheck(session) } }) }
         } } } }
-        let plan = ArtifactCreationPlan(instruction: "二つ直して", targets: Array(targets.prefix(steps)))
+        let plan = ArtifactCreationPlan(instruction: instruction, targets: Array(targets.prefix(steps)))
         if repairing {
             await session.select("First.swift")
             session.aiInstruction = BuildRepairTarget.instructionOpening + "First.swift: error"

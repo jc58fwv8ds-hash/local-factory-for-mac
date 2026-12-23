@@ -11,6 +11,17 @@ extension FileChangeAutopilot {
             + DuplicateLiteralKeyCheck.diagnostics(rootURL: root) + BundledPromptCheck.diagnostics(rootURL: root)
             + UnshownButtonShapeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
+            + LookOnlyCheck.diagnostics(request: Self.currentRequest(root: rootPath), rootURL: root, savedFiles: savedFiles, before: before)
+    }
+
+    /// What a file's change takes away although only another look was asked for; found without asking a model.
+    func lostForLook(_ session: FileChangeSession, _ proposal: FileChangeProposal) -> String? {
+        guard LookOnlyCheck.isAsked(session.artifactPlan?.instruction ?? ""), proposal.relativePath.hasSuffix(".swift") else { return nil }
+        let others = Set(savedFiles).subtracting([proposal.relativePath]).map { path in
+            (before: textsBefore[path] ?? "", after: (try? String(contentsOfFile: rootPath + "/" + path, encoding: .utf8)) ?? "")
+        }
+        let lost = LookOnlyCheck.lost(before: proposal.originalContent, after: proposal.proposedContent, elsewhere: others)
+        return lost.isEmpty ? nil : LookOnlyCheck.message(lost)
     }
 
     /// The file to repair next, without what was already repaired this run: the same diagnostic again means the check or the
