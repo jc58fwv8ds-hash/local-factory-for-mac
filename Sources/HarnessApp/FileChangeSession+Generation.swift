@@ -166,7 +166,8 @@ extension FileChangeSession {
 
     /// While the project builds after a change, the model reads the changed file the way the next request on it starts,
     /// so a repair of that file does not read it again (ReplaceEdit.readAhead, 2026-11-25). Only for the local server,
-    /// whose idle time this uses; the answer (one token) is thrown away.
+    /// whose idle time this uses. The answer is stopped at its first token: a budget of 1 is raised to the least a request may
+    /// have (InferenceOutputBudget), and the 256 tokens written for nothing kept the next repair waiting for up to 8 s.
     func readAheadNextEdit() {
         // The file as the change left it (the session's `document` still holds it as it was).
         guard let model = secondWriter ?? model, model.runtime == .backburner, let applied = appliedChange?.proposal,
@@ -177,7 +178,7 @@ extension FileChangeSession {
         let provider = inferenceProvider
         Task.detached(priority: .utility) {
             // Nothing to do when it fails: the next request reads the file itself.
-            do { for try await _ in await provider.events(for: request) {} } catch {}
+            do { for try await _ in await provider.events(for: request) { break } } catch {}
         }
     }
 

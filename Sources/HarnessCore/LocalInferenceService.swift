@@ -1,23 +1,26 @@
 import Foundation
 
 public actor LocalInferenceService: ModelInferenceProvider {
-    private let session: URLSession
-
-    public init() {
-        self.session = LocalInferenceSessionPolicy.session()
-    }
-
-    public init(session: URLSession) {
-        self.session = session
-    }
+    public init() {}
 
     public func events(for request: InferenceRequest) async -> AsyncThrowingStream<String, Error> {
-        let session = self.session
+        do {
+            return Self.events(sending: try Self.makeURLRequest(for: request), runtime: request.runtime)
+        } catch {
+            return AsyncThrowingStream { $0.finish(throwing: error) }
+        }
+    }
 
-        return AsyncThrowingStream { continuation in
+    /// Every request goes out on a connection of its own (2026-12-23). With one session for all, a request made while another
+    /// was still answered waited for that one's connection, and llama-server closes it in the same millisecond in which the
+    /// answer ends: the waiting request was put on a closed connection and lost (-1005, a POST is not sent again), which ended
+    /// a whole AUTOPILOT run with 「サーバーを起動してください」 while the server was well. The server itself takes them in order.
+    static func events(sending urlRequest: URLRequest, runtime: RuntimeKind) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
             let task = Task {
+                let session = LocalInferenceSessionPolicy.session()
+                defer { session.invalidateAndCancel() }
                 do {
-                    let urlRequest = try Self.makeURLRequest(for: request)
                     let (bytes, response) = try await session.bytes(for: urlRequest)
                     guard let httpResponse = response as? HTTPURLResponse else {
                         throw InferenceError.invalidResponse
@@ -32,7 +35,7 @@ public actor LocalInferenceService: ModelInferenceProvider {
                     var receivedContent = false
                     for try await line in bytes.lines {
                         try Task.checkCancellation()
-                        let content = try Self.content(from: line, runtime: request.runtime)
+                        let content = try Self.content(from: line, runtime: runtime)
                         if let content, !content.isEmpty {
                             receivedContent = true
                             continuation.yield(content)
@@ -49,7 +52,7 @@ public actor LocalInferenceService: ModelInferenceProvider {
                 } catch let error as URLError {
                     continuation.finish(
                         throwing: InferenceError.connectionFailed(
-                            request.runtime,
+                            runtime,
                             error.localizedDescription
                         )
                     )
