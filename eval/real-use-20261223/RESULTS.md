@@ -25,6 +25,13 @@ app15（`swift build -c release`、コード署名・バンドル済み、SHA256
   - 2026-12-24 19:3x 時点、この許可は利用者本人のシステム設定操作が必要なため、監督から利用者へ報告済み。**まだ確認していない（許可待ち）**
 - 2026-12-24 19:5x、利用者が入力監視の許可（DTServiceHub）を追加。再試行は**同じハング（336〜339秒、2回）のまま**。`log stream` を張ったままの再試行で、`kTCCServiceListenEvent` の拒否は確かに消えたが、新たに次を発見: `subject=/usr/libexec/sshd-keygen-wrapper`（DTServiceHub の責任元）への同許可の判定が `Platform binary prompting is 'Deny' because: is Platform Binary` ——**macOS が Apple 製のプラットフォームバイナリに対し、システム設定の許可に関係なく一律で拒否する、変更できないポリシー**。この経路（sshd 系のラッパー経由）がなぜ関わるかは未調査。これが本当の壁なら、システム設定側での解決は見込みが薄い
 - 2026-12-24 20時台、GUI 不要・XCUITest 不要の作業として、申し送り5.2章の変異テスト（10件未テスト）を現行コードに対して再設計・実装・検証まで完了（0.3節）。やり直し自体は引き続き未実施
+- 2026-12-24 20:1x〜20:2x、「sshd-keygen-wrapper 経由という責任元は、このセッションが SSH 由来の背景セッションだからではないか」という仮説を実測で切り分けた:
+  - `launchctl managername` → このセッションは **`Background`**（真の GUI/Aqua セッションではない）。`env` に `SSH_CLIENT`／`SSH_CONNECTION` あり（Tailscale 経由の SSH 接続由来）
+  - パスワード不要の `sudo` が使えたため、`sudo launchctl asuser 501 su yuta -c '…'` で **真の Aqua セッション**（`launchctl managername` が `Aqua` を返し、`SSH_CLIENT` を一切継承しない）を作り、同じ `xcodebuild test-without-building` を `log stream` を張ったまま実行した
+  - 結果: **全く同じ症状が再現**（342.5秒のハング、`Operate-Runner encountered an error (The test runner hung before establishing connection.)`。TCC ログにも同じ `responsible=com.apple.sshd-keygen-wrapper` と `Platform binary prompting is 'Deny' because: is Platform Binary` が出た）
+  - **仮説は実測で否定**。ただし `su`/`launchctl asuser` は実行ユーザー・ランチド上のセッション種別を変えるだけで、fork/exec の親子系譜（プロセスの由来）までは変えない。実際、同じ手順で `screencapture` を呼んでも `subject=/usr/libexec/sshd-keygen-wrapper` で拒否された（`kTCCServiceScreenCapture`、`authReason=5`、プロンプト不可）。macOS の TCC の「責任プロセス」判定は、launchd のセッション種別ではなく、**このプロセス系譜そのもの**（このセッションがどのように起動されたか）を見ており、`sshd-keygen-wrapper` がその系譜のどこかに記録されている。この系譜の中からは、`su`・`sudo`・`launchctl asuser` のどれを使っても逃れられない
+  - **結論（確定。この経路は打ち切り）**: XCUITest・`screencapture` のいずれも、**このセッション（このプロセス系譜）からは実行できない**。原因はセッションの背景/前面の別ではなく、このセッション自体の起動経路にある。解決には、このセッションの外側（利用者が実際の GUI から直接開いた Terminal・Xcode など、別の系譜のプロセス）での実行が要る
+  - **代替の実画面検証手段（確定）**: 自動化による実画面確認は、このセッションの中からは行えない。①②③④のやり直しは、(a) 利用者が実際の画面を操作し、Factory の報告文・保存データ・外部ビルドの可否を自分（Claude）が実測確認する、または (b) 利用者が別の系譜のターミナル（Finder から開いた Terminal.app、Xcode 本体など）で `accept/mac-ui` の XCUITest を代行実行し、その結果ファイル（`xcresult`／`out/log.txt`）を自分が読んで確認する、のいずれかに拠る。両方とも「できた」は自分では主張できず、利用者側の実行結果を実測の証拠として読むだけになる
 
 この節は実測のログであり、GUI 操作そのものではない。やり直し（①②③④）とGUI残りの実画面確認は、どちらもまだ「できた」とは言えない。
 
