@@ -55,14 +55,13 @@ struct SidebarIndex: View {
         ForEach(Array(store.modeRecords.enumerated()), id: \.element.id) { index, record in
             row(record, number: index + 1)
         }
-        IndexRow(number: "All", name: "すべて見る", meta: "整理・保管・フォルダの読み込み",
-                 isSelected: store.selectedSection == .projects) { store.selectedSection = .projects }
-            .accessibilityIdentifier(HarnessAccessibilityID.sidebarProjects)
+        IndexRow(number: "All", name: "すべて見る", meta: "整理・保管・フォルダの読み込み", isSelected: store.selectedSection == .projects,
+                 identifier: HarnessAccessibilityID.sidebarProjects) { store.selectedSection = .projects }
         IndexRow(number: "New", name: store.workspaceMode == .chat ? "新しいチャット" : "新規プロジェクト",
-                 meta: store.workspaceMode == .chat ? "会話を始める" : "名前と作りたいものを決めて始める") {
+                 meta: store.workspaceMode == .chat ? "会話を始める" : "名前と作りたいものを決めて始める",
+                 identifier: HarnessAccessibilityID.sidebarNewProject) {
             if store.workspaceMode == .chat { store.startNewChat() } else { store.isShowingNewProject = true }
         }
-        .accessibilityIdentifier(HarnessAccessibilityID.sidebarNewProject)
     }
 
     private func row(_ record: ProjectRecord, number: Int) -> some View {
@@ -157,6 +156,11 @@ struct IndexRow: View {
     var live: String?
     var meta = ""
     var isSelected = false
+    /// Set on the button itself, before `indexRowGround`'s own gesture (`sandCrumble`): an identifier placed outside that
+    /// gesture's view is not forwarded to this button's action by a synthetic press (2026-12-25, found through Eden's
+    /// AXPress on 「すべて見る」 and 「New」 reaching the row but never firing `action`; `ProjectSidebarRow` already avoided
+    /// this by the same placement, after a 2026-11-04 accessibility press landing on the wrong nested element).
+    var identifier: String?
     let action: () -> Void
     @State private var isHovering = false
 
@@ -165,6 +169,7 @@ struct IndexRow: View {
     var body: some View {
         Button(action: action) { IndexRowText(number: number, name: name, live: live, meta: meta, isLight: isLight) }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(identifier ?? "")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .indexRowGround(isLight: isLight, isHovering: $isHovering)
     }
