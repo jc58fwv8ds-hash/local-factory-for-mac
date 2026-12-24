@@ -79,4 +79,34 @@ struct BundledModelNotesTests {
         try "let p = \"<|m:tag|>dataset\"".write(to: root.appendingPathComponent("App/T.swift"), atomically: true, encoding: .utf8)
         #expect(BundledPromptCheck.diagnostics(rootURL: root).isEmpty)
     }
+
+    /// The beginning token itself is only wrong to write by hand when llama.cpp already adds it (2026-12-25 mutation audit:
+    /// swapping the insert/remove branches passed every test above, since none of them put the beginning token in the
+    /// app's own string).
+    @Test func theBeginningTokenIsFlaggedOnlyWhenTheModelAddsItAutomatically() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("App/Models"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "let p = \"<|m:bos|>\" + \"<|m:tag|>dataset\"".write(to: root.appendingPathComponent("App/T.swift"), atomically: true, encoding: .utf8)
+
+        try Self.gguf(template: "{{- '<|m:tag|>dataset' -}}", bos: (1, true)).write(to: root.appendingPathComponent("App/Models/m.gguf"))
+        let whenAdded = BundledPromptCheck.diagnostics(rootURL: root)
+        #expect(whenAdded.contains { $0.message.contains("「<|m:bos|>」") })
+
+        try Self.gguf(template: "{{- '<|m:tag|>dataset' -}}", bos: (1, false)).write(to: root.appendingPathComponent("App/Models/m.gguf"))
+        let whenNotAdded = BundledPromptCheck.diagnostics(rootURL: root)
+        #expect(!whenNotAdded.contains { $0.message.contains("「<|m:bos|>」") })
+    }
+
+    /// A page of findings is cut, not dumped whole (2026-12-25 mutation audit: widening the cap passed every test above,
+    /// since none of them put the mark on more than one line).
+    @Test func tooManyLinesAreCutToAFewFindings() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("App/Models"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Self.gguf(template: "{{- '<|m:tag|>dataset' -}}", bos: (1, true)).write(to: root.appendingPathComponent("App/Models/m.gguf"))
+        try (0..<6).map { "let p\($0) = \"<s>\" + \"<|m:tag|>dataset\"" }.joined(separator: "\n")
+            .write(to: root.appendingPathComponent("App/T.swift"), atomically: true, encoding: .utf8)
+        #expect(BundledPromptCheck.diagnostics(rootURL: root).count == 4)
+    }
 }

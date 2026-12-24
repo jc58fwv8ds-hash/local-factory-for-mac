@@ -48,4 +48,10 @@ struct MediaCompletionTests {
         #expect(PictureCheck.Outcome.failedKept(tries: 3).note.contains("3 回作り直しても合格しなかった"))
         #expect(PictureCheck.Outcome.unchecked.note.contains("確かめられませんでした"))
     }
+
+    /// A reply that says both wins toward the pass, not the fail (2026-12-25 mutation audit: swapping which is checked
+    /// first passed the test above, since neither line there says both).
+    @Test func aReplyThatSaysBothIsAPass() {
+        #expect(PictureCheck.verdict("MATCH: YES\nMATCH: NO") == true)
+    }
 }
