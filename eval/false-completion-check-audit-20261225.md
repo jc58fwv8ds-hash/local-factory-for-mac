@@ -149,6 +149,8 @@
 - `HarnessCoreChecks`: 全項目✓
 - `./scripts/check_architecture.sh`: 22件指摘(既知基準どおり、今回の変更ファイルはどれも対象外)
 
+**2026-12-25 コミット列後の最終一括確認**(`cdcc59e`時点、flag#2・#3解消コミットの後): `swift test` 962 tests/241 suites/0 failures、`HarnessCoreChecks` 全項目✓、`check_architecture.sh` 22件(内訳同一、新規指摘なし)。変異監査コミット群+Eden手順書の2件のドキュメント更新の後も、既存の既知22件から増減なしであることを確認した。
+
 ## まとめ
 
 専用テストが無く実インシデント由来の検出器3件(`BundledPromptCheck`・`PictureCheck`・`UncompiledFileCheck`)を全て変異監査した。加えて、専用テストあり検出器8件(`StoredDataCheck`・`LostObjectChangeCheck`・`UnreadInputCheck`・`UnopenedScreenCheck`・`LostConfirmationCheck`・`LookOnlyCheck`・`UnshownButtonShapeCheck`・`UnshownToolbarCheck`)へ抜き取り監査を拡張し、優先度リストの1件目(2026-12-23由来4件)を完了した。計24通りの変異のうち15通りは既存テストが検出、9通りは生存(ギャップ)——いずれも回帰テストを新設して検出を確認済み(`PictureCheck`の1件は監督判断でNO優先・不合格側に確定)。インフラ4件は検出器ではないため対象外。残り12件(専用テストあり、今回未監査)への変異監査は未実施。
