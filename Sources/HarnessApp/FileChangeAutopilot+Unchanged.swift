@@ -14,6 +14,11 @@ extension FileChangeAutopilot {
               let model = session.secondWriter ?? session.model,
               StepCheck.missingNoted(in: session.aiInstruction) == nil else { return false }
         let name = (file.relativePath as NSString).lastPathComponent
+        if carriesSmallRewrites {
+            onReport?("\(name) はすでに頼まれた形になっていたので、そのままにしました。")
+            Task { await alreadyDone(session) }
+            return true
+        }
         if let missing = StepCheck.notYetNoted(in: session.aiInstruction) {
             // Told what is not there yet, and still unchanged: not 「すでに頼まれた形」. The others go on and the end names it.
             stepChecked[file.relativePath] = StepCheck.maximumChecks + 1

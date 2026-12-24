@@ -70,13 +70,13 @@ final class ScriptedRun {
             autopilot.resume(session, request: instruction)
         } else if !writtenBefore.isEmpty {
             FileChangeAutopilot.setPendingRepair(true, root: root.path)
-            autopilot.checkFirst(session, written: writtenBefore, onComplete: { _ in }) {}
+            autopilot.checkFirst(session, request: instruction, written: writtenBefore, onComplete: { _ in }) {}
         } else if repairing {
             await session.select("First.swift")
             session.aiInstruction = BuildRepairTarget.instructionOpening + "First.swift: error"
             autopilot.start(session)
         } else if failingFirst {
-            autopilot.checkFirst(session, onComplete: { _ in }) { Task { await session.startArtifactPlan(plan); autopilot.start(session) } }
+            autopilot.checkFirst(session, request: instruction, onComplete: { _ in }) { Task { await session.startArtifactPlan(plan); autopilot.start(session) } }
         } else {
             await session.startArtifactPlan(plan)
             autopilot.start(session)
@@ -145,7 +145,7 @@ actor ScriptedWriter: ModelInferenceProvider {
     }
 }
 
-private actor Passing: ProjectValidating {
+actor Passing: ProjectValidating {
     private var failures: Int
     private let whileFirstIsThere: Bool
     private let breaking: String?
@@ -164,7 +164,7 @@ private actor Passing: ProjectValidating {
     }
 }
 
-private actor NoCheckpoints: GitCheckpointing {
+actor NoCheckpoints: GitCheckpointing {
     func create(rootPath: String, proposal: FileChangeProposal) -> GitFileCheckpoint? { nil }
     func restore(_ checkpoint: GitFileCheckpoint) throws -> FileChangeProposal { throw CancellationError() }
     func discard(_ checkpoint: GitFileCheckpoint) {}

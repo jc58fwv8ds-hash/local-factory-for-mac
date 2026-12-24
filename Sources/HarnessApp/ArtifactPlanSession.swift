@@ -57,6 +57,14 @@ final class ArtifactPlanSession {
         task = Task { [weak self] in
             guard let self else { return }
             do {
+                // A vague request that was read already carries its lines: there is nothing left to plan.
+                if !VagueRequest.rewrites(in: cleanedInstruction).isEmpty {
+                    try await Task.sleep(for: SmallRewritesLost.pause)
+                    plan = VagueRequest.plan(for: cleanedInstruction, rootURL: URL(fileURLWithPath: rootPath))
+                    guard plan != nil else { throw SmallRewritesLost() }
+                    onGenerationEvent(.planReady)
+                    return (isGenerating, task) = (false, nil)
+                }
                 let messages = try ArtifactPlanPromptBuilder.messages(
                     instruction: cleanedInstruction,
                     existingPaths: existingPaths,

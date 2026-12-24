@@ -4,6 +4,7 @@ import HarnessCore
 extension FileChangeSession {
     func askAI() {
         guard canAskAI, let model = secondWriter ?? model else { return }
+        if writesSmallRewrites() { return }
         var instruction = aiInstruction.trimmingCharacters(in: .whitespacesAndNewlines)
         // How the Apple types the step names are really declared, from this Mac's SDK (2026-11-17: SpeechAnalyzer(recognizer:)).
         if let reference = SDKSwiftInterfaceLookup.shared.reference(for: instruction) { instruction += "\n\n" + reference }

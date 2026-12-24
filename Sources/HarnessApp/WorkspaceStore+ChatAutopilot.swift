@@ -13,6 +13,7 @@ extension WorkspaceStore {
         let typed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard chatAutopilotAvailable, chatAutopilot.choice == nil, !typed.isEmpty, let chat = library.selectedRecord else { return false }
         if voiceConversation.isActive { voiceConversation.stop() }
+        if answersVagueRequest, keepsAsItIs(VagueRequestAnswer(typed, conversation: chat.project.conversation), typed: typed, in: chat.id) { return false }
         guard !visualAttachments.isImporting else {
             presentNotice("画像の読み込みが終わるまで少し待ってね", kind: .information)
             return false
@@ -74,7 +75,8 @@ extension WorkspaceStore {
             }
             let place = "「\(record.project.name)」（\((root as NSString).abbreviatingWithTildeInPath)）"
             say(choice.typed, as: .user, in: chat.id)
-            say((isNew ? "新しいプロジェクト\(place)を作りました。" : "書き込み先は\(place)です。") + ChatAutopilotWords.starts, in: chat.id)
+            say((isNew ? "新しいプロジェクト\(place)を作りました。" : "書き込み先は\(place)です。")
+                + (choice.answer?.keptNote == nil ? "" : "\n") + ChatAutopilotWords.starting(choice.answer), in: chat.id)
             // The project keeps the whole of what it is built from: the chat it points back at may be gone one day.
             say(choice.text, as: .user, in: record.id)
             say("チャット「\(chat.project.name)」からの依頼です。" + ChatAutopilotWords.starts, in: record.id)
@@ -154,8 +156,10 @@ enum ChatAutopilotError: LocalizedError {
 }
 
 enum ChatAutopilotWords {
-    static let starts = "おまかせで進めます。必要なファイルを考えて、作って、ビルドとテストで確かめ、うまくいかなければ直します。"
+    static let starts = VagueRequestAnswer.runStarts + "必要なファイルを考えて、作って、ビルドとテストで確かめ、うまくいかなければ直します。"
         + "進み具合はここに書きます。止めたいときは開いた画面の「止める」を押してください。"
+    /// With what stays as it is by the person's own answer first.
+    static func starting(_ answer: VagueRequestAnswer?) -> String { (answer?.keptNote.map { $0 + "\n\n" } ?? "") + starts }
     static let busy = "別の AUTOPILOT が動いているか、順番を待っています。終わってから始めてください。"
 
     static func carriesOn(_ count: Int) -> String { "分けた依頼のうち、まだできていない \(count) 件を順に進めます。" }
@@ -164,5 +168,6 @@ enum ChatAutopilotWords {
     static func forChat(_ text: String) -> String {
         text.replacingOccurrences(of: "「続けて」と書", with: "AUTOPILOT で「続けて」と書")
             .replacingOccurrences(of: "「iPhone に入れて」と書", with: "CODE のプロジェクト画面で「iPhone に入れて」と書")
+            .replacingOccurrences(of: "1つ書いてください(例", with: "1つ、AUTOPILOT で書いてください(例")
     }
 }

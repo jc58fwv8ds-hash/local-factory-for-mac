@@ -51,7 +51,10 @@ extension FileChangeAutopilot {
     /// A request about tests sets it; another real request clears it; 「続けて」 and the like leave it as it was.
     nonisolated static func keepTestsRequested(_ request: String, root: String) {
         let real = request.trimmingCharacters(in: .whitespacesAndNewlines).count > 12
-        if real { UserDefaults.standard.set(request, forKey: "harness.autopilot.request." + root) }
+        let key = "harness.autopilot.request." + root
+        if real { UserDefaults.standard.set(request, forKey: key) }
+        // The lines of a vague request (VagueRequest) are done with it; kept, they would make the next run one of a few lines as well.
+        else if !VagueRequest.rewrites(in: currentRequest(root: root)).isEmpty { UserDefaults.standard.removeObject(forKey: key) }
         if asksAboutTests(request) { setTestsRequested(true, root: root) }
         else if real { setTestsRequested(false, root: root) }
     }
@@ -93,7 +96,7 @@ extension FileChangeAutopilot {
 
     /// A file of the request's plan, not a repair, not yet checked against its step.
     func needsStepCheck(_ session: FileChangeSession) -> Bool {
-        guard session.artifactPlan?.currentTarget != nil, session.repairProgress == nil,
+        guard session.artifactPlan?.currentTarget != nil, session.repairProgress == nil, !makesSmallRewrites,
               !session.aiInstruction.hasPrefix(BuildRepairTarget.instructionOpening),
               let path = session.proposal?.relativePath, stepChecked[path, default: 0] < StepCheck.maximumChecks else { return false }
         return true
@@ -227,7 +230,7 @@ extension FileChangeAutopilot {
     /// Two copies of the same work, one passing and one failing: the request that takes the failing copy out, once per
     /// project and copy (2026-11-18, the user: 「ファクトリーが自律的に同様の不具合に対応できるように」).
     func consolidationRequest(_ session: FileChangeSession, plan: BuildRepairPlan) -> String? {
-        guard Self.onlyTestsFail(plan) else { return nil }
+        guard Self.onlyTestsFail(plan), !carriesSmallRewrites else { return nil }
         let duplicates = DuplicateTests.find(diagnostics: plan.targets.flatMap(\.diagnostics), rootURL: URL(fileURLWithPath: session.rootPath))
         let key = "harness.autopilot.consolidated." + session.rootPath + "|" + duplicates.map { $0.testFile + "#" + $0.testName }.joined(separator: ",")
         guard !duplicates.isEmpty, !UserDefaults.standard.bool(forKey: key) else { return nil }
@@ -257,7 +260,7 @@ extension FileChangeAutopilot {
         // Not one after which the person cannot do what they asked for: 「続けて」 goes on with that.
         let good = verdict.notWorking == nil
         if !good { Self.setPendingRepair(true, root: rootPath) }
-        finish(verdict.message, good: good)
+        finish(verdict.message + (carriesSmallRewrites ? Self.othersAreAsked : ""), good: good)
     }
 
     /// A failure that is only tests failing, not code that does not build.

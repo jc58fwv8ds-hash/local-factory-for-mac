@@ -12,8 +12,8 @@ extension CommandComposer {
         autopilotSelected && autopilotAvailable && (store.workspaceMode == .code || store.composerPurpose == .conversation)
     }
 
-    /// In a chat, where it asks first where to write. Also 「続けて」 under a report of a run that says to write it.
-    var asksWhereToWrite: Bool { store.workspaceMode == .chat && autopilotIsOn || store.carriesOnFromReport }
+    /// In a chat, where it asks first where to write. Also 「続けて」 under a report of a run that says to write it, and 「1はA」.
+    var asksWhereToWrite: Bool { store.workspaceMode == .chat && autopilotIsOn || store.carriesOnFromReport || store.answersVagueRequest }
 
     func submit() {
         if store.isGenerating {

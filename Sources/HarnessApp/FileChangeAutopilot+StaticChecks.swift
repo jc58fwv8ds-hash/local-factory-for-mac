@@ -39,6 +39,7 @@ extension FileChangeAutopilot {
     /// repair is wrong, and repairing again only damages working code (2026-12-12: BackburnerServer.swift, three rounds).
     /// One file at a time, and only that one counts as repaired: the others come in the next rounds.
     func nextStaticRepair(root: URL, savedFiles: [String]) -> BuildRepairTarget? {
+        if makesSmallRewrites { return nil }
         let open = staticFindings(root: root, savedFiles: savedFiles).filter { !repairedStaticChecks.contains(Self.key($0)) }
         guard let path = open.first?.relativePath else { return nil }
         return BuildRepairTarget(relativePath: path, diagnostics: open.filter { $0.relativePath == path })

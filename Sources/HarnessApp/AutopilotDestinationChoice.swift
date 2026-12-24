@@ -46,6 +46,8 @@ final class AutopilotDestinationChoice: Identifiable {
     let subject: String
     /// 「続けて」 to the project this chat wrote to last.
     let continues: Bool
+    /// 「1はA」 to what that project asked.
+    let answer: VagueRequestAnswer?
     let pictures: Int
     /// Attachments an AUTOPILOT run does not take; they stay at the composer.
     let leftOut: [String]
@@ -72,16 +74,20 @@ final class AutopilotDestinationChoice: Identifiable {
         // What was talked about since the chat's last run is what 「お願い」 means; that run is meant when there was nothing.
         let talk = Array(conversation[(conversation.lastIndex { $0.content.hasSuffix(ChatAutopilotWords.starts) } ?? 0)...])
         let talked = CodeChatFollowUp.subject(of: talk)
-        let continues = linked != nil && CodeChatIntent.isContinue(typed) && (talked == nil || typed.contains("続"))
-        let followUp = continues ? nil : CodeChatFollowUp.request(typed, conversation: conversation, pointing: CodeChatFollowUp.pointsBackInChat)
+        let answer = linked == nil ? nil : VagueRequestAnswer(typed, conversation: conversation), answered = answer?.request
+        let continues = answered == nil && linked != nil && CodeChatIntent.isContinue(typed) && (talked == nil || typed.contains("続"))
+        let followUp = continues ? nil : answered
+            ?? CodeChatFollowUp.request(typed, conversation: conversation, pointing: CodeChatFollowUp.pointsBackInChat)
         guard continues || followUp != nil || !CodeChatFollowUp.pointsBackInChat(typed) else { return nil }
-        let subject = followUp == nil ? typed : talked ?? CodeChatFollowUp.subject(of: conversation) ?? typed
+        let staysThere = continues || answered != nil
+        let subject = followUp == nil ? typed : answered ?? talked ?? CodeChatFollowUp.subject(of: conversation) ?? typed
 
         chatID = chat.id
         self.typed = typed
         text = followUp ?? typed
         self.subject = subject
         self.continues = continues
+        self.answer = answer
         self.pictures = pictures
         self.leftOut = leftOut
         self.defaultParent = defaultParent
@@ -91,12 +97,12 @@ final class AutopilotDestinationChoice: Identifiable {
         }
         // The likely ones first; the rest stay in the order they were last opened.
         func rank(_ item: (record: ProjectRecord, score: Double)) -> Double {
-            (item.score >= ProjectSimilarity.threshold && !continues ? 1 + item.score : 0) + (item.record.id == linked?.id ? 1 : 0)
+            (item.score >= ProjectSimilarity.threshold && !staysThere ? 1 + item.score : 0) + (item.record.id == linked?.id ? 1 : 0)
         }
         candidates = found.enumerated().sorted { (rank($0.element), -$0.offset) > (rank($1.element), -$1.offset) }.map { _, item in
             Candidate(id: item.0.id, name: item.0.project.name, summary: item.0.project.summary, path: item.0.sourceLocation ?? "",
                       isAvailable: Self.exists(item.0.sourceLocation), isLinked: item.0.id == linked?.id,
-                      isSimilar: !continues && item.1 >= ProjectSimilarity.threshold)
+                      isSimilar: !staysThere && item.1 >= ProjectSimilarity.threshold)
         }
         // Every folder the library knows, put away or not: the same name is the same app to an iPhone, and replaces it there.
         takenFolders = Set(library.records.compactMap { $0.sourceLocation.map { URL(fileURLWithPath: $0).lastPathComponent.lowercased() } })
@@ -106,7 +112,7 @@ final class AutopilotDestinationChoice: Identifiable {
         let open = candidates.filter(\.isAvailable)
         if let similar = open.first(where: \.isSimilar) {
             destination = .project(similar.id)
-        } else if !continues, open.isEmpty || Self.asksForNewApp(subject) {
+        } else if !staysThere, open.isEmpty || Self.asksForNewApp(subject) {
             destination = .new
         } else {
             destination = linked.map { .project($0.id) }
@@ -161,7 +167,7 @@ final class AutopilotDestinationChoice: Identifiable {
     var canStart: Bool {
         switch destination {
         case .project: chosen?.isAvailable == true
-        case .new: !continues && newProblem == nil && (twin == nil || confirmsSeparate)
+        case .new: !continues && answer == nil && newProblem == nil && (twin == nil || confirmsSeparate)
         case nil: false
         }
     }

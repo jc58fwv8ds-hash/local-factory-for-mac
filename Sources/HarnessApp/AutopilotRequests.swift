@@ -39,6 +39,8 @@ final class AutopilotRequests {
     }
     /// The last request per project, for 「続けて」 (2026-11-10).
     private(set) var lastText: [UUID: String] = [:]
+    /// Asked, but answered with a question instead of a run: what 「続けて」 takes up.
+    func remembers(_ text: String, projectID: UUID) { lastText[projectID] = text }
 
     /// Requests waiting their turn, per project: a message with several things to fix becomes several runs, one after
     /// another (2026-11-12, the user: the chat and its pictures sent as they are, and the Factory does the rest, for any app).

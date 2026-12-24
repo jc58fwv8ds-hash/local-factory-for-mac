@@ -54,8 +54,8 @@ final class FileChangeAutopilot {
     /// The model to ask when the project's own gave nothing usable twice (the catalog's 「secondCoder」 role).
     @ObservationIgnored var secondWriterModel: (() -> ModelSelection?)? = { PurposeModelSettings().secondCoder }
     /// What to do once the project builds and passes its tests (a request from the chat waits for that; 2026-11-10).
-    private var afterPassing: (() -> Void)?
-    private var checksWritten = false
+    private(set) var afterPassing: (() -> Void)?
+    private(set) var checksWritten = false
     /// Files whose tests failed before a request and could not be fixed; their failures no longer hold anything back. Kept
     /// per project for the requests that follow (each opens its own screen), until the project passes in full.
     /// The last failed check's repair plan: starting a repair selects the file, which clears the check's result.
@@ -83,8 +83,7 @@ final class FileChangeAutopilot {
     private func begins(_ session: FileChangeSession, saved: [String]) {
         isOn = true
         rootPath = session.rootPath
-        repairRounds = 0
-        retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
+        repairRounds = 0; retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
         savedFiles = saved; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
         stepChecked = [:]; stepUnverified = []; passedBeforeRepair = nil
         raisedTarget = false; modelStop = nil; modelStops = 0; requestFixes = RequestFixes()
@@ -251,6 +250,7 @@ final class FileChangeAutopilot {
             next()
             return
         }
+        if makesSmallRewrites { afterPassing = nil; return takeSmallRewritesBack() }
         lastFailedPlan = keepingBetter(session, previous: lastFailedPlan, new: session.validation.failureAnalysis?.repairPlan)
         if let plan = lastFailedPlan, case let messages = plan.targets.flatMap({ $0.diagnostics.map(\.message) }),
            let version = DeploymentTargetRaise.required(messages), !raisedTarget,

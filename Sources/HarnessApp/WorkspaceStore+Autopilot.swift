@@ -11,8 +11,11 @@ extension WorkspaceStore {
         guard workspaceMode == .code, chatCodeChangeContext == nil, documentAttachments.isEmpty, attachedFolder == nil,
               let record = library.selectedRecord, record.sourceLocation != nil else { return false }
         var text = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 「1はA」: an answer to what a vague request was answered with.
+        let answer = VagueRequestAnswer(text, conversation: record.project.conversation)
+        if keepsAsItIs(answer, typed: text, in: record.id) { return true }
         // 「続けて」: the last request again, from where the project now is (2026-11-10).
-        let continues = CodeChatIntent.isContinue(text)
+        let continues = answer == nil && CodeChatIntent.isContinue(text)
         let continuation = continues ? autopilotContinuation(of: record) : nil
         // 「続けて」 after a split message: the requests of it not yet done well, one after another (2026-11-12).
         if case .unfinished(let left) = continuation {
@@ -25,20 +28,20 @@ extension WorkspaceStore {
         }
         // 「その案で作って」: the request and the answer it points at go with it (2026-11-16: it was planned from those five
         // words alone, and the plan rebuilt the whole translation flow instead of the glossary that had been asked for).
-        let followUp = continues ? nil : CodeChatFollowUp.request(text, conversation: record.project.conversation)
+        let followUp = continues ? nil : answer?.request ?? CodeChatFollowUp.request(text, conversation: record.project.conversation)
         if let followUp { text = followUp }
         if continues {
             guard case .last(let last) = continuation else { return false }
             text = last
         }
-        guard !text.isEmpty, continues || !CodeChatIntent.isQuestion(instruction), let root = record.sourceLocation else { return false }
+        guard !text.isEmpty, continues || answer != nil || !CodeChatIntent.isQuestion(instruction), let root = record.sourceLocation else { return false }
         if !continues { startsAnew(record) }
-        AutopilotRequests.shared.asks(CodeChatFollowUp.asked(instruction, conversation: record.project.conversation), projectID: record.id)
+        AutopilotRequests.shared.asks(answer?.request ?? CodeChatFollowUp.asked(instruction, conversation: record.project.conversation), projectID: record.id)
         let pictures = takeAutopilotPictures()
         let typed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         chatAutopilot.asking[record.id] = nil   // asked here, not in a chat
         library.updateSelectedProject { $0.conversation.append(ConversationMessage(role: .user, content: typed, origin: .user)) }
-        appendAssistantNote(ChatAutopilotWords.starts)
+        appendAssistantNote(ChatAutopilotWords.starting(answer))
         instruction = ""
         runAutopilot(text, in: record.id, root: root, pictures: pictures, splits: !continues && followUp == nil)
         return true
@@ -53,16 +56,27 @@ extension WorkspaceStore {
     /// AUTOPILOT chosen in a project (2026-12-24: 「続けて」 was sent as a request of its own there).
     func requestAutopilot(in record: ProjectRecord) {
         let requests = AutopilotRequests.shared, typed = instruction
+        let answer = VagueRequestAnswer(typed, conversation: record.project.conversation)
+        if keepsAsItIs(answer, typed: typed, in: record.id) { return }
         chatAutopilot.asking[record.id] = nil   // asked here, not in a chat
         instruction = ""
-        switch CodeChatIntent.isContinue(typed) ? autopilotContinuation(of: record) : nil {
+        switch answer == nil && CodeChatIntent.isContinue(typed) ? autopilotContinuation(of: record) : nil {
         case .unfinished(let left): requests.request(all: left, projectID: record.id)
-        case .last(let last): requests.request(last, projectID: record.id)
+        case .last(let last): requestAutopilot(last, in: record)
         case nil:
             startsAnew(record)
-            requests.asks(typed, projectID: record.id)
-            requests.request(typed, projectID: record.id)
+            if let kept = answer?.keptNote { note(kept, to: record.id) }
+            requests.asks(answer?.request ?? typed, projectID: record.id)
+            requestAutopilot(answer?.request ?? typed, in: record)
         }
+    }
+
+    /// Planned as it is written, but for a vague one, which is read first.
+    private func requestAutopilot(_ text: String, in record: ProjectRecord) {
+        guard CodeChatIntent.wantsOnlyBetter(VagueRequest.words(text)), let root = record.sourceLocation else {
+            return AutopilotRequests.shared.request(text, projectID: record.id)
+        }
+        runAutopilot(text, in: record.id, root: root, pictures: AutopilotPictures(), splits: false)
     }
 
     /// What 「続けて」 carries on with in a project: what is left of a split message, or its last request.
@@ -104,7 +118,11 @@ extension WorkspaceStore {
             chatAutopilot.preparing.remove(id)
             return AutopilotRequests.shared.request(text, projectID: id)
         }
+        // Not for a new app: there is nothing to make better yet.
+        if images.isEmpty, looksForTrouble, runsVagueRequest(text, in: id, root: root) { return }
         // 「落ちる」: the iPhone's crash reports go with the request; 「動かない」: what in the code would keep it from working.
+        // An answer holds the words of the question it was given to, which report nothing.
+        let looksForTrouble = looksForTrouble && !VagueRequestAnswer.isOne(text)
         let crash = looksForTrouble && CodeChatIntent.mentionsCrash(text)
         let trouble = crash || looksForTrouble && CodeChatIntent.mentionsNotWorking(text)
         let several = splits && RequestSplitting.mayHoldSeveral(text)

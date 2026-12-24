@@ -14,6 +14,7 @@ public enum InferenceStructuredOutput: String, CaseIterable, Equatable, Sendable
     case targetDiscoveryRequest
     case targetNomination
     case requestCheck
+    case vagueRequest
 }
 
 enum InferenceJSONSchema: Encodable {
@@ -30,6 +31,7 @@ enum InferenceJSONSchema: Encodable {
     case targetDiscoveryRequest
     case targetNomination
     case requestCheck
+    case vagueRequest
 
     init(_ output: InferenceStructuredOutput) {
         self = switch output {
@@ -46,6 +48,7 @@ enum InferenceJSONSchema: Encodable {
         case .targetDiscoveryRequest: .targetDiscoveryRequest
         case .targetNomination: .targetNomination
         case .requestCheck: .requestCheck
+        case .vagueRequest: .vagueRequest
         }
     }
 
@@ -64,6 +67,7 @@ enum InferenceJSONSchema: Encodable {
         case .targetDiscoveryRequest: TargetDiscoveryRequestSchema()
         case .targetNomination: TargetNominationSchema()
         case .requestCheck: RequestCheckSchema()
+        case .vagueRequest: VagueRequestSchema()
         }
     }
 

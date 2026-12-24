@@ -32,7 +32,8 @@ extension FileChangeAutopilot {
               let request = session.artifactPlan?.instruction ?? Self.currentRequest(root: rootPath),
               case let words = RequestCheck.words(request),
               let question = RequestCheck.question(
-                request: request, looksForTrouble: CodeChatIntent.mentionsCrash(words) || CodeChatIntent.mentionsNotWorking(words),
+                request: request, looksForTrouble: !VagueRequestAnswer.isOne(request)
+                    && (CodeChatIntent.mentionsCrash(words) || CodeChatIntent.mentionsNotWorking(words)),
                 rootURL: URL(fileURLWithPath: rootPath)) else { return false }
         status = "頼まれたことが画面からできるかを、コードを読んで確かめています…"
         passedBeforeRepair = report
