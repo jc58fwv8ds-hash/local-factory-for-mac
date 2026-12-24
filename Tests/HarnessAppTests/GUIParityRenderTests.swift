@@ -140,4 +140,38 @@ struct GUIParityRenderTests {
         let withoutFile = try await renderActions(file: nil)
         #expect(bytes(withFile) != bytes(withoutFile), "ファイルの有無で操作欄の絵が変わっていない(Swap の表示条件が効いていない)")
     }
+
+    // MARK: - 声を付ける: 動画・ファイルあり・voiceCommand ありの時だけ出る(GUI 差異 G1)
+
+    /// `WorkActions.swift`(2026-12-24、GUI 差異 G1): 「声を付ける」は動画・ファイルあり・カタログに `voiceCommand`
+    /// がある時だけ出る。静止画や、カタログに音声コマンドがない時は出ない。
+    @Test func workActionsOffersVoiceOverOnlyForVideoWithAVoiceCommand() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("gui-parity-voice-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: base) }
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        let repository = WorkspaceRepository(fileURL: base.appendingPathComponent("workspace.json"))
+        let projectID = UUID()
+        let record = ProjectRecord(project: HarnessProject(id: projectID, name: "動画", summary: "動画", targets: [.iPhone], stage: .design,
+                                                            progress: 0, currentActivity: "", workItems: [], activity: []), kind: .chat)
+        try repository.saveLibrary(ProjectLibrary(records: [record], selectedProjectID: record.id))
+
+        func renderActions(isVideo: Bool, hasVoiceCommand: Bool) async throws -> NSBitmapImageRep {
+            let store = WorkspaceStore(repository: repository)
+            if hasVoiceCommand {
+                var catalog = PurposeModelCatalog()
+                catalog.voiceCommand = ["tool", "--video", "{video}", "--text", "{text}", "--output", "{output}"]
+                store.purposeSettingsOverride = PurposeModelSettings(defaults: UserDefaults(suiteName: "gui-parity-voice-\(UUID())")!, catalog: catalog)
+            }
+            let works = WorksModel(linksFile: base.appendingPathComponent("work-links.json"))
+            let work = Work(id: UUID(), projectID: projectID, file: URL(fileURLWithPath: "/tmp/clip.mp4"),
+                            isVideo: isVideo, instruction: "海の動画", madeAt: Date(), state: .ready)
+            return try await render(WorkActions(store: store, works: works, work: work), width: 640, height: 60)
+        }
+
+        let videoWithCommand = try await renderActions(isVideo: true, hasVoiceCommand: true)
+        let videoWithoutCommand = try await renderActions(isVideo: true, hasVoiceCommand: false)
+        let pictureWithCommand = try await renderActions(isVideo: false, hasVoiceCommand: true)
+        #expect(bytes(videoWithCommand) != bytes(videoWithoutCommand), "voiceCommand の有無で絵が変わっていない(声を付けるの表示条件が効いていない)")
+        #expect(bytes(videoWithCommand) != bytes(pictureWithCommand), "動画かどうかで絵が変わっていない(声を付けるが静止画にも出ている)")
+    }
 }

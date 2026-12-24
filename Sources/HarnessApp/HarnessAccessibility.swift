@@ -8,6 +8,7 @@ enum HarnessAccessibilityID {
     static let composerVideoScript = "harness.composer.video-script"
     static let trainingFaceSwap = "harness.training.face-swap"
     static let workSwap = "harness.work.swap"
+    static let workVoiceOver = "harness.work.voice-over"
     static let sidebarProjects = "harness.sidebar.projects"
     static let sidebarApps = "harness.sidebar.apps"
     static let sidebarModels = "harness.sidebar.models"

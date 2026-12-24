@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import HarnessCore
+import HarnessWire
 
 /// What can be done with a work. Making and changing go through the same request as in a chat
 /// (`submitPurposeInstruction`, with its checks and its consent question); the App only chooses the chat and the picture.
@@ -41,6 +42,27 @@ extension WorksModel {
         guard work.isVideo else { return true }
         let contents = store.library.activeRecords.first { $0.id == work.projectID }?.project.conversation.map(\.content) ?? []
         return GeneratedMedia.lastFile(.video, in: contents)?.path == file.path && GeneratedMedia.lastFile(.image, in: contents) == nil
+    }
+
+    /// Records a file `WorkVoiceOver` made itself (not asked of a model) as a new work hanging from `work`, the same
+    /// way `instruct` would hang one — a request message, then the App's own finished note naming the file, so
+    /// `WorkCatalog.works` reads it back the same way (2026-12-24, GUI parity G1「音声付け」).
+    /// `askID` must be the id used to name `file` (`WorkCatalog` matches a note's file to its asking message by the
+    /// file name's first 8 characters); false (and nothing changed) when that does not hold.
+    @discardableResult
+    func attachVoiced(_ file: URL, askID: UUID, text: String, derivedFrom work: Work, in store: WorkspaceStore) -> Bool {
+        guard file.lastPathComponent.uppercased().hasPrefix(askID.uuidString.prefix(8)) else { return false }
+        store.library.select(work.projectID)
+        store.library.updateSelectedProject {
+            $0.conversation.append(ConversationMessage(id: askID, role: .user, content: "「\(work.number) \(work.title)」に声を付ける: \(text)"))
+        }
+        store.appendAssistantNote("動画ができました(声付け)。保存先: \(file.path)")
+        links[askID] = work.id
+        let saved = links.reduce(into: [String: String]()) { $0[$1.key.uuidString] = $1.value.uuidString }
+        try? FileManager.default.createDirectory(at: linksFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(saved).write(to: linksFile, options: .atomic)
+        recheck()
+        return true
     }
 
     /// The same request again, as a further work; for a failed one, in its place.

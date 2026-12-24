@@ -3,10 +3,11 @@ import HarnessCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What can be done with one work, as a line of words. The mock also has Upscale and a voice for a finished video; the
-/// App has nothing that does them, so they are not offered. Swap connects to 学習's existing face check (2026-12-24,
-/// GUI parity C4/F4/H1: 「Swapは学習画面の既存FaceSwap機能を、完成した画像や動画の操作欄へ繋ぎ直してください」) — the
-/// same `TrainingFaceCheck`/`FaceLock` that 学習 already uses, reached from here instead of only from there.
+/// What can be done with one work, as a line of words. The mock also has Upscale; the App has nothing that does it,
+/// so it is not offered. Swap connects to 学習's existing face check (2026-12-24, GUI parity C4/F4/H1:
+/// 「Swapは学習画面の既存FaceSwap機能を、完成した画像や動画の操作欄へ繋ぎ直してください」) — the same
+/// `TrainingFaceCheck`/`FaceLock` that 学習 already uses, reached from here instead of only from there. A voice for a
+/// finished video (GUI parity G1) is `WorkVoiceOver`, a new small derived work (2026-12-24, ユーザー判断).
 struct WorkActions: View {
     @Bindable var store: WorkspaceStore
     @Bindable var works: WorksModel
@@ -15,7 +16,10 @@ struct WorkActions: View {
     @State private var isDeleting = false
     @State private var isRelinking = false
     @State private var isSwapping = false
+    @State private var isAddingVoice = false
+    @State private var voiceText = ""
     private var faceCheck: TrainingFaceCheck { .shared }
+    private var voiceOver: WorkVoiceOver { .shared }
 
     var body: some View {
         let layout = isColumn ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 22))
@@ -24,6 +28,11 @@ struct WorkActions: View {
             if faceCheck.isRunning, faceCheck.video == work.file {
                 Text("顔を入れ替えています" + (faceCheck.progress.map { "（\($0)）" } ?? "")).factoryCaption()
             } else if let result = faceCheck.result, faceCheck.video == nil, faceCheck.lastSwapped == work.file {
+                Text(result).factoryCaption()
+            }
+            if voiceOver.isRunning, voiceOver.video == work.file {
+                Text("声を付けています").factoryCaption()
+            } else if let result = voiceOver.result, voiceOver.video == nil, voiceOver.lastVoiced == work.file {
                 Text(result).factoryCaption()
             }
         }
@@ -39,6 +48,14 @@ struct WorkActions: View {
                 Button("やめる", role: .cancel) {}
             } message: {
                 Text("「\(work.number) \(work.title)」の顔を、選んだ画像の人物の顔に入れ替えたものを新しく作ります。動画なら声や音はそのままです。入れ替える顔は、あなたが作った CG の人物など、使ってよい顔に限ります。実在の人の顔は使えません。")
+            }
+            .alert("声を付ける", isPresented: $isAddingVoice) {
+                TextField("読み上げる文", text: $voiceText)
+                Button("作る") { voiceOver.start(text: voiceText, work: work, store: store, works: works) }
+                    .disabled(voiceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("やめる", role: .cancel) {}
+            } message: {
+                Text("「\(work.number) \(work.title)」に、入力した文を声にして付けた動画を新しく作ります。すでに音声がある動画には付けられません。")
             }
     }
 
@@ -65,6 +82,10 @@ struct WorkActions: View {
             if work.file != nil {
                 Button("顔を入れ替える") { isSwapping = true }.disabled(faceCheck.isRunning)
                     .accessibilityIdentifier(HarnessAccessibilityID.workSwap)
+            }
+            if work.isVideo, work.file != nil, store.purposeSettings.catalog.voiceCommand != nil {
+                Button("声を付ける") { voiceText = ""; isAddingVoice = true }.disabled(voiceOver.isRunning)
+                    .accessibilityIdentifier(HarnessAccessibilityID.workVoiceOver)
             }
             Button("再生成") { works.repeatRequest(work, in: store) }.disabled(works.isBusy(store))
             Button("出力フォルダへ") { works.reveal([work]) }
