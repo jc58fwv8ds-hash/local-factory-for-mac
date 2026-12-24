@@ -114,4 +114,30 @@ struct GUIParityRenderTests {
         #expect(historyRows - compactRows > 35,
                 "履歴一覧(2件)がコンパクト表示(1件)より十分増えていない(差 \(historyRows - compactRows) 行。1件固定の壊れ方でも+23行は出る)")
     }
+
+    // MARK: - Swap: 完成した work の操作欄に「顔を入れ替える」が出る(ファイルがある ready な work だけ)
+
+    /// `WorkActions.swift`(2026-12-24、GUI 差異 C4/F4/H1): `.ready` でファイルがある work には「顔を入れ替える」が
+    /// 出て、ファイルがない work には出ない。本物の `WorkActions` を描いて、絵が変わることで確かめる。
+    @Test func workActionsOffersSwapOnlyWhenTheWorkHasAFile() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("gui-parity-swap-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: base) }
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        let repository = WorkspaceRepository(fileURL: base.appendingPathComponent("workspace.json"))
+        let projectID = UUID()
+        let record = ProjectRecord(project: HarnessProject(id: projectID, name: "絵", summary: "絵", targets: [.iPhone], stage: .design,
+                                                            progress: 0, currentActivity: "", workItems: [], activity: []), kind: .chat)
+        try repository.saveLibrary(ProjectLibrary(records: [record], selectedProjectID: record.id))
+
+        func renderActions(file: URL?) async throws -> NSBitmapImageRep {
+            let store = WorkspaceStore(repository: repository)
+            let works = WorksModel(linksFile: base.appendingPathComponent("work-links.json"))
+            let work = Work(id: UUID(), projectID: projectID, file: file, isVideo: false, instruction: "猫の絵", madeAt: Date(), state: .ready)
+            return try await render(WorkActions(store: store, works: works, work: work), width: 640, height: 60)
+        }
+
+        let withFile = try await renderActions(file: URL(fileURLWithPath: "/tmp/cat.png"))
+        let withoutFile = try await renderActions(file: nil)
+        #expect(bytes(withFile) != bytes(withoutFile), "ファイルの有無で操作欄の絵が変わっていない(Swap の表示条件が効いていない)")
+    }
 }

@@ -1,9 +1,12 @@
+import AppKit
 import HarnessCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What can be done with one work, as a line of words. The mock also has Swap, Upscale and a voice for a finished video;
-/// the App has nothing that does them, so they are not offered.
+/// What can be done with one work, as a line of words. The mock also has Upscale and a voice for a finished video; the
+/// App has nothing that does them, so they are not offered. Swap connects to 学習's existing face check (2026-12-24,
+/// GUI parity C4/F4/H1: 「Swapは学習画面の既存FaceSwap機能を、完成した画像や動画の操作欄へ繋ぎ直してください」) — the
+/// same `TrainingFaceCheck`/`FaceLock` that 学習 already uses, reached from here instead of only from there.
 struct WorkActions: View {
     @Bindable var store: WorkspaceStore
     @Bindable var works: WorksModel
@@ -11,16 +14,31 @@ struct WorkActions: View {
     var isColumn = false
     @State private var isDeleting = false
     @State private var isRelinking = false
+    @State private var isSwapping = false
+    private var faceCheck: TrainingFaceCheck { .shared }
 
     var body: some View {
         let layout = isColumn ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 22))
-        layout { links }
+        VStack(alignment: .leading, spacing: 8) {
+            layout { links }
+            if faceCheck.isRunning, faceCheck.video == work.file {
+                Text("顔を入れ替えています" + (faceCheck.progress.map { "（\($0)）" } ?? "")).factoryCaption()
+            } else if let result = faceCheck.result, faceCheck.video == nil, faceCheck.lastSwapped == work.file {
+                Text(result).factoryCaption()
+            }
+        }
             .confirmationDialog("「\(work.number) \(work.title)」を削除しますか？", isPresented: $isDeleting) {
                 Button("削除", role: .destructive) { works.delete([work], in: store) }
                 Button("やめる", role: .cancel) {}
             } message: { Text("ファイルは Mac のゴミ箱へ移り、会話からも外れます。ファイルはゴミ箱から戻せます。") }
             .fileImporter(isPresented: $isRelinking, allowedContentTypes: work.isVideo ? [.movie] : [.image]) { result in
                 if case .success(let file) = result { works.relink(work, to: file, in: store) }
+            }
+            .alert("顔を入れ替えて作る", isPresented: $isSwapping) {
+                Button("顔の画像を選ぶ") { chooseFace() }
+                Button("やめる", role: .cancel) {}
+            } message: {
+                Text("「\(work.number) \(work.title)」の顔を、選んだ画像の人物の顔に入れ替えたものを新しく作ります。動画なら声や音はそのままです。入れ替える顔は、あなたが作った CG の人物など、使ってよい顔に限ります。実在の人の顔は使えません。")
             }
     }
 
@@ -44,9 +62,24 @@ struct WorkActions: View {
                     store.selectedSection = .film
                 }
             }
+            if work.file != nil {
+                Button("顔を入れ替える") { isSwapping = true }.disabled(faceCheck.isRunning)
+                    .accessibilityIdentifier(HarnessAccessibilityID.workSwap)
+            }
             Button("再生成") { works.repeatRequest(work, in: store) }.disabled(works.isBusy(store))
             Button("出力フォルダへ") { works.reveal([work]) }
             Button("削除") { isDeleting = true }.buttonStyle(.factoryLink(FactoryDesign.quiet))
+        }
+    }
+
+    private func chooseFace() {
+        guard let file = work.file else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.message = "入れ替える顔の画像(あなたが作った CG の人物)を選びます"
+        guard panel.runModal() == .OK, let face = panel.url else { return }
+        faceCheck.start(face: face, video: file) { made in
+            NSWorkspace.shared.activateFileViewerSelecting([made])
         }
     }
 }

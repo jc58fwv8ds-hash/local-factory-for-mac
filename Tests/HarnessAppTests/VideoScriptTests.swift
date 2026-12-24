@@ -40,6 +40,9 @@ struct FaceLockTests {
         let folder = URL(fileURLWithPath: "/tmp/out")
         let date = Date(timeIntervalSince1970: 0)
         #expect(FaceLock.output(for: URL(fileURLWithPath: "/a/clip.mov"), in: folder, at: date).lastPathComponent.hasPrefix("clip-顔入替-"))
+        #expect(FaceLock.output(for: URL(fileURLWithPath: "/a/clip.mov"), in: folder, at: date).pathExtension == "mp4")
+        // WorkActions の Swap(2026-12-24): 静止画の Work を渡したときは動画に変換しない(元の拡張子のまま)。
+        #expect(FaceLock.output(for: URL(fileURLWithPath: "/a/picture.png"), in: folder, at: date).pathExtension == "png")
         let command = FaceLock.command(face: URL(fileURLWithPath: "/f.png"), video: URL(fileURLWithPath: "/v.mp4"),
                                        output: URL(fileURLWithPath: "/o.mp4"), progress: URL(fileURLWithPath: "/p"),
                                        home: URL(fileURLWithPath: "/h"))

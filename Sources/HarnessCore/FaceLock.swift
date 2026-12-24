@@ -10,12 +10,14 @@ public enum FaceLock {
           "--output", output.path, "--progress", progress.path])
     }
 
-    /// 「<video>-顔入替-<time>.mp4」 in `folder`.
+    /// 「<video>-顔入替-<time>.mp4」(動画) または 「<picture>-顔入替-<time>.<元の拡張子>」(静止画) in `folder`。
+    /// face_lock.py は `--input`/`--output` の両方に画像・動画を取る（モジュール冒頭のコメント参照）。
     public static func output(for video: URL, in folder: URL, at date: Date = Date()) -> URL {
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyyMMdd-HHmmss"
-        return folder.appendingPathComponent("\(video.deletingPathExtension().lastPathComponent)-顔入替-\(stamp.string(from: date)).mp4")
+        let ext = TrainingMaterials.videoTypes.contains(video.pathExtension.lowercased()) ? "mp4" : video.pathExtension
+        return folder.appendingPathComponent("\(video.deletingPathExtension().lastPathComponent)-顔入替-\(stamp.string(from: date)).\(ext)")
     }
 
     /// 「36 / 300 コマ」 from the progress file the script writes, or nil before it has written one.

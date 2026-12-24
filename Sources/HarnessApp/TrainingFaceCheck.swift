@@ -17,6 +17,9 @@ final class TrainingFaceCheck {
     private(set) var progress: String?
     /// What the last run ended with, shown under the materials.
     private(set) var result: String?
+    /// What `video` was for the run `result` belongs to (`video` itself is cleared when a run ends, so a caller
+    /// showing its own result beside its own file needs this to still match it, e.g. `WorkActions`'s Swap).
+    private(set) var lastSwapped: URL?
     private var task: Task<Void, Never>?
 
     var isRunning: Bool { task != nil }
@@ -25,6 +28,7 @@ final class TrainingFaceCheck {
     func start(face: URL, video: URL, done: @escaping @MainActor (URL) -> Void) {
         guard task == nil else { return }
         self.video = video
+        lastSwapped = video
         progress = nil
         result = nil
         task = Task {
