@@ -10,7 +10,7 @@ public enum StoredDataCheck {
     public static func diagnostics(request: String?, rootURL: URL, savedFiles: [String], before: (String) -> String?) -> [BuildFailureDiagnostic] {
         let now = SwiftOutline.iPhoneFiles(under: rootURL)
         let old = now.map { (path: $0.path, text: savedFiles.contains($0.path) ? before($0.path) ?? $0.text : $0.text) }
-        return findings(before: old, after: now, mayRemove: asksToRemove(request ?? ""))
+        return findings(before: old, after: now, mayRemove: asksToRemove(RequestCheck.words(request ?? "")))
             .map { BuildFailureDiagnostic(validationKind: .build, relativePath: $0.path, line: $0.line, column: nil, message: $0.message) }
     }
 

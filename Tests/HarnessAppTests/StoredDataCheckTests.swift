@@ -131,4 +131,15 @@ import Testing
         #expect(found(["App/Plant.swift"], nil).isEmpty)
         #expect(found(["App/Plant.swift"], "").isEmpty)
     }
+
+    /// What every request carries about the project may speak of deleting as well.
+    @Test func onlyTheUsersOwnWordsLetAnItemGo() throws {
+        let folder = try CodeFolder(["App/Plant.swift": model([Self.id, Self.name, Self.watered]).text])
+        func found(_ request: String) -> Int {
+            StoredDataCheck.diagnostics(request: request, rootURL: folder.root, savedFiles: ["App/Plant.swift"]) { _ in old.text }.count
+        }
+        let purpose = "\n\nこのアプリの目的(直すときもこれを外さないこと。): 不要になった植物を削除できる。"
+        #expect(found("いい感じに直して。" + purpose) == 1)
+        #expect(found("間隔の項目をなくして。" + purpose) == 0)
+    }
 }
