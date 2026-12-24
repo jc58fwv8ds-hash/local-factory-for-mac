@@ -147,9 +147,12 @@ struct AgentsView: View {
         ForEach(works.agentFilter == .history ? past : Array(past.prefix(1))) { session in
             AgentRow(title: works.agentFilter == .history ? session.request.text : "前回のセッション",
                      lines: [works.agentFilter == .history ? nil : session.request.text, session.meta].compactMap { $0 }) {
-                Button("もう一度頼む") {
+                // 「前回のセッション」の1件だけは、続きとして自分で送る（AgentGoal.compose が前回の結果を文に足す）。
+                // 履歴の一覧にある、ほかの終わったセッションは、書き足すだけで送らない（2026-12-24、GUI差異 I7）。
+                Button(works.agentFilter == .history ? "もう一度頼む" : "再開") {
                     chosen = .mac
                     agent.draft = session.request.text
+                    if works.agentFilter != .history, !FactoryAgent.mac.isRunning(in: store, agent: agent) { agent.send() }
                 }
                 Button(openSessions.contains(session.id) ? "閉じる" : "ログを見る") { toggle(session) }
             }
