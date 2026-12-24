@@ -43,6 +43,16 @@ final class MeasuredLookPlanTests {
         #expect(completed(["App/Look.swift", "app/contentview.swift", "App/Views/Row.swift"]).count == 3)
     }
 
+    /// 2026-12-25 mutation audit: `completed()` caps a left-out screen's instruction at 8 findings too (same `.prefix(8)`
+    /// as `left()`); raising it to 80 still passed every existing test, since none put 9 violations in one left-out file.
+    @Test func aLeftOutScreenNamesOnlyItsFirstEightRests() throws {
+        let many = (1...9).map { "Text(\"\($0)\").bold()" }.joined(separator: "\n")
+        try write("App/ContentView.swift", screen(many))
+        let instruction = try #require(completed().last?.instruction)
+        for number in 1...8 { #expect(instruction.contains("「Text(\"\(number)\").bold()」(太字を外す)"), "\(instruction)") }
+        #expect(!instruction.contains("「Text(\"9\").bold()」(太字を外す)"), "\(instruction)")
+    }
+
     @Test func anyOtherPlanStaysAsItIs() throws {
         #expect(completed(request: "この本棚を直して。").count == 2)
         #expect(completed(request: "一覧だけ、このサイトの雰囲気にして。" + Self.rules).count == 2)

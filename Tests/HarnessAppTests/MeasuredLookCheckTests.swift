@@ -51,6 +51,16 @@ struct MeasuredLookCheckTests {
         #expect(left("import SwiftUI", "import Foundation") == nil)
     }
 
+    /// 2026-12-25 mutation audit: `left()` caps its message at 8 findings; raising that cap to 80 still passed every
+    /// existing test, since none of them ever put 9 distinct violations in one file.
+    @Test func aNinthRestIsNotNamedOnlyTheFirstEight() {
+        let many = (1...9).map { "Text(\"\($0)\").bold()" }.joined(separator: "\n")
+        let said = MeasuredLookCheck.left(request: Self.request, path: "App/Shelf.swift",
+                                          text: "import SwiftUI\n" + many)
+        for number in 1...8 { #expect(said?.contains("「Text(\"\(number)\").bold()」(太字を外す)") == true, "\(said ?? "nothing")") }
+        #expect(said?.contains("「Text(\"9\").bold()」(太字を外す)") == false, "\(said ?? "nothing")")
+    }
+
     @Test func theRequestOfAMeasuredPictureIsRecognised() throws {
         let page = try DrawnPage().picture(), bold = try DrawnPage(headingFont: "HiraginoSans-W6").picture()
         let request = try #require(DesignTaste.measure([page])).request(usesSwiftUI: true)

@@ -16,7 +16,7 @@
 | LostConfirmationCheck | 49 | 2026-12-23 | あり | 検出器 |
 | LostFunctionCheck | 67 | 2026-12-24 | あり(126行、本体の1.9倍) | 検出器 |
 | LostObjectChangeCheck | 83 | 2026-12-24 | あり | 検出器 |
-| MeasuredLookCheck | 93 | 2026-12-24 | あり | 検出器 |
+| MeasuredLookCheck | 93 | 2026-12-24 | あり | 検出器・**今回監査(2.1節)** |
 | MissingResourceCheck | 85 | 2026-11-11 | あり | 検出器 |
 | **PictureCheck** | 54 | 2026-11-08(+11-14、11-25) | **なし**(間接: `MediaCompletionTests.swift`) | 検出器・**今回監査** |
 | ProjectOperationCheckpoint | 60 | なし | なし | インフラ(再開状態の列挙) |
@@ -143,6 +143,17 @@
 
 既存の`wrappedOnEitherSideItIsShown`に`NavigationSplitView { AddPlantView() }`のケースを追加。生存→検出を確認。これで優先順位リスト1件目(2026-12-23由来の4件)を完了。
 
+### MeasuredLookCheck(専用テスト2ファイル・93行本体、2026-12-25追記、未完分の完了)
+
+2026-12-25の監督指示により、前回「読み込みのみで中断」した状態から再開し、変異監査を完了した。
+
+| 変異 | 結果 |
+|---|---|
+| `left()`の`.prefix(8)`を`.prefix(80)`に緩める | **検出できず**(既存テストは1ファイルに8件を超える違反を作っておらず、上限の有無を一度も試していなかった) |
+| `completed()`の同じ`.prefix(8)`を`.prefix(80)`に緩める | **検出できず**(同じ理由。`left()`とは別の呼び出し箇所で、計画から漏れた画面への指示文を組み立てる側) |
+
+`MeasuredLookCheckTests.swift`に`aNinthRestIsNotNamedOnlyTheFirstEight`、`MeasuredLookPlanTests.swift`に`aLeftOutScreenNamesOnlyItsFirstEightRests`を追加。いずれも9件の重複しない`.bold()`違反を1ファイルに作り、9件目だけが文言に出ないことを確認する。生存→検出を確認済み。他の分岐(`rests()`のガード4条件、`#Preview`除去、行コメント除去、`isOnPicture`の複数行チェーン追跡、`isForOnePart`、`screens(besides:)`の`others`展開、8ファイル上限との別経路)は、`MeasuredLookCheckTests.swift`・`MeasuredLookPlanTests.swift`の既存テストで個別または組み合わせの形で既に反例が作られており、追加の変異は見送った。
+
 ## 3. 実測
 
 - `swift test`(フィルタなし): 962 tests, 241 suites, 0 failures(新設8件+3パラメータ追加を含む。監査開始前は954件)
@@ -151,19 +162,22 @@
 
 **2026-12-25 コミット列後の最終一括確認**(`cdcc59e`時点、flag#2・#3解消コミットの後): `swift test` 962 tests/241 suites/0 failures、`HarnessCoreChecks` 全項目✓、`check_architecture.sh` 22件(内訳同一、新規指摘なし)。変異監査コミット群+Eden手順書の2件のドキュメント更新の後も、既存の既知22件から増減なしであることを確認した。
 
+**2026-12-25 MeasuredLookCheck完了後の確認**: `swift test` 964 tests/241 suites/0 failures(本項目で新設2件を含む)、`HarnessCoreChecks` 全項目✓、`check_architecture.sh` 22件(内訳同一、新規指摘なし)。
+
 ## まとめ
 
-専用テストが無く実インシデント由来の検出器3件(`BundledPromptCheck`・`PictureCheck`・`UncompiledFileCheck`)を全て変異監査した。加えて、専用テストあり検出器8件(`StoredDataCheck`・`LostObjectChangeCheck`・`UnreadInputCheck`・`UnopenedScreenCheck`・`LostConfirmationCheck`・`LookOnlyCheck`・`UnshownButtonShapeCheck`・`UnshownToolbarCheck`)へ抜き取り監査を拡張し、優先度リストの1件目(2026-12-23由来4件)を完了した。計24通りの変異のうち15通りは既存テストが検出、9通りは生存(ギャップ)——いずれも回帰テストを新設して検出を確認済み(`PictureCheck`の1件は監督判断でNO優先・不合格側に確定)。インフラ4件は検出器ではないため対象外。残り12件(専用テストあり、今回未監査)への変異監査は未実施。
+専用テストが無く実インシデント由来の検出器3件(`BundledPromptCheck`・`PictureCheck`・`UncompiledFileCheck`)を全て変異監査した。加えて、専用テストあり検出器9件(`StoredDataCheck`・`LostObjectChangeCheck`・`UnreadInputCheck`・`UnopenedScreenCheck`・`LostConfirmationCheck`・`LookOnlyCheck`・`UnshownButtonShapeCheck`・`UnshownToolbarCheck`・`MeasuredLookCheck`)へ抜き取り監査を拡張し、優先度リストの1件目(2026-12-23由来4件)と、前回中断していた`MeasuredLookCheck`を完了した。計26通りの変異のうち15通りは既存テストが検出、11通りは生存(ギャップ)——いずれも回帰テストを新設して検出を確認済み(`PictureCheck`の1件は監督判断でNO優先・不合格側に確定)。インフラ4件は検出器ではないため対象外。残り11件(専用テストあり、今回未監査)への変異監査は未実施。
 
 ## 4. 残作業(未監査、優先度つき)
 
-専用テストあり検出器8件への抜き取りで、「専用テストあり」でも実際にギャップが見つかる(`heir()`の型一致、公開エントリポイントそのものの無テスト、`==`比較の誤判定、`navigationTitle`単独での画面認識、`ButtonRole`正式名、見た目の同義語2件、`NavigationSplitView`)ことを確認した。以下、未監査の12件を同じ観点(データ損失・金銭/安全に近いもの優先)で並べる。着手は次工程の判断による。
+専用テストあり検出器9件への抜き取りで、「専用テストあり」でも実際にギャップが見つかる(`heir()`の型一致、公開エントリポイントそのものの無テスト、`==`比較の誤判定、`navigationTitle`単独での画面認識、`ButtonRole`正式名、見た目の同義語2件、`NavigationSplitView`、メッセージの8件上限2箇所)ことを確認した。以下、未監査の11件を同じ観点(データ損失・金銭/安全に近いもの優先)で並べる。着手は次工程の判断による。
 
-1. `MeasuredLookCheck`(2026-12-24、見た目の一貫性。データ損失系ではない): **未完**——本体・テストファイルの読み込みのみ行い、変異は一つも試していない。ギャップの有無は不明。2026-12-25、監督の「残り12件を続けて」指示は直後に撤回され、この1件の着手が中断された状態のまま。次に着手する場合は読み込みからやり直すこと。
-2. `RequestCheck`・`LostFunctionCheck`(2026-12-24、330行・126行の専用テストで精読済み、変異は未実施): 優先度低(既に読み込みで深さを確認済みのため)
-3. `BackgroundCallbackCheck`・`DuplicateLiteralKeyCheck`・`MissingResourceCheck`(2026-11-11/11-12): 未監査
-4. `StepCheck`・`UnfinishedCodeCheck`・`TypeCheckTimeoutHints`(2026-11-16/11-17/11-23): 未監査
+1. `RequestCheck`・`LostFunctionCheck`(2026-12-24、330行・126行の専用テストで精読済み、変異は未実施): 優先度低(既に読み込みで深さを確認済みのため)
+2. `BackgroundCallbackCheck`・`DuplicateLiteralKeyCheck`・`MissingResourceCheck`(2026-11-11/11-12): 未監査
+3. `StepCheck`・`UnfinishedCodeCheck`・`TypeCheckTimeoutHints`(2026-11-16/11-17/11-23): 未監査
 
-**2026-12-25 追記**: 上記12件への変異監査再開は、監督から明示の指示があるまで行わない(「残り12件を続けて」は撤回済み、復活させない)。本追記以降の自律作業は、Eden実手順書(`eval/real-use-20261223/EDEN-PROCEDURE-20261225.md`)の⚠️フラグのうちコード確認のみで解消できるもの(手順33・43の送信ボタン識別子と「書き込み先を選ぶ」シート再表示の有無)の解消に充てた。詳細はそのファイル末尾「解消済み」節を参照。
+**2026-12-25 追記1**: 上記(当時12件)への変異監査再開は、監督から明示の指示があるまで行わない(「残り12件を続けて」は撤回済み、復活させない)方針のもと、Eden実手順書(`eval/real-use-20261223/EDEN-PROCEDURE-20261225.md`)の⚠️フラグのうちコード確認のみで解消できるもの(手順33・43の送信ボタン識別子と「書き込み先を選ぶ」シート再表示の有無、手順8の通知文言)の解消、およびEdenのlive実行①1aが手順4で停止した際の原因特定・手順書修正に充てた。詳細はそのファイル末尾「解消済み」節を参照。
+
+**2026-12-25 追記2**: その後、監督から「MeasuredLookCheck監査の未完分など、既存計画の残りをEdenの①1a再実行と並行して優先順に進めてほしい」との明示指示があり、上記方針に基づき`MeasuredLookCheck`(旧項目1)のみを対象外とする例外として、その未完分の変異監査を完了した(上の「2. 変異監査」節参照)。残り11件(現行の1〜3)への拡張は、この指示の対象外であり、引き続き監督の明示指示を待つ。
 
 DONE
