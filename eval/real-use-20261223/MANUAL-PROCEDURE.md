@@ -5,6 +5,8 @@
 
 結果は `eval/real-use-20261223/RESULTS.md` の「3. やり直し」に書く（1節の最初の結果は書き換えない）。
 
+**準備状況（2026-12-25、GUI操作なしで完了した分）**: `redo-1a`・`redo-1b`・`redo-2`・`redo-3a`・`redo-3b`・`redo-4a`・`redo-4b`・`redo-4c`・`redo-4d` の9フォルダを清浄コードのコピーとして作成済み（`diff -rq`で元と完全一致を確認）。`divert.dylib`・`noxcode.dylib`とも実測でコンパイル・無クラッシュ読み込みを確認済み（下記のコマンド修正を参照）。4d用の存在しない外部パッケージ依存も配線・失敗を確認済み。4a用に`refuse`ファイルが現在ない状態（起動し直しが成功する既定）であることを確認済み。GUI操作（アプリを開く・依頼文を送る・タイミングを合わせた終了/再開）だけが引き続き利用者待ち。
+
 ## 0. 前提（Claude が準備する部分。利用者の手は不要）
 
 - 使うアプリ: `/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.app`（修理後の版。ビルド・署名・SHA256確認済み）
@@ -109,8 +111,10 @@
 
 ```sh
 cd /Users/yuta/local-factory-evidence-20261224/accept/relay
-clang -dynamiclib -framework Foundation divert.m -o divert.dylib   # 初回だけ。今は divert.dylib 未コンパイル
+clang -fobjc-arc -dynamiclib -framework Foundation divert.m -o divert.dylib
 ```
+
+（2026-12-25実測: `-fobjc-arc` なしでは `returning block that lives on the local stack` で4件コンパイルエラー。ARCを有効にするとエスケープするブロックが自動でヒープへコピーされ、通る。コンパイル・ロードとも確認済み（`divert.dylib`作成済み、`DYLD_INSERT_LIBRARIES`での読み込みはクラッシュなしを確認）。）
 
 app15 をこの環境変数付きで起動すると、app15 の通信だけが中継を通る(利用者の本物のアプリ・本物のサーバーには一切影響しない):
 
@@ -154,7 +158,7 @@ open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.
 
 ### 4c(Xcodeが使えず、ビルドそのものができない)
 
-**Claude が準備するもの**: `redo-4c` フォルダ。`noxcode.m` を `clang -dynamiclib -framework Foundation -framework ObjectiveC noxcode.m -o noxcode.dylib` でコンパイル(初回のみ)。
+**Claude が準備するもの**: `redo-4c` フォルダ。`noxcode.m` を `clang -dynamiclib -framework Foundation noxcode.m -o noxcode.dylib` でコンパイル(2026-12-25実測: `-framework ObjectiveC` は実在しないフレームワーク名でリンクエラーになるため外した。Objective-Cランタイムは`.m`ファイルのコンパイルで自動的にリンクされる。コンパイル・ロードとも確認済み)。
 
 **利用者が行うこと**: 以下のコマンドで app15 を起動する(このコピーだけ `/Applications/Xcode*` が見えなくなる。利用者の本物のXcodeには一切触れない):
 
@@ -169,7 +173,7 @@ open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.
 
 ### 4d(手の届かない所の問題で、ビルドが必ず失敗する: 取得できない外部パッケージ)
 
-**Claude が準備するもの**: `redo-4d` フォルダの `Package.swift`(または該当プロジェクトの依存定義)に、存在しない外部パッケージへの依存を1件追加しておく(Claude が行う。コード本体は変えない)。
+**Claude が準備するもの**: `redo-4d` フォルダの `.xcodeproj`(`Package.swift`ではなく Xcode プロジェクトの依存定義。`XCRemoteSwiftPackageReference`/`XCSwiftPackageProductDependency`をproject.pbxprojに追加し、メインターゲットの`packageProductDependencies`に配線)に、存在しないリポジトリURLへの依存を1件追加済み(2026-12-25、コード本体は変えていない)。`xcodebuild -list`で実際に`Could not resolve package dependencies: Failed to clone repository ... could not read Username for 'https://github.com': terminal prompts disabled`で必ず失敗することを確認済み。
 
 **利用者が行うこと**: 通常の app15(中継なし)で `redo-4d` を開き、①と同じ依頼文を送る。パッケージ取得が必ず失敗する状況でFactoryの振る舞いを見る。
 
