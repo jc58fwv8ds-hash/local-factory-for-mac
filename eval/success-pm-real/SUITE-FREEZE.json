@@ -1,0 +1,12 @@
+{
+  "files": {
+    "SUITE-SCHEMA.md": "9b83cc4da49727393fedaffd8a542eb609285e0e15ce49220f5118a48a463dca",
+    "tasks/pm-01.json": "7d76832481ae43408753e03adcd688468f2f4c7e269962edfbeb60b106b3ad68",
+    "tasks/pm-02.json": "95907ad497ac895c652181cb01dcdccffdd652f4e610a12fb6ecb2addb996fc4",
+    "tasks/pm-03.json": "0b2126db54b18270f9e276dde38a1ac24d2ed4b0cbf6736a959c87432cfc5afb",
+    "tasks/pm-04.json": "f091a0046f3e5cc100a074d80e1b39dcd4e0f778493567fde20a5353432d3a3c",
+    "validate_suite.py": "070496e2d80859347748fab7c36ac07ed1a6aaecf1a9d8eb296da3ff939a433b"
+  },
+  "frozenAt": "2026-12-15T17:47:15+09:00",
+  "taskCount": 4
+}

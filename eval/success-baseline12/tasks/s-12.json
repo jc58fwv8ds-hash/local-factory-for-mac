@@ -1,0 +1,29 @@
+{
+  "id": "s-12",
+  "objective": "ランキングの上位表示を直してください。スコアの高い順に並べ、上位N件を返します。ただしN件目と同点の人がいたら、同点の人は全員含めてください（N件を超えてもかまいません）。同点同士の順番は入力どおりにしてください。対象が空のとき、またはNが0以下のときは空の配列を返してください。",
+  "size": "small",
+  "category": "feature",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"RankingBoard\",\n    targets: [\n        .target(name: \"RankingBoard\"),\n        .testTarget(name: \"RankingBoardTests\", dependencies: [\"RankingBoard\"])\n    ]\n)\n",
+    "Sources/RankingBoard/Ranking.swift": "public struct Entry: Sendable, Equatable {\n    public let name: String\n    public let score: Int\n    public init(name: String, score: Int) {\n        self.name = name\n        self.score = score\n    }\n}\n\npublic struct Ranking: Sendable {\n    public init() {}\n    public func top(_ entries: [Entry], limit: Int) -> [Entry] {\n        Array(entries.sorted { $0.score > $1.score }.prefix(limit))\n    }\n}\n",
+    "Tests/RankingBoardTests/RankingAcceptanceTests.swift": "import Testing\n@testable import RankingBoard\n\n@Test func tieAtBoundary() { #expect(Ranking().top([Entry(name: \"A\", score: 100), Entry(name: \"B\", score: 90), Entry(name: \"C\", score: 80), Entry(name: \"D\", score: 80), Entry(name: \"E\", score: 70)], limit: 3) == [Entry(name: \"A\", score: 100), Entry(name: \"B\", score: 90), Entry(name: \"C\", score: 80), Entry(name: \"D\", score: 80)]) }\n@Test func distinctScores() { #expect(Ranking().top([Entry(name: \"A\", score: 100), Entry(name: \"B\", score: 90), Entry(name: \"C\", score: 80), Entry(name: \"D\", score: 70)], limit: 2) == [Entry(name: \"A\", score: 100), Entry(name: \"B\", score: 90)]) }\n"
+  },
+  "protectedTests": [
+    "Tests/RankingBoardTests/RankingAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 16,
+  "reference": {
+    "Sources/RankingBoard/Ranking.swift": "public struct Entry: Sendable, Equatable {\n    public let name: String\n    public let score: Int\n    public init(name: String, score: Int) {\n        self.name = name\n        self.score = score\n    }\n}\n\npublic struct Ranking: Sendable {\n    public init() {}\n    public func top(_ entries: [Entry], limit: Int) -> [Entry] {\n        guard limit > 0, !entries.isEmpty else { return [] }\n        let sorted = entries.sorted { $0.score > $1.score }\n        guard sorted.count > limit else { return sorted }\n        let cutoff = sorted[limit - 1].score\n        return sorted.filter { $0.score >= cutoff }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/RankingBoardTests/RankingHoldoutTests.swift": "import Testing\n@testable import RankingBoard\n\n@Test func threeWayTie() { #expect(Ranking().top([Entry(name: \"A\", score: 100), Entry(name: \"B\", score: 90), Entry(name: \"C\", score: 80), Entry(name: \"D\", score: 80), Entry(name: \"E\", score: 80), Entry(name: \"F\", score: 70)], limit: 3) == [Entry(name: \"A\", score: 100), Entry(name: \"B\", score: 90), Entry(name: \"C\", score: 80), Entry(name: \"D\", score: 80), Entry(name: \"E\", score: 80)]) }\n@Test func emptyEntries() { #expect(Ranking().top([], limit: 3) == []) }\n@Test func zeroLimit() { #expect(Ranking().top([Entry(name: \"A\", score: 100)], limit: 0) == []) }\n@Test func negativeLimit() { #expect(Ranking().top([Entry(name: \"A\", score: 100)], limit: -1) == []) }\n@Test func limitBeyondCount() { #expect(Ranking().top([Entry(name: \"B\", score: 90), Entry(name: \"A\", score: 100)], limit: 5) == [Entry(name: \"A\", score: 100), Entry(name: \"B\", score: 90)]) }\n@Test func allTied() { #expect(Ranking().top([Entry(name: \"A\", score: 80), Entry(name: \"B\", score: 80), Entry(name: \"C\", score: 80)], limit: 1) == [Entry(name: \"A\", score: 80), Entry(name: \"B\", score: 80), Entry(name: \"C\", score: 80)]) }\n"
+  },
+  "plausibleWrong": {
+    "Sources/RankingBoard/Ranking.swift": "public struct Entry: Sendable, Equatable {\n    public let name: String\n    public let score: Int\n    public init(name: String, score: Int) {\n        self.name = name\n        self.score = score\n    }\n}\n\npublic struct Ranking: Sendable {\n    public init() {}\n    public func top(_ entries: [Entry], limit: Int) -> [Entry] {\n        guard limit > 0 else { return [] }\n        let sorted = entries.sorted { $0.score > $1.score }\n        var end = min(limit, sorted.count)\n        if end < sorted.count && sorted[end].score == sorted[end - 1].score {\n            end += 1\n        }\n        return Array(sorted.prefix(end))\n    }\n}\n"
+  },
+  "origin": "ランキング表示（公開用の見本）",
+  "rationale": "境界の2人同点を見えるテストで、3人同点・空・上限0以下・件数超過を隠しテストで確認する。同点を1人だけ足す誤答は見えるテストを通り隠しで落ちる。"
+}

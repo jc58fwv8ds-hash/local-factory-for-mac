@@ -1,0 +1,29 @@
+{
+  "id": "s-07",
+  "objective": "一覧で名前が長すぎるときの表示を直してください。今はただ切り捨てられていて、省略されたことが分かりません。省略するときは末尾に「…」を付けてください。ただし「…」も含めて全体が上限の文字数に収まるようにしてください。上限ちょうどの名前はそのまま表示します。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"NameDisplay\",\n    targets: [\n        .target(name: \"NameDisplay\"),\n        .testTarget(name: \"NameDisplayTests\", dependencies: [\"NameDisplay\"])\n    ]\n)\n",
+    "Sources/NameDisplay/NameDisplay.swift": "/// 一覧表示用に名前を短くする。\npublic enum NameDisplay {\n    /// `limit` 文字を超える名前は切り詰める。\n    public static func truncate(_ name: String, limit: Int) -> String {\n        if name.count <= limit { return name }\n        return String(name.prefix(limit))\n    }\n}\n",
+    "Tests/NameDisplayTests/NameDisplayAcceptanceTests.swift": "import Testing\n@testable import NameDisplay\n\n@Test func longNameShowsEllipsis() {\n    let shown = NameDisplay.truncate(\"あいうえおかきくけこさしすせそ\", limit: 10)\n    #expect(shown.hasSuffix(\"…\"))\n    #expect(shown.hasPrefix(\"あいうえおかきく\"))\n}\n\n@Test func shortNameUnchanged() {\n    #expect(NameDisplay.truncate(\"あいう\", limit: 10) == \"あいう\")\n}\n"
+  },
+  "protectedTests": [
+    "Tests/NameDisplayTests/NameDisplayAcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 12,
+  "reference": {
+    "Sources/NameDisplay/NameDisplay.swift": "/// 一覧表示用に名前を短くする。\npublic enum NameDisplay {\n    /// `limit` 文字を超える名前は、末尾の「…」を含めて全体で `limit` 文字に収める。\n    public static func truncate(_ name: String, limit: Int) -> String {\n        if name.count <= limit { return name }\n        if limit <= 0 { return \"\" }\n        return String(name.prefix(limit - 1)) + \"…\"\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/NameDisplayTests/NameDisplayHoldoutTests.swift": "import Testing\n@testable import NameDisplay\n\n/// 境目: 上限ちょうどは省略しない。\n@Test func exactlyAtLimitUnchanged() {\n    #expect(NameDisplay.truncate(\"あいうえおかきくけこ\", limit: 10) == \"あいうえおかきくけこ\")\n}\n\n/// 「…」を含めて全体で上限文字数。\n@Test func ellipsisCountsInsideLimit() {\n    let shown = NameDisplay.truncate(\"あいうえおかきくけこさ\", limit: 10)\n    #expect(shown == \"あいうえおかきくけ…\")\n    #expect(shown.count == 10)\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/NameDisplay/NameDisplay.swift": "/// 一覧表示用に名前を短くする。\npublic enum NameDisplay {\n    /// `limit` 文字を超える名前は、末尾の「…」を含めて全体で `limit` 文字に収める。\n    public static func truncate(_ name: String, limit: Int) -> String {\n        if name.count <= limit { return name }\n        if limit <= 0 { return \"\" }\n        return String(name.prefix(limit)) + \"…\"\n    }\n}\n"
+  },
+  "origin": "一覧表示の名前切り詰め(公開用の見本)",
+  "rationale": "見えるテストは省略記号の有無だけを確かめ、隠しテストは上限ちょうどと「…」込みの総文字数で、記号を上限の外に足す誤りを見分ける。"
+}
