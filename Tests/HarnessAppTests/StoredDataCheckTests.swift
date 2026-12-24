@@ -69,6 +69,14 @@ import Testing
         #expect(messages([Self.id, Self.name, "@Attribute(originalName: \"interval\")\n    var hours: Int", Self.watered]).isEmpty)
     }
 
+    /// The heir is matched by type, not by declaration order (2026-12-25 mutation audit: taking the first added item
+    /// regardless of type passed every test above, since none of them added more than one item alongside a rename).
+    @Test func theHeirIsTheAddedItemOfTheSameTypeNotJustTheFirstOne() throws {
+        let found = messages([Self.id, Self.name, "var note: String = \"\"", "var hours: Int", Self.watered])
+        #expect(found.count == 1)
+        #expect(try #require(found.first).contains("`@Attribute(originalName: \"interval\") var hours: Int`"))
+    }
+
     /// Asked for, it may go; a new name for it is never asked for as the loss of its values.
     @Test func aRemovedItemIsLostUnlessItWasToGo() {
         #expect(messages([Self.name, Self.interval, Self.watered]).map { $0.contains("`var id: UUID` を戻してください") } == [true])

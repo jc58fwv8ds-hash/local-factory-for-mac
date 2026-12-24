@@ -57,4 +57,29 @@ import Testing
         "let count = store.plants.count\nisFull = count == 3",
     ])
     func aChangeThatIsSavedOrNoneIsLeftAlone(action: String) { #expect(found(action).isEmpty) }
+
+    /// `diagnostics(rootURL:savedFiles:before:)`, the entry point production code calls (`FileChangeAutopilot+StaticChecks.swift`),
+    /// had no test of its own (2026-12-25 mutation audit): removing its "only when this run added one" guard passed every test
+    /// above, since none of them went through `diagnostics` rather than the lower-level `findings`.
+    @Test func diagnosticsOnlyReportsWhatThisRunAdded() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("lost-object-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("App"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("App.xcodeproj"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func write(_ name: String, _ text: String, in folder: String = "App") throws { try text.write(to: root.appendingPathComponent("\(folder)/\(name)"), atomically: true, encoding: .utf8) }
+        try write("project.pbxproj", "IPHONEOS_DEPLOYMENT_TARGET = 17.0;", in: "App.xcodeproj")
+        try write("Store.swift", Self.store)
+        let unsaved = "Button(\"追加\") {\nif let plant = store.plants.last {\n    plant.note = note\n}\ntry? modelContext.save()\n}\n"
+        try write("Add.swift", unsaved)
+
+        // Not in savedFiles: this run did not touch it, so it is not reported even though the pattern is there.
+        #expect(LostObjectChangeCheck.diagnostics(rootURL: root, savedFiles: [], before: { _ in nil }).isEmpty)
+
+        // In savedFiles, and `before` already had the same count of the pattern: not something this run introduced.
+        #expect(LostObjectChangeCheck.diagnostics(rootURL: root, savedFiles: ["App/Add.swift"], before: { _ in unsaved }).isEmpty)
+
+        // In savedFiles, and `before` had none of the pattern (or did not exist): this run introduced it.
+        let found = LostObjectChangeCheck.diagnostics(rootURL: root, savedFiles: ["App/Add.swift"], before: { _ in nil })
+        #expect(found.count == 1 && found.first?.relativePath == "App/Add.swift")
+    }
 }

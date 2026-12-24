@@ -63,18 +63,52 @@
 回帰テストを新設(`Tests/HarnessAppTests/MediaCompletionTests.swift`):
 - `aReplyThatSaysBothIsAPass`: `"MATCH: YES\nMATCH: NO"`が現在の実装どおり合格(`true`)になることを固定。追加前は変異が生存、追加後は検出を確認(変異を再適用して検証)。
 
-この挙動(両方言われたら合格扱い)が製品として正しい優先順位かどうかは今回判断していない(コードの動作をそのまま固定しただけ)。安全側(不合格優先)にすべきという判断であれば、別途instructionが要る。
+**2026-12-25追記(監督判断)**: 両方言われたら合格扱いという挙動は、虚偽完了防止という検査の目的に反するとして、NO優先(不合格側)に修正した(`fc81ccd`)。`verdict()`は`MATCH:NO`を先にチェックし、回帰テストは`aReplyThatSaysBothIsNotAPass`として`false`を固定する形に更新。呼び出し元は`WorkspaceStore+MediaSteps.swift`の1箇所のみで影響範囲は狭く、全テスト・`HarnessCoreChecks`・アーキテクチャ検査とも問題なし。
 
 未監査(費用対効果で保留): `request()`(プロンプト文字列のテンプレート、ロジックがなく変異の対象にならない)、`Outcome`列挙は既存テストで3ケースとも確認済みのため対象外。
 
+## 2.1 専用テストがある検出器への拡張監査(2026-12-25追記、「次に危ないもの」優先)
+
+専用テストが無い3件を監査し終えたのち、専用テストが既にある検出器のうち、実データ損失に関わる2件(いずれも2026-12-24由来)へ軽い抜き取り監査を拡張した。「専用テストあり」が完全なカバレッジを意味しないことを確認する目的。
+
+### StoredDataCheck(専用テスト145行・11件)
+`heir(of:among:)`(削除された項目の後継を型で探すロジック)に1通りの変異を試行。
+
+| 変異 | 結果 |
+|---|---|
+| 型一致条件を外し、追加された項目の先頭を無条件に後継とする | **検出できず**(既存テストは「名前変更」の場面で追加項目が常に1件しかなく、型が違う複数の追加項目から選ぶ場面を一度も作っていなかった) |
+
+回帰テスト`theHeirIsTheAddedItemOfTheSameTypeNotJustTheFirstOne`を新設(型の違う`note: String`を`hours: Int`より先に追加し、後継が型の一致する`hours`だけに正しく絞られることを確認)。生存→検出を確認。
+
+### LostObjectChangeCheck(専用テスト60行・4件)
+公開エントリポイント`diagnostics(rootURL:savedFiles:before:)`(本番コード`FileChangeAutopilot+StaticChecks.swift`から呼ばれる)自体には、**一件もテストがなかった**(既存4件は下位関数`findings`/`lenders`のみを直接呼んでいた)。「この実行が新しく作った分だけを報告する」ガードに1通りの変異を試行。
+
+| 変異 | 結果 |
+|---|---|
+| 「前回より件数が増えた時だけ報告」ガードを無効化 | **検出できず**(公開エントリポイント自体が無テストのため当然生存) |
+
+回帰テスト`diagnosticsOnlyReportsWhatThisRunAdded`を新設(保存対象外のファイルは報告しない、前から同じ個数あった場合は報告しない、この実行で新しく増えた場合は報告する、の3点を確認)。生存→検出を確認。
+
 ## 3. 実測
 
-- `swift test`(フィルタなし): 957 tests, 241 suites, 0 failures(新設3件を含む。監査開始前は954件)
+- `swift test`(フィルタなし): 959 tests, 241 suites, 0 failures(新設5件を含む。監査開始前は954件)
 - `HarnessCoreChecks`: 全項目✓
 - `./scripts/check_architecture.sh`: 22件指摘(既知基準どおり、今回の変更ファイルはどれも対象外)
 
 ## まとめ
 
-専用テストが無く実インシデント由来の検出器3件(`BundledPromptCheck`・`PictureCheck`・`UncompiledFileCheck`)を全て変異監査した。計16通りの変異のうち13通りは既存テストが検出、3通りは生存(ギャップ)——いずれも回帰テストを新設して検出を確認済み。インフラ4件は検出器ではないため対象外。検出器20件(専用テストあり)への変異監査は未実施(費用対効果と時間の都合で、今回は「専用テストが無い」優先順位の3件に絞った)。
+専用テストが無く実インシデント由来の検出器3件(`BundledPromptCheck`・`PictureCheck`・`UncompiledFileCheck`)を全て変異監査した。加えて、データ損失に関わる専用テストあり検出器2件(`StoredDataCheck`・`LostObjectChangeCheck`)へ抜き取り監査を拡張した。計18通りの変異のうち13通りは既存テストが検出、5通りは生存(ギャップ)——いずれも回帰テストを新設して検出を確認済み(`PictureCheck`の1件は監督判断でNO優先・不合格側に確定)。インフラ4件は検出器ではないため対象外。残り18件(専用テストあり、今回未監査)への変異監査は未実施(費用対効果と時間の都合)。
+
+## 4. 残作業(未監査、優先度つき)
+
+今回のデータ損失系2件への抜き取りで、「専用テストあり」でも実際にギャップが見つかる(`heir()`の型一致、公開エントリポイントそのものの無テスト)ことを確認した。以下、未監査の18件を同じ観点(データ損失・金銭/安全に近いもの優先)で並べる。着手は次工程の判断による。
+
+1. `UnreadInputCheck`(2026-12-24、データ関連): 未監査
+2. `MeasuredLookCheck`(2026-12-24): 未監査
+3. `UnopenedScreenCheck`(2026-12-24): 未監査
+4. `LostConfirmationCheck`・`LookOnlyCheck`・`UnshownButtonShapeCheck`・`UnshownToolbarCheck`(いずれも2026-12-23): 未監査
+5. `RequestCheck`・`LostFunctionCheck`(2026-12-24、330行・126行の専用テストで精読済み、変異は未実施): 優先度低(既に読み込みで深さを確認済みのため)
+6. `BackgroundCallbackCheck`・`DuplicateLiteralKeyCheck`・`MissingResourceCheck`(2026-11-11/11-12): 未監査
+7. `StepCheck`・`UnfinishedCodeCheck`・`TypeCheckTimeoutHints`(2026-11-16/11-17/11-23): 未監査
 
 DONE
