@@ -14,9 +14,10 @@
 
 1. 操作: `open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.app"` を実行する(通常起動。④のみ別の起動コマンドを使う。下記「④専用の起動」参照)
 2. 確認: アプリのウィンドウが前面に出ていること(AX読み取りでルート要素`harness.root`が存在)
-3. 操作: サイドバー左列、「MENU」見出しの直下にラベル「PROJECTS」(識別子`harness.sidebar.home`、`Sources/HarnessApp/Views/SidebarView.swift:22-23`)という項目があるが、**これは押さないこと**。これは`.home`(スタジオ/チャット画面)に戻るだけの別物で、ラベルが似ているため混同しやすい。本当に押すべきなのは、サイドバー下側・プロジェクト一覧の直後にある行で、**表示ラベルは「Projects」ではなく「All」(数字欄)と「すべて見る」(名前欄)である**(識別子`harness.sidebar.projects`で一意に特定する。`Sources/HarnessApp/Views/SidebarIndex.swift:58-60`)。この行を**識別子でAXPress**する(ラベル「Projects」での検索は、`harness.sidebar.home`のラベル文字列や画面各所の見出しテキスト「Projects」(`EmptyProjectView.swift:15`・`ProjectLibraryView.swift`の見出し等)と衝突してambiguousになるため使わないこと)。
-3b. 確認: サイドバーのその行が選択状態(白地)になり、かつメイン画面の見出しが「Projects — Library」になっていること(`ProjectLibraryView.swift:52`)。見出しが変わらず「チャットを始めましょう」等のままなら、手順3で誤って`harness.sidebar.home`(または他の「Projects」ラベル)を押している。サイドバーで改めて識別子`harness.sidebar.projects`を探し直して手順3をやり直すこと。
-3c(フォールバック、識別子でのAXPressが`not_found`または`no_effect`で3bの確認に通らない場合のみ): スクリーンショットを撮り、サイドバー下部・プロジェクト一覧(ケース開始直後は0件なので一覧の先頭)にある「All / すべて見る」の行を目視で特定し、その行の中心座標をクリックする。
+3. 操作: サイドバー左列、「MENU」見出しの直下にラベル「PROJECTS」(識別子`harness.sidebar.home`、`Sources/HarnessApp/Views/SidebarView.swift:22-23`)という項目があるが、**これは押さないこと**。これは`.home`(スタジオ/チャット画面)に戻るだけの別物で、ラベルが似ているため混同しやすい。本当に押すべきなのは、サイドバー下側・プロジェクト一覧の直後にある行で、**表示ラベルは「Projects」ではなく「All」(数字欄)と「すべて見る」(名前欄)である**(識別子`harness.sidebar.projects`で一意に特定する。`Sources/HarnessApp/Views/SidebarIndex.swift:58-60`)。
+3a. 操作: まず識別子`harness.sidebar.projects`でAXPressを1回試す(無害なので試行自体はしてよい)。
+3b. 確認: サイドバーのその行が選択状態(白地)になり、かつメイン画面の見出しが「Projects — Library」になっていること(`ProjectLibraryView.swift:52`)。
+3c(**2026-12-25 live実行で2回とも`no_effect`。原因判明につき、これを手順3の正規の操作とする。根拠は末尾「2026-12-25 live実行②: 手順3でAXPressが効かない理由」参照**): 3bの確認に通らない場合、スクリーンショットを撮り、サイドバー下部・プロジェクト一覧(ケース開始直後は0件なので一覧の先頭)にある「All / すべて見る」の行を目視で特定し、**実際のマウスクリック(AXPressではない)**でその行の中心座標をクリックする。再度3bを確認する。
 4. 操作: 「既存フォルダを追加」(識別子`harness.projects.import`、`Sources/HarnessApp/Views/ProjectLibraryView.swift:55-56`。3bの確認が通っていれば必ず存在する)をAXPressする
 4b(フォールバック、識別子・ラベルどちらのAXPressも`not_found`/`no_effect`の場合のみ): スクリーンショットを撮り、「Projects — Library」見出し右側にある2つのテキストリンクのうち左(「既存フォルダを追加」)の中心座標をクリックする。
 5. 確認: macOS標準のファイル選択パネルが開いたこと
@@ -25,8 +26,8 @@
 8. 確認: 画面がプロジェクトのホームに切り替わり、プロジェクト名が「ShokubutsuMizuyariKanriSuru4」と表示されていること。通知バナーの文言は`「ShokubutsuMizuyariKanriSuru4」を作成しました`(新規取り込み。コード確認済み、⚠️解消)であり、`登録済みの「ShokubutsuMizuyariKanriSuru4」を開きました`(既存フォルダ再選択時のみ出る文言)ではないこと。通知は**4秒で自動的に消える**(`WorkspaceStore.swift:378-381`)ため、手順7の直後に読み取ること。識別子はなく、テキストの一致で読む。
 9. 操作: 画面上部のモード切替で「CHAT」(ラベル、識別子なし。⚠️要初回確認)をAXPressする
 10. 確認: 「CHAT」ボタンのAX `isSelected`属性が真になっていること
-11. 操作: サイドバーの「New」(識別子`harness.sidebar.new-project`)をAXPressする
-12. 確認: 会話欄が空であること(新しいチャットが開始されたこと)
+11. 操作: サイドバーの「New」(識別子`harness.sidebar.new-project`、`SidebarIndex.swift:61-65`。手順3と**同じ`IndexRow`+`sandCrumble()`の組み合わせ**のため、AXPressが`no_effect`になる可能性が高い)をAXPressする。no_effectなら、スクリーンショットでこの行の中心座標を特定し、実クリックする。
+12. 確認: 会話欄が空であること(新しいチャットが開始されたこと)。空にならなければ手順11をやり直す(識別子AXPress→だめなら実クリックの順)。
 13. 操作: コンポーザのモード切替で「AUTOPILOT」(ラベル、識別子なし。⚠️要初回確認)をAXPressする
 14. 確認: 「AUTOPILOT」ボタンのAX `isSelected`属性が真になっていること
 15. 操作: CHAT入力欄(識別子`harness.command.field`)に`<依頼文>`を入力する
@@ -226,3 +227,17 @@ Eden実行記録: 手順3(`harness.sidebar.projects`をAXPress)は「verified、
 - 結論: (A)と(B)の取り違えにより、手順3が実際には`.home`(チャット空き画面)へ遷移しており、`.projects`(`ProjectLibraryView`、「既存フォルダを追加」ボタンの所在)に一度も到達していなかった。`harness.projects.import`の`not_found`はコード上の実装ミスではなく、手順3の記述誤りによる経路の誤りだった。
 
 **修正**: 手順3の説明文を(B)の正しいラベル(「All」/「すべて見る」)に訂正し、(A)(`harness.sidebar.home`)を明示して「押さないこと」と警告、識別子限定での検索を指示、3bに画面見出しでの到達確認、3c・4bにスクリーンショット目視+座標クリックのフォールバックを追加した(上記、共通ブロックA参照)。これにより手順4(`harness.projects.import`)は3bの確認を満たしていれば必ず存在するはずである。次のlive再実行で3b・4が実際に通るかどうかは、ここではコード確認のみでは断定できない——再実行での確認が必要。
+
+### 2026-12-25 live実行②: 手順3でAXPressが「要素は存在し発行されるが遷移しない」で停止——原因特定・実クリックを正規の操作に変更
+
+上記修正後のEden再実行で、手順3は(B)(識別子`harness.sidebar.projects`)を正しく特定したが、AXPressは「要素は存在し、AXPressも発行されるが、遷移しない」(`no_effect`)という異なる症状で止まった。Eden側は並行してframe中心への実クリックを試行中。コードを確認し、原因と正しい操作経路を特定した。
+
+- (B)の識別子は`IndexRow(number: "All", name: "すべて見る", ...) { store.selectedSection = .projects }.accessibilityIdentifier(HarnessAccessibilityID.sidebarProjects)`(`Sources/HarnessApp/Views/SidebarIndex.swift:58-60`)という形で、**`IndexRow`の外側**に付けられている。
+- `IndexRow.body`(同ファイル165-170行目)は`Button(action: action) { IndexRowText(...) }.buttonStyle(.plain).accessibilityAddTraits(...).indexRowGround(isLight:isHovering:)`。`indexRowGround`(同ファイル198-206行目)は`padding→background→factoryLine→onHover→rowHover()→sandCrumble()`の順で、**最後**が`sandCrumble()`。
+- `SandCrumble`(`Sources/HarnessApp/Views/SandCrumble.swift:6-24`)は`content.opacity(...).background{...}.simultaneousGesture(TapGesture().onEnded { ... })`(16-23行目)——押された行が砂のように崩れる演出用のタップジェスチャーを、ラップした一番外側のビューに付けている。
+- つまり手順3・11の識別子は、実ボタン(`Button`)ではなく、**その`TapGesture`付きの一番外側のラッパー**に乗っている。合成AXPress(`AXUIElementPerformAction`相当)はこのラッパー側の既定のアクセシビリティ動作に吸収され、内側の`Button`の`action`(`store.selectedSection = .projects`)までは転送されない——「要素は存在し、AXPressは発行されるが、遷移しない」という記録と一致する。一方、実際のマウスクリック(ボタン押下・解放)はAppKitの通常のヒットテスト/レスポンダチェーンを経由するため、ジェスチャーの有無に関わらず内側の`Button`に正しく届く。
+- この見立ての裏付け: `ProjectSidebarRow`(既存プロジェクトの行、`ProjectSidebarRow.swift:18-27`)は同じ`indexRowGround`(`sandCrumble()`込み)を使っているが、識別子は`indexRowGround`でラップされる**前**、`Button`そのものに直接付けている(19-20行目)。このファイルには「// The link sits beside the row's button, not inside it (2026-11-04: nested, pressing the row through accessibility pressed the bin)」というコメントがあり、2026-11-04に類似の事故(アクセシビリティ経由の押下が意図と違う要素に当たった)を踏まえて、このファイルでは識別子をボタンに直接付ける設計に**既に**なっていた。`SidebarIndex.swift`の(B)・「New」行だけがこの設計に倣っておらず、識別子が外側のジェスチャー付きラッパーに付いたままだった。
+
+**結論・正しい操作経路**: 識別子でのAXPressは試してよいが、`no_effect`なら**実クリック(スクリーンショットで中心座標を特定してクリック)を正規の操作とする**。手順3(3a〜3c)をこの通りに更新し、同じ`IndexRow`経由の手順11(`harness.sidebar.new-project`)にも同じ注記と実クリックへの切り替えを先回りで追加した。他のケース(②③④)で後から出てくる既存プロジェクト行の選択(`harness.sidebar.project(id)`、`ProjectSidebarRow`経由)はこの問題の対象外——識別子がボタンに直接付いているため、AXPressは通常どおり機能するはずである。
+
+**製品コード側の恒久修正(未実施、要判断)**: `SidebarIndex.swift`の(B)・「New」行の`.accessibilityIdentifier(...)`を`IndexRow`の呼び出し側から`IndexRow.body`内の`Button`直後(`indexRowGround`より前)に移せば、`ProjectSidebarRow`と同じ設計になり、AXPressも正しく機能するようになるはずである。1行程度の小さな変更だが、本番UIコードの変更になるため、今回は手順書の修正(実クリックへの切り替え)に留め、製品コードを直すかどうかの判断は監督に委ねる。
