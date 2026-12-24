@@ -14,8 +14,11 @@
 
 1. 操作: `open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.app"` を実行する(通常起動。④のみ別の起動コマンドを使う。下記「④専用の起動」参照)
 2. 確認: アプリのウィンドウが前面に出ていること(AX読み取りでルート要素`harness.root`が存在)
-3. 操作: サイドバーで「Projects」(識別子`harness.sidebar.projects`)をAXPressする
-4. 操作: 「既存フォルダを追加」(識別子`harness.projects.import`)をAXPressする
+3. 操作: サイドバー左列、「MENU」見出しの直下にラベル「PROJECTS」(識別子`harness.sidebar.home`、`Sources/HarnessApp/Views/SidebarView.swift:22-23`)という項目があるが、**これは押さないこと**。これは`.home`(スタジオ/チャット画面)に戻るだけの別物で、ラベルが似ているため混同しやすい。本当に押すべきなのは、サイドバー下側・プロジェクト一覧の直後にある行で、**表示ラベルは「Projects」ではなく「All」(数字欄)と「すべて見る」(名前欄)である**(識別子`harness.sidebar.projects`で一意に特定する。`Sources/HarnessApp/Views/SidebarIndex.swift:58-60`)。この行を**識別子でAXPress**する(ラベル「Projects」での検索は、`harness.sidebar.home`のラベル文字列や画面各所の見出しテキスト「Projects」(`EmptyProjectView.swift:15`・`ProjectLibraryView.swift`の見出し等)と衝突してambiguousになるため使わないこと)。
+3b. 確認: サイドバーのその行が選択状態(白地)になり、かつメイン画面の見出しが「Projects — Library」になっていること(`ProjectLibraryView.swift:52`)。見出しが変わらず「チャットを始めましょう」等のままなら、手順3で誤って`harness.sidebar.home`(または他の「Projects」ラベル)を押している。サイドバーで改めて識別子`harness.sidebar.projects`を探し直して手順3をやり直すこと。
+3c(フォールバック、識別子でのAXPressが`not_found`または`no_effect`で3bの確認に通らない場合のみ): スクリーンショットを撮り、サイドバー下部・プロジェクト一覧(ケース開始直後は0件なので一覧の先頭)にある「All / すべて見る」の行を目視で特定し、その行の中心座標をクリックする。
+4. 操作: 「既存フォルダを追加」(識別子`harness.projects.import`、`Sources/HarnessApp/Views/ProjectLibraryView.swift:55-56`。3bの確認が通っていれば必ず存在する)をAXPressする
+4b(フォールバック、識別子・ラベルどちらのAXPressも`not_found`/`no_effect`の場合のみ): スクリーンショットを撮り、「Projects — Library」見出し右側にある2つのテキストリンクのうち左(「既存フォルダを追加」)の中心座標をクリックする。
 5. 確認: macOS標準のファイル選択パネルが開いたこと
 6. 操作: ファイル選択パネルで Cmd+Shift+G を押し、パス欄に `/Users/yuta/local-factory-evidence-20261224/accept/redo-<case>/ShokubutsuMizuyariKanriSuru4` と入力してEnterを押す
 7. 操作: パネルの「開く」ボタンをAXPressする
@@ -212,3 +215,14 @@ open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.
 - `persist(successMessage:)`(`WorkspaceStore.swift:355-364`)は`presentNotice(successMessage, kind: .success)`を呼び、`presentNotice`(同370-380行目)はバナーを表示して**4秒後に自動的に消す**(378-381行目の`Task.sleep(for: .seconds(4))`)。
 - したがって手順8で実際に出る文言は、プロジェクト名を当てはめて**`「ShokubutsuMizuyariKanriSuru4」を作成しました`**(`.success`種別)。対照的に、既に登録済みのフォルダを選び直した場合は`WorkspaceStore+Projects.swift:48`の`登録済みの「ShokubutsuMizuyariKanriSuru4」を開きました`(`.information`種別)になる——両文言は別経路(39行目の分岐)で排他的に出るため、両者の文字列さえ押さえれば確認は確定する。
 - バナー自体(`WorkspaceNoticeBanner`、`Sources/HarnessApp/Views/ProjectLibraryComponents.swift:46-62`)にはテキスト側の`accessibilityIdentifier`がなく(「閉じる」ボタンのみラベルあり)、ラベルテキストでの読み取りになる。4秒で消えるため、手順7(パネルの「開く」を押す)の直後に読み取る必要がある。手順8の本文はこの通知文言・識別子欠如・4秒という時間制約を反映して更新済み。
+
+### 2026-12-25 live実行①1aで手順4が停止(`EDEN-RESULT-20261225.md`)——原因特定・手順3〜4を修正
+
+Eden実行記録: 手順3(`harness.sidebar.projects`をAXPress)は「verified、ax_tree_changed」と報告されたが、手順4で`harness.projects.import`が`not_found`、ラベル「既存フォルダを追加」のAXPressは`no_effect`で、ファイル選択パネルは開かず、画面読み上げは「チャット一覧」のままだった。コードを突き合わせて原因を特定した:
+
+- サイドバーには**似た名前の別物の項目が2つ**ある。(A)`SidebarView.swift:22-23`: 「MENU」直下の項目、表示ラベルは大文字化されて「PROJECTS」、識別子は`harness.sidebar.home`、押すと`store.selectedSection = .home`(チャット/スタジオ画面)に戻る。(B)`SidebarIndex.swift:58-60`: プロジェクト一覧の直後にある行で、表示ラベルは**「All」/「すべて見る」であって「Projects」ではない**、識別子が`harness.sidebar.projects`、押すと`store.selectedSection = .projects`(`RootView.swift:77`で`ProjectLibraryView`を表示、ここに初めて「既存フォルダを追加」ボタンが存在する)。
+- 旧手順3の文面は識別子こそ正しく(B)を指していたが、添えた説明ラベル「Projects」は実際には(A)の表示文字列であり、(B)には存在しない。ラベルで"Projects"を検索すると(A)に加え`EmptyProjectView.swift:15`の見出しテキスト「Projects」等とも一致し`ambiguous`になる——Eden記録の「再試行: 「Projects」ラベルは ambiguous で拒否」と整合する。
+- `store.workspaceMode`が`.chat`のとき、`.home`は`EmptyProjectView`のチャット分岐(`EmptyProjectView.swift:9-13`、「チャットを始めましょう」のみでインポート導線が一切ない)を表示する——Eden記録の「画面読み上げはチャット一覧のまま」と整合する。
+- 結論: (A)と(B)の取り違えにより、手順3が実際には`.home`(チャット空き画面)へ遷移しており、`.projects`(`ProjectLibraryView`、「既存フォルダを追加」ボタンの所在)に一度も到達していなかった。`harness.projects.import`の`not_found`はコード上の実装ミスではなく、手順3の記述誤りによる経路の誤りだった。
+
+**修正**: 手順3の説明文を(B)の正しいラベル(「All」/「すべて見る」)に訂正し、(A)(`harness.sidebar.home`)を明示して「押さないこと」と警告、識別子限定での検索を指示、3bに画面見出しでの到達確認、3c・4bにスクリーンショット目視+座標クリックのフォールバックを追加した(上記、共通ブロックA参照)。これにより手順4(`harness.projects.import`)は3bの確認を満たしていれば必ず存在するはずである。次のlive再実行で3b・4が実際に通るかどうかは、ここではコード確認のみでは断定できない——再実行での確認が必要。
