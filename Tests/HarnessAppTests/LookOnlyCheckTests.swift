@@ -29,6 +29,10 @@ struct LookOnlyCheckTests {
         LookOnlyCheck.lost(before: screen, after: changes.reduce(screen) { $0.replacingOccurrences(of: $1.0, with: $1.1) }, elsewhere: elsewhere)
     }
 
+    /// 2026-12-25 mutation audit: `isAsked` was only ever tried with 「見た目だけ」; the two synonyms had no test of their own.
+    @Test(arguments: ["見た目だけ変えて", "外観だけ変えて", "デザインだけ変えて"])
+    func eachSynonymForTheLookTriggersTheCheck(request: String) { #expect(LookOnlyCheck.isAsked(request)) }
+
     @Test func anotherLookLosesNothing() {
         #expect(lost([(".font(.title)", ".font(.custom(\"HiraMinProN-W3\", size: 24)).foregroundStyle(Color(\"Ink\"))"), (".buttonStyle(.borderedProminent)", ".lookButton()"),
                       ("systemName: \"book\"", "systemName: \"book.closed\""), ("\\(book.title)", "\\(book.name)"), ("見本", "例"), ("// Button(\"古いボタン\")", "")]).isEmpty)

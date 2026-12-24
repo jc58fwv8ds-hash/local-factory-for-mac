@@ -107,9 +107,27 @@
 
 回帰テスト`aScreenKnownOnlyByItsNavigationTitleIsFound`を新設(dismissもNavigationStackも持たず、`.navigationTitle(`だけで画面と認識される`DetailScreen`を作り、それが未接続として検出されることを確認)。生存→検出を確認。
 
+### LostConfirmationCheck(専用テスト8件、2026-12-25追記、優先度リスト1件目)
+削除ボタンの判定(`destructiveButtons`: `role: .destructive`または`role: ButtonRole.destructive`)に1通りの変異を試行。
+
+| 変異 | 結果 |
+|---|---|
+| `(ButtonRole)?`の省略可能グループを外す | **検出できず**(既存テストは全て`.destructive`の短縮形のみで、`ButtonRole.destructive`という正式名を一度も書いていなかった) |
+
+回帰テスト`theRoleWrittenOutInFullIsFoundTheSameWay`を新設(`role: ButtonRole.destructive`と正式名で書かれたスワイプの削除ボタンでも、確認ダイアログの消失が同じく検出されることを確認)。生存→検出を確認。このヘルパー(`SwiftOutline.destructiveButtons`)は`LostConfirmationCheck`からのみ呼ばれている(他に影響する検出器なし)。
+
+### LookOnlyCheck(専用テスト7件、2026-12-25追記、優先度リスト1件目)
+「見た目だけ」の起動条件(`isAsked`: 「見た目」「外観」「デザイン」のいずれか+「だけ」)に1通りの変異を試行。
+
+| 変異 | 結果 |
+|---|---|
+| 「外観」「デザイン」の選択肢を外す | **検出できず**(既存テストは「見た目だけ」しか一度も試していなかった) |
+
+回帰テスト`eachSynonymForTheLookTriggersTheCheck`を新設(「見た目だけ」「外観だけ」「デザインだけ」の3通りすべてで`isAsked`が真になることを確認)。生存→検出を確認。
+
 ## 3. 実測
 
-- `swift test`(フィルタなし): 960 tests, 241 suites, 0 failures(新設6件+1引数追加を含む。監査開始前は954件)
+- `swift test`(フィルタなし): 962 tests, 241 suites, 0 failures(新設8件+1引数追加を含む。監査開始前は954件)
 - `HarnessCoreChecks`: 全項目✓
 - `./scripts/check_architecture.sh`: 22件指摘(既知基準どおり、今回の変更ファイルはどれも対象外)
 

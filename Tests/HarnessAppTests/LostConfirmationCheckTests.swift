@@ -71,6 +71,14 @@ import Testing
         #expect(found(row(Self.dialog, Self.swipe)).count == 1)
     }
 
+    /// Spelled out, not just the inferred short form (2026-12-25 mutation audit: dropping the `(ButtonRole)?` group from
+    /// `destructiveButtons`'s pattern passed every test in the suite, since none of them wrote the role out in full).
+    @Test func theRoleWrittenOutInFullIsFoundTheSameWay() throws {
+        let swipe = Self.swipe.replacingOccurrences(of: "role: .destructive", with: "role: ButtonRole.destructive")
+        let lost = try #require(found(row(swipe, Self.dialog)).first)
+        #expect(lost == .init(path: "Row.swift", line: 8, isInside: false))
+    }
+
     @Test func anAlertIsLostTheSameWay() {
         let alert = ".alert(\"削除しますか？\", isPresented: $isDeleting) { Button(\"削除\", role: .destructive) { onDelete(plant) } }"
         #expect(found(row(Self.swipe, alert)).count == 1)
