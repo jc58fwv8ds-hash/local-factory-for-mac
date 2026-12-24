@@ -18,8 +18,13 @@ app15（`swift build -c release`、コード署名・バンドル済み、SHA256
   3. その後、自分の手動 `codesign --force` が原因で Gatekeeper の「壊れているため開けません」に退行（Xcode のビルドが行う `RegisterExecutionPolicyException` を無効化していた）。`dd` をクリーン再ビルドして自己解消（以後、手動署名はしない）
   4. クリーン再ビルド後、`log stream` で `com.apple.TCC`／`testmanagerd` を張りながら1回だけ再試行し、ハングの間に起きていることを実測。結果: **`kTCCServiceDeveloperTool`（システム設定 > プライバシーとセキュリティ > 開発ツール）が、テスト対象アプリ本体（`local.harness.creation-studio`、app15）に許可されていない**ことが直接の原因（`syspolicyd` が確認し `authValue=0` で拒否、"does not allow prompting" のためダイアログも出ない）。Accessibility・Developer Mode・Gatekeeper はいずれも無関係だった
 - 2026-12-24 19:05 時点、利用者がシステム設定での追加操作を行ったが、監督側の TCC.db 確認でまだ反映されていない（`kTCCServiceDeveloperTool` に `local.harness.creation-studio` の行なし）。**利用者の操作待ちのまま、XCUITest の再試行は保留**
+- 2026-12-24 19:1x、利用者が開発ツールの許可を追加。`log stream`（`subsystem == "com.apple.TCC"`）を張ったまま再試行（3回）した実測:
+  - `kTCCServiceDeveloperTool` の拒否ログは**出なくなった**（前回まで明確に `authValue=0` で拒否・記録されていた）。この壁は解消したとみられる
+  - それでも**同じハングが継続**（336〜340秒、3回とも）
+  - ログに新しい拒否を発見: `identifier=com.apple.DTServiceHub`（Xcode 内蔵のテスト自動化ヘルパー、`com.apple.dt.Xcode` とは別の TCC 識別子。`responsible` は `/usr/libexec/sshd-keygen-wrapper` 経由）が `kTCCServiceListenEvent`（入力監視。Accessibility とは別カテゴリ）で `authValue=0`（拒否）、`authReason=4`
+  - 2026-12-24 19:3x 時点、この許可は利用者本人のシステム設定操作が必要なため、監督から利用者へ報告済み。**まだ確認していない（許可待ち）**
 
-この節は実測のログであり、GUI 操作そのものではない。
+この節は実測のログであり、GUI 操作そのものではない。やり直し（①②③④）とGUI残りの実画面確認は、どちらもまだ「できた」とは言えない。
 
 ## 1. 最初の実行の結果（確定。書き換えない）
 
