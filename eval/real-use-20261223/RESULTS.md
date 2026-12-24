@@ -12,8 +12,12 @@ app15（`swift build -c release`、コード署名・バンドル済み、SHA256
 
 - 座標クリック（`probe.dylib` 経由）: シートは確かに開く（`windows` コマンドで `SheetPresentationWindow visible=1 {{430, 182}, {700, 780}}` を確認）が、`shot`（スクリーンショット）をシートが開いている間に呼ぶと `probe.dylib` 内の配列範囲外アクセスで**確実にクラッシュする**（再現2回、クラッシュレポート3件を `diag/` に保存）。スクリーンショットなしの座標推定では、候補行・開始ボタンへのクリックが届かなかった（`workspace.json` の会話件数が変化せず）
 - ①（中断と再開）の最初の依頼送信でも、②と同一のシートが開くことを実測で確認済み。①②③④ すべてが同じ壁に当たる見込み
-- XCUITest（macOS UI テスト）に切り替えて作り直したが、`Operate-Runner (PID) encountered an error (The test runner hung before establishing connection.)` で6分弱のタイムアウト。原因を `testmanagerd` のログと `DevToolsSecurity -status` で特定: **macOS の Developer Mode が無効**（システム全体の設定で、個々の権限とは別）
-- 2026-12-24 16時台、Accessibility 権限は利用者側で付与済みを確認（`osascript` で確認）。画面収録（Screen Recording）権限は未付与。Developer Mode は未有効化（`sudo DevToolsSecurity -enable` または「システム設定」で有効化でき、多くの場合再起動が必要）。これは利用者の判断・操作待ち
+- XCUITest（macOS UI テスト）に切り替えて作り直したが、`Operate-Runner (PID) encountered an error (The test runner hung before establishing connection.)` で6分弱のタイムアウト。1変数ずつ切り分けた:
+  1. Accessibility 権限（`osascript` で確認）→ 2026-12-24 16時台に利用者が付与。改善せず
+  2. Developer Mode（`DevToolsSecurity -status`）→ 利用者が `enabled` に。改善せず（同じ337秒のハング）
+  3. その後、自分の手動 `codesign --force` が原因で Gatekeeper の「壊れているため開けません」に退行（Xcode のビルドが行う `RegisterExecutionPolicyException` を無効化していた）。`dd` をクリーン再ビルドして自己解消（以後、手動署名はしない）
+  4. クリーン再ビルド後、`log stream` で `com.apple.TCC`／`testmanagerd` を張りながら1回だけ再試行し、ハングの間に起きていることを実測。結果: **`kTCCServiceDeveloperTool`（システム設定 > プライバシーとセキュリティ > 開発ツール）が、テスト対象アプリ本体（`local.harness.creation-studio`、app15）に許可されていない**ことが直接の原因（`syspolicyd` が確認し `authValue=0` で拒否、"does not allow prompting" のためダイアログも出ない）。Accessibility・Developer Mode・Gatekeeper はいずれも無関係だった
+- 2026-12-24 19:05 時点、利用者がシステム設定での追加操作を行ったが、監督側の TCC.db 確認でまだ反映されていない（`kTCCServiceDeveloperTool` に `local.harness.creation-studio` の行なし）。**利用者の操作待ちのまま、XCUITest の再試行は保留**
 
 この節は実測のログであり、GUI 操作そのものではない。
 
