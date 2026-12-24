@@ -42,7 +42,8 @@ import Testing
     func otherFieldsAreLookedAtToo(field: String) { #expect(found(sheet(field)) == ["note"]) }
 
     @Test(arguments: ["store.add(name: name, interval: Int(interval), note: note)", "plant.note = note; save(name, interval)",
-                      "save(name, interval, self.note)", "save(name, interval, \"メモ: \\(note)\")", "if !note.isEmpty { save(name, interval) }"])
+                      "save(name, interval, self.note)", "save(name, interval, \"メモ: \\(note)\")", "if !note.isEmpty { save(name, interval) }",
+                      "if note == \"\" { return }\nsave(name, interval)"])
     func contentThatIsUsedIsLeftAlone(use: String) { #expect(found(sheet(use: use)).isEmpty) }
 
     /// Handed on as a binding, watched, or no field at all: somebody else may read it.

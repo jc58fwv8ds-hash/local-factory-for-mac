@@ -89,26 +89,34 @@
 
 回帰テスト`diagnosticsOnlyReportsWhatThisRunAdded`を新設(保存対象外のファイルは報告しない、前から同じ個数あった場合は報告しない、この実行で新しく増えた場合は報告する、の3点を確認)。生存→検出を確認。
 
+### UnreadInputCheck(専用テスト60行・6件、2026-12-25追記)
+「`==`比較は代入ではない」の除外(`begins(#"\s*=(?!=)"#)`の`(?!=)`)に1通りの変異を試行。
+
+| 変異 | 結果 |
+|---|---|
+| `(?!=)`否定先読みを外す | **検出できず**(既存テストは`note == ...`のような比較で読まれる場面を一度も作っていなかった) |
+
+この変異は安全側(誤って「未使用」と過剰検出するだけで、虚偽完了の見逃しにはならない)だが、誤検出がFactoryに不要な「直し」をさせる形の副作用があるため、回帰テストを追加。`contentThatIsUsedIsLeftAlone`に`"if note == \"\" { return }\nsave(name, interval)"`を追加し、生存→検出を確認。
+
 ## 3. 実測
 
-- `swift test`(フィルタなし): 959 tests, 241 suites, 0 failures(新設5件を含む。監査開始前は954件)
+- `swift test`(フィルタなし): 959 tests, 241 suites, 0 failures(新設5件+1引数追加を含む。監査開始前は954件)
 - `HarnessCoreChecks`: 全項目✓
 - `./scripts/check_architecture.sh`: 22件指摘(既知基準どおり、今回の変更ファイルはどれも対象外)
 
 ## まとめ
 
-専用テストが無く実インシデント由来の検出器3件(`BundledPromptCheck`・`PictureCheck`・`UncompiledFileCheck`)を全て変異監査した。加えて、データ損失に関わる専用テストあり検出器2件(`StoredDataCheck`・`LostObjectChangeCheck`)へ抜き取り監査を拡張した。計18通りの変異のうち13通りは既存テストが検出、5通りは生存(ギャップ)——いずれも回帰テストを新設して検出を確認済み(`PictureCheck`の1件は監督判断でNO優先・不合格側に確定)。インフラ4件は検出器ではないため対象外。残り18件(専用テストあり、今回未監査)への変異監査は未実施(費用対効果と時間の都合)。
+専用テストが無く実インシデント由来の検出器3件(`BundledPromptCheck`・`PictureCheck`・`UncompiledFileCheck`)を全て変異監査した。加えて、データ損失・虚偽完了に関わる専用テストあり検出器3件(`StoredDataCheck`・`LostObjectChangeCheck`・`UnreadInputCheck`)へ抜き取り監査を拡張した。計19通りの変異のうち13通りは既存テストが検出、6通りは生存(ギャップ)——いずれも回帰テストを新設して検出を確認済み(`PictureCheck`の1件は監督判断でNO優先・不合格側に確定)。インフラ4件は検出器ではないため対象外。残り17件(専用テストあり、今回未監査)への変異監査は未実施(費用対効果と時間の都合)。
 
 ## 4. 残作業(未監査、優先度つき)
 
-今回のデータ損失系2件への抜き取りで、「専用テストあり」でも実際にギャップが見つかる(`heir()`の型一致、公開エントリポイントそのものの無テスト)ことを確認した。以下、未監査の18件を同じ観点(データ損失・金銭/安全に近いもの優先)で並べる。着手は次工程の判断による。
+今回のデータ損失系3件への抜き取りで、「専用テストあり」でも実際にギャップが見つかる(`heir()`の型一致、公開エントリポイントそのものの無テスト、`==`比較の誤判定)ことを確認した。以下、未監査の17件を同じ観点(データ損失・金銭/安全に近いもの優先)で並べる。着手は次工程の判断による。
 
-1. `UnreadInputCheck`(2026-12-24、データ関連): 未監査
-2. `MeasuredLookCheck`(2026-12-24): 未監査
-3. `UnopenedScreenCheck`(2026-12-24): 未監査
-4. `LostConfirmationCheck`・`LookOnlyCheck`・`UnshownButtonShapeCheck`・`UnshownToolbarCheck`(いずれも2026-12-23): 未監査
-5. `RequestCheck`・`LostFunctionCheck`(2026-12-24、330行・126行の専用テストで精読済み、変異は未実施): 優先度低(既に読み込みで深さを確認済みのため)
-6. `BackgroundCallbackCheck`・`DuplicateLiteralKeyCheck`・`MissingResourceCheck`(2026-11-11/11-12): 未監査
-7. `StepCheck`・`UnfinishedCodeCheck`・`TypeCheckTimeoutHints`(2026-11-16/11-17/11-23): 未監査
+1. `MeasuredLookCheck`(2026-12-24): 未監査
+2. `UnopenedScreenCheck`(2026-12-24): 未監査
+3. `LostConfirmationCheck`・`LookOnlyCheck`・`UnshownButtonShapeCheck`・`UnshownToolbarCheck`(いずれも2026-12-23): 未監査
+4. `RequestCheck`・`LostFunctionCheck`(2026-12-24、330行・126行の専用テストで精読済み、変異は未実施): 優先度低(既に読み込みで深さを確認済みのため)
+5. `BackgroundCallbackCheck`・`DuplicateLiteralKeyCheck`・`MissingResourceCheck`(2026-11-11/11-12): 未監査
+6. `StepCheck`・`UnfinishedCodeCheck`・`TypeCheckTimeoutHints`(2026-11-16/11-17/11-23): 未監査
 
 DONE
