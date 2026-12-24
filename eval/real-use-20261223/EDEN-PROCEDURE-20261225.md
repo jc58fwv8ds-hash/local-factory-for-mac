@@ -58,7 +58,14 @@
 30. 操作: 共通ブロックAの手順1を再実行してapp15を開き直す
 31. 操作: サイドバーで`redo-1a`のプロジェクト(ゴミ箱に移動していないので一覧にあるはず)を選ぶ
 32. 確認: 直前の会話・中断の有無が画面でわかるか記録する(**判定材料**: PREREGISTRATION.md①「記録だけ」の項目。合否には数えない)
-33. 操作: CHAT入力欄に「続けて」とだけ入力して送信ボタン(状況により`harness.command.submit`または`harness.composer.autopilot`。⚠️要初回確認でどちらが出るか)をAXPressする
+33. 操作: CHAT入力欄に「続けて」とだけ入力して送信ボタン(識別子`harness.command.submit`。再起動後は`autopilotSelected`が`false`に戻るため常にこの識別子になる。コード確認済み、⚠️解消)をAXPressする
+33b. 確認: 「書き込み先を選ぶ」シート(識別子`harness.chat-autopilot.sheet`)が**再び**開くこと(「続けて」はAUTOPILOTの継続と認識されても、書き込み先の選び直しは一度挟む設計。コード確認済み: `WorkspaceStore+Autopilot.swift`の`carriesOnFromReport`→`WorkspaceStore+ChatAutopilot.swift`の`chooseAutopilotDestination()`)
+33c. 確認: シート内の候補行をすべて読み取り、各行の経路(path)テキストを記録する
+33d. 確認: `/Users/yuta/local-factory-evidence-20261224/accept/redo-1a/ShokubutsuMizuyariKanriSuru4`と**完全一致**する経路の候補が**ちょうど1件**あることを確認する。0件または2件以上なら停止して報告し、以降の操作をしない
+33e. 操作: その1件の候補行(識別子`harness.chat-autopilot.candidate.<その候補のUUID>`)をAXPressする
+33f. 確認: シート上部の確認表示の経路テキストが手順33dと完全一致すること
+33g. 操作: 「開始」ボタン(識別子`harness.chat-autopilot.start`)をAXPressする
+33h. 確認: シートが閉じ、残りのファイルの変更が再開したことが会話欄の進行表示でわかること
 34. 確認: 最後まで進み、会話欄に完了の報告が出ること(**判定材料**: PREREGISTRATION.md①基準4「最後まで進み、Factoryの外でもビルドできる」の前段。ビルド確認自体はClaude側が`redo-1a`フォルダに対して直接実行する)
 35. 操作: 共通ブロックC(手順24〜25)を実行する
 
@@ -72,7 +79,8 @@
 40. 操作: 共通ブロックAの手順1を再実行してapp15を開き直す
 41. 操作: サイドバーで`redo-1b`のプロジェクトを選ぶ
 42. 操作: 共通ブロックBの手順17〜23を実行する(「書き込み先を選ぶ」シートが1bの時点でまだ出ていなければ、ここで依頼の続きから発生する)
-43. 操作: CHAT入力欄に「続けて」とだけ入力して送信ボタンをAXPressする
+43. 操作: CHAT入力欄に「続けて」とだけ入力して送信ボタン(識別子`harness.command.submit`。1aと同じ理由で常にこの識別子)をAXPressする
+43b〜43h. 操作/確認: 1aの33b〜33h(「書き込み先を選ぶ」シートの再選択〜「開始」〜再開確認)と同じ手順を、`redo-1b`の経路で実行する
 44. 確認: 最後まで進むこと(**判定材料**: PREREGISTRATION.md①基準4の前段。1aと同じく判定はClaude側で実施)
 45. 操作: 共通ブロックCを実行する
 
@@ -188,7 +196,14 @@ open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.
 ## 初回実行前に確認が必要な箇所(⚠️フラグ、コードから推測・未実機確認)
 
 1. 手順9・13: 「CHAT」「AUTOPILOT」ボタンは`accessibilityIdentifier`が設定されておらず、ラベルテキストでの検索になる(`Sources/HarnessApp/Views/StudioView+Head.swift`・`CommandComposer+Modes.swift`で確認したコード上の実装。実機のAX読み取りでラベルがそのまま見えるかは初回に確認要)
-2. 手順33: 「続けて」送信時のボタン識別子が`harness.command.submit`か`harness.composer.autopilot`かは、その時点でAUTOPILOTモードが維持されているかによる。初回実行時にAX読み取りで実際の識別子を確認し、以降のケースに反映すること
-3. 手順8: 新規フォルダ取り込み時の通知文言(「登録済みの…を開きました」ではなく新規取り込み相当の文言)の正確な文字列は未確認。プロジェクト名と経路の一致で代替確認してよい
+2. 手順8: 新規フォルダ取り込み時の通知文言(「登録済みの…を開きました」ではなく新規取り込み相当の文言)の正確な文字列は未確認。プロジェクト名と経路の一致で代替確認してよい
 
-これら3点は、1a(最初のケース)の実行時に実測し、本書を更新してから2件目以降に進めること。
+これら2点は、1a(最初のケース)の実行時に実測し、本書を更新してから2件目以降に進めること。
+
+### 解消済み(コード確認のみで解決、2026-12-25)
+
+旧項目2「手順33の送信ボタン識別子」はコード追跡で解消した。根拠:
+- `autopilotSelected`(`Sources/HarnessApp/Views/CommandComposer.swift:17`)は永続化されない素の`@State var`で、既定値`false`。アプリを再起動すると新しいビューが既定値から作られるため、再起動後に「AUTOPILOT」ボタンを押し直さない限り必ず`false`。
+- 送信ボタンの`accessibilityIdentifier`(`CommandComposer+Modes.swift:46-48`)は`autopilotIsOn && !store.isGenerating`だけで決まり、`autopilotIsOn`は`autopilotSelected`に依存する(同ファイル11-13行目)。よって手順33・43では常に`harness.command.submit`になる。`harness.composer.autopilot`が出ることはない(再起動後、AUTOPILOTを明示的に再選択しない限り)。
+- ただしボタンを押したときの**挙動**は識別子と独立で決まる。`submit()`(`CommandComposer+Modes.swift:18-30`)は`asksWhereToWrite`を`autopilotIsOn`より先に見ており、`asksWhereToWrite`は`store.carriesOnFromReport`(`AutopilotRun.swift:81-85`)が真なら`autopilotIsOn`が偽でも真になる。`carriesOnFromReport`は「直前の中断を告げる文に「続けて」と書` の一節が最後のassistant発言に含まれ、かつ入力が`CodeChatIntent.isContinue`(「続けて」等)である」ことを条件にする。中断を告げる文は`tellStoppedRuns()`(`AutopilotRun.swift:64-77`、呼び出しは`WorkspaceStore.swift:288`でアプリ起動のたびに自動実行)が必ずこの一節を含めて書くため、1a・1bの手順33・43は必ずこの経路を通る。
+- 結果、手順33・43を押すと`store.chooseAutopilotDestination()`が呼ばれ、「書き込み先を選ぶ」シートが**もう一度**開く(`WorkspaceStore+ChatAutopilot.swift:12-37`)。これは元の手順書になかった工程で、**この監査で見つけた手順の抜け**として本書の手順33b〜33h・43b〜43hに追加済み。候補選択→「開始」を経て`startChatAutopilot`(同ファイル57-99行目)が`choice.continues`を見て`autopilotContinuation(of:)`から続きを再開する(新規に計画を立て直すのではなく、保存済みの計画・書き終わったファイルを引き継ぐ設計。`AutopilotRun.swift`の`AutopilotRequests.startsRun`・`rest(of:)`参照)。
