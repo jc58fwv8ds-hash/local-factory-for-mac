@@ -15,9 +15,19 @@
 1. 操作: `open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.app"` を実行する(通常起動。④のみ別の起動コマンドを使う。下記「④専用の起動」参照)
 2. 確認: アプリのウィンドウが前面に出ていること(AX読み取りでルート要素`harness.root`が存在)
 3. 操作: サイドバー左列、「MENU」見出しの直下にラベル「PROJECTS」(識別子`harness.sidebar.home`、`Sources/HarnessApp/Views/SidebarView.swift:22-23`)という項目があるが、**これは押さないこと**。これは`.home`(スタジオ/チャット画面)に戻るだけの別物で、ラベルが似ているため混同しやすい。本当に押すべきなのは、サイドバー下側・プロジェクト一覧の直後にある行で、**表示ラベルは「Projects」ではなく「All」(数字欄)と「すべて見る」(名前欄)である**(識別子`harness.sidebar.projects`で一意に特定する。`Sources/HarnessApp/Views/SidebarIndex.swift:58-60`)。
-3a. 操作: まず識別子`harness.sidebar.projects`でAXPressを1回試す(無害なので試行自体はしてよい)。
+3a. 操作: まず識別子`harness.sidebar.projects`でAXPressを1回試す(無害なので試行自体はしてよい。製品側は2026-12-25にAXPress転送の不具合を修正済み(後述)だが、app15は未再ビルドのため今回はこの修正の効果は出ない)。
 3b. 確認: サイドバーのその行が選択状態(白地)になり、かつメイン画面の見出しが「Projects — Library」になっていること(`ProjectLibraryView.swift:52`)。
-3c(**2026-12-25 live実行で2回とも`no_effect`。原因判明につき、これを手順3の正規の操作とする。根拠は末尾「2026-12-25 live実行②: 手順3でAXPressが効かない理由」参照**): 3bの確認に通らない場合、スクリーンショットを撮り、サイドバー下部・プロジェクト一覧(ケース開始直後は0件なので一覧の先頭)にある「All / すべて見る」の行を目視で特定し、**実際のマウスクリック(AXPressではない)**でその行の中心座標をクリックする。再度3bを確認する。
+
+**2026-12-25 live実行③: 真因はAXPress転送ではなく、行がそもそも画面外にあったこと。** `EDEN-RESULT-20261225.md`によると、`harness.sidebar.projects`のframeは`y=6443`で画面外、原因はサイドバーのチャット一覧が約80行あり、その末尾にこの行があるため。AXSelected・スクロールバー・ドラッグ・ホイールのいずれを試してもframeは不変(=スクロール操作がScrollViewに届いていない)。3bの確認に通らない場合は、製品を変えずに以下の優先順で試す(「All」行を先頭へ移す製品変更は最後の手段、今回は行わない)。
+
+3c(**別導線、まずこれを試す**): 操作: サイドバー左列・「MENU」見出しの中、スクロールに影響されない固定位置にある「Apps」(識別子`harness.sidebar.apps`、`Sources/HarnessApp/Views/SidebarView.swift:28`)をAXPressする。
+3d. 確認: メイン画面が「Apps」ライブラリ(`AppleAppLibraryView`)に切り替わったこと。
+3e. 確認: 画面に実際のアプリのグリッドではなく、「プロジェクトにXcodeのソースフォルダを接続すると、ここへ並びます。」という文言と「プロジェクトを開く」というテキストリンクが出ていること(`Sources/HarnessApp/Views/AppleAppLibraryView.swift:98-102`。これは`store.appleAppSources`が空、つまりソースフォルダ付きのプロジェクトがまだ1つもない場合だけ出る。アプリのグリッドが出ている場合はこの導線が使えないので3hへ進む)。
+3f. 操作: 「プロジェクトを開く」(識別子なし、ラベルのみ。この画面には他に同名の要素がないため一意)をAXPressする。
+3g. 確認: 3bと同じく、メイン画面の見出しが「Projects — Library」になっていること。通れば手順4へ進む。
+3h(**フォールバック、3e・3gが通らない場合のみ**): サイドバーのスクロール可能領域(`SidebarIndex.swift`の`ScrollView`。`harness.sidebar.projects`の祖先としてAX上で辿れる、role `AXScrollArea`相当の要素)自体のframeをAXで読み取り、次の2つを順に試す: (1)`harness.sidebar.projects`の要素に対して`AXScrollToVisible`(またはEden側で使える同等の「要素を可視範囲に入れる」アクション)を直接実行する——これはAXPressとは別のアクションで、ジェスチャー転送の問題を受けない。(2)それでも動かない場合、スクロール領域自体のframe内の座標(サイドバー全体ではなく、この`ScrollView`の矩形の中心)を使って実スクロール(マウスホイール)を再試行する——これまでの試行がサイドバー全体や別の矩形を対象にしていた可能性があるため、座標をこのScrollView自体に絞り直す。
+3i. 確認: `harness.sidebar.projects`のframeが画面内(ウィンドウの高さの範囲内)に入ったこと。入ったら3a〜3bをやり直す。
+3j(**ここまで全て通らない場合**): 停止して報告する。「All」行を先頭へ移す製品変更は監督の判断を仰ぐこと——ここでは行わない。
 4. 操作: 「既存フォルダを追加」(識別子`harness.projects.import`、`Sources/HarnessApp/Views/ProjectLibraryView.swift:55-56`。3bの確認が通っていれば必ず存在する)をAXPressする
 4b(フォールバック、識別子・ラベルどちらのAXPressも`not_found`/`no_effect`の場合のみ): スクリーンショットを撮り、「Projects — Library」見出し右側にある2つのテキストリンクのうち左(「既存フォルダを追加」)の中心座標をクリックする。
 5. 確認: macOS標準のファイル選択パネルが開いたこと
@@ -241,3 +251,16 @@ Eden実行記録: 手順3(`harness.sidebar.projects`をAXPress)は「verified、
 **結論・正しい操作経路**: 識別子でのAXPressは試してよいが、`no_effect`なら**実クリック(スクリーンショットで中心座標を特定してクリック)を正規の操作とする**。手順3(3a〜3c)をこの通りに更新し、同じ`IndexRow`経由の手順11(`harness.sidebar.new-project`)にも同じ注記と実クリックへの切り替えを先回りで追加した。他のケース(②③④)で後から出てくる既存プロジェクト行の選択(`harness.sidebar.project(id)`、`ProjectSidebarRow`経由)はこの問題の対象外——識別子がボタンに直接付いているため、AXPressは通常どおり機能するはずである。
 
 **製品コード側の恒久修正(2026-12-25、監督承認により適用。再ビルド・再インストールはEden現行手順(実クリック経路)の結果が出るまで保留)**: `SidebarIndex.swift`の`IndexRow`に`identifier: String?`を追加し、`Button`に`.buttonStyle(.plain)`直後・`indexRowGround`より**前**に`.accessibilityIdentifier(identifier ?? "")`を適用するよう変更(`ProjectSidebarRow`と同じ配置)。呼び出し側(「All」/「すべて見る」行・「New」行)は`.accessibilityIdentifier(...)`の後置ではなく`identifier:`引数で渡すよう変更。これにより`harness.sidebar.projects`・`harness.sidebar.new-project`の識別子は`sandCrumble()`のジェスチャー付きラッパーの外ではなく`Button`自体に乗るようになり、合成AXPressがそのまま`action`へ転送されるはずである。`swift test`(964/241/0 failures)・`HarnessCoreChecks`(全項目✓)・`check_architecture.sh`(22件、既知どおり)で退行なしを確認済み。ソースへのコミットのみ行い、動いているapp15の再ビルド・再インストールは行っていない——Edenの今回のやり直し実行の測定条件(実クリック経路)を変えないため。次にapp15を再ビルド・再インストールする機会に、この修正によってAXPressが手順3・11で直接通るようになるかを確認すること(通れば3a/3cや11の実クリック注記は不要になる可能性があるが、それは再ビルド後に判断する)。
+
+### 2026-12-25 live実行③: 実クリックでも手順3が進まない——真因は画面外、別導線で製品を変えずに回避
+
+実クリック経路(上記live実行②の対応)を試したEdenの代替経路調査により、`EDEN-RESULT-20261225.md`で新しい事実が判明した: `harness.sidebar.projects`の要素は存在するが、そのframeが`y=6443`で**ウィンドウの表示範囲外**にある。原因はサイドバーのチャット一覧(`SidebarIndex.swift:54-57`の`ForEach(store.modeRecords...)`)が約80行あり、「All」/「すべて見る」行(58-60行目)・「New」行(61-65行目)がその**末尾**に置かれているため。AXSelected属性の確認、スクロールバー操作、ドラッグ、マウスホイールのいずれを試してもframeは変化しなかった——スクロール操作そのものがこのSwiftUI `ScrollView`(AppKitの`NSScrollView`を裏に持つ)に届いていないことを示す。これはlive実行②で見つけたAXPress転送の問題(ジェスチャー付きラッパーが合成AXPressを吸収する)とは**別の、独立した問題**であり、live実行②の修正(上記、ソースのみ適用済み)だけでは解決しない——行が画面内に無ければ、識別子が正しく`Button`に付いていても、AXPressにせよ実クリックにせよ、そもそも押す対象の座標が存在しない。
+
+監督の指示により、製品(サイドバーの並び順)を変えずに以下の経路で回避する(手順3a〜3jに反映済み):
+
+1. **別導線(最優先)**: サイドバー上部の固定メニュー(`SidebarView.swift:15-39`、スクロール対象外)にある「Apps」(`harness.sidebar.apps`)経由で`AppleAppLibraryView`を開き、まだソースフォルダ付きプロジェクトが無い場合に出る「プロジェクトを開く」テキストリンク(`AppleAppLibraryView.swift:98-102`、`store.appleAppSources`が空の時だけ表示)を押す。これは`store.selectedSection = .projects`を直接呼ぶ、「All」行とは完全に独立したコードパスで、スクロール問題の影響を受けない。既存のソースフォルダ付きプロジェクトが無いこと(今回のケースでは、この回のEden実行はまだ1件も`redo-*`フォルダを取り込めていないはずなので、満たされている可能性が高い)が前提。
+2. **スクロール領域を特定しての再試行(フォールバック)**: 「All」行の祖先となるAXのスクロール領域(role `AXScrollArea`相当)自体のframeを特定し、(a)要素自体への「可視範囲に入れる」専用アクション(`AXScrollToVisible`相当。AXPressとは別のアクションなので、live実行②のジェスチャー吸収問題を受けない)を試し、だめなら(b)そのスクロール領域自体の矩形内の座標(サイドバー全体や無関係な矩形ではなく)でホイール操作を再試行する——これまでの試行が正しい矩形を対象にしていなかった可能性があるため。
+3. **検索欄で絞る(不採用)**: 検討したが、`SidebarIndex.body`(`SidebarIndex.swift:14-30`)は検索文字列が非空のとき分岐が丸ごと`found`(検索結果専用の表示)に切り替わり、「All」/「New」行自体が存在しなくなる(`else if !search.isEmpty { found } else { switch ... default: projects }`)。検索欄を使っても「All」行には到達できないため、この案は採用しなかった。
+4. **「All」行を先頭へ移す製品変更**: 監督の指示どおり最後の手段とし、今回は行わない。上記1・2で解決しない場合に改めて判断を仰ぐ。
+
+**別件の気付き(今回は対象外、製品は変更していない)**: `Sources/HarnessApp/Views/AppleAppTile.swift:37-40`にも、live実行②と同じ形(`.sandCrumble(...)`の後に`.accessibilityIdentifier(HarnessAccessibilityID.appTile(...))`を外側から付ける)があるのを見つけた。今回の実使用テスト①〜④のどの手順でもこの識別子は使わないため、このセッションでは直さなかった。同種の修正が必要になった場合のために記録しておく。
