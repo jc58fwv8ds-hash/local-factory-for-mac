@@ -25,11 +25,13 @@ public enum PictureCheck {
         verdict(reply) == true
     }
 
-    /// true for MATCH: YES, false for MATCH: NO, nil when the reply says neither (not a pass).
+    /// true for MATCH: YES, false for MATCH: NO, nil when the reply says neither (not a pass). A reply that says both
+    /// (2026-12-25, monitor's decision) is not a pass: this check exists to catch false completions, so an ambiguous
+    /// reply must not be read as a success.
     public static func verdict(_ reply: String) -> Bool? {
         let text = reply.uppercased().replacingOccurrences(of: " ", with: "")
-        if text.contains("MATCH:YES") { return true }
         if text.contains("MATCH:NO") { return false }
+        if text.contains("MATCH:YES") { return true }
         return nil
     }
 

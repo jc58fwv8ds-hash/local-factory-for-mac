@@ -49,9 +49,10 @@ struct MediaCompletionTests {
         #expect(PictureCheck.Outcome.unchecked.note.contains("確かめられませんでした"))
     }
 
-    /// A reply that says both wins toward the pass, not the fail (2026-12-25 mutation audit: swapping which is checked
-    /// first passed the test above, since neither line there says both).
-    @Test func aReplyThatSaysBothIsAPass() {
-        #expect(PictureCheck.verdict("MATCH: YES\nMATCH: NO") == true)
+    /// A reply that says both wins toward the fail, not the pass (2026-12-25, monitor's decision: this check exists to
+    /// catch false completions, so an ambiguous reply must not be read as a success. Mutation audit: swapping which is
+    /// checked first passed the earlier test above, since neither line there says both).
+    @Test func aReplyThatSaysBothIsNotAPass() {
+        #expect(PictureCheck.verdict("MATCH: YES\nMATCH: NO") == false)
     }
 }
