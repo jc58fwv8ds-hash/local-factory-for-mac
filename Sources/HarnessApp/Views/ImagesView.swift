@@ -7,6 +7,7 @@ struct ImagesView: View {
     @Bindable var works: WorksModel
     @State private var text = ""
     @State private var model = ""
+    @AppStorage(ImageSize.settingKey) private var size = ImageSize.defaultSize
 
     private var settings: PurposeModelSettings { store.purposeSettings }
     private var hasModel: Bool { !settings.catalog.options(for: .image).isEmpty }
@@ -21,6 +22,7 @@ struct ImagesView: View {
                     if works.make(text, isVideo: false, in: store) { text = "" }
                 } options: {
                     if hasModel { WorkModelChoice(purpose: .image, settings: settings, chosen: $model) }
+                    FactoryChoice(label: "サイズ", options: ImageSize.choices.map { ($0, $0) }, selection: $size)
                 }
                 note
                 ForEach(groups) { group in

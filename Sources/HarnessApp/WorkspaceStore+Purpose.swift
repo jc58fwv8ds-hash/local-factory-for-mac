@@ -105,7 +105,11 @@ extension WorkspaceStore {
         library.updateSelectedProject { $0.conversation.append(message) }
         persist()
         let change = ImageChange(id: message.id, instruction: text, isVideo: isVideo)
-        if !isVideo { change.personPicture = visualAttachments.items.first?.data }; change.face = (project.id, visualAttachments.items.first?.data)
+        if !isVideo {
+            change.personPicture = visualAttachments.items.first?.data
+            change.size = UserDefaults.standard.string(forKey: ImageSize.settingKey) ?? ImageSize.defaultSize
+        }
+        change.face = (project.id, visualAttachments.items.first?.data)
         if isVideo {
             change.referenceImage = visualAttachments.items.first?.data
             change.keyframeImages = visualAttachments.items.dropFirst().map(\.data)
@@ -268,8 +272,9 @@ extension WorkspaceStore {
             // The clip lasts as long as the voice (2026-11-08: a 12-second line in a 10-second clip lost its last words).
             let voiced = await speech.asyncMap(Self.seconds(of:))
             let clipSeconds = voiced.flatMap { $0 }.map { max(seconds ?? 0, Int($0.rounded(.up)) + 1) } ?? seconds
+            let size = change.isVideo ? ImageSize.dimensions(of: ImageSize.defaultSize) : ImageSize.dimensions(of: change.size)
             let options = ImageGenerationOptions(seed: change.seed, seconds: clipSeconds, image: reference, audio: speech, keyframes: keyframes,
-                                                 face: reference == nil ? nil : Self.originalFace(change))
+                                                 face: reference == nil ? nil : Self.originalFace(change), width: size.width, height: size.height)
             if let longScenes, let command = option.longCommand {
                 try await makeLongVideo(command, scenes: longScenes, option: option, prompt: prompt, instruction: change.instruction,
                                         output: output, image: reference, seed: change.seed, writer: writer, voice: change.voiceFile)

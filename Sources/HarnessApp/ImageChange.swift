@@ -36,6 +36,8 @@ final class ImageChange: Identifiable {
     var script = ""
     /// The seed it was made with; a follow-up that changes this output uses it again.
     var seed = Int.random(in: 1...999_999)
+    /// A picture's size, chosen beside the input field (2026-12-24); a video keeps the model's own shape.
+    var size = ImageSize.defaultSize
     /// A video request (2026-10-19): the same flow with the 動画を作る model, saved as .mp4.
     let isVideo: Bool
     var purpose: ModelPurpose { isVideo ? .video : .image }
