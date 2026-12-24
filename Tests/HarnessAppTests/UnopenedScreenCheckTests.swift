@@ -66,6 +66,15 @@ import Testing
     ])
     func aScreenThatIsOpenedIsLeftAlone(more: String) { #expect(found(more: more).isEmpty) }
 
+    /// A screen known only by its navigation title, with neither a dismiss nor a stack of its own, still counts (2026-12-25
+    /// mutation audit: dropping the `.navigationTitle` branch of `isScreen` passed every test above, since all of them used
+    /// a screen with `dismiss` or a `NavigationStack` instead).
+    @Test func aScreenKnownOnlyByItsNavigationTitleIsFound() throws {
+        let titled = "struct DetailScreen: View {\n    let plant: Plant\n    var body: some View { Text(plant.name).navigationTitle(\"詳細\") }\n}\n"
+        let finding = try #require(found(add: Self.add + titled).first)
+        #expect(finding.screen == "DetailScreen" && finding.opener == "ContentView.swift")
+    }
+
     /// A part of a screen is no screen; a file the run did not write is not looked at.
     @Test func onlyTheScreensOfTheRunCount() {
         #expect(found(add: Self.add + "struct NoteLine: View { let note: String; var body: some View { Text(note) } }").isEmpty)
