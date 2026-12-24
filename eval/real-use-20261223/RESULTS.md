@@ -54,9 +54,30 @@ CPU は平均3〜17.5%、60秒平均の最大は40.3%（②）、停止後は0.6
 
 **(c)(f)(g1) は、2026-12-23 の最初の実行の不合格を見てから設計・実装したもので、今回の表の結果には影響していない（まだ実アプリで試していないため）。**
 
+## 0.1 シートが写らない問題の切り分け（コード側。2026-12-24 追記）
+
+`probe.dylib` はこのセッションにソースがなく（前回セッションの成果物のみ）、中を直せない。`windows` コマンドでの実測により、`ChatAutopilotSheet` は本物の別ウィンドウ（`SheetPresentationWindow`、`{{430, 182}, {700, 780}}`、`visible=1`）であることを確認済み——「独立ウィンドウにならない」のではなく、**probe の `shot` がメインウィンドウしか描画しない**ことが原因（`shot` を出す前後で main window だけが一貫して 1440x1017 のまま返る。シートのサイズ 700x780 は `ChatAutopilotSheet.swift` の `.frame(width: 700, height: 780)` と一致し、別窓であることの傍証にもなる）。
+
+とった対応: probe を直さず、**XCUITest（`accept/mac-ui/`）側で、ラベルではなく識別子でシートの要素を掴む**ようにした。
+
+- アプリ側のコード修正（コミット `8aaa69f`）: `書き込み先を選ぶ` の候補行に名前以外の識別子がなかった（名前は同じウィンドウの別の場所にも出るため、ラベル一致では一意に掴めない）。`HarnessAccessibilityID.chatAutopilotCandidate(_:)` を追加し、`ChatAutopilotSheet` の行に適用。ユニットテスト `HarnessAccessibilityIDTests.swift` で、識別子が UUID ごとに異なり、小文字で、決まった接頭辞を持つことを確認（実測: 934 tests, 0 failures。`HarnessCoreChecks` 全項目✓。アーキテクチャ検査 22 件、既知基準どおり）
+- テスト駆動側（リポジトリ外、`accept/mac-ui/steps-u2-ready.txt`）: `tap AUTOPILOT` → `tap harness.command.field` → `type` → `tap harness.composer.autopilot` → `tap 水やり`（唯一の候補なら名前一致で足りる。複数候補時は `harness.chat-autopilot.candidate.<uuid>` を使う）→ `tap harness.chat-autopilot.start`。座標・probe を一切使わない
+
+**実画面での確認はまだ**（XCUITest 自体がハンドシェイクで止まっており、下記参照）。コードと識別子が正しく繋がっているかは、ハンドシェイクが通ってから実測する。できたとは言わない。
+
+## 0.2 XCUITest のハンドシェイクが通らない問題（実測、進行中）
+
+| 試行 | 条件 | 結果 |
+|---|---|---|
+| 1回目 | Accessibility 権限なし、Developer Mode 不明 | `hung before establishing connection`、350秒で失敗 |
+| 2回目 | Accessibility 権限 付与確認済み（`osascript` で確認）、Developer Mode 無効（`DevToolsSecurity -status` で確認） | 同じ失敗、345秒 |
+| 3回目 | Developer Mode 有効化（利用者が実施、`enabled` を確認） | **同じ失敗**、337秒。`testmanagerd` ログも同一（`Error 29: Results channel was never configured`） |
+
+Developer Mode は必要条件の一つだったが、単独では足りない。Xcode・テストランナー側への Accessibility 権限付与（`osascript` 用とは別の TCC 登録と見られる）が利用者側で別途必要、とのこと（2026-12-24 17:35 時点、未付与）。
+
 ## 3. やり直し（①②③④、修理後の app15）
 
-**未実施。** 0.節の理由により、実アプリの画面を安全に操作する手段が整い次第、着手する。
+**未実施。** 0.1・0.2 節の理由により、実アプリの画面を安全に操作する手段（XCUITest のハンドシェイク）が整い次第、`steps-u2-ready.txt` 相当の手順で着手する。
 
 ## 4. 全テストの状態（GUI 不要。実測）
 
