@@ -92,13 +92,13 @@ actor BackburnerServer {
     /// A Backburner left serving another model: its serve.sh, proxy and llama-server, and nothing else.
     static func stopLeftoverServer() {
         for pattern in ["backburner/scripts/serve.sh", "scripts/proxy.py", "backburner/llama.cpp/build-metal/bin/llama-server"] {
-            _ = run("/usr/bin/pkill", ["-f", pattern])
+            _ = run("/usr/bin/pkill", ["-f", pattern], timeout: 5)
         }
     }
 
     /// Something still listens on the port (the llama-server behind the proxy).
     static func portInUse(_ port: Int) -> Bool {
-        !run("/usr/sbin/lsof", ["-nP", "-iTCP:\(port)", "-sTCP:LISTEN", "-t"]).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !run("/usr/sbin/lsof", ["-nP", "-iTCP:\(port)", "-sTCP:LISTEN", "-t"], timeout: 5).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// Stops only a server this App started; a server the user launched in Terminal is left alone.
@@ -171,23 +171,33 @@ actor BackburnerServer {
     /// Also used by the other large local models (Rem5Server): the limit resets at every restart of the Mac.
     static func raiseWiredLimitIfNeeded(for name: String = "Backburner") {
         let memoryMB = Int(ProcessInfo.processInfo.physicalMemory / 1_048_576)
-        guard let current = Int(Self.run("/usr/sbin/sysctl", ["-n", "iogpu.wired_limit_mb"]).trimmingCharacters(in: .whitespacesAndNewlines)),
+        guard let current = Int(Self.run("/usr/sbin/sysctl", ["-n", "iogpu.wired_limit_mb"], timeout: 5).trimmingCharacters(in: .whitespacesAndNewlines)),
               let want = Self.wiredLimitToRequest(memoryMB: memoryMB, currentLimitMB: current) else { return }
         let script = "do shell script \"/usr/sbin/sysctl iogpu.wired_limit_mb=\(want)\" with administrator privileges "
             + "with prompt \"\(name) がモデルを GPU メモリに保持できるように設定します(再起動まで有効)。\""
         _ = Self.run("/usr/bin/osascript", ["-e", script])
     }
 
-    static func run(_ path: String, _ arguments: [String]) -> String {
+    /// `timeout`: quick callers (`lsof`, `pkill`, `sysctl -n`) pass a short one; `osascript … with administrator
+    /// privileges` (waits for a typed password) keeps the long default. Two faults found together (2026-12-25,
+    /// `aPortNobodyListensOnIsFree` hanging the whole suite): reading the pipe only after `waitUntilExit()`
+    /// deadlocks once a pipe nobody drains fills up, and `lsof -i` can land in the kernel's uninterruptible wait
+    /// (`ps` shows `U`), where not even `SIGKILL` reaches it — so `terminate()` is not followed by a wait for it.
+    static func run(_ path: String, _ arguments: [String], timeout: TimeInterval = 300) -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = Pipe()
+        let collected = LockedData()
+        pipe.fileHandleForReading.readabilityHandler = { handle in collected.append(handle.availableData) }
+        defer { pipe.fileHandleForReading.readabilityHandler = nil }
         guard (try? process.run()) != nil else { return "" }
-        process.waitUntilExit()
-        return String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let deadline = Date().addingTimeInterval(timeout)
+        while process.isRunning, Date() < deadline { usleep(10_000) }
+        if process.isRunning { process.terminate() }
+        return String(decoding: collected.take(), as: UTF8.self)
     }
 }
 
