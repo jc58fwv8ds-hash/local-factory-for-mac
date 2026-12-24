@@ -19,7 +19,7 @@
 5. 確認: macOS標準のファイル選択パネルが開いたこと
 6. 操作: ファイル選択パネルで Cmd+Shift+G を押し、パス欄に `/Users/yuta/local-factory-evidence-20261224/accept/redo-<case>/ShokubutsuMizuyariKanriSuru4` と入力してEnterを押す
 7. 操作: パネルの「開く」ボタンをAXPressする
-8. 確認: 画面がプロジェクトのホームに切り替わり、プロジェクト名が「ShokubutsuMizuyariKanriSuru4」と表示されていること(通知文「登録済みの…」ではなく新規取り込みの文言であること)
+8. 確認: 画面がプロジェクトのホームに切り替わり、プロジェクト名が「ShokubutsuMizuyariKanriSuru4」と表示されていること。通知バナーの文言は`「ShokubutsuMizuyariKanriSuru4」を作成しました`(新規取り込み。コード確認済み、⚠️解消)であり、`登録済みの「ShokubutsuMizuyariKanriSuru4」を開きました`(既存フォルダ再選択時のみ出る文言)ではないこと。通知は**4秒で自動的に消える**(`WorkspaceStore.swift:378-381`)ため、手順7の直後に読み取ること。識別子はなく、テキストの一致で読む。
 9. 操作: 画面上部のモード切替で「CHAT」(ラベル、識別子なし。⚠️要初回確認)をAXPressする
 10. 確認: 「CHAT」ボタンのAX `isSelected`属性が真になっていること
 11. 操作: サイドバーの「New」(識別子`harness.sidebar.new-project`)をAXPressする
@@ -196,9 +196,8 @@ open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.
 ## 初回実行前に確認が必要な箇所(⚠️フラグ、コードから推測・未実機確認)
 
 1. 手順9・13: 「CHAT」「AUTOPILOT」ボタンは`accessibilityIdentifier`が設定されておらず、ラベルテキストでの検索になる(`Sources/HarnessApp/Views/StudioView+Head.swift`・`CommandComposer+Modes.swift`で確認したコード上の実装。実機のAX読み取りでラベルがそのまま見えるかは初回に確認要)
-2. 手順8: 新規フォルダ取り込み時の通知文言(「登録済みの…を開きました」ではなく新規取り込み相当の文言)の正確な文字列は未確認。プロジェクト名と経路の一致で代替確認してよい
 
-これら2点は、1a(最初のケース)の実行時に実測し、本書を更新してから2件目以降に進めること。
+この1点は、1a(最初のケース)の実行時に実測し、本書を更新してから2件目以降に進めること。
 
 ### 解消済み(コード確認のみで解決、2026-12-25)
 
@@ -207,3 +206,9 @@ open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.
 - 送信ボタンの`accessibilityIdentifier`(`CommandComposer+Modes.swift:46-48`)は`autopilotIsOn && !store.isGenerating`だけで決まり、`autopilotIsOn`は`autopilotSelected`に依存する(同ファイル11-13行目)。よって手順33・43では常に`harness.command.submit`になる。`harness.composer.autopilot`が出ることはない(再起動後、AUTOPILOTを明示的に再選択しない限り)。
 - ただしボタンを押したときの**挙動**は識別子と独立で決まる。`submit()`(`CommandComposer+Modes.swift:18-30`)は`asksWhereToWrite`を`autopilotIsOn`より先に見ており、`asksWhereToWrite`は`store.carriesOnFromReport`(`AutopilotRun.swift:81-85`)が真なら`autopilotIsOn`が偽でも真になる。`carriesOnFromReport`は「直前の中断を告げる文に「続けて」と書` の一節が最後のassistant発言に含まれ、かつ入力が`CodeChatIntent.isContinue`(「続けて」等)である」ことを条件にする。中断を告げる文は`tellStoppedRuns()`(`AutopilotRun.swift:64-77`、呼び出しは`WorkspaceStore.swift:288`でアプリ起動のたびに自動実行)が必ずこの一節を含めて書くため、1a・1bの手順33・43は必ずこの経路を通る。
 - 結果、手順33・43を押すと`store.chooseAutopilotDestination()`が呼ばれ、「書き込み先を選ぶ」シートが**もう一度**開く(`WorkspaceStore+ChatAutopilot.swift:12-37`)。これは元の手順書になかった工程で、**この監査で見つけた手順の抜け**として本書の手順33b〜33h・43b〜43hに追加済み。候補選択→「開始」を経て`startChatAutopilot`(同ファイル57-99行目)が`choice.continues`を見て`autopilotContinuation(of:)`から続きを再開する(新規に計画を立て直すのではなく、保存済みの計画・書き終わったファイルを引き継ぐ設計。`AutopilotRun.swift`の`AutopilotRequests.startsRun`・`rest(of:)`参照)。
+
+旧項目3(本文書では旧「手順8」の⚠️)「新規フォルダ取り込み時の通知文言」もコード確認のみで解消した。根拠:
+- 新規取り込み(未登録のフォルダ)は`importProject(at:)`(`Sources/HarnessApp/WorkspaceStore+Projects.swift:38-68`)のうち`library.sourceRecord(at:)`が`nil`を返す経路(39行目のガードに非該当)を通り、`createProject(from:sourceLocation:origin:)`(同ファイル16-36行目)が`persist(successMessage: "「\(record.project.name)」を作成しました")`(30行目)を呼ぶ。
+- `persist(successMessage:)`(`WorkspaceStore.swift:355-364`)は`presentNotice(successMessage, kind: .success)`を呼び、`presentNotice`(同370-380行目)はバナーを表示して**4秒後に自動的に消す**(378-381行目の`Task.sleep(for: .seconds(4))`)。
+- したがって手順8で実際に出る文言は、プロジェクト名を当てはめて**`「ShokubutsuMizuyariKanriSuru4」を作成しました`**(`.success`種別)。対照的に、既に登録済みのフォルダを選び直した場合は`WorkspaceStore+Projects.swift:48`の`登録済みの「ShokubutsuMizuyariKanriSuru4」を開きました`(`.information`種別)になる——両文言は別経路(39行目の分岐)で排他的に出るため、両者の文字列さえ押さえれば確認は確定する。
+- バナー自体(`WorkspaceNoticeBanner`、`Sources/HarnessApp/Views/ProjectLibraryComponents.swift:46-62`)にはテキスト側の`accessibilityIdentifier`がなく(「閉じる」ボタンのみラベルあり)、ラベルテキストでの読み取りになる。4秒で消えるため、手順7(パネルの「開く」を押す)の直後に読み取る必要がある。手順8の本文はこの通知文言・識別子欠如・4秒という時間制約を反映して更新済み。
