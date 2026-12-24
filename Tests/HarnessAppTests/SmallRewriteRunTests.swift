@@ -102,6 +102,19 @@ struct SmallRewriteRunTests {
         #expect(run.good == true)
     }
 
+    /// A file not yet made does not take its lines from a plan meant for one that is already there
+    /// (2026-12-24, mutation testing: ft not written yet).
+    @Test func aNewFileIsNotWrittenAsASmallRewrite() throws {
+        let folder = try CodeFolder(["First.swift": Self.label])
+        let session = FileChangeSession(rootPath: folder.root.path, model: ModelSelection(identifier: "scripted", displayName: "台本", runtime: .backburner),
+                                        editor: ProjectFileEditor(), gitCheckpointProvider: NoCheckpoints(), inferenceProvider: ScriptedWriter(written: [:], checked: []),
+                                        validationProvider: Passing(after: 0, whileFirstIsThere: false, breaking: nil, output: nil), onGenerationEvent: { _ in })
+        session.document = EditableSourceDocument(relativePath: "First.swift", content: Self.label)
+        session.isCreatingNewFile = true
+        session.artifactPlan = ArtifactCreationPlan(instruction: Self.request, targets: [ArtifactCreationTarget(relativePath: "First.swift", instruction: "小さい文字を大きくする")])
+        #expect(session.writesSmallRewrites() == false)
+    }
+
     /// Two copies of one work are merged by a plan of the model's, which a run of its own lines does not have.
     @Test func noCopiesOfTestsAreMergedHere() throws {
         let folder = try CodeFolder(["App/Translator.swift": "actor Translator {}", "App/Speaker.swift": "final class Speaker {}",

@@ -242,6 +242,106 @@ extension AutopilotConsumptionTests {
         fixture.store.autopilotFileEditContext = nil
     }
 
+    /// A brand new app is only planned; a word like 「落ちる」 in the first request is not investigated as a crash,
+    /// since nothing has run yet to have crashed (2026-12-24, mutation testing: wa new app).
+    @Test func aNewAppIsNotInvestigatedAsIfItHadAlreadyCrashed() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let store = fixture.store
+        let choice = try fixture.ask("起動すると落ちるアプリを作って")
+        #expect(choice.destination == .new)
+        #expect(store.startChatAutopilot(choice))
+        #expect(await fixture.waitFor { store.autopilotFileEditContext != nil })
+        #expect(!fixture.messages(fixture.chatID).contains { $0.contains("アプリが止まった原因を") })
+    }
+
+    /// 「続けて」 on an existing app carries on with the one request that was stopped; it is not cut into several again
+    /// (2026-12-24, mutation testing: wa autopilot last).
+    @Test func continuingAnExistingAppIsNotSplitIntoSeveralRequests() async throws {
+        let reader = Reader([])
+        let fixture = try Fixture(projects: [("天気", "")], model: reader)
+        defer { fixture.close() }
+        let store = fixture.store, project = try fixture.project("天気")
+        // The project's last request, as if a run of it had already finished: 「続けて」 carries it on alone (.last),
+        // not as several requests still waiting (.unfinished).
+        if let index = store.library.records.firstIndex(where: { $0.id == fixture.chatID }) {
+            store.library.records[index].autopilotProjectID = project.id
+        }
+        AutopilotRequests.shared.remembers("通知を直して。表示も直して。見た目も直して。", projectID: project.id)
+        let choice = try fixture.ask("続けて")
+        #expect(choice.continues)
+        #expect(store.startChatAutopilot(choice))
+        #expect(await fixture.waitFor { store.autopilotFileEditContext != nil })
+        // Splitting asks the model first; carried on alone, nothing here ever needs to.
+        #expect(await reader.asked.isEmpty)
+        #expect(!fixture.messages(fixture.chatID).contains { $0.contains("件に分けました") })
+    }
+
+    /// 「1はB、2はA」 in a project's own CODE chat: what is remembered and said is the resolved answer, both the kept
+    /// and the changed part (2026-12-24, mutation testing: wa asks code, wa code starting).
+    @Test func codeAutopilotRemembersAndTellsBothKeptAndChanged() async throws {
+        let (fixture, _, project, _) = try app(.success(#"{"fixes":[],"questions":[{"question":"一覧の並び順はどうしますか？","options":["名前順","いまのまま"]},{"question":"落ちるときの知らせは要りますか？","options":["要る","いらない"]}]}"#))
+        defer { fixture.close() }
+        let store = fixture.store
+        store.library.select(project.id)
+        store.workspaceMode = .code
+        store.library.updateSelectedProject { $0.selectedModel = ModelSelection(identifier: "scripted", displayName: "台本", runtime: .backburner) }
+        store.instruction = "いい感じに直して。"
+        #expect(store.submitCodeAutopilot())
+        #expect(await fixture.waitFor { fixture.messages(project.id).last?.contains("2. 落ちる") == true })
+        store.instruction = "1はB、2はA"
+        #expect(store.submitCodeAutopilot())
+        #expect(await fixture.waitFor { store.autopilotFileEditContext != nil })
+        #expect(AutopilotRequests.shared.asked(projectID: project.id).contains("「落ちるときの知らせは要りますか？」の答え: 「要る」"))
+        #expect(fixture.messages(project.id).contains { $0.contains("次のことは、いまのままにします。\n・「一覧の並び順はどうしますか？」の答え: 「いまのまま」\n\nおまかせで進めます。") })
+    }
+
+    /// The same, chosen with AUTOPILOT instead of typed in the project's own chat (2026-12-24, mutation testing: wa asks autopilot).
+    @Test func autopilotInProjectRemembersTheResolvedAnswer() async throws {
+        let (fixture, _, project, _) = try app(.success(#"{"fixes":[],"questions":[{"question":"一覧の並び順はどうしますか？","options":["名前順","いまのまま"]},{"question":"落ちるときの知らせは要りますか？","options":["要る","いらない"]}]}"#))
+        defer { fixture.close() }
+        let store = fixture.store
+        store.library.select(project.id)
+        store.workspaceMode = .code
+        store.library.updateSelectedProject { $0.selectedModel = ModelSelection(identifier: "scripted", displayName: "台本", runtime: .backburner) }
+        store.instruction = "いい感じに直して。"
+        store.requestAutopilot(in: try fixture.project("水やり"))
+        #expect(await fixture.waitFor { fixture.messages(project.id).last?.contains("2. 落ちる") == true })
+        store.instruction = "1はB、2はA"
+        store.requestAutopilot(in: try fixture.project("水やり"))
+        #expect(await fixture.waitFor { store.autopilotFileEditContext != nil })
+        #expect(AutopilotRequests.shared.asked(projectID: project.id).contains("「落ちるときの知らせは要りますか？」の答え: 「要る」"))
+    }
+
+    /// A failure while reading the code still remembers the words, so 「続けて」 can read from them again
+    /// (2026-12-24, mutation testing: wv remember lost).
+    @Test func aFailureStillRemembersTheWordsForWhenItContinues() async throws {
+        struct Full: LocalizedError { var errorDescription: String? { "長すぎます" } }
+        let (fixture, reader, project, _) = try app(.failure(Full()))
+        defer { fixture.close() }
+        try send("いい感じに直して。", to: project, fixture)
+        #expect(await fixture.waitFor { fixture.messages(fixture.chatID).last?.hasPrefix("コードを読む途中で失敗しました") == true })
+        #expect(await reader.asked.count == 1)
+        #expect(AutopilotRequests.shared.lastText[project.id] == "いい感じに直して。")
+    }
+
+    /// Read again from the words alone, the stored run is updated to just those words, not left as the old
+    /// instruction with its now-useless rewrite lines; a failure right after keeps that update, since only
+    /// 「なにも読まなかった」 forgets the run, not a failure (2026-12-24, mutation testing: wv run words).
+    @Test func reReadingFromWordsAloneUpdatesTheStoredRun() async throws {
+        let (fixture, reader, project, root) = try app(.success(Self.fixes), .failure(Self.lost), .failure(Self.lost), .failure(Self.lost))
+        defer { fixture.close() }
+        try send("いい感じに直して。", to: project, fixture)
+        #expect(await fixture.waitFor { fixture.store.autopilotFileEditContext != nil })
+        fixture.restart()
+        try Data("import SwiftUI\n\nstruct Row: View {\n    var body: some View {\n        Text(name)\n    }\n}\n".utf8)
+            .write(to: root.appendingPathComponent("App/Row.swift"))
+        try send("続けて", to: project, fixture)
+        #expect(await fixture.waitFor { fixture.messages(fixture.chatID).last?.contains("起動し直しても途中で止まります。") == true })
+        #expect(await reader.asked.count == 4)
+        #expect(AutopilotRequests.shared.run(projectID: project.id)?.text == "いい感じに直して。")
+    }
+
     /// No model chosen: the run itself says so.
     @Test func withoutAModelTheRunSaysSo() async throws {
         let fixture = try Fixture(projects: [("水やり", "")])
