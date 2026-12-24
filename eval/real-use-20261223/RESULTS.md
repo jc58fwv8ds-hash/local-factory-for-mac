@@ -46,7 +46,27 @@ app15（`swift build -c release`、コード署名・バンドル済み、SHA256
 
 **まとめ**: 系譜が異なる実在プロセス（VS Code 統合ターミナル）がこのマシン上にあることは実測で確認できた。しかし、(a) そのプロセスの子としてコマンドを実行する手段がこのセッションにはなく、(b) `launchctl asuser` は実行ユーザー・セッション種別は変えられても fork/exec の系譜そのもの（sshd-keygen-wrapper が記録された経路）は変えられないことを Terminal.app 操作でも再確認した。確定していないのは「系譜を変える経路が原理的に存在しないこと」ではなく、「このセッションの持つツールの範囲内で、その経路を実際に辿る手段が見つからないこと」である。
 
-残る未試行の技術的候補が一つある: `osascript` で System Events に `keystroke` を送り、実際の画面上でフォーカスされたウィンドウ（VS Code や Terminal）へキー入力をエミュレートする方法（AppleEvents の `do script` ではなく Accessibility 経由のキー入力で、このセッションには Accessibility 権限が付与済みのため技術的には届く可能性がある）。ただしこれは実際の画面・キーボードフォーカスを使う分、利用者が画面を見ている・操作している最中であれば混線する。実行前に利用者の確認を取る。
+System Events への `keystroke` 注入（実画面・実キーボードフォーカスを使う案）は、監督の判断により**不採用**（混線リスクが得るものに対して割に合わない）。試さずに記録のみ。
+
+## 0.5 系譜を実際に変える経路が見つかった。しかし同じハングが再現し、原因は系譜ではなかった（2026-12-24 20:4x〜）
+
+監督の指摘どおり、系譜を変える経路は実在した。`open -a Terminal <script>` で Terminal.app に新しいウィンドウ・新しいプロセス木を作らせる方法（`osascript`の`do script`ではなく、Launch Services 経由でファイルを「開く」だけの操作）を試したところ:
+
+- 新しいプロセス（`zsh`）の系譜は `Terminal.app(790) → login → -zsh → zsh` で、**`sshd-keygen-wrapper` を一切含まない**。`SSH_CLIENT`／`SSH_CONNECTION` もなし。`launchctl managername` も `Aqua`
+- この系譜から `screencapture` を呼ぶと、TCC のログで `responsible=com.apple.Terminal`（**sshd-keygen-wrapper ではない**）に変わったことを実測で確認した
+- 同じ系譜から Xcode の `kTCCServiceListenEvent`（DTServiceHub、XCUITest に必須）を要求すると、`responsible=com.apple.Terminal` で **`authValue=1`（許可）** が返った——これは以前の sshd-keygen-wrapper 経由での `Platform binary prompting is 'Deny'`（変更不可の拒否）とは明確に違う、正常に許可された結果
+
+**系譜は確かに変わり、問題だった TCC 拒否も確かに消えた。** ところが、この系譜のまま同じ XCUITest（`steps-u2-ready.txt`、app15 対象）を実行したところ:
+
+- **全く同じ失敗が再現した**: 336.723秒で `Operate-Runner encountered an error (The test runner hung before establishing connection.)`、`testmanagerd` ログにも同じ `Error 29: Results channel was never configured` と `1 unidentified sessions`
+- プロセス監視（3秒間隔、111回）で、`Operate-Runner` はハングの間ずっと生きていた（クラッシュではない）。ハング終了の直前に `testmanagerd` が `Operate-Runner` に対して診断用の `spindump`（スタックサンプル）を要求していた
+- この実行の TCC ログには `local.harness.creation-studio`（app15 本体）への `kTCCServiceDeveloperTool` の要求が**一度も出てこない**——つまりテスト本体（`app.launch()` 以降のコード）は一度も走っておらず、ハングは app15 に触れる前の、`Operate-Runner` と `testmanagerd` の間のハンドシェイクそのもので起きている
+
+**結論（確定）**: sshd-keygen-wrapper・Platform Binary Deny の仮説は、TCC の個々の許可判定としては実在したが、**XCUITest がハンドシェイクで止まる本当の原因ではなかった**。系譜を変えても、該当する TCC 拒否を消しても、ハングは一字一句同じ形で再現する。
+
+**新しく浮かんだ手がかり**: `screencapture` は許可（`authValue=1`）された**後も** `could not create image from display` で失敗し続けている。これは TCC の話ではない。`system_profiler SPDisplaysDataType` で確認すると、このマシンに物理ディスプレイはなく、`Remote Virtual Display`（1920x1080）と `Muse Agent Workspace`（1984x1216、Muse.app という別のエージェント/リモート経由のツールが持つ仮想ディスプレイ）の2つの仮想ディスプレイしかない。`screencapture -D 1` と `-D 2`（存在する2枚それぞれ）を個別に試したが、**両方とも同じ `could not create image from display` で失敗**した（`-D 3`以降は「存在しない」エラーで、確かに2枚しかないことも確認済み）。
+
+この環境には物理ディスプレイがなく、仮想ディスプレイが2枚あるだけ、という構造が、`screencapture` の失敗にも、ひょっとすると XCUITest のハンドシェイク（座標・ヒットテストにはウィンドウサーバーの実体あるコンポジットが要る）にも共通して効いている可能性がある。これは系譜（どのプロセスから起動したか）の話ではなく、**このマシンの画面そのものの構成**の話であり、系譜を変える経路をいくら試しても解決しない可能性がある。これは前提そのものが変わりうる話のため、ここで一旦止めて報告する。
 
 ## 0.3 変異テストの再開（GUI 不要。完了）
 
