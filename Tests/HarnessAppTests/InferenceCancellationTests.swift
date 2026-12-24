@@ -150,11 +150,8 @@ struct InferenceCancellationTests {
         try await Task.sleep(for: .milliseconds(30))
     }
 
-    private func waitUntil(_ predicate: () async -> Bool) async throws {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while !(await predicate()), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+    private func waitUntil(_ predicate: @MainActor () async -> Bool) async throws {
+        try await waitInTurns(until: predicate)
         try #require(await predicate())
     }
 }

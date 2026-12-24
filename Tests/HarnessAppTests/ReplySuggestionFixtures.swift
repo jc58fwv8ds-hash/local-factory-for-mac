@@ -22,10 +22,7 @@ enum ReplySuggestionFixtures {
     }
 
     static func waitForRequest(_ provider: ReplySuggestionInferenceFixture) async throws {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while await provider.requests.isEmpty, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitInTurns { await !provider.requests.isEmpty }
         #expect(await !provider.requests.isEmpty)
     }
 }

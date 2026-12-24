@@ -163,11 +163,10 @@ private actor DeferredReplySuggestionService: ReplySuggestionProviding {
         continuations.removeValue(forKey: id)?.resume(returning: [ReplySuggestion(title: title, instruction: "説明してね", effect: "違いが分かるよ")])
     }
 
+    private func isWaiting(_ id: UUID) -> Bool { continuations[id] != nil }
+
     func waitFor(_ id: UUID) async throws {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while continuations[id] == nil, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitInTurns { await self.isWaiting(id) }
         #expect(continuations[id] != nil)
     }
 }

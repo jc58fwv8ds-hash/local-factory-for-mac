@@ -117,11 +117,8 @@ struct TermExplanationSessionTests {
         try #require(ResponseTermIndex(text: "\(word)の意味を確認します。").terms.first { $0.text == word })
     }
 
-    private func waitUntil(_ predicate: () async -> Bool) async throws {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while !(await predicate()), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+    private func waitUntil(_ predicate: @MainActor () async -> Bool) async throws {
+        try await waitInTurns(until: predicate)
         #expect(await predicate())
     }
 }

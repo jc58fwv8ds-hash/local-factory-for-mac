@@ -63,10 +63,7 @@ struct ContinuationGenerationTests {
         fixture.store.instruction = "続けよ"
         fixture.store.submitInstruction()
         let checkpoint = fixture.store.project.operationCheckpoint
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while fixture.store.streamingResponse != "途中の案", ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitInTurns { fixture.store.streamingResponse == "途中の案" }
         #expect(fixture.store.generationPhase == .revisingResponse)
         #expect(fixture.store.generationStatusMessage.contains("1回だけ"))
         #expect(fixture.store.streamingResponse == "途中の案")
@@ -126,10 +123,7 @@ struct ContinuationGenerationTests {
         defer { fixture.removeFiles() }
         fixture.store.instruction = "前の案との違いを教えて"
         fixture.store.submitInstruction()
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while await fixture.provider.requests.isEmpty, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitInTurns { await !fixture.provider.requests.isEmpty }
         try await Task.sleep(for: .milliseconds(30))
         #expect(fixture.store.isGenerating && fixture.store.streamingResponse.isEmpty)
         let checkpoint = fixture.store.project.operationCheckpoint
