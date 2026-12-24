@@ -125,24 +125,41 @@
 
 回帰テスト`eachSynonymForTheLookTriggersTheCheck`を新設(「見た目だけ」「外観だけ」「デザインだけ」の3通りすべてで`isAsked`が真になることを確認)。生存→検出を確認。
 
+### UnshownButtonShapeCheck(専用テスト7件、2026-12-25追記、優先度リスト1件目)
+形を切る呼び出しの判定(`shape`: `RoundedRectangle`・`UnevenRoundedRectangle`・`Rectangle`・`ContainerRelativeShape`・`.rect`のいずれか)に1通りの変異を試行。
+
+| 変異 | 結果 |
+|---|---|
+| `UnevenRoundedRectangle`・`ContainerRelativeShape`の選択肢を外す | **検出できず**(既存11パラメータは`Rectangle`・`.rect`・`cornerRadius`・`mask`は試していたが、この2つの図形は一度も試していなかった) |
+
+既存の`aCutWithoutEffectIsFound`パラメータ化テストに2件追加(`UnevenRoundedRectangle(topLeadingRadius:)`・`ContainerRelativeShape()`)。生存→検出を確認。
+
+### UnshownToolbarCheck(専用テスト10件、2026-12-25追記、優先度リスト1件目・完了)
+画面として認める入れ物(`stacks`: `NavigationStack`・`NavigationView`・`NavigationSplitView`)に1通りの変異を試行。
+
+| 変異 | 結果 |
+|---|---|
+| `NavigationSplitView`の選択肢を外す | **検出できず**(既存テストは`NavigationStack`・`NavigationView`のみで、`NavigationSplitView`を一度も試していなかった) |
+
+既存の`wrappedOnEitherSideItIsShown`に`NavigationSplitView { AddPlantView() }`のケースを追加。生存→検出を確認。これで優先順位リスト1件目(2026-12-23由来の4件)を完了。
+
 ## 3. 実測
 
-- `swift test`(フィルタなし): 962 tests, 241 suites, 0 failures(新設8件+1引数追加を含む。監査開始前は954件)
+- `swift test`(フィルタなし): 962 tests, 241 suites, 0 failures(新設8件+3パラメータ追加を含む。監査開始前は954件)
 - `HarnessCoreChecks`: 全項目✓
 - `./scripts/check_architecture.sh`: 22件指摘(既知基準どおり、今回の変更ファイルはどれも対象外)
 
 ## まとめ
 
-専用テストが無く実インシデント由来の検出器3件(`BundledPromptCheck`・`PictureCheck`・`UncompiledFileCheck`)を全て変異監査した。加えて、データ損失・虚偽完了に関わる専用テストあり検出器4件(`StoredDataCheck`・`LostObjectChangeCheck`・`UnreadInputCheck`・`UnopenedScreenCheck`)へ抜き取り監査を拡張した。計20通りの変異のうち13通りは既存テストが検出、7通りは生存(ギャップ)——いずれも回帰テストを新設して検出を確認済み(`PictureCheck`の1件は監督判断でNO優先・不合格側に確定)。インフラ4件は検出器ではないため対象外。残り16件(専用テストあり、今回未監査)への変異監査は未実施(費用対効果と時間の都合)。
+専用テストが無く実インシデント由来の検出器3件(`BundledPromptCheck`・`PictureCheck`・`UncompiledFileCheck`)を全て変異監査した。加えて、専用テストあり検出器8件(`StoredDataCheck`・`LostObjectChangeCheck`・`UnreadInputCheck`・`UnopenedScreenCheck`・`LostConfirmationCheck`・`LookOnlyCheck`・`UnshownButtonShapeCheck`・`UnshownToolbarCheck`)へ抜き取り監査を拡張し、優先度リストの1件目(2026-12-23由来4件)を完了した。計24通りの変異のうち15通りは既存テストが検出、9通りは生存(ギャップ)——いずれも回帰テストを新設して検出を確認済み(`PictureCheck`の1件は監督判断でNO優先・不合格側に確定)。インフラ4件は検出器ではないため対象外。残り12件(専用テストあり、今回未監査)への変異監査は未実施。
 
 ## 4. 残作業(未監査、優先度つき)
 
-今回のデータ損失・未接続系4件への抜き取りで、「専用テストあり」でも実際にギャップが見つかる(`heir()`の型一致、公開エントリポイントそのものの無テスト、`==`比較の誤判定、`navigationTitle`単独での画面認識)ことを確認した。以下、未監査の16件を同じ観点(データ損失・金銭/安全に近いもの優先)で並べる。着手は次工程の判断による。
+専用テストあり検出器8件への抜き取りで、「専用テストあり」でも実際にギャップが見つかる(`heir()`の型一致、公開エントリポイントそのものの無テスト、`==`比較の誤判定、`navigationTitle`単独での画面認識、`ButtonRole`正式名、見た目の同義語2件、`NavigationSplitView`)ことを確認した。以下、未監査の12件を同じ観点(データ損失・金銭/安全に近いもの優先)で並べる。着手は次工程の判断による。
 
-1. `LostConfirmationCheck`・`LookOnlyCheck`・`UnshownButtonShapeCheck`・`UnshownToolbarCheck`(いずれも2026-12-23): 未監査
-2. `MeasuredLookCheck`(2026-12-24、見た目の一貫性。データ損失系ではない): 未監査
-3. `RequestCheck`・`LostFunctionCheck`(2026-12-24、330行・126行の専用テストで精読済み、変異は未実施): 優先度低(既に読み込みで深さを確認済みのため)
-4. `BackgroundCallbackCheck`・`DuplicateLiteralKeyCheck`・`MissingResourceCheck`(2026-11-11/11-12): 未監査
-5. `StepCheck`・`UnfinishedCodeCheck`・`TypeCheckTimeoutHints`(2026-11-16/11-17/11-23): 未監査
+1. `MeasuredLookCheck`(2026-12-24、見た目の一貫性。データ損失系ではない): 未監査
+2. `RequestCheck`・`LostFunctionCheck`(2026-12-24、330行・126行の専用テストで精読済み、変異は未実施): 優先度低(既に読み込みで深さを確認済みのため)
+3. `BackgroundCallbackCheck`・`DuplicateLiteralKeyCheck`・`MissingResourceCheck`(2026-11-11/11-12): 未監査
+4. `StepCheck`・`UnfinishedCodeCheck`・`TypeCheckTimeoutHints`(2026-11-16/11-17/11-23): 未監査
 
 DONE

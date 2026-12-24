@@ -32,6 +32,8 @@ import Testing
         #expect(try #require(button.first).message.contains("`.buttonBorderShape(.roundedRectangle(radius: …))`"))
     }
 
+    /// 2026-12-25 mutation audit: `UnevenRoundedRectangle` and `ContainerRelativeShape` had no case of their own in the
+    /// original list below; dropping them from the shape pattern passed every test here.
     @Test(arguments: [
         ".buttonStyle(.borderedProminent).clipShape(Rectangle())",
         ".buttonStyle(.borderedProminent).clipShape(.rect(cornerRadius: 8))",
@@ -44,6 +46,8 @@ import Testing
         ".buttonStyle(.bordered).clipShape(RoundedRectangle(cornerRadius: 8))",
         ".buttonStyle(BorderedProminentButtonStyle()).clipShape(RoundedRectangle(cornerRadius: 8))",
         ".buttonStyle(.glassProminent).clipShape(Rectangle())",
+        ".buttonStyle(.borderedProminent).clipShape(UnevenRoundedRectangle(topLeadingRadius: 8))",
+        ".buttonStyle(.borderedProminent).clipShape(ContainerRelativeShape())",
     ])
     func aCutWithoutEffectIsFound(modifiers: String) {
         #expect(found(Self.row(modifiers)).count == 1)

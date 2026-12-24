@@ -60,10 +60,13 @@ import Testing
         #expect(found(addView(), list(opens: "AddPlantView()", by: presentation)).map(\.view) == ["AddPlantView"])
     }
 
+    /// 2026-12-25 mutation audit: `NavigationSplitView` had no case of its own; dropping it from the stack list below
+    /// passed every test here, since only `NavigationStack` and `NavigationView` were ever tried.
     @Test func wrappedOnEitherSideItIsShown() {
         #expect(found(addView(), list(opens: "NavigationStack { AddPlantView() }")).isEmpty)
         #expect(found(addView(), list(opens: "NavigationStack(path: $path) { AddPlantView() }")).isEmpty)
         #expect(found(addView(), list(opens: "NavigationView { AddPlantView() }")).isEmpty)
+        #expect(found(addView(), list(opens: "NavigationSplitView { AddPlantView() }")).isEmpty)
         #expect(found(addView { "NavigationStack {\n\($0)\n}" }, list(opens: "AddPlantView()")).isEmpty)
     }
 
