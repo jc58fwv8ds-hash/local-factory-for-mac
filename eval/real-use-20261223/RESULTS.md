@@ -23,8 +23,27 @@ app15（`swift build -c release`、コード署名・バンドル済み、SHA256
   - それでも**同じハングが継続**（336〜340秒、3回とも）
   - ログに新しい拒否を発見: `identifier=com.apple.DTServiceHub`（Xcode 内蔵のテスト自動化ヘルパー、`com.apple.dt.Xcode` とは別の TCC 識別子。`responsible` は `/usr/libexec/sshd-keygen-wrapper` 経由）が `kTCCServiceListenEvent`（入力監視。Accessibility とは別カテゴリ）で `authValue=0`（拒否）、`authReason=4`
   - 2026-12-24 19:3x 時点、この許可は利用者本人のシステム設定操作が必要なため、監督から利用者へ報告済み。**まだ確認していない（許可待ち）**
+- 2026-12-24 19:5x、利用者が入力監視の許可（DTServiceHub）を追加。再試行は**同じハング（336〜339秒、2回）のまま**。`log stream` を張ったままの再試行で、`kTCCServiceListenEvent` の拒否は確かに消えたが、新たに次を発見: `subject=/usr/libexec/sshd-keygen-wrapper`（DTServiceHub の責任元）への同許可の判定が `Platform binary prompting is 'Deny' because: is Platform Binary` ——**macOS が Apple 製のプラットフォームバイナリに対し、システム設定の許可に関係なく一律で拒否する、変更できないポリシー**。この経路（sshd 系のラッパー経由）がなぜ関わるかは未調査。これが本当の壁なら、システム設定側での解決は見込みが薄い
+- 2026-12-24 20時台、GUI 不要・XCUITest 不要の作業として、申し送り5.2章の変異テスト（10件未テスト）を現行コードに対して再設計・実装・検証まで完了（0.3節）。やり直し自体は引き続き未実施
 
 この節は実測のログであり、GUI 操作そのものではない。やり直し（①②③④）とGUI残りの実画面確認は、どちらもまだ「できた」とは言えない。
+
+## 0.3 変異テストの再開（GUI 不要。完了）
+
+申し送り5.2章「10個はまだテストがない」の再設計・実測:
+
+| 名前 | 対応ファイル |
+|---|---|
+| ft not written yet | FileChangeSession+SmallRewrites.swift |
+| wa new app | WorkspaceStore+ChatAutopilot.swift |
+| wa autopilot last | WorkspaceStore+ChatAutopilot.swift |
+| wa asks code | WorkspaceStore+Autopilot.swift |
+| wa asks autopilot | WorkspaceStore+Autopilot.swift |
+| wa code starting | WorkspaceStore+Autopilot.swift |
+| wv remember lost | WorkspaceStore+VagueRequest.swift |
+| wv run words | WorkspaceStore+VagueRequest.swift |
+
+元の10件のうち1件（名簿上の「10個」に数えられていたG3相当）は精査の結果すでに解消済みと判明し、実質8件を対象にした。各テストは、対応する変異を本番コードへ一時的に適用 → 新テストが失敗する（検出する）ことを確認 → 元に戻す、という手順で個別に検証済み。元の変異仕様ファイルは前セッションの一時ファイルで失われていたため、名前と現行コードから再設計した。コミット `abdb75a`。944 tests, 0 failures。`HarnessCoreChecks` 全項目✓。アーキテクチャ検査 22 件（既知基準どおり、対象ファイル外）。
 
 ## 1. 最初の実行の結果（確定。書き換えない）
 
