@@ -44,4 +44,20 @@ struct RunVerdictTests {
         #expect(verdict.message.contains("ビルドとテストは通りました"))
         #expect(verdict.message.contains("直りきらなかった所: List.swift（ボタンが見えません）。"))
     }
+
+    /// 2026-12-24: 「できました」 twelve times for apps in which what was asked for could not be done.
+    @Test func whatCannotBeDoneYetIsNotDone() {
+        for verdict in [RunVerdict(saved: 4, repairRounds: 2, notWorking: "「メモを一覧に出す」"), RunVerdict(saved: 4, repairRounds: 0, requestUnread: true)] {
+            #expect(!verdict.isFullPass)
+            #expect(!verdict.message.hasPrefix("できました") && !verdict.message.contains("合格しました"))
+            #expect(verdict.message.contains("動かして確かめてください"))
+        }
+        let left = RunVerdict(saved: 4, repairRounds: 2, notWorking: "「メモを一覧に出す」").message
+        #expect(left.contains("まだできない所: コードを読み返すと、「メモを一覧に出す」が、まだできないようです。"))
+        #expect(left.contains("「続けて」と書けば"))
+    }
+
+    @Test func aRestThatWasDoneAlreadyIsNotSaidToBeRepaired() {
+        #expect(RunVerdict(saved: 0, repairRounds: 0, fixedLeftover: true).message == "できました。残っていた所はもうなく、ビルドとテストに合格しました。")
+    }
 }

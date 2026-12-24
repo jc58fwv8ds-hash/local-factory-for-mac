@@ -21,7 +21,11 @@ final class FileChangeAutopilot {
     @ObservationIgnored var onReport: ((String) -> Void)?
     /// When a run ends: whether it ended well, and whether the person closed it (then nothing waiting should start).
     @ObservationIgnored var onEnded: ((_ good: Bool, _ closed: Bool) -> Void)?
-    private(set) var savedFiles: [String] = []
+    /// When the run makes a plan of its own, so that a stop in the middle of it is taken up there.
+    @ObservationIgnored var onPlan: ((ArtifactCreationPlan) -> Void)?
+    /// The last check that passed, for as long as no file is saved after it, and what the request then still lacked.
+    @ObservationIgnored var lastPassing: ProjectValidationReport?; @ObservationIgnored var requestFixes = RequestFixes()
+    var savedFiles: [String] = []
     /// The saved files as they were before the run. A project made here is no Git repository that could tell.
     private(set) var textsBefore: [String: String] = [:]
     /// The saved files that were not there before the run, and those of them taken out again because they kept breaking the build.
@@ -83,7 +87,7 @@ final class FileChangeAutopilot {
         retriedUnchanged = false; triedSecondWriter = false; keptWriter = nil
         savedFiles = saved; textsBefore = [:]; createdFiles = []; removedFiles = []; lastApplied = nil
         stepChecked = [:]; stepUnverified = []; passedBeforeRepair = nil
-        raisedTarget = false; modelStop = nil; modelStops = 0
+        raisedTarget = false; modelStop = nil; modelStops = 0; requestFixes = RequestFixes()
     }
 
     /// A request from the chat: first the project as it is must build and pass, fixed if not, then `then` runs.
@@ -189,7 +193,7 @@ final class FileChangeAutopilot {
         guard isOn else { return }
         if let change = session.appliedChange?.proposal {
             let path = change.relativePath
-            savedFiles.append(path); lastApplied = change
+            savedFiles.append(path); lastApplied = change; lastPassing = nil; requestFixes.keep(change)
             if change.operation == .creation, textsBefore[path] == nil { createdFiles.insert(path) }
             textsBefore[path] = textsBefore[path] ?? change.originalContent
             onReport?("\((path as NSString).lastPathComponent) を\(repairRounds == 0 ? "作りました" : "直しました")。")
@@ -228,9 +232,11 @@ final class FileChangeAutopilot {
             session.askAI()
             return
         }
-        if passed, afterPassing != nil, Self.hasPendingRepair(root: rootPath) {
-            afterPassing = nil
-            return finish(verdict(fixedLeftover: !checksWritten, report: report, environmentUnverified: unverified))
+        lastPassing = passed && unverified == nil ? report : nil
+        if passed, afterPassing == nil || Self.hasPendingRepair(root: rootPath) {
+            let leftover = afterPassing != nil && !checksWritten; afterPassing = nil
+            if let lastPassing, await repairsWhatIsMissing(session, report: lastPassing) { return }
+            return finish(verdict(fixedLeftover: leftover, report: report, environmentUnverified: unverified))
         }
         if passed, let next = afterPassing {
             afterPassing = nil; repairedFirst = savedFiles
@@ -244,9 +250,6 @@ final class FileChangeAutopilot {
                       : "直して通るようになりました(修正 \(repairRounds) 回)。頼まれたことに進みます。")
             next()
             return
-        }
-        if passed {
-            return finish(verdict(fixedLeftover: false, report: report, environmentUnverified: unverified))
         }
         lastFailedPlan = keepingBetter(session, previous: lastFailedPlan, new: session.validation.failureAnalysis?.repairPlan)
         if let plan = lastFailedPlan, case let messages = plan.targets.flatMap({ $0.diagnostics.map(\.message) }),
@@ -333,8 +336,8 @@ final class FileChangeAutopilot {
     func endRun(_ message: String) { isOn = true; finish(message) }
 
     func finish(_ message: String, closed: Bool = false, good: Bool? = nil) {
-        isOn = false
-        endedAt = Date()
+        if !closed, takesFixesBack() { return }
+        isOn = false; endedAt = Date()
         // Blocked before the request: waiting requests wait for 「続けて」 (2026-11-12).
         let blocked = afterPassing != nil
         let ended = good ?? (message.hasPrefix("できました") || message.hasPrefix("頼まれたことは、すでにできていました"))

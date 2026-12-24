@@ -75,6 +75,7 @@ struct FileChangeReviewView: View {
         )
         newSession.autopilot.onReport = onAutopilotReport
         newSession.autopilot.onEnded = onAutopilotEnded
+        newSession.autopilot.onPlan = onArtifactPlanStarted
         _session = State(initialValue: newSession)
         _artifactPlanner = State(initialValue: ArtifactPlanSession(
             rootPath: rootPath,

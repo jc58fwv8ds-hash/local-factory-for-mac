@@ -52,10 +52,12 @@ extension FileChangeAutopilot {
     }
 
     /// What the model says about a file and its step; empty when no answer came, which is no verdict.
-    func answer(_ session: FileChangeSession, model: ModelSelection, to question: String, tokens: Int = 400) async -> String {
+    func answer(_ session: FileChangeSession, model: ModelSelection, to question: String, tokens: Int = 400,
+                structured: InferenceStructuredOutput? = nil, context: Int? = nil) async -> String {
         let request = InferenceRequest(runtime: model.runtime, modelIdentifier: model.identifier,
                                        messages: [InferenceMessage(role: .user, content: question)],
-                                       maximumOutputTokens: tokens, temperature: 0)
+                                       maximumOutputTokens: tokens, structuredOutput: structured,
+                                       minimumContextTokens: context, temperature: 0)
         while isOn {
             var answer = ""
             do {
@@ -74,6 +76,7 @@ extension FileChangeAutopilot {
     /// The file stays as it is: on to the next one, or the end.
     func alreadyDone(_ session: FileChangeSession) async {
         guard await session.skipToNextArtifactTarget() else {
+            if savedFiles.count == requestFixes.savedBefore, takesFixesBack() { return }
             // Files this run saved are checked before anything is said to pass (2026-11-11: 「通っています」 was said with a
             // compile error left in the file saved just before).
             if !savedFiles.isEmpty {
@@ -85,6 +88,10 @@ extension FileChangeAutopilot {
             guard leftOut.isEmpty else {
                 return finish("\(leftOut.sorted().joined(separator: "、")) に、頼まれたことの一部を入れられませんでした。変えたファイルはありません。"
                     + "「続けて」と書けば、作り方を変えてもう一度試します。")
+            }
+            if let report = lastPassing {
+                if await repairsWhatIsMissing(session, report: report) { return }
+                if requestFixes.left != nil { return finish(verdict(fixedLeftover: false, report: report)) }
             }
             // The repair before the request may have done it as well (2026-12-23: it had changed the title that was asked for,
             // and 「すでにできていました」 hid that this run had changed a file).

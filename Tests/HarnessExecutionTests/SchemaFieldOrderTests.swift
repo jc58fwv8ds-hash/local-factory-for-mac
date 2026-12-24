@@ -16,6 +16,9 @@ struct SchemaFieldOrderTests {
         let review = String(decoding: try body(runtime, .repairReview), as: UTF8.self)
         let places = try ["sourceDigest", "correctness", "maintainability", "explanation"].map { try #require(review.range(of: "\"\($0)\":{")).lowerBound }
         #expect(places == places.sorted())
+        // The way through the code is written before the verdict on it.
+        let check = String(decoding: try body(runtime, .requestCheck), as: UTF8.self)
+        #expect(check.contains(#""properties":{"asked":{"type":"string"},"path":{"type":"string"},"works":{"type":"boolean"}}"#))
     }
 
     /// Nothing but the order differs from what `JSONEncoder` writes.

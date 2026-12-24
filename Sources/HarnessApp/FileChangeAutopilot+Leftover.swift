@@ -249,12 +249,15 @@ extension FileChangeAutopilot {
                           unverified: stepUnverified.filter { savedFiles.contains($0) }.map(name),
                           unusable: (UncompiledFileCheck.diagnostics(rootURL: root, savedFiles: savedFiles)
                               + staticFindings(root: root, savedFiles: savedFiles)).map(\.asRemaining),
-                          fixedLeftover: fixedLeftover, environmentUnverified: environmentUnverified)
+                          notWorking: requestFixes.left, requestUnread: requestFixes.unread, fixedLeftover: fixedLeftover, environmentUnverified: environmentUnverified)
     }
 
     func finish(_ verdict: RunVerdict) {
         // A run whose own change went through still counts as ended well for what waits after it; the message says what is left.
-        finish(verdict.message, good: true)
+        // Not one after which the person cannot do what they asked for: 「続けて」 goes on with that.
+        let good = verdict.notWorking == nil
+        if !good { Self.setPendingRepair(true, root: rootPath) }
+        finish(verdict.message, good: good)
     }
 
     /// A failure that is only tests failing, not code that does not build.
