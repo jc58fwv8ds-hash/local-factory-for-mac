@@ -98,6 +98,7 @@ struct ChatAutopilotSheet: View {
                 : [candidate.isLinked ? "前回の書き込み先" : nil, candidate.isSimilar ? "似た依頼" : nil].compactMap { $0 }.joined(separator: "・"),
             isSelected: choice.destination == .project(candidate.id)) { choice.choose(.project(candidate.id)) }
             .disabled(!candidate.isAvailable)
+            .accessibilityIdentifier(HarnessAccessibilityID.chatAutopilotCandidate(candidate.id))
     }
 
     // MARK: - A new one

@@ -124,6 +124,12 @@ enum HarnessAccessibilityID {
         "harness.sidebar.project.\(id.uuidString.lowercased())"
     }
 
+    /// 書き込み先を選ぶ, one project among the candidates: 2026-12-24, so automation can choose it by
+    /// identifier instead of its name, which repeats elsewhere in the same window.
+    static func chatAutopilotCandidate(_ id: UUID) -> String {
+        "harness.chat-autopilot.candidate.\(id.uuidString.lowercased())"
+    }
+
     static func appTile(_ id: String) -> String {
         "harness.apps.tile.\(id.lowercased())"
     }
