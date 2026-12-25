@@ -180,4 +180,8 @@
 
 **2026-12-25 追記2**: その後、監督から「MeasuredLookCheck監査の未完分など、既存計画の残りをEdenの①1a再実行と並行して優先順に進めてほしい」との明示指示があり、上記方針に基づき`MeasuredLookCheck`(旧項目1)のみを対象外とする例外として、その未完分の変異監査を完了した(上の「2. 変異監査」節参照)。残り11件(現行の1〜3)への拡張は、この指示の対象外であり、引き続き監督の明示指示を待つ。
 
+**2026-12-25 追記3**: Edenの①1a・1b実行で実際に拾われた欠陥(`eval/real-use-20261223/RESULTS.md`5節)を受け、この監査の枠組みで新しい検出器`SharedIdentityCheck`(`Sources/HarnessCore/SharedIdentityCheck.swift`)を追加した。生成アプリの`Plant.swift`が`@Attribute(.unique) var note: String = ""`としていて、新しく作るたびに同じ既定値(空文字列)を持つ自由記述フィールドに一意制約を付けていた——2件目を作った時点でSwiftDataが1件目と同一視し、メモが別の植物に付く・植物が消える・古いデータが開けない、のいずれかが起きる。ビルドもテストも通るため、既存の検出器群と同じ「できました」の裏をかく欠陥。`isIdentifierName`(id/identifier/uuid系の名前は対象外)・`sharedDescription`(`""`・`0`・`0.0`・`false`・`[]`のような、新しいインスタンスがどれも同じになる既定値だけを対象)・`@Model`クラス限定、の3つの絞り込みそれぞれを変異させ、専用テスト(`Tests/HarnessAppTests/SharedIdentityCheckTests.swift`、7件)が生存→検出することを確認済み。`FileChangeAutopilot+StaticChecks.swift`の`staticFindings`に配線し、実行時にも効くようにした。もう一つの欠陥(`AddPlantSheet.swift`の`store.plants.first!`、挿入直後に先頭を拾って別オブジェクトに書く)は静的チェック化を見送り、行動検査としての設計を別途記録する(`RESULTS.md`参照)。
+
+swift test: 971/242/0 failures(新設7件を含む)。HarnessCoreChecks: 全項目✓。check_architecture.sh: 22件、既知どおり変化なし。
+
 DONE
