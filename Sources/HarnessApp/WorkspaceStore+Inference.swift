@@ -260,13 +260,15 @@ extension WorkspaceStore {
         _ error: Error,
         projectID: UUID,
         workItemID: UUID,
-        model: ModelSelection
+        model: ModelSelection,
+        attempts: Int = 1
     ) {
         library.updateProject(projectID) { project in
             ProjectInferenceWorkflow.fail(
                 message: error.localizedDescription,
                 model: model,
                 workItemID: workItemID,
+                attempts: attempts,
                 in: &project
             )
             ProjectOperationCheckpointWorkflow.completed(

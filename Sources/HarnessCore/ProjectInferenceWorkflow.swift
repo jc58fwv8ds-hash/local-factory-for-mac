@@ -157,19 +157,40 @@ public enum ProjectInferenceWorkflow {
         )
     }
 
+    /// A failure that still has retries left (GenerationRetryPolicy): recorded as its own step, not silently retried,
+    /// so what happened is in the record even when the next attempt succeeds.
+    public static func retrying(
+        reason: String,
+        attempt: Int,
+        model: ModelSelection,
+        in project: inout HarnessProject
+    ) {
+        project.currentActivity = "応答が得られなかったので、もう一度試しています(\(attempt)/\(GenerationRetryPolicy.maximumAttempts)回目)"
+        project.activity.insert(
+            ActivityEvent(
+                title: "AIの応答をもう一度試します",
+                detail: "\(model.displayName) ・ \(reason)",
+                kind: .warning
+            ),
+            at: 0
+        )
+    }
+
     public static func fail(
         message: String,
         model: ModelSelection,
         workItemID: UUID,
+        attempts: Int = 1,
         in project: inout HarnessProject
     ) {
         CreationLoopWorkflow.failed(in: &project)
         project.currentActivity = "AIから新しい提案を受け取れませんでした"
         updateWorkItem(workItemID, status: .needsAttention, in: &project)
+        let detail = attempts > 1 ? "\(model.displayName) ・ \(attempts)回試しましたが失敗 ・ \(message)" : "\(model.displayName) ・ \(message)"
         project.activity.insert(
             ActivityEvent(
                 title: "AIの実行に失敗しました",
-                detail: "\(model.displayName) ・ \(message)",
+                detail: detail,
                 kind: .warning
             ),
             at: 0

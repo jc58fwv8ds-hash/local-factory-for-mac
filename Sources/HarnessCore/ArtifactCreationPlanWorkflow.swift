@@ -17,11 +17,30 @@ public enum ArtifactCreationPlanWorkflow {
         ProjectOperationCheckpointWorkflow.completed(.artifactPlanning, in: &project)
         CreationLoopWorkflow.localProposalReady(in: &project, now: now)
         project.currentActivity = "成果物計画を確認してください"
+        project.activity.insert(
+            ActivityEvent(
+                occurredAt: now,
+                title: "成果物計画ができました",
+                detail: "内容を確認してから始めてください",
+                kind: .information
+            ),
+            at: 0
+        )
     }
 
     public static func planningCancelled(in project: inout HarnessProject, now: Date = .now) {
         ProjectOperationCheckpointWorkflow.completed(.artifactPlanning, in: &project)
         CreationLoopWorkflow.cancelled(in: &project, now: now)
+        project.currentActivity = "成果物計画の生成を停止しました"
+        project.activity.insert(
+            ActivityEvent(
+                occurredAt: now,
+                title: "成果物計画の生成を停止しました",
+                detail: "途中の応答は保存せず、指示を確認待ちに戻しました",
+                kind: .warning
+            ),
+            at: 0
+        )
     }
 
     public static func planningFailed(

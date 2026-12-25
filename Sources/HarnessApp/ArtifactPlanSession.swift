@@ -78,28 +78,45 @@ final class ArtifactPlanSession {
                     maximumOutputTokens: InferenceOutputBudget.artifactPlan,
                     structuredOutput: .artifactPlan
                 )
-                var response = ""
-                let events = await inferenceProvider.events(for: request)
-                for try await delta in events {
-                    try Task.checkCancellation()
-                    response += delta
+                // A stop before any body arrives (emptyResponse) or a dropped connection does not retry on its own
+                // (GenerationRetryPolicy, 2026-12-26: Eden B). `request` itself is retried unchanged; a repeated reason
+                // ends the attempts rather than asking the same thing again.
+                var attempt = 0
+                var previousReason: String?
+                while true {
+                    attempt += 1
+                    do {
+                        var response = ""
+                        let events = await inferenceProvider.events(for: request)
+                        for try await delta in events {
+                            try Task.checkCancellation()
+                            response += delta
+                        }
+                        try Task.checkCancellation()
+                        let parsedPlan = try ArtifactPlanResponseParser.plan(
+                            from: response,
+                            instruction: cleanedInstruction,
+                            existingPaths: existingPaths
+                        )
+                        let existingSet = Set(existingPaths.map { $0.lowercased() })
+                        for target in parsedPlan.targets where !existingSet.contains(target.relativePath.lowercased()) {
+                            try await editor.validateCreationPath(
+                                rootPath: rootPath,
+                                relativePath: target.relativePath
+                            )
+                            try Task.checkCancellation()
+                        }
+                        plan = MeasuredLookCheck.completed(parsedPlan, rootURL: URL(fileURLWithPath: rootPath))
+                        onGenerationEvent(.planReady)
+                        break
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        let reason = error.localizedDescription
+                        guard GenerationRetryPolicy.shouldRetry(attempt: attempt, reason: reason, previousReason: previousReason) else { throw error }
+                        previousReason = reason
+                    }
                 }
-                try Task.checkCancellation()
-                let parsedPlan = try ArtifactPlanResponseParser.plan(
-                    from: response,
-                    instruction: cleanedInstruction,
-                    existingPaths: existingPaths
-                )
-                let existingSet = Set(existingPaths.map { $0.lowercased() })
-                for target in parsedPlan.targets where !existingSet.contains(target.relativePath.lowercased()) {
-                    try await editor.validateCreationPath(
-                        rootPath: rootPath,
-                        relativePath: target.relativePath
-                    )
-                    try Task.checkCancellation()
-                }
-                plan = MeasuredLookCheck.completed(parsedPlan, rootURL: URL(fileURLWithPath: rootPath))
-                onGenerationEvent(.planReady)
             } catch is CancellationError {
                 errorMessage = "成果物計画の生成を停止しました。"
                 onGenerationEvent(.cancelled)
