@@ -195,4 +195,8 @@ swift test: 981/243/0 failures(新設10件を含む)。HarnessCoreChecks: 全項
 
 両検出器とも、既知の実欠陥だけを正確に言い当て、それ以外では沈黙した。測定用の一時テスト(`Tests/HarnessAppTests/ZZAdHocFalsePositiveScan.swift`)はコミットしていない(使い捨てのため実行後に削除)。
 
+**2026-12-25 追記6**: Eden②③④完了後の照合(`RESULTS.md`6〜7節)で確定した3件の判断のうち、③3aの所見を受けて`DirectStoreAccessCheck`(`Sources/HarnessCore/DirectStoreAccessCheck.swift`)を追加した。生成コードが`@Model`のSwiftDataストアを`sqlite3_open`で直接開き、`ALTER TABLE`等の変更系SQLを実行していた実例(③3a、`Plant.swift`+`Store.swift`)を、プロジェクトに`@Model`がある時だけ対象にする条件・`sqlite3_open`を同じファイルで呼んでいることの条件・変更系動詞(ALTER/UPDATE/DELETE/DROP/INSERT/CREATE/REPLACE)限定の3つで絞り込む設計にした。`Tests/HarnessAppTests/DirectStoreAccessCheckTests.swift`(8件)で実例の赤、正規の`SchemaMigrationPlan`形・読み取り専用文・SwiftData不使用プロジェクトでの緑を確認し、3つの絞り込みをそれぞれ変異させて生存→検出を確認(`sqlite3_open`の条件は当初の回帰テストで生存したため、同じファイル内に無い場合のテストを追加して塞いだ)。`FileChangeAutopilot+StaticChecks.swift`に配線済み。
+
+swift test: 994/245/0 failures(新設8件を含む)。HarnessCoreChecks: 全項目✓。check_architecture.sh: 22件、既知どおり変化なし。
+
 DONE
