@@ -102,6 +102,9 @@ extension AutopilotConsumptionTests {
         defer { fixture.close() }
         let store = fixture.store, files = fixture.files, library = store.library
         let choice = try fixture.ask("買い物リストのアプリを作って")
+        // 2026-12-26 (A6, 監督判断): 新規も、経路完全一致(linked)のない既存候補も、既定では選ばれない。
+        #expect(choice.destination == nil && choice.destinationPath == nil && !choice.canStart)
+        choice.choose(.new)
         #expect(choice.destination == .new && choice.canStart)
         #expect(store.library == library && fixture.files == files)
         #expect(AutopilotRequests.shared.pending == nil && store.autopilotFileEditContext == nil)
@@ -218,6 +221,9 @@ extension AutopilotConsumptionTests {
         let store = fixture.store
         let choice = try fixture.ask("買い物リストのアプリを作って")
         #expect(choice.name == "買い物リスト" && choice.folderName == "KaimonoRisuto")
+        // 2026-12-26 (A6, 監督判断): 新規は既定では選ばれない。開始不可で、経路の表示もまだない。
+        #expect(choice.destination == nil && choice.destinationPath == nil && !choice.canStart)
+        choice.choose(.new)
         let path = try #require(choice.destinationPath)
         #expect(path == fixture.managed.appendingPathComponent("KaimonoRisuto").standardizedFileURL.path)
         #expect(store.startChatAutopilot(choice))
@@ -230,12 +236,13 @@ extension AutopilotConsumptionTests {
         #expect(fixture.messages(fixture.chatID).last?.contains("新しいプロジェクト「買い物リスト」") == true)
         #expect(await fixture.waitFor { store.autopilotFileEditContext?.projectID == made.id })
 
-        // The same words again propose a new one by default (a name match alone no longer pre-selects, 2026-12-25),
-        // but choosing 新規 anyway still finds the twin and refuses until confirmed separate.
+        // This chat's own exact destination (chat.autopilotProjectID == made.id) still pre-selects (2026-12-25/26:
+        // only linked may, not a name match or 「作って」's wording); choosing 新規 anyway still finds the twin
+        // and refuses until confirmed separate.
         store.autopilotEnded(good: true, closed: true, projectID: made.id)
         store.autopilotFileEditContext = nil
         let again = try fixture.ask("買い物リストのアプリを作って")
-        #expect(again.destination == .new)
+        #expect(again.destination == .project(made.id))
         again.choose(.new)
         #expect(again.twin?.id == made.id && !again.canStart && again.name == "買い物リスト 2" && again.folderName == "KaimonoRisuto2")
         #expect(!store.startChatAutopilot(again) && store.library.records.count == 2)
@@ -248,6 +255,7 @@ extension AutopilotConsumptionTests {
         defer { fixture.close() }
         let store = fixture.store
         let choice = try fixture.ask("買い物リストのアプリを作って")
+        choice.choose(.new)   // no linked project: not pre-selected (2026-12-26, A6)
         choice.rename("Family Shopping")
         #expect(choice.folderName == "FamilyShopping")   // follows the name until it is written by hand
         choice.renameFolder("Kaimono")
@@ -285,6 +293,7 @@ extension AutopilotConsumptionTests {
         let fixture = try Fixture()
         defer { fixture.close() }
         let choice = try fixture.ask("買い物リストのアプリを作って")
+        choice.choose(.new)   // no linked project: not pre-selected (2026-12-26, A6)
         try Data().write(to: fixture.base.appendingPathComponent("Harness"))   // a file where the folder would go
         #expect(!fixture.store.startChatAutopilot(choice))
         #expect(choice.problem != nil && fixture.store.chatAutopilot.choice === choice)
@@ -298,7 +307,9 @@ extension AutopilotConsumptionTests {
         let fixture = try Fixture(talk: [(.user, "買い物リストのアプリを作りたい。家族で使う"), (.assistant, "案: 共有できるリストと、買ったら消えるチェック。")])
         defer { fixture.close() }
         let choice = try fixture.ask("じゃあ作って")
-        #expect(choice.pointsBack && choice.name == "買い物リスト" && choice.destination == .new)
+        // No project for this chat yet (no linked): nothing is pre-selected (2026-12-26, A6).
+        #expect(choice.pointsBack && choice.name == "買い物リスト" && choice.destination == nil)
+        choice.choose(.new)
         #expect(choice.text.contains("家族で使う") && choice.text.contains("買ったら消えるチェック"))
         #expect(fixture.store.startChatAutopilot(choice))
         let made = try fixture.project("買い物リスト")

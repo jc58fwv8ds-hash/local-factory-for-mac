@@ -249,7 +249,8 @@ extension AutopilotConsumptionTests {
         defer { fixture.close() }
         let store = fixture.store
         let choice = try fixture.ask("起動すると落ちるアプリを作って")
-        #expect(choice.destination == .new)
+        #expect(choice.destination == nil)   // no linked project: not pre-selected (2026-12-26, A6)
+        choice.choose(.new)
         #expect(store.startChatAutopilot(choice))
         #expect(await fixture.waitFor { store.autopilotFileEditContext != nil })
         #expect(!fixture.messages(fixture.chatID).contains { $0.contains("アプリが止まった原因を") })

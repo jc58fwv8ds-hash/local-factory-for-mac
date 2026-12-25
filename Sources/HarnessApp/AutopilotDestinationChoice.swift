@@ -113,12 +113,10 @@ final class AutopilotDestinationChoice: Identifiable {
         // folder named after its own real-use scenario matched a user's unrelated real project this way, and nothing
         // but reading the folder row-by-row caught it before pressing 開始. `linked` is this chat's own stored,
         // exact destination (chat.autopilotProjectID, checked above): only that may be pre-selected now.
-        let open = candidates.filter(\.isAvailable)
-        if !staysThere, open.isEmpty || Self.asksForNewApp(subject) {
-            destination = .new
-        } else {
-            destination = linked.map { .project($0.id) }
-        }
+        // 2026-12-26 (Eden A6, 監督判断): 「新しく作って」と読める言い方(asksForNewApp)や候補が何もないことも、以前は新規を
+        // 同じように事前選択していた。新規の事前選択も、継続や経路完全一致と同じだけの確かさはない。`linked` 以外は、新規も
+        // 既存の候補も、何も選ばずに人が選ぶ。
+        destination = linked.map { .project($0.id) }
     }
 
     // MARK: - Picking
@@ -175,9 +173,4 @@ final class AutopilotDestinationChoice: Identifiable {
     }
 
     private static func exists(_ path: String?) -> Bool { path.map { FileManager.default.fileExists(atPath: $0) } ?? false }
-
-    /// 「…のアプリを作って」, not 「…の文字を大きくして」: something to be made, not a change to what this chat made before.
-    private static func asksForNewApp(_ text: String) -> Bool {
-        text.range(of: #"(アプリ|ツール|ゲーム)(を|が)?\s*(新しく)?(作|つく|開発|欲し|ほし)"#, options: .regularExpression) != nil
-    }
 }
