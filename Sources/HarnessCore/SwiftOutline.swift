@@ -59,6 +59,12 @@ struct SwiftOutline {
     /// The questions before something is done: `.confirmationDialog(…) { … }`, `.alert(…) { … }`.
     func confirmations(in range: Range<Int>) -> [Range<Int>] { calls(#"\.(confirmationDialog|alert)\s*(?=\()"#, in: range) }
 
+    /// `.onLongPressGesture { … }`, with or without `minimumDuration:`/`perform:` arguments.
+    func longPresses(in range: Range<Int>) -> [Range<Int>] { calls(#"\.onLongPressGesture\s*(?=[({])"#, in: range) }
+
+    /// `.contextMenu { … }`.
+    func contextMenus(in range: Range<Int>) -> [Range<Int>] { calls(#"\.contextMenu\s*(?=[({])"#, in: range) }
+
     /// `Button(role: .destructive) { … }`, each with its closures.
     func destructiveButtons(in range: Range<Int>) -> [Range<Int>] {
         calls(#"\bButton\s*(?=\()"#, in: range).filter { matches(#"^Button\s*\([^{}]*\brole\s*:\s*(ButtonRole)?\.destructive"#, in: $0) }

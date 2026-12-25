@@ -8,6 +8,7 @@ extension FileChangeAutopilot {
         let before = { [rootPath, textsBefore] in textsBefore[$0] ?? UnfinishedCodeCheck.committed($0, root: rootPath) }
         return MissingResourceCheck.diagnostics(rootURL: root) + BackgroundCallbackCheck.diagnostics(rootURL: root)
             + SharedIdentityCheck.diagnostics(rootURL: root) + DirectStoreAccessCheck.diagnostics(rootURL: root)
+            + DeadLongPressGestureCheck.diagnostics(rootURL: root) + EditOnlyDeleteSwipeCheck.diagnostics(rootURL: root)
             + NewRecordIdentityCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + UnshownToolbarCheck.diagnostics(rootURL: root) + LostConfirmationCheck.diagnostics(rootURL: root)
             + DuplicateLiteralKeyCheck.diagnostics(rootURL: root) + BundledPromptCheck.diagnostics(rootURL: root)
