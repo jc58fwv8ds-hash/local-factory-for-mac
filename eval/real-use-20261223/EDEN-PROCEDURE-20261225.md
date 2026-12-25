@@ -192,15 +192,20 @@ open -n --env DYLD_INSERT_LIBRARIES="$HOME/local-factory-evidence-20261224/accep
 81. 操作: ターミナルで `rm /Users/yuta/local-factory-evidence-20261224/accept/relay/refuse` を実行する
 82. 操作: ターミナルで `cd /Users/yuta/local-factory-evidence-20261224/accept/relay && ./relay.py 18088 &` を実行する(中継を立ち上げ直す)
 83. 操作: 同じCHATに「続けて」と入力して送信ボタンをAXPressする
+83b〜83h(**2026-12-25追記、eden-feの実行で判明**: ①1a・1bの33b〜33hと同じ理由で、「続けて」送信は「書き込み先を選ぶ」シートを**再び**開く。共通の安全確認(経路の完全一致)どおりに選び直してから「開始」を押すこと。初期選択は前回の書き込み先(`redo-4b`)になるが、名前だけで確かめず経路も必ず確認する): 操作/確認: 33b〜33hと同じ手順を、`redo-4b`の経路で実行する
 84. 確認: 元の依頼が完成するかを見る(**判定材料**: ④基準6「4bは、直った後に『続けて』で元の依頼が完成する」)
 85. 操作: 共通ブロックCを実行する
 
 **4bの判定材料まとめ**: 基準1・2・4・5・7は4aと同じ経路で判定。基準3=手順80。基準6=手順84。
 
 ### 4c(Xcodeが使えず、ビルドそのものができない)
+
+**2026-12-25 追加修正(eden-feからの報告)**: 手順86は`DEVELOPER_DIR`が無いと「Xcodeが使えない」条件にならない。`noxcode.dylib`が隠すのは`/Applications/Xcode*`への`isExecutableFileAtPath`だけで、`XcodeCommandEnvironmentResolver.environment(for: "xcodebuild")`(`Sources/HarnessCore/XcodeCommandEnvironmentResolver.swift`)は先に環境変数なしで`xcrun --find xcodebuild`を試し、それが通ればそのまま使ってしまう(このdylibのフックとは無関係に見つかる)。`DEVELOPER_DIR=/Library/Developer/CommandLineTools`を外から渡しておけば、子プロセスに継承されてこの最初の探索も失敗するようになる(eden-feが実機で確認: 付けなければ`rc=0`で本物のXcodeが見つかり、付ければ`rc=72`で見つからない)。`accept/tool/start-noxcode.sh`(前回9秒で正しく止まった回で使われたもの)も同じ環境変数を渡している。
+
 86. 操作: ターミナルで以下を実行してapp15を起動する(`open -n --env`の形。理由は手順65の修正メモ参照):
 ```sh
-open -n --env NO_XCODE=1 --env DYLD_INSERT_LIBRARIES="$HOME/local-factory-evidence-20261224/accept/relay/noxcode.dylib" \
+open -n --env NO_XCODE=1 --env DEVELOPER_DIR=/Library/Developer/CommandLineTools \
+--env DYLD_INSERT_LIBRARIES="$HOME/local-factory-evidence-20261224/accept/relay/noxcode.dylib" \
 "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.app"
 ```
 87. 操作: 共通ブロックA(手順3〜17)を`<case>=redo-4c`で実行する
