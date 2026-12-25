@@ -14,7 +14,7 @@ public enum DuplicateLiteralKeyCheck {
     }
 
     /// (1-based line of the second appearance, key) for string keys repeated within one `[ … ]` literal.
-    static func duplicates(in text: String) -> [(Int, String)] {
+    public static func duplicates(in text: String) -> [(Int, String)] {
         let lines = text.components(separatedBy: "\n")
         var result: [(Int, String)] = []
         var keys: [String: Int] = [:]

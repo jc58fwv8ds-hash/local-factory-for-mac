@@ -308,7 +308,29 @@ extension BatchExaminerStage {
                 out.append(character)
             }
         }
-        return out
+        return numericBoundValue(out) ?? out
+    }
+
+    /// The decimal value of a named integer bound (`Int.max`, `UInt8.min`, …), or nil for anything else. A written
+    /// expectation and an independently derived one often spell the same number differently (2026-12-22 Stage 4,
+    /// s-210: the card wrote `Int.max`, the blind rederivation answered `9223372036854775807`; the plain string
+    /// compare called the match "unclear" and a correct, derivation-confirmed test was dropped by reverification).
+    /// Comparing values, not spellings, keeps it. A bare `Int.max` with nothing to compare against still normalizes
+    /// to itself, so two different bounds (`Int.max` vs `Int.min`) are never conflated.
+    private static func numericBoundValue(_ text: String) -> String? {
+        let bounds: [String: String] = [
+            "Int.max": "9223372036854775807", "Int.min": "-9223372036854775808",
+            "Int64.max": "9223372036854775807", "Int64.min": "-9223372036854775808",
+            "Int32.max": "2147483647", "Int32.min": "-2147483648",
+            "Int16.max": "32767", "Int16.min": "-32768",
+            "Int8.max": "127", "Int8.min": "-128",
+            "UInt.max": "18446744073709551615", "UInt.min": "0",
+            "UInt64.max": "18446744073709551615", "UInt64.min": "0",
+            "UInt32.max": "4294967295", "UInt32.min": "0",
+            "UInt16.max": "65535", "UInt16.min": "0",
+            "UInt8.max": "255", "UInt8.min": "0",
+        ]
+        return bounds[text]
     }
 
     /// Examiner tests that started but never finished because the test process crashed
@@ -348,9 +370,16 @@ extension BatchExaminerStage {
 
     /// A synthetic failure block for a test that crashed in isolation, in the shape
     /// expectationFailures parses, so the blind recheck can still confirm the expected
-    /// value from the request before any repair is asked for.
-    static func syntheticCrashFailure(name: String, in tests: String) -> String {
+    /// value from the request before any repair is asked for. nil when the crash's own cause is
+    /// visible right in the test's body, not anything the candidate's code did (2026-12-22 Stage 4,
+    /// rep3 s-209: a `Fatal error` was the test's own dictionary literal repeating a key — the
+    /// reference solution crashes on it too — yet the written expectation went on to be confirmed
+    /// and indicted as a candidate defect; eval/unseen-stage4-20261222/RESULTS.md「examinerのテスト
+    /// 自身のクラッシュが、コードの欠陥として確定する」). Reuses `DuplicateLiteralKeyCheck`, the same
+    /// detector a generated app's own source is checked with, against the test's own body.
+    static func syntheticCrashFailure(name: String, in tests: String) -> String? {
         let body = testBody(name, in: tests)
+        guard DuplicateLiteralKeyCheck.duplicates(in: body).isEmpty else { return nil }
         guard let expression = SecondCandidate.matches(#"#expect\((?:try )?(.+?) == "#, in: body).first,
               let expected = SecondCandidate.matches(#"(?m)#expect\((?:try )?.+? == (.+?)\)\s*$"#, in: body).first
         else { return "✘ Test \(name)() failed (crashed)" }

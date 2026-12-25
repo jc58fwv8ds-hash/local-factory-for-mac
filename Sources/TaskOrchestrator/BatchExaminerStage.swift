@@ -374,7 +374,7 @@ enum BatchExaminerStage {
                 isolated += single + "\n"
                 if single.isEmpty { withoutOutput += 1 }
                 if !crashedExaminerTests(in: single).isEmpty {
-                    isolated += syntheticCrashFailure(name: name, in: tests) + "\n"
+                    if let synthetic = syntheticCrashFailure(name: name, in: tests) { isolated += synthetic + "\n" }
                 } else if !unfinishedExaminerTests(subset, in: single).isEmpty {
                     continue
                 }

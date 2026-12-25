@@ -122,6 +122,16 @@ struct BatchExaminerStageTests {
         #expect(BatchExaminerStage.blindVerdict(value: #"[ "a" ]"#, expected: ##"[#"a"#]"##, actual: "[]") == "code_wrong")
         #expect(BatchExaminerStage.blindVerdict(value: "5000", expected: "5_000", actual: "2500") == "code_wrong")
         #expect(BatchExaminerStage.blindVerdict(value: "9900", expected: "9_900 }", actual: "throws") == "code_wrong")
+        // 2026-12-22 Stage 4 (s-210): the written expectation was `Int.max`, the independent derivation answered the
+        // same value spelled out as a decimal literal; the string comparison alone called it "unclear" and a real,
+        // correct test was dropped by reverification (eval/unseen-stage4-20261222/RESULTS.md「値の比較が書き方の
+        //違いを区別してしまう」). Recognizing the written form's numeric value keeps this one.
+        #expect(BatchExaminerStage.blindVerdict(value: "9223372036854775807", expected: "Int.max", actual: "0") == "code_wrong")
+        #expect(BatchExaminerStage.blindVerdict(value: "Int.max", expected: "9223372036854775807", actual: "0") == "code_wrong")
+        #expect(BatchExaminerStage.blindVerdict(value: "-9223372036854775808", expected: "Int.min", actual: "0") == "code_wrong")
+        #expect(BatchExaminerStage.blindVerdict(value: "4294967295", expected: "UInt32.max", actual: "0") == "code_wrong")
+        // A plain non-numeric member access must not be swept up as "numerically equal to everything".
+        #expect(BatchExaminerStage.blindVerdict(value: "Int.max", expected: "Int.min", actual: "0") == "unclear")
         // Spaces inside string literals are the value itself (s-171 paragraph spacing):
         // stripping them made expected and actual identical and forced unclear.
         #expect(BatchExaminerStage.blindVerdict(value: #"["a  b", "c d"]"#, expected: #"["a  b", "c d"]"#,
@@ -156,7 +166,7 @@ struct BatchExaminerStageTests {
             == BatchExaminerStage.maskingExpectations(body))
     }
 
-    @Test func aCrashedExaminerRunIsIsolatedNotPassed() {
+    @Test func aCrashedExaminerRunIsIsolatedNotPassed() throws {
         let output = """
         ◇ Test examiner_a() started.
         ◇ Test examiner_b() started.
@@ -166,10 +176,26 @@ struct BatchExaminerStageTests {
         #expect(BatchExaminerStage.crashedExaminerTests(in: output) == ["examiner_b"])
         #expect(BatchExaminerStage.crashedExaminerTests(in: "✔ Test examiner_a() passed").isEmpty)
         let tests = "@Test func examiner_b() {\n    #expect(justify([\"aa\"], width: 0) == [])\n}"
-        let synthetic = BatchExaminerStage.syntheticCrashFailure(name: "examiner_b", in: tests)
+        let synthetic = try #require(BatchExaminerStage.syntheticCrashFailure(name: "examiner_b", in: tests))
         let failures = BatchExaminerStage.expectationFailures(of: "examiner_b", in: synthetic)
         #expect(failures.first?.actual == "throws")
         #expect(failures.first?.expected == "[]")
+    }
+
+    /// 2026-12-22 Stage 4, rep3 s-209: the crash was the examiner's own test repeating a dictionary key
+    /// (`Fatal error`), not anything the candidate's code did — the reference solution crashes on it too.
+    /// Indicting it anyway would blame working code. No synthetic failure means no evidence either way.
+    @Test func aCrashCausedByTheTestsOwnDuplicateKeyIsNotIndicted() {
+        let tests = """
+        @Test func examiner_c() {
+            let rules = [
+                "a": 1,
+                "a": 2
+            ]
+            #expect(f(rules) == 3)
+        }
+        """
+        #expect(BatchExaminerStage.syntheticCrashFailure(name: "examiner_c", in: tests) == nil)
     }
 
     /// 2026-12-25 mutation audit: `crashedExaminerTests` also treats a killing signal (not just a Swift trap) as a crash
