@@ -199,4 +199,20 @@ swift test: 981/243/0 failures(新設10件を含む)。HarnessCoreChecks: 全項
 
 swift test: 994/245/0 failures(新設8件を含む)。HarnessCoreChecks: 全項目✓。check_architecture.sh: 22件、既知どおり変化なし。
 
+**2026-12-26追記(監督指示、複数生成の同時処理を入れる前提として完了)**: 4節「残作業」に挙げていた残り8件(`BackgroundCallbackCheck`・`DuplicateLiteralKeyCheck`・`MissingResourceCheck`・`StepCheck`・`UnfinishedCode`/`UnfinishedCodeCheck`・`TypeCheckTimeoutHints`)すべてに同じ方法(未検証の分岐を1つ変異→既存テストが生存することを確認→回帰テストを新設→変異を再適用して検出を確認→元に戻す)で変異監査を行った。
+
+- `BackgroundCallbackCheck`: 閉じ括弧が次の行で開く場合、監視対象7語のうち4語、が未検証だった
+- `DuplicateLiteralKeyCheck`: 同じ見出しが3回以上出た時の重複排除ガード、不釣り合いな`]`で深さが負にならない安全策、が未検証だった
+- `MissingResourceCheck`: 該当する種類のファイルが1件も無い場合の文言、`Tests/`配下の除外、が未検証だった
+- `UnfinishedCode`: 「対応していない」行が`return`で終わる場合(`}`のみ検証済みだった)、8件の上限(9件目の扱い、`MeasuredLookCheck`で見つけた上限バグと同じ型)、が未検証だった
+- `UnfinishedCodeCheck`: `.swift`以外の保存ファイルを一切読まないガード、メッセージの`prefix(3)`切り詰め、が未検証だった
+- `StepCheck`: `notYetNoted(in:)`が一度もテストされていなかった(対になる`unchangedFeedback`・`missingNoted`は検証済みなのに)。長いファイルで、頼まれたことにも変更にも出てこない関数しか無い場合の「先頭だけ」フォールバックも未検証だった
+- `TypeCheckTimeoutHints`: 大文字型の値(`Type.member`、例: `DSCornerRadius.card`)の分岐が完全に未検証だった——この分岐はこのファイル自身のdocコメントが2026-12-23の発端インシデントとして挙げているものそのもの。見つからなかった時の一般的な助言文言も未検証だった
+
+計18通りの変異すべてがギャップ(既存テストが生存)として確認され、回帰テスト20件を新設して検出を確認済み(コミット`34524b1`・`065dc70`)。`RequestCheck`・`LostFunctionCheck`(330行・126行の専用テストで精読済み)は、他の22件の検出器すべてで変異が見つかっているという実績を踏まえても、既存のテストの厚さに比して優先度は引き続き低いと判断し、今回も対象外とした。
+
+`swift test`: 1012 tests/245 suites/0 failures。`HarnessCoreChecks`: 全項目✓。`check_architecture.sh`: 22件、既知どおり変化なし。
+
+これで本監査文書4節の「残作業」はすべて完了した。残るのは`RequestCheck`・`LostFunctionCheck`のみで、優先度は低いまま。
+
 DONE
