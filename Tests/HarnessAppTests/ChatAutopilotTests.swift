@@ -147,7 +147,10 @@ extension AutopilotConsumptionTests {
         defer { fixture.close() }
         let store = fixture.store, project = try fixture.project("買い物リスト")
         let choice = try fixture.ask("買い物リストの文字を大きくして")
-        #expect(choice.candidates.first?.id == project.id && choice.candidates.first?.isSimilar == true)   // the likely one first
+        #expect(choice.candidates.first?.id == project.id && choice.candidates.first?.isSimilar == true)   // the likely one first, but not chosen for you
+        // 2026-12-25: a name match alone no longer pre-selects (only this chat's own stored, exact destination may). The person chooses.
+        #expect(choice.destination == nil && choice.destinationPath == nil && !choice.canStart)
+        choice.choose(.project(project.id))
         #expect(choice.destination == .project(project.id) && choice.destinationPath == project.sourceLocation)
         #expect(store.startChatAutopilot(choice))
         #expect(!store.startChatAutopilot(choice))   // a second click
@@ -176,7 +179,9 @@ extension AutopilotConsumptionTests {
         let fixture = try Fixture(projects: [("天気", ""), ("買い物リスト", "")])
         defer { fixture.close() }
         let store = fixture.store, project = try fixture.project("買い物リスト"), other = try fixture.project("天気")
-        #expect(store.startChatAutopilot(try fixture.ask("買い物リストに日付を付けて")))
+        let first = try fixture.ask("買い物リストに日付を付けて")
+        first.choose(.project(project.id))   // a name match alone no longer pre-selects (2026-12-25)
+        #expect(store.startChatAutopilot(first))
         #expect(await fixture.waitFor { store.autopilotFileEditContext != nil })
         store.library.select(other.id)
         store.autopilotReported("計画ができました。", projectID: project.id)
@@ -191,6 +196,7 @@ extension AutopilotConsumptionTests {
         defer { fixture.close() }
         let project = try fixture.project("買い物リスト")
         let choice = try fixture.ask("買い物リストの文字を大きくして")
+        choice.choose(.project(project.id))   // a name match alone no longer pre-selects (2026-12-25)
         try FileManager.default.removeItem(atPath: try #require(project.sourceLocation))
         #expect(!fixture.store.startChatAutopilot(choice))
         #expect(choice.problem?.contains("見つかりません") == true && fixture.store.chatAutopilot.choice === choice)
@@ -224,11 +230,12 @@ extension AutopilotConsumptionTests {
         #expect(fixture.messages(fixture.chatID).last?.contains("新しいプロジェクト「買い物リスト」") == true)
         #expect(await fixture.waitFor { store.autopilotFileEditContext?.projectID == made.id })
 
-        // The same words again go to what was made, not to a second one.
+        // The same words again propose a new one by default (a name match alone no longer pre-selects, 2026-12-25),
+        // but choosing 新規 anyway still finds the twin and refuses until confirmed separate.
         store.autopilotEnded(good: true, closed: true, projectID: made.id)
         store.autopilotFileEditContext = nil
         let again = try fixture.ask("買い物リストのアプリを作って")
-        #expect(again.destination == .project(made.id))
+        #expect(again.destination == .new)
         again.choose(.new)
         #expect(again.twin?.id == made.id && !again.canStart && again.name == "買い物リスト 2" && again.folderName == "KaimonoRisuto2")
         #expect(!store.startChatAutopilot(again) && store.library.records.count == 2)
@@ -312,7 +319,9 @@ extension AutopilotConsumptionTests {
         let fixture = try Fixture(projects: [("天気", ""), ("買い物リスト", "")])
         defer { fixture.close() }
         let store = fixture.store, project = try fixture.project("買い物リスト")
-        #expect(store.startChatAutopilot(try fixture.ask("買い物リストに日付を付けて")))
+        let first = try fixture.ask("買い物リストに日付を付けて")
+        first.choose(.project(project.id))   // a name match alone no longer pre-selects (2026-12-25)
+        #expect(store.startChatAutopilot(first))
         #expect(await fixture.waitFor { store.autopilotFileEditContext != nil })
         store.autopilotEnded(good: false, closed: true, projectID: project.id)
         store.autopilotFileEditContext = nil
@@ -344,6 +353,7 @@ extension AutopilotConsumptionTests {
         defer { fixture.close() }
         let store = fixture.store, project = try fixture.project("買い物リスト")
         let choice = try fixture.ask("買い物リストに日付を付けて")
+        choice.choose(.project(project.id))   // a name match alone no longer pre-selects (2026-12-25)
         // Asked for elsewhere while the sheet is open: it waits, and the sheet says why it cannot start.
         AutopilotRequests.shared.request("一覧を直して", projectID: project.id)
         #expect(store.autopilotFileEditContext == nil && AutopilotRequests.shared.pending != nil)

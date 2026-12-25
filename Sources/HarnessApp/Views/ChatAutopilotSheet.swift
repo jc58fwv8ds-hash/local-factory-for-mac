@@ -21,9 +21,12 @@ struct ChatAutopilotSheet: View {
                 Text(problem).font(.harness(size: 12)).foregroundStyle(FactoryDesign.failed)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let path = choice.destinationPath {
+                // 2026-12-25: a name-similar project was once pre-selected and this line was truncated small and dim;
+                // the full path, not just the name, is what tells apart a look-alike from the one actually meant.
                 VStack(alignment: .leading, spacing: 4) {
                     Text(choice.destination == .new ? "ここに新しく作ります" : "ここに書き込みます").factoryCaption()
-                    Text((path as NSString).abbreviatingWithTildeInPath).factoryCaption().lineLimit(1).truncationMode(.middle).help(path)
+                    Text(path).font(.harness(size: 13)).tracking(0.3).foregroundStyle(FactoryDesign.text)
+                        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
                 .accessibilityElement(children: .combine)
             }

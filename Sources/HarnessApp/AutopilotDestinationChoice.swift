@@ -109,10 +109,12 @@ final class AutopilotDestinationChoice: Identifiable {
         name = ProjectNameSuggestion.displayName(
             from: subject, avoiding: library.records.filter { $0.effectiveKind == .code }.map(\.project.name))
 
+        // 2026-12-25: a name that merely resembles another project (`isSimilar`) used to pre-select it here. A test
+        // folder named after its own real-use scenario matched a user's unrelated real project this way, and nothing
+        // but reading the folder row-by-row caught it before pressing 開始. `linked` is this chat's own stored,
+        // exact destination (chat.autopilotProjectID, checked above): only that may be pre-selected now.
         let open = candidates.filter(\.isAvailable)
-        if let similar = open.first(where: \.isSimilar) {
-            destination = .project(similar.id)
-        } else if !staysThere, open.isEmpty || Self.asksForNewApp(subject) {
+        if !staysThere, open.isEmpty || Self.asksForNewApp(subject) {
             destination = .new
         } else {
             destination = linked.map { .project($0.id) }

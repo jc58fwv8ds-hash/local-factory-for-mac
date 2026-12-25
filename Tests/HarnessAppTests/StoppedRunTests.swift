@@ -14,7 +14,9 @@ extension AutopilotConsumptionTests {
     /// Asked for in the chat, planned, `written` files of it saved, and then the app is gone.
     private func stopped(_ fixture: Fixture, written: Int?) async throws -> (project: ProjectRecord, plan: ArtifactCreationPlan) {
         let project = try fixture.project("買い物リスト")
-        #expect(fixture.store.startChatAutopilot(try fixture.ask("買い物リストにメモを書けるようにして")))
+        let choice = try fixture.ask("買い物リストにメモを書けるようにして")
+        choice.choose(.project(project.id))   // a name match alone no longer pre-selects (2026-12-25)
+        #expect(fixture.store.startChatAutopilot(choice))
         #expect(await fixture.waitFor { fixture.store.autopilotFileEditContext != nil })
         var plan = plan
         if let written {
@@ -87,7 +89,9 @@ extension AutopilotConsumptionTests {
         let fixture = try Fixture(projects: [("買い物リスト", "")])
         defer { fixture.close() }
         let project = try fixture.project("買い物リスト")
-        #expect(fixture.store.startChatAutopilot(try fixture.ask("買い物リストにメモを書けるようにして")))
+        let firstChoice = try fixture.ask("買い物リストにメモを書けるようにして")
+        firstChoice.choose(.project(project.id))   // a name match alone no longer pre-selects (2026-12-25)
+        #expect(fixture.store.startChatAutopilot(firstChoice))
         #expect(await fixture.waitFor { fixture.store.autopilotFileEditContext != nil })
         fixture.store.recordArtifactPlanStarted(plan, projectID: project.id)
         fixture.store.note("止めました。ここまでの変更は保存されています。「続けて」と書けば、続きから進めます。", to: project.id)
@@ -99,7 +103,9 @@ extension AutopilotConsumptionTests {
         fixture.store.autopilotFileEditContext = nil
 
         // Another request is planned on its own.
-        #expect(fixture.store.startChatAutopilot(try fixture.ask("買い物リストの文字を大きくして")))
+        let secondChoice = try fixture.ask("買い物リストの文字を大きくして")
+        secondChoice.choose(.project(project.id))   // a name match alone no longer pre-selects (2026-12-25)
+        #expect(fixture.store.startChatAutopilot(secondChoice))
         #expect(await fixture.waitFor { fixture.store.autopilotFileEditContext != nil })
         #expect(fixture.store.autopilotFileEditContext?.artifactPlan == nil)
         fixture.store.autopilotEnded(good: false, closed: true, projectID: project.id)
