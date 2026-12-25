@@ -8,10 +8,13 @@ actor ModelRecoveryNotice {
     private var pending: String?
 
     /// Recorded only when nothing is already waiting to be told: one incident, one line, not one per request that
-    /// happens to see it.
-    func record(_ model: String) {
+    /// happens to see it. `reason` is whatever the OS could say about why the earlier process ended (its own exit
+    /// code or signal); nil says so plainly rather than a line that reads like the cause was looked into and found
+    /// to be ordinary (2026-12-26, chappy review: 「何が起きたか」だけで「なぜ」が無い).
+    func record(_ model: String, reason: String? = nil) {
         guard pending == nil else { return }
-        pending = "モデル(\(model))が一度止まったので、起動し直して続けます。"
+        let cause = reason ?? "止まった原因は確認できていません"
+        pending = "モデル(\(model))が一度止まったので、起動し直して続けます(\(cause))。"
     }
 
     func take() -> String? {

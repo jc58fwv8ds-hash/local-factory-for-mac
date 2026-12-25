@@ -49,6 +49,7 @@ actor Rem5Server {
         // with, not whether it still is by the time start() is tried (2026-12-25, real-use test ④4a: the fix for a
         // restart that succeeds silently and says nothing at all).
         let hadServer = process != nil || adopted
+        let stopReason = ProcessStopReason.of(process)
         if process?.isRunning == true, currentModel == model, await isHealthy() { return }
         if adopted, currentModel == model, await isHealthy() { return }
         if await adoptIfServingQwen4() { currentModel = model; return }
@@ -57,7 +58,7 @@ actor Rem5Server {
         starting = task
         defer { starting = nil }
         try await task.value
-        if hadServer { await ModelRecoveryNotice.shared.record("Qwen4(rem5)") }
+        if hadServer { await ModelRecoveryNotice.shared.record("Qwen4(rem5)", reason: stopReason) }
     }
 
     var isRunning: Bool { process?.isRunning == true || adopted }

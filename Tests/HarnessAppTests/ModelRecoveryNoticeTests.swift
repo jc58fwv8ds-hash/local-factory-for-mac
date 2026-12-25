@@ -22,6 +22,16 @@ import Testing
         #expect(await ModelRecoveryNotice.shared.take() == nil)   // consumed once
     }
 
+    /// 2026-12-26, chappy review (b): 「何が起きたか」だけでなく、分かる範囲の「なぜ」も伝える。分からない時は
+    /// 分からないと明示し、分かっている体で何も言わないままにしない。
+    @Test func aKnownReasonIsIncludedAndAnUnknownOneSaysSo() async {
+        _ = await ModelRecoveryNotice.shared.take()
+        await ModelRecoveryNotice.shared.record("Qwen4(rem5)", reason: "シグナル9で終了していました")
+        #expect(await ModelRecoveryNotice.shared.take() == "モデル(Qwen4(rem5))が一度止まったので、起動し直して続けます(シグナル9で終了していました)。")
+        await ModelRecoveryNotice.shared.record("Qwen4(rem5)")
+        #expect(await ModelRecoveryNotice.shared.take() == "モデル(Qwen4(rem5))が一度止まったので、起動し直して続けます(止まった原因は確認できていません)。")
+    }
+
     @Test func aSecondRecordBeforeItIsTakenDoesNotReplaceTheFirst() async {
         _ = await ModelRecoveryNotice.shared.take()
         await ModelRecoveryNotice.shared.record("Backburner")
@@ -37,7 +47,9 @@ import Testing
         let run = try await ScriptedRun(written: ["First.swift": [Self.first], "Second.swift": [Self.second]], checked: ["OK", "OK"],
                                         modelIdentifier: "rem5:/m/q.gguf")
         #expect(run.good == true, "\(run.reports)")
-        #expect(run.reports.contains { $0.contains("モデル(Qwen4(rem5))が一度止まったので、起動し直して続けます。") }, "\(run.reports)")
+        #expect(run.reports.contains {
+            $0.contains("モデル(Qwen4(rem5))が一度止まったので、起動し直して続けます(止まった原因は確認できていません)。")
+        }, "\(run.reports)")
         // Said once: the second file's own generation call finds nothing left to take.
         #expect(run.reports.filter { $0.contains("一度止まったので") }.count == 1, "\(run.reports)")
     }

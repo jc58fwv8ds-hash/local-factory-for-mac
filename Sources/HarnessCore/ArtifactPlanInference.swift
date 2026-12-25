@@ -3,6 +3,10 @@ import Foundation
 public enum ArtifactPlanInferenceError: LocalizedError, Equatable, Sendable {
     case instructionMissing
     case invalidResponse
+    /// The response looked cut off before its JSON closed (StructuredModelResponse.looksTruncated), not merely
+    /// wrong — said differently from `.invalidResponse` so a stop mid-stream is not read as the model itself
+    /// having nothing to say about it (2026-12-26, Eden B-3).
+    case truncatedResponse
     case targetCount
     case unsafePath(String)
     case duplicatePath(String)
@@ -14,6 +18,7 @@ public enum ArtifactPlanInferenceError: LocalizedError, Equatable, Sendable {
         switch self {
         case .instructionMissing: "作りたい成果物を自然な言葉で入力してください。"
         case .invalidResponse: "AIの成果物計画を安全なJSONとして読み取れませんでした。"
+        case .truncatedResponse: "AIの成果物計画の応答が途中で切れていて、安全なJSONとして読み取れませんでした(モデルや通信が途中で止まった可能性があります)。"
         case .targetCount: "成果物計画は1〜8件のファイルに限定しています。"
         case let .unsafePath(path): "安全に作成できないパスです：\(path)"
         case let .duplicatePath(path): "同じパスが計画内で重複しています：\(path)"
@@ -96,7 +101,8 @@ public enum ArtifactPlanResponseParser {
         guard cleaned.count <= 32_000,
               let data = cleaned.data(using: .utf8),
               let payload = try? JSONDecoder().decode(Payload.self, from: data) else {
-            throw ArtifactPlanInferenceError.invalidResponse
+            throw StructuredModelResponse.looksTruncated(cleaned)
+                ? ArtifactPlanInferenceError.truncatedResponse : ArtifactPlanInferenceError.invalidResponse
         }
         guard (ArtifactCreationPlan.minimumTargets...ArtifactCreationPlan.maximumTargets).contains(payload.files.count) else {
             throw ArtifactPlanInferenceError.targetCount

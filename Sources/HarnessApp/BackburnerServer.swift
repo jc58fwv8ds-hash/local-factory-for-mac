@@ -47,6 +47,7 @@ actor BackburnerServer {
 
     func ensureRunning(model: String? = nil) async throws {
         let hadServer = process != nil; let wasHealthy = await isHealthy()   // unhealthy here (not from stop() below) is a crash
+        let stopReason = hadServer && !wasHealthy ? ProcessStopReason.of(process) : nil
         if wasHealthy {
             if process != nil, model == currentModel { return }
             // A server this App did not start (one from Terminal, or one an earlier run left behind) is used as-is only
@@ -70,7 +71,7 @@ actor BackburnerServer {
         starting = task
         defer { starting = nil }
         try await task.value
-        if hadServer, !wasHealthy { await ModelRecoveryNotice.shared.record("Backburner") }
+        if hadServer, !wasHealthy { await ModelRecoveryNotice.shared.record("Backburner", reason: stopReason) }
     }
 
     /// The model file the server on 8080 serves (llama-server's /props), nil when it cannot say.
