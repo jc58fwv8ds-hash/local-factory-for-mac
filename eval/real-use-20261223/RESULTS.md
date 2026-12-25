@@ -322,6 +322,8 @@ Eden経由で②・③3a・③3b・④4a・④4b・④4c・④4dがすべて完�
 
 **修理実装済み**: `Sources/HarnessApp/ModelRecoveryNotice.swift`(新規、小さなactor。「一度止まって起動し直した」ことを1件につき1回だけ覚え、次に消費された時だけ伝える)。`Rem5Server.ensureRunning`・`BackburnerServer.ensureRunning`それぞれに、呼び出し時点で既にサーバーがあった(`process != nil`または`adopted`)のに不健全だった場合だけ記録する分岐を追加(モデルの切り替えという正常な分岐とは区別する)。`FileChangeSession+Generation.swift`の`askAI()`が生成のたびにこれを読み、残っていれば「モデル(…)が一度止まったので、起動し直して続けます。」とCHATに一言出す(テスト専用の"scripted"モデルは対象外にして、既存の大量のScriptedRunベースのテストがこの1つのグローバル状態を奪い合わないようにした)。`Tests/HarnessAppTests/ModelRecoveryNoticeTests.swift`(5件)で、記録・消費の意味論と、実際の生成1回で1行だけ出ること、識別子が"scripted"の時は触れないことを確認。`ModelRecoveryNotice.record`の重複排除ガードと、`askAI()`側の消費行(`if let notice = …`)の2か所を変異させ、どちらも生存→検出を確認済み。`Rem5Server`・`BackburnerServer`内の`hadServer`判定自体は、実際のサーバープロセスを起動する既存コードの一部で、このリポジトリの他の`ensureRunning`関連コードと同じく単体テストの対象外(`Rem5ServerTests.swift`のlive専用テストと同じ制約)——変異確認はできていない。
 
+**追加の修理(2026-12-25、`2e15781`。台本テストで発見、実機では未確認)**: 実行側がすでに「モデルが途中で止まりました。…」と伝えた停止について、起動し直した側の「一度止まったので…」も続けて出て、同じ停止が2回伝わっていた(書き込み中・段の確認中・計画中の3通り。修理前のテストで3件とも失敗)。実行側が伝えた停止には印を付け、その停止の知らせは出さずに捨てる(`FileChangeAutopilot+ModelStop.swift`の`tellsRecovery(of:)`)。伝えていない次の停止は、これまでどおり1回だけ言う。変異確認3種(常に言う/印を消さない/段の確認の後に読まない)は、どれもテストが失敗する。`swift test` 998・409・83・15件で失敗0、`HarnessCoreChecks`合格、`check_architecture.sh` 22件(既知どおり)。app15にはこの修理も`ModelRecoveryNotice`自体も入っていないため、④4aの画面での確認は新しい版で行う。
+
 **別件(①と同じ既知の欠陥。④4a固有の新規欠陥ではない)**: 依頼文が①と同じため、実機確認で①と同一の欠陥が再現した——2件目のメモが1件目に付く、同じメモで2件登録すると1件目が一覧・保存データの両方から消える(`@Attribute(.unique)`+`store.plants.first!`、`SharedIdentityCheck`・`NewRecordIdentityCheck`で検出済みの形そのもの)。④4aは中断・復旧の挙動を見る回であり、この欠陥自体は①の報告に属する(二重計上しない)。
 
 ### ④4b(redo-4b、モデル停止→復旧失敗→後で直る): 全7基準、合格
