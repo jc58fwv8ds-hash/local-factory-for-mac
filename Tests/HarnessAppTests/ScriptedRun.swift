@@ -30,7 +30,7 @@ final class ScriptedRun {
          failingFirst: Bool = false, failingAfter: Bool = false, iPhone: Bool = false, failures: Int = 0, creating: Bool = false,
          failingWith: String? = nil, project: String? = nil, lost: [Int: any Error] = [:], resuming: Bool = false, writtenBefore: [String] = [],
          instruction: String = "二つ直して", read: [String] = [], breaking: String? = nil, isNew: Bool = false, pending: Bool = false,
-         touching: (FileChangeAutopilot, _ hasBegun: Bool) -> Void = { _, _ in }) async throws {
+         modelIdentifier: String = "scripted", touching: (FileChangeAutopilot, _ hasBegun: Bool) -> Void = { _, _ in }) async throws {
         // Its own text in every run: what was tried on a file is remembered by its text.
         self.first = first + "\n// \(UUID())\n"
         model = ScriptedWriter(written: written, checked: checked, lost: lost, read: read)
@@ -46,7 +46,7 @@ final class ScriptedRun {
         if resuming { plan.markCompleted(relativePath: "First.swift") }
         var generated: (() -> Void)?
         let session = FileChangeSession(
-            rootPath: root.path, model: ModelSelection(identifier: "scripted", displayName: "台本", runtime: .backburner),
+            rootPath: root.path, model: ModelSelection(identifier: modelIdentifier, displayName: "台本", runtime: .backburner),
             editor: ProjectFileEditor(), gitCheckpointProvider: NoCheckpoints(), inferenceProvider: model,
             validationProvider: Passing(after: failingFirst || failingAfter ? 1 : failures, whileFirstIsThere: creating, breaking: breaking, output: failingWith),
             artifactPlan: resuming ? plan : nil,

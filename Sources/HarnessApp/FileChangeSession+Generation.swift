@@ -72,6 +72,11 @@ extension FileChangeSession {
                         content = FunctionEdit.splice(content, into: existingDocument.content) ?? existingDocument.content
                     }
                 }
+                // The model may have gone away and come back silently inside the call just made (2026-12-25, ④4a):
+                // said once, here, since nothing else in a recovery that succeeds ever says anything at all.
+                // "scripted" is the test suite's own stand-in model (ScriptedRun): skipped so this one global is not a
+                // point where any of the hundreds of unrelated scripted runs can race for a notice meant for another.
+                if model.identifier != "scripted", let notice = await ModelRecoveryNotice.shared.take() { autopilot.onReport?(notice) }
                 if let triedKey, let existingDocument { TriedEdits.shared.record(triedKey, before: existingDocument.content, after: content) }
                 let generatedProposal: FileChangeProposal
                 if createsFile {

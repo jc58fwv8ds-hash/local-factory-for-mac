@@ -45,6 +45,10 @@ actor Rem5Server {
     }
 
     func ensureRunning(model: String) async throws {
+        // Set before anything below can change it: whether this actor already thought a server was there to begin
+        // with, not whether it still is by the time start() is tried (2026-12-25, real-use test ④4a: the fix for a
+        // restart that succeeds silently and says nothing at all).
+        let hadServer = process != nil || adopted
         if process?.isRunning == true, currentModel == model, await isHealthy() { return }
         if adopted, currentModel == model, await isHealthy() { return }
         if await adoptIfServingQwen4() { currentModel = model; return }
@@ -53,6 +57,7 @@ actor Rem5Server {
         starting = task
         defer { starting = nil }
         try await task.value
+        if hadServer { await ModelRecoveryNotice.shared.record("Qwen4(rem5)") }
     }
 
     var isRunning: Bool { process?.isRunning == true || adopted }

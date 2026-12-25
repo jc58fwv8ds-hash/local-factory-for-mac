@@ -46,12 +46,12 @@ actor BackburnerServer {
     }
 
     func ensureRunning(model: String? = nil) async throws {
-        if await isHealthy() {
+        let hadServer = process != nil; let wasHealthy = await isHealthy()   // unhealthy here (not from stop() below) is a crash
+        if wasHealthy {
             if process != nil, model == currentModel { return }
-            // A server this App did not start (one from Terminal, or one an earlier run of this App left behind) is used as
-            // it is only when it serves the model asked for (2026-11-11: after the App was reinstalled, the writer's 9B with its
-            // image encoder was sent to a leftover 27B without one; every request failed with 「image input is not supported」
-            // and the picture prompts went out untranslated).
+            // A server this App did not start (one from Terminal, or one an earlier run left behind) is used as-is only
+            // when it serves the model asked for (2026-11-11: reinstalled, the writer's 9B went to a leftover 27B without
+            // its image encoder; every request failed with 「image input is not supported」, pictures went untranslated).
             if process == nil {
                 let served = await servedModelPath()
                 if served == nil || model == nil ? true : served == model { return }
@@ -70,6 +70,7 @@ actor BackburnerServer {
         starting = task
         defer { starting = nil }
         try await task.value
+        if hadServer, !wasHealthy { await ModelRecoveryNotice.shared.record("Backburner") }
     }
 
     /// The model file the server on 8080 serves (llama-server's /props), nil when it cannot say.
@@ -248,7 +249,6 @@ enum ModelRuntimes {
 /// Runs each Backburner-runtime request under a lease for its model; every other runtime passes straight through.
 struct BackburnerAwareInferenceProvider: ModelInferenceProvider {
     let base: any ModelInferenceProvider
-
     /// An error after which the server does not recover by itself.
     static func leftBroken(_ error: Error) -> Bool {
         let text = String(describing: error) + error.localizedDescription
