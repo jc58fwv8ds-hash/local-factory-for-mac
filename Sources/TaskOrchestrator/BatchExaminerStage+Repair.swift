@@ -30,6 +30,11 @@ extension BatchExaminerStage {
         // shown independent first. Tracks the last round's stillFailing so that check can run
         // once after the loop, instead of guessing mid-loop.
         var lastStillFailing = confirmed, lastKeptPassing = false
+        // Hunk-level partial adoption (below, after the round loop): the proposals of whichever round
+        // last reached the examiner recheck, so a subset of its hunks can be tried without needing the
+        // earlier rounds (if any) to be reconsidered. Each proposal already carries its own pre-round
+        // `originalContent`.
+        var lastProposals: [FileChangeProposal]?
         func rollbackAll() async throws { for t in applied.reversed() { _ = try await t.run(root: root, direction: .rollback) } }
         for round in 1...3 {
             let suffix = (cycle == 1 ? "" : "-c\(cycle)") + (round == 1 ? "" : "-\(round)")
@@ -193,7 +198,7 @@ extension BatchExaminerStage {
             let notPassing = brokenExaminerTests(finding.passing, in: recheck)
             // A confirmed test that still crashes leaves the others without a result; the fix did not break those.
             let broken = stillFailing.isEmpty ? notPassing : notPassing.filter { recheck.contains("✘ Test \($0)()") }
-            (lastStillFailing, lastKeptPassing) = (stillFailing, notPassing.isEmpty)
+            (lastStillFailing, lastKeptPassing, lastProposals) = (stillFailing, notPassing.isEmpty, proposals)
             let observedAfter = (stillFailing + broken).flatMap { name in
                 expectationFailures(of: name, in: recheck).map { "\(name): expected \($0.expected), observed \($0.actual)" }
             }
@@ -260,6 +265,16 @@ extension BatchExaminerStage {
                 return accepted
             }
         }
+        // Hunk-level partial adoption (supervisor, 2026-12-26; see BatchExaminerStage+HunkRepair.swift):
+        // the file-disjoint check above is a no-op whenever everything lives in one file, which is most
+        // of this suite's tasks — Stage 4 found exactly this. Bisects the last round's own hunks instead
+        // of the file as a whole.
+        if let lastProposals,
+           let result = try await adoptHunkSubset(lastProposals: lastProposals, confirmed: confirmed, verdicts: verdicts,
+               examples: examples, accepted: accepted, finding: finding, root: root, directory: directory,
+               isolated: isolated, evidence: evidence, budget: &budget, record: record, note: note) {
+            return result
+        }
         try await rollbackAll()
         try note(["outcome": outcome, "confirmed": confirmed, "verdicts": verdicts, "examples": examples])
         return []
@@ -315,3 +330,4 @@ extension BatchExaminerStage {
         return relevant
     }
 }
+

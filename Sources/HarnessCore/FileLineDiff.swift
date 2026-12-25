@@ -1,7 +1,7 @@
 import Foundation
 
-enum FileLineDiff {
-    static func proposal(
+public enum FileLineDiff {
+    public static func proposal(
         document: EditableSourceDocument,
         proposedContent: String,
         operation: FileChangeOperation = .update
