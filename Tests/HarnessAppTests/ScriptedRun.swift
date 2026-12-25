@@ -25,15 +25,16 @@ final class ScriptedRun {
     /// from 1, that end with an error instead of an answer. `read`: what the finished code shows of the request, one answer for each
     /// time it is read; nothing is missing when they are used up, and an empty one is the model going away.
     /// `breaking`: the checks fail for as long as this stands in Second.swift. `isNew`: First.swift is not there before the run.
+    /// `restarted`: the requests, counted the same way, that the server starts again for and leaves its line (ModelRecoveryNotice).
     /// `pending`: the run before left errors. `touching`: what is set on the autopilot before the run begins, and once it has.
     init(first: String = "let first = 1", steps: Int = 2, written: [String: [String]], checked: [String], repairing: Bool = false,
          failingFirst: Bool = false, failingAfter: Bool = false, iPhone: Bool = false, failures: Int = 0, creating: Bool = false,
          failingWith: String? = nil, project: String? = nil, lost: [Int: any Error] = [:], resuming: Bool = false, writtenBefore: [String] = [],
          instruction: String = "二つ直して", read: [String] = [], breaking: String? = nil, isNew: Bool = false, pending: Bool = false,
-         modelIdentifier: String = "scripted", touching: (FileChangeAutopilot, _ hasBegun: Bool) -> Void = { _, _ in }) async throws {
+         modelIdentifier: String = "scripted", restarted: Set<Int> = [], touching: (FileChangeAutopilot, _ hasBegun: Bool) -> Void = { _, _ in }) async throws {
         // Its own text in every run: what was tried on a file is remembered by its text.
         self.first = first + "\n// \(UUID())\n"
-        model = ScriptedWriter(written: written, checked: checked, lost: lost, read: read)
+        model = ScriptedWriter(written: written, checked: checked, lost: lost, read: read, restarted: restarted)
         try FileManager.default.createDirectory(at: root.appendingPathComponent("App.xcodeproj"), withIntermediateDirectories: true)
         if iPhone || project != nil {
             try Data((project ?? "IPHONEOS_DEPLOYMENT_TARGET = 18.0; /* First.swift */ /* Second.swift */").utf8).write(to: root.appendingPathComponent("App.xcodeproj/project.pbxproj"))
@@ -113,17 +114,18 @@ actor ScriptedWriter: ModelInferenceProvider {
 
     private let lost: [Int: any Error]
     private var requests = 0
+    private let restarted: Set<Int>
 
     private var read: [String]
     private(set) var readings: [String] = []
 
-    init(written: [String: [String]], checked: [String], lost: [Int: any Error] = [:], read: [String] = []) {
-        (self.written, self.checked, self.lost, self.read) = (written, checked, lost, read)
+    init(written: [String: [String]], checked: [String], lost: [Int: any Error] = [:], read: [String] = [], restarted: Set<Int> = []) {
+        (self.written, self.checked, self.lost, self.read, self.restarted) = (written, checked, lost, read, restarted)
     }
 
     func instructions(for path: String) -> [String] { asked.filter { $0.path == path }.map(\.text) }
 
-    func events(for request: InferenceRequest) -> AsyncThrowingStream<String, Error> {
+    func events(for request: InferenceRequest) async -> AsyncThrowingStream<String, Error> {
         let text = request.messages.last { $0.role == .user }?.content ?? ""
         let answer: String
         if request.structuredOutput == .requestCheck {
@@ -132,7 +134,9 @@ actor ScriptedWriter: ModelInferenceProvider {
             return AsyncThrowingStream { $0.yield(answer); $0.finish(throwing: answer.isEmpty ? InferenceError.connectionFailed(.backburner, "") : nil) }
         }
         requests += 1
-        if let error = lost[requests] { return AsyncThrowingStream { $0.finish(throwing: error) } }
+        let number = requests
+        if restarted.contains(number) { await ModelRecoveryNotice.shared.record("Qwen4(rem5)") }
+        if let error = lost[number] { return AsyncThrowingStream { $0.finish(throwing: error) } }
         if text.hasPrefix("あるファイル") {
             questions.append(text)
             answer = checked.isEmpty ? "" : checked.removeFirst()

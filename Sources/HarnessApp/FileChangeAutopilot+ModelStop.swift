@@ -55,9 +55,19 @@ extension FileChangeAutopilot {
 
     func startsModelAgain(_ stop: Error) -> Bool {
         guard ModelStop.mayComeBack(stop), modelStops < ModelStop.maximumRestarts else { return false }
-        modelStops += 1
+        modelStops += 1; toldModelStop = true
         status = "モデルを起動し直しています…"
         return true
+    }
+
+    /// What a server that came back left to say (ModelRecoveryNotice), unless this run has told that stop itself: the same stop
+    /// was said twice (2026-12-25). "scripted" is the test suite's own stand-in model (ScriptedRun): skipped so this one
+    /// global is not a point where any of the hundreds of unrelated scripted runs can race for a notice meant for another.
+    func tellsRecovery(of model: ModelSelection) async {
+        guard model.identifier != "scripted" else { return }
+        let notice = await ModelRecoveryNotice.shared.take()
+        if let notice, !toldModelStop { onReport?(notice) }
+        toldModelStop = false
     }
 
     /// Closed, not over: the plan is kept, and requests that wait do not start without a model.

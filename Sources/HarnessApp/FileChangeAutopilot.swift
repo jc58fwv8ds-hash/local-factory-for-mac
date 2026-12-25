@@ -43,7 +43,7 @@ final class FileChangeAutopilot {
     var passedBeforeRepair: ProjectValidationReport?
     var planRetried = false
     /// The model's server went away under the last request; how often in a row it was started again for that.
-    @ObservationIgnored var modelStop: Error?; var modelStops = 0
+    @ObservationIgnored var modelStop: Error?; var modelStops = 0; @ObservationIgnored var toldModelStop = false
     /// Files of the plan whose change was checked against their step (once each; 2026-11-16).
     var stepChecked: [String: Int] = [:]
     /// Files saved although their step check gave no answer that could be read (2026-11-25 review: that was taken as OK).

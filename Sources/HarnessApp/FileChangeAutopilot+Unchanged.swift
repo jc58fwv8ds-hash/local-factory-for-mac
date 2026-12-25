@@ -68,6 +68,7 @@ extension FileChangeAutopilot {
             do {
                 for try await piece in await session.inferenceProvider.events(for: request) { answer += piece }
                 modelStops = 0
+                await tellsRecovery(of: model)
                 return answer
             } catch {
                 guard ModelStop.isOne(error) else { return "" }
