@@ -57,6 +57,41 @@ extension View {
     func factoryLine(_ edge: Alignment, _ color: Color = FactoryDesign.glassLine) -> some View {
         overlay(alignment: edge) { Rectangle().fill(color).frame(height: 1) }
     }
+
+    /// Scan lines, a faint bloom on them, and edge vignette over the input screen (supervisor, 2026-12-25:
+    /// 白地の入力欄に対するCRT感。文字の可読性を落とさないよう、不透明度はごく低く抑える). Hit-testing passes
+    /// through, so it never blocks typing or taps.
+    func crtOverlay() -> some View {
+        overlay { CRTOverlayView().allowsHitTesting(false) }
+    }
+}
+
+private struct CRTOverlayView: View {
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                scanlines(geo.size)
+                scanlines(geo.size).blur(radius: 1.4).opacity(0.6)   // わずかなにじみ
+                RadialGradient(
+                    colors: [.clear, .black.opacity(0.16)],
+                    center: .center,
+                    startRadius: min(geo.size.width, geo.size.height) * 0.22,
+                    endRadius: max(geo.size.width, geo.size.height) * 0.74
+                )
+            }
+        }
+    }
+
+    private func scanlines(_ size: CGSize) -> some View {
+        Canvas { context, canvasSize in
+            var y: CGFloat = 0
+            while y < canvasSize.height {
+                context.fill(Path(CGRect(x: 0, y: y, width: canvasSize.width, height: 1)), with: .color(.black.opacity(0.05)))
+                y += 3
+            }
+        }
+        .frame(width: size.width, height: size.height)
+    }
 }
 
 /// Every screen's head: label, 33pt title, one line below it with room for controls at its right end.

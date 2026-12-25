@@ -135,15 +135,26 @@ struct FactoryField: View {
     var tracking: CGFloat = 0.55
     var promptColor = FactoryDesign.dim
     var lineLimit: ClosedRange<Int> = 1...1
+    /// White-on-black screens pass nothing (unchanged). The CRT input field passes white/black so the
+    /// typed text stays readable against the bright background the supervisor asked for (2026-12-25).
+    var textColor = FactoryDesign.text
+    var fieldBackground: Color?
+    var tint: Color = .white
 
     var body: some View {
         TextField("", text: $text, prompt: Text(prompt).foregroundStyle(promptColor), axis: lineLimit.upperBound > 1 ? .vertical : .horizontal)
             .textFieldStyle(.plain)
             .lineLimit(lineLimit)
             .font(.harness(size: size)).tracking(tracking)
-            .foregroundStyle(FactoryDesign.text)
-            .tint(.white)
+            .foregroundStyle(textColor)
+            .tint(tint)
             .accessibilityLabel(prompt)
+            .padding(fieldBackground == nil ? 0 : 10)
+            .background {
+                if let fieldBackground {
+                    RoundedRectangle(cornerRadius: 6).fill(fieldBackground)
+                }
+            }
     }
 }
 

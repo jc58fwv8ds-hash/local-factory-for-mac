@@ -39,7 +39,8 @@ struct CommandComposer: View {
             StageLine(indicator: .shared)
             HStack(spacing: 18) {
                 FactoryField(prompt: store.workspaceMode == .chat && !autopilotIsOn ? "メッセージを入力" : "作りたいもの、直したいことを書く",
-                             text: $store.instruction, tracking: 0.8, promptColor: FactoryDesign.muted, lineLimit: 1...6)
+                             text: $store.instruction, tracking: 0.8, promptColor: Color.black.opacity(0.4), lineLimit: 1...6,
+                             textColor: .black, fieldBackground: .white, tint: .black)
                     .focused($fieldIsFocused)
                     .accessibilityIdentifier(HarnessAccessibilityID.commandField)
                     .disabled(store.isGenerating)
@@ -52,6 +53,7 @@ struct CommandComposer: View {
         }
         .padding(.horizontal, 30).padding(.top, 18).padding(.bottom, 22)
         .factoryLine(.top, FactoryDesign.glassLineStrong)
+        .crtOverlay()
         // The next message is an ordinary one again, once a run has been started from the chat or the side was changed.
         .onChange(of: store.workspaceMode) { autopilotSelected = false }
         .onChange(of: store.chatAutopilot.choice == nil) { _, isClosed in
