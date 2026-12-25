@@ -11,13 +11,17 @@ enum ModelStop {
 
     static func isOne(_ error: Error) -> Bool {
         if case InferenceError.connectionFailed = error { return true }
+        if case InferenceError.emptyResponse = error { return true }
         return error is Rem5Server.Failure || error is BackburnerServer.Failure
     }
 
     /// What is not installed, or finds its place taken, is not there a moment later either.
     static func mayComeBack(_ error: Error) -> Bool {
         switch error {
-        case InferenceError.connectionFailed, Rem5Server.Failure.didNotStart, BackburnerServer.Failure.didNotStart: true
+        // A stop before any body arrives (emptyResponse) is the same kind of gone-and-might-return as a dropped
+        // connection (Eden B, 2026-12-26: this path's own 2-attempt loop is for an unfinished-code retry, not this).
+        case InferenceError.connectionFailed, InferenceError.emptyResponse,
+             Rem5Server.Failure.didNotStart, BackburnerServer.Failure.didNotStart: true
         default: false
         }
     }

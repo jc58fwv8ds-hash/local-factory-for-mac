@@ -19,6 +19,16 @@ import Testing
         #expect(!run.reports.contains { $0.contains("Backburner") })
     }
 
+    /// Eden B (2026-12-26): a file's generation that stopped before any body arrived (emptyResponse) was not
+    /// recognized by ModelStop at all, so it ended the run outright instead of restarting like a dropped connection.
+    @Test func theFileIsWrittenAgainWhenTheBodyNeverArrived() async throws {
+        let run = try await ScriptedRun(written: ["First.swift": [Self.change], "Second.swift": [Self.second]], checked: ["OK", "OK"],
+                                        lost: [3: InferenceError.emptyResponse])
+        #expect(run.good == true)
+        #expect(run.text("Second.swift").contains("let second = 2"))
+        #expect(run.reports.contains("モデルが途中で止まりました。起動し直して、Second.swift を書き直します。"))
+    }
+
     /// 「続けて」 goes on with the plan only when the run is closed, and only a message that says so opens the way for it.
     @Test func aModelThatDoesNotComeBackEndsTheRunWithAWayOn() async throws {
         let run = try await ScriptedRun(written: ["First.swift": [Self.change]], checked: ["OK"],
@@ -91,6 +101,7 @@ import Testing
         #expect(ModelStop.isOne(Self.lost))
         #expect(!ModelStop.isOne(CancellationError()))
         #expect(!ModelStop.mayComeBack(BackburnerServer.Failure.notInstalled))
+        #expect(ModelStop.isOne(InferenceError.emptyResponse) && ModelStop.mayComeBack(InferenceError.emptyResponse))
         // Shown in a conversation, where nothing is asked again by itself.
         #expect(Self.lost.localizedDescription.contains("もう一度送ると"))
         #expect(!Self.lost.localizedDescription.contains("Backburner"))

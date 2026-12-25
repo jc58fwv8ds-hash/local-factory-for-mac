@@ -190,7 +190,14 @@ struct FileChangeReviewView: View {
         .onChange(of: artifactPlanner.isGenerating) { wasGenerating, isGenerating in
             guard wasGenerating, !isGenerating, startsAutopilotPlan, autopilotRequested, artifactPlanner.plan == nil,
                   let error = artifactPlanner.errorMessage else { return }
-            let retry = { artifactPlanner.generate(existingPaths: session.files.map(\.relativePath)) }
+            let retry = {
+                artifactPlanner.generate(existingPaths: session.files.map(\.relativePath))
+                // ArtifactPlanComposer's own onChange(of: isGenerating), reacting to this same stop-with-no-plan,
+                // clears autopilotRequested in the same update; restored next tick so the plan this retry makes
+                // still auto-starts (2026-12-26, Eden B: it silently waited at 「成果物計画を確認してください」 for
+                // about 6 minutes instead — found by reading the code, not reproduced on a real screen).
+                Task { @MainActor in autopilotRequested = true }
+            }
             if let stop = artifactPlanner.modelStop { return session.autopilot.planLost(stop, model: artifactPlanner.model, retry: retry) }
             session.autopilot.planFailed(error, retry: retry)
         }
