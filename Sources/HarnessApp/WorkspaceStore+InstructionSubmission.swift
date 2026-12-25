@@ -130,10 +130,6 @@ extension WorkspaceStore {
         }
     }
 
-    func acceptRemoteInstruction(_ instruction: String) -> RemoteInstructionDecision {
-        acceptInstruction(instruction, origin: .remoteUser, images: [])
-    }
-
     func acceptInstruction(
         _ submittedInstruction: String,
         origin: ConversationOrigin,
@@ -193,9 +189,7 @@ extension WorkspaceStore {
                 in: &project
             )
         }
-        persist(successMessage: origin == .remoteUser
-            ? "iPhoneからの指示を受け付けました"
-            : "指示を受け付けました")
+        persist(successMessage: "指示を受け付けました")
 
         guard let selectedModel = modelOverride ?? record.project.selectedModel ?? Self.automaticModel else {
             presentNotice("実行するにはAIモデルを選択してください", kind: .information)

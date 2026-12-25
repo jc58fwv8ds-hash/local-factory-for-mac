@@ -26,7 +26,6 @@ struct ActivityInspectorView: View {
                     onValidate: validateRun
                 )
                 modelCard
-                AgentRemoteCard(link: .shared)
                 if let record = store.library.selectedRecord {
                     SourceInspectorCard(
                         record: record,

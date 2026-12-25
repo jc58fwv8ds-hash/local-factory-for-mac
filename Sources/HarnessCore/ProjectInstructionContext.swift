@@ -3,7 +3,7 @@ import Foundation
 public enum ProjectInstructionContext {
     public static func userMessages(in project: HarnessProject) -> [ConversationMessage] {
         project.conversation.filter {
-            $0.role == .user && ($0.origin == .user || $0.origin == .remoteUser)
+            $0.role == .user && $0.origin == .user
         }
     }
 

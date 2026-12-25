@@ -56,7 +56,6 @@ struct HarnessCoreChecks {
         try InstructionContinuationChecks.run()
         try await TermExplanationChecks.run()
         try ModelHostResourceChecks.run()
-        try RemoteInstructionChecks.run()
         try AppleAppScaffoldingChecks.run()
         try await ModelAcquisitionChecks.run()
         try WorkPlanChecks.run()

@@ -5,7 +5,6 @@ import Foundation
 /// screen, a paired iPhone) drives the same core, so the safety checks of `ComputerUseRisk` stay in one place.
 public enum AgentSource: String, Codable, Sendable {
     case mac
-    case remote
 }
 
 public struct AgentEntry: Codable, Equatable, Identifiable, Sendable {

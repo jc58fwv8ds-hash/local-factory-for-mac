@@ -23,13 +23,6 @@ final class AgentStore {
     var draft = ""
     var pendingApproval: Approval?
     var isRunning = false
-    /// The project picker's list (2026-12-14, AgentWire.Command .projectList/.projectListResponse/.projectSelect;
-    /// see ProjectListTests).
-    var projectList: [ProjectSummary] = []
-    var activeProject: ProjectSummary?
-    /// The 制作 tab's cards (2026-12-14) — backed by the same persisted store `saveProductionCard`/
-    /// `loadProductionCards` already write to.
-    var productionCards: [ProductionCard] { loadProductionCards() }
     var attachments: [AttachmentInfo] = []
     var approvalQueue: [ApprovalRequest] = []
     var artifactCards: [ArtifactCard] = []
@@ -47,7 +40,6 @@ final class AgentStore {
     @ObservationIgnored let provider: any ModelInferenceProvider =
         LoggingInferenceProvider(base: BackburnerAwareInferenceProvider(base: LocalInferenceService()))
     @ObservationIgnored let model = AgentStore.agentModel
-    @ObservationIgnored var wireLink: (any AgentWireLink)?
 
     /// The agent reads a screen or search results every step, so how fast a model reads matters more than how well it
     /// writes (2026-11-04: the 27B read 75-90 tokens a second, 12-18 s a step). rem5's Qwen4 (2026-12-06, the current
@@ -120,14 +112,6 @@ final class AgentStore {
 
     func selectProject(id: String) {
         selectedProjectPath = id
-    }
-
-    /// AgentWire.Command .projectSelect: switches `activeProject` to the matching entry in `projectList`, or
-    /// leaves it unchanged if `command.projectID` doesn't match anything (see ProjectListTests).
-    func applyProjectSelect(_ command: AgentWire.Command) {
-        guard let idString = command.projectID, let id = UUID(uuidString: idString) else { return }
-        guard let match = projectList.first(where: { $0.id == id }) else { return }
-        activeProject = match
     }
 
     // MARK: - Phase 2: Attachment Store

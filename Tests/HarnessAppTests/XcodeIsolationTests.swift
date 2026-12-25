@@ -60,17 +60,4 @@ struct XcodeIsolationTests {
         #expect(run(["/usr/bin/touch", work.appendingPathComponent("inside").path]) == 0)
         #expect(run(["/usr/bin/curl", "-s", "-m", "5", "-o", "/dev/null", "https://example.com"]) != 0)
     }
-
-    /// The real verification of the repository's iPhone app, build and Simulator tests inside the sandbox (about a minute).
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["HARNESS_XCODE_TESTS"] == "1"))
-    func harnessRemoteBuildsAndTestsInsideTheSandbox() async throws {
-        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("HarnessRemote")
-        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("xcode-isolation-app-\(UUID().uuidString)")
-        try FileManager.default.copyItem(at: source, to: copy)
-        defer { try? FileManager.default.removeItem(at: copy) }
-        let report = try await XcodeProjectValidationService().validate(rootPath: copy.path)
-        for check in report.checks { #expect(check.succeeded, "\(check.kind): \(check.output.suffix(1500))") }
-        #expect(report.checks.first?.output.contains("隔離(通信なし)") == true)
-    }
 }

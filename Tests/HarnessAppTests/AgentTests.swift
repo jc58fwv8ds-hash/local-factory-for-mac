@@ -70,34 +70,6 @@ struct AgentTests {
     }
 }
 
-/// Pairing a device (2026-11-02, after Casement): both screens show the same 6 digits, someone in between cannot make them
-/// match, and the device key never travels.
-struct AgentPairingTests {
-    @Test func bothSidesAgreeAndAManInTheMiddleShowsDifferentDigits() throws {
-        let mac = AgentPairing(), device = AgentPairing()
-        let onMac = try mac.complete(peerPublicKey: device.publicKey, macKey: mac.publicKey, deviceKey: device.publicKey)
-        let onDevice = try device.complete(peerPublicKey: mac.publicKey, macKey: mac.publicKey, deviceKey: device.publicKey)
-        #expect(onMac == onDevice)
-        #expect(onMac.code.count == 6 && onMac.code.allSatisfy(\.isNumber) && onMac.deviceKey.count == 32)
-        // Someone between swaps in their own key towards each side.
-        let mallory = AgentPairing()
-        let macSees = try mac.complete(peerPublicKey: mallory.publicKey, macKey: mac.publicKey, deviceKey: mallory.publicKey)
-        let deviceSees = try device.complete(peerPublicKey: mallory.publicKey, macKey: mallory.publicKey, deviceKey: device.publicKey)
-        #expect(macSees.code != deviceSees.code)
-        #expect(macSees.deviceKey != onMac.deviceKey)
-    }
-
-    @Test func commandsBecomeOpsForTheSameCore() throws {
-        let id = UUID()
-        let line = try AgentWire.line(AgentWire.Command(kind: .approve, id: id, allowed: true))
-        let back = try AgentWire.decode(AgentWire.Command.self, from: line.dropLast())
-        #expect(back.op == .approve(id, true))
-        #expect(AgentWire.Command(kind: .request, text: "天気を調べて").op == .request("天気を調べて", .remote))
-        #expect(AgentWire.Command(kind: .pair, deviceName: "iPhone").op == nil)
-        #expect((try? AgentWire.decode(AgentWire.Command.self, from: Data(count: AgentWire.maximumLine + 1))) == nil)
-    }
-}
-
 /// What the user can change about the checks (2026-11-02): registered phrases stop counting, the two lines stay.
 struct ContentGuardSettingsTests {
     @Test func registeredPhrasesStopAFalseDetectionButNotTheLines() {

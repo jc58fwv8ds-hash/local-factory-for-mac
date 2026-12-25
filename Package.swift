@@ -28,8 +28,10 @@ let package = Package(
         .target(name: "TaskOrchestrator", dependencies: ["HarnessCore", "HarnessKernel", "HarnessExecution"]),
         .executableTarget(name: "HarnessKernelPilot", dependencies: ["HarnessExecution", "TaskOrchestrator"]),
         .executableTarget(name: "HarnessIOSPilot", dependencies: ["HarnessExecution"]),
-        // Types shared with HarnessRemote (iOS): no macOS-only API (Process(), proc_* syscalls, Security
-        // certificate lookups, …) so it can target iOS too, unlike the rest of HarnessCore (2026-12-08).
+        // No macOS-only API (Process(), proc_* syscalls, Security certificate lookups, …): originally kept
+        // iOS-buildable for HarnessRemote (iOS app, removed 2026-12-26); kept iOS-compatible still, since
+        // nothing here is macOS-specific and HarnessCore depends on it for ConversationMessage/AgentProtocol
+        // (2026-12-08).
         .target(name: "HarnessWire"),
         .target(name: "HarnessCore", dependencies: ["HarnessWire"]),
         .executableTarget(

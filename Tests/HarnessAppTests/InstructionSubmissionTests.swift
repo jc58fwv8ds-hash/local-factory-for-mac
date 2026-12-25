@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct InstructionSubmissionTests {
-    @Test func macAndRemoteContinuationsUseTheReturnedResponseID() async throws {
+    @Test func repeatedContinuationsUseTheReturnedResponseID() async throws {
         let fixture = try SubmissionFixture()
         defer { fixture.removeFiles() }
         let store = fixture.store
@@ -21,7 +21,7 @@ struct InstructionSubmissionTests {
         #expect(store.instruction.isEmpty)
         #expect(store.project.operationCheckpoint?.referenceID == responseID)
         await store.inferenceTask?.value
-        let decision = store.acceptRemoteInstruction("続けよ")
+        let decision = store.acceptInstruction("続けよ", origin: .user, images: [])
         #expect(decision.status == .accepted)
         #expect(store.project.operationCheckpoint?.referenceID == responseID)
         await store.inferenceTask?.value
@@ -32,7 +32,6 @@ struct InstructionSubmissionTests {
         #expect(store.project.operationCheckpoint == nil)
         #expect(store.project.conversation.filter { $0.role == .user }.map(\.content)
             == ["端末間の役割を考えてね", "続けてちょ", "続けよ"])
-        #expect(store.project.conversation.filter { $0.role == .user }.last?.origin == .remoteUser)
         let requests = await fixture.provider.requests
         #expect(requests.count == 3)
         let timing = try #require(store.visibleConversationPerformance)
@@ -78,7 +77,7 @@ struct InstructionSubmissionTests {
             #expect(store.project == before)
             #expect(store.instruction == "続けて")
             #expect(store.notice?.message.contains("中断した作業") == true)
-            #expect(store.acceptRemoteInstruction("続けて").status == .busy)
+            #expect(store.acceptInstruction("続けて", origin: .user, images: []).status == .busy)
             #expect(store.project == before)
         }
         store.library.updateSelectedProject { project in

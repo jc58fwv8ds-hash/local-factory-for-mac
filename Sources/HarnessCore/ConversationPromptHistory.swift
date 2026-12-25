@@ -42,7 +42,7 @@ public struct ConversationPromptHistory: Sendable {
         for message in project.conversation {
             // The app's own notes are not the model's words: it copied them and claimed files it never made.
             if GeneratedMedia.isNote(message.content) { continue }
-            let isUser = message.role == .user && (message.origin == .user || message.origin == .remoteUser)
+            let isUser = message.role == .user && message.origin == .user
             if isUser {
                 let raw = message.id == continuation?.instruction.id
                     ? continuation?.instructionMessage.content ?? message.content : message.content

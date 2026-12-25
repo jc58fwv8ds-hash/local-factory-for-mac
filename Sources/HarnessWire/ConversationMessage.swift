@@ -7,7 +7,6 @@ public enum ConversationRole: String, Codable, Sendable {
 
 public enum ConversationOrigin: String, Codable, Sendable {
     case user
-    case remoteUser
     case localModel
     case externalReview
 }

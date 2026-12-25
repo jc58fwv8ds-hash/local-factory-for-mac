@@ -52,7 +52,7 @@ enum ProjectInstructionAcceptance {
         project.conversation.append(message)
         project.activity.insert(
             ActivityEvent(
-                title: origin == .remoteUser ? "iPhoneから指示を受け付けました" : "指示を受け付けました",
+                title: "指示を受け付けました",
                 detail: instruction,
                 kind: .instruction
             ),

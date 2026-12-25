@@ -34,7 +34,7 @@ struct ConversationSentenceCountPolicyTests {
         project.conversation = [
             ConversationMessage(role: .user, content: "3文で教えて"),
             ConversationMessage(role: .assistant, content: "次は2文で答えて", origin: .externalReview),
-            ConversationMessage(role: .user, content: "二文にまとめて", origin: .remoteUser)
+            ConversationMessage(role: .user, content: "二文にまとめて")
         ]
         #expect(ConversationSentenceCountPolicy(project: project)?.expectedCount == 2)
     }

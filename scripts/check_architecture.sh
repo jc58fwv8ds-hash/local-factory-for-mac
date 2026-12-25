@@ -276,16 +276,6 @@ readonly app_boundaries=(
     Sources/HarnessApp/Views/TermExplanationPopover.swift
 )
 
-readonly remote_boundaries=(
-    Sources/HarnessCore/RemoteInstruction.swift
-    Sources/HarnessCore/RemoteInvitationPolicy.swift
-    Sources/HarnessApp/RemotePeerTransport.swift
-    Sources/HarnessApp/RemoteControlStore.swift
-    Sources/HarnessApp/Views/RemoteControlCard.swift
-    Sources/HarnessApp/WorkspaceStore+Scaffolding.swift
-    Sources/HarnessApp/DirectorySelectionPanel.swift
-)
-
 readonly scaffolding_boundaries=(
     Sources/HarnessCore/ManagedProjectDirectory.swift
     Sources/HarnessCore/AppleAppScaffolding.swift
@@ -327,8 +317,6 @@ readonly accessibility_contract=(
     voiceEngineResume
     voiceEngineDiscard
     voiceEngineRemove
-    remoteControlToggle
-    remotePairingCode
     commandField
     commandSubmit
     commandImageAdd
@@ -474,13 +462,6 @@ done
 for boundary in $app_boundaries; do
     if [[ ! -f "$boundary" ]]; then
         print -u2 "Architecture: missing app boundary $boundary."
-        (( failure_count += 1 ))
-    fi
-done
-
-for boundary in $remote_boundaries; do
-    if [[ ! -f "$boundary" ]]; then
-        print -u2 "Architecture: missing remote boundary $boundary."
         (( failure_count += 1 ))
     fi
 done

@@ -16,7 +16,6 @@ enum HarnessAccessibilityID {
     static let sidebarImages = "harness.sidebar.images"
     static let sidebarFilm = "harness.sidebar.film"
     static let sidebarAgents = "harness.sidebar.agents"
-    static let sidebarRemote = "harness.sidebar.remote"
     static let sidebarOutput = "harness.sidebar.output-folder"
     static let sidebarTrash = "harness.sidebar.trash"
     static let sidebarTraining = "harness.sidebar.training"
@@ -62,8 +61,6 @@ enum HarnessAccessibilityID {
     static let voiceEngineRemove = "harness.voices.engine.remove"
     static let voiceEngineBenchmarkRun = "harness.voices.engine.benchmark.run"
     static let voiceEngineBenchmarkStop = "harness.voices.engine.benchmark.stop"
-    static let remoteControlToggle = "harness.remote.enabled"
-    static let remotePairingCode = "harness.remote.pairing-code"
 
     static let commandField = "harness.command.field"
     static let commandSubmit = "harness.command.submit"

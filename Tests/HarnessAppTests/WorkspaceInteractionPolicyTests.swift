@@ -80,7 +80,7 @@ struct WorkspaceInteractionIntegrationTests {
         try await waitUntil { await fixture.provider.requestCount == 1 }
         #expect(store.computerOperator.isBusy)
 
-        let decision = store.acceptRemoteInstruction("そのまま続けて")
+        let decision = store.acceptInstruction("そのまま続けて", origin: .user, images: [])
         #expect(decision.status == .busy)
         #expect(await fixture.provider.requestCount == 1)
         store.toggleVoiceConversation()
@@ -107,7 +107,7 @@ struct WorkspaceInteractionIntegrationTests {
         store.voiceConversation.stop()
     }
 
-    @Test func pendingComputerPlanBlocksRemoteAndVoiceInput() throws {
+    @Test func pendingComputerPlanBlocksInstructionAndVoiceInput() throws {
         let checkpoint = ComputerOperationCheckpoint(
             instruction: "テストして",
             plan: ComputerOperationPlan(
@@ -123,7 +123,7 @@ struct WorkspaceInteractionIntegrationTests {
         defer { fixture.removeFiles() }
         let before = fixture.store.project
 
-        #expect(fixture.store.acceptRemoteInstruction("続けて").status == .busy)
+        #expect(fixture.store.acceptInstruction("続けて", origin: .user, images: []).status == .busy)
         fixture.store.toggleVoiceConversation()
         #expect(!fixture.store.voiceConversation.isActive)
         #expect(fixture.store.project == before)

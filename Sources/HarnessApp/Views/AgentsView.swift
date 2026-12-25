@@ -132,10 +132,6 @@ struct AgentsView: View {
                     }
                 }
             }
-            AgentRow(title: "承認の受け皿", lines: ["AgentWire ／ Mac と iPhone のどちらからでも承認できる",
-                                                 AgentRemoteLink.shared.connectedCount > 0 ? "iPhone 接続済み" : "iPhone 未接続"]) {
-                Button("設定") { store.selectedSection = .agent }
-            }
         }
         .padding(.top, 10)
     }

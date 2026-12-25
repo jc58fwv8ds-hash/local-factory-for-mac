@@ -88,8 +88,7 @@ struct AgentSession: Identifiable {
         case .outcome: "終了"
         default: "途中まで"
         }
-        return [request.date.formatted(.relative(presentation: .named).locale(Locale(identifier: "ja_JP"))),
-                request.source == .remote ? "iPhone から" : nil, "\(steps.count) 手",
+        return [request.date.formatted(.relative(presentation: .named).locale(Locale(identifier: "ja_JP"))), "\(steps.count) 手",
                 end + (approvals > 0 ? "（承認 \(approvals) 件）" : "")].compactMap { $0 }.joined(separator: " ／ ")
     }
 }

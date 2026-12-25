@@ -80,7 +80,6 @@ struct RootView: View {
         case .agents: AgentsView(store: store, agent: AgentStore.shared, works: works)
         case .models: ModelManagerView(store: store)
         case .apps: AppleAppLibraryView(store: store)
-        case .agent: AgentView(agent: AgentStore.shared, onInstallRemoteApp: { store.selectedSection = .apps })
         case .settings: SettingsView(store: store)
         case .voices: VoiceLibraryView(store: store)
         case .training: TrainingView()

@@ -18,7 +18,7 @@ public struct ReplySuggestionContext: Equatable, Sendable {
         var room = 8_000
         var truncated = false
         for message in project.conversation.dropLast().reversed()
-        where message.role == .user && (message.origin == .user || message.origin == .remoteUser) {
+        where message.role == .user && message.origin == .user {
             guard messages.count < 12, room > 0 else { truncated = true; continue }
             let excerpt = PromptReferenceText.excerpt(message.content, maximumCharacters: min(2_000, room))
             truncated = truncated || excerpt != message.content

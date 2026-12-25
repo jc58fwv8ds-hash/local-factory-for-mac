@@ -65,9 +65,7 @@ extension StudioView {
     private var subLine: Text {
         let summary = store.project.summary.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         let subject = summary.isEmpty ? store.project.stage.rawValue : summary.count > 24 ? summary.prefix(23) + "…" : summary
-        let isConnected = AgentRemoteLink.shared.connectedCount > 0
-        let phone = Text(isConnected ? "接続済み" : "未接続").foregroundStyle(isConnected ? FactoryDesign.live : FactoryDesign.muted)
-        return Text("\([subject, modelName].compactMap { $0 }.joined(separator: " ／ ")) ／ iPhone \(phone)")
+        return Text([subject, modelName].compactMap { $0 }.joined(separator: " ／ "))
     }
 
     private var chatEyebrow: String {

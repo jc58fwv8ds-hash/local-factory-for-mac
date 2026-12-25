@@ -125,7 +125,7 @@ extension AutopilotConsumptionTests {
         }
         #expect(store.acceptInstruction("買い物リストのアプリを直して", origin: .user, images: [], deliveryMode: .voice).status == .accepted)
         #expect(await fixture.waitFor { !store.isGenerating })
-        #expect(store.acceptRemoteInstruction("買い物リストに日付を付けて").status == .accepted)
+        #expect(store.acceptInstruction("買い物リストに日付を付けて", origin: .user, images: []).status == .accepted)
         #expect(await fixture.waitFor { !store.isGenerating })
         #expect(store.chatAutopilot.choice == nil && store.autopilotFileEditContext == nil && AutopilotRequests.shared.pending == nil)
         #expect(store.library.records.count == 2 && fixture.messages(project.id).isEmpty && fixture.files == files)

@@ -103,7 +103,7 @@ struct ContinuationResponsePolicyTests {
         project.conversation = [
             ConversationMessage(role: .user, content: "短く3文で。まだファイルを変更しないでね。"),
             ConversationMessage(role: .assistant, content: answer),
-            ConversationMessage(role: .user, content: "続けてちょ", origin: .remoteUser)
+            ConversationMessage(role: .user, content: "続けてちょ")
         ]
         return project
     }

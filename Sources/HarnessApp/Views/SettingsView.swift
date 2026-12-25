@@ -11,9 +11,8 @@ struct SettingsView: View {
             FactoryEntry(label: "Contents — 目次") {
                 line(1, "モデル", "使うモデル、用途ごとの選択、補助の Mac", .models, HarnessAccessibilityID.sidebarModelManager)
                 line(2, "声", "読み上げの声と、声の見本", .voices, HarnessAccessibilityID.sidebarVoices)
-                line(3, "リモート", "iPhone との接続", .agent, HarnessAccessibilityID.sidebarRemote + ".settings")
                 #if DEBUG
-                line(4, "開発", "Local Factory 自身の記録（開発用のビルドだけ）", .developer, HarnessAccessibilityID.sidebarDeveloper)
+                line(3, "開発", "Local Factory 自身の記録（開発用のビルドだけ）", .developer, HarnessAccessibilityID.sidebarDeveloper)
                 #endif
             }
             ContentGuardSection()

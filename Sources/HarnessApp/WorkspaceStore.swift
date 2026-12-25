@@ -3,7 +3,6 @@ import HarnessCore
 import HarnessExecution
 import HarnessWire
 import HarnessExecution
-import Network
 import Observation
 
 /// Minimal agent identity for remote-control pairing.
@@ -99,7 +98,6 @@ final class WorkspaceStore {
 
     let runtimes: [RuntimeCandidate]
     let modelManager: ModelManagerStore
-    let remoteControl: RemoteControlStore
     let computerOperator: ComputerOperatorSession
     let computerUse = ComputerUseSession()   // Computer Use stage 1: one action at a time, approval before the irreversible
     let permissionPolicy = PermissionPolicy()
@@ -222,48 +220,18 @@ final class WorkspaceStore {
             runtimes: detectedRuntimes,
             acquisitionCheckpoint: loadedLibrary.modelAcquisitionCheckpoint
         )
-        let remoteLink = AgentRemoteLink(
-            agent: AgentStore()
-        )
-        let remoteConnection = AgentRemoteConnection(
-            connection: NWConnection(host: "localhost", port: 0, using: .tcp),
-            isPairing: false,
-            link: remoteLink,
-            agent: AgentStore(),
-            workspace: nil,
-            modelManager: self.modelManager,
-            queue: DispatchQueue(label: "com.harness.agent")
-        )
-        self.remoteControl = RemoteControlStore(
-            connection: remoteConnection,
-            wireLink: remoteConnection.underlyingConnection as? AgentWireLink ?? NoopAgentWireLink()
-        )
         self.computerOperator = ComputerOperatorSession(
             inferenceProvider: inferenceProvider,
             validationProvider: validationProvider
         )
-        remoteConnection.attachWorkspace(self)
         self.modelManager.configureCheckpointPersistence { [weak self] checkpoint in
             guard let self else { return }
             guard self.library.modelAcquisitionCheckpoint != checkpoint else { return }
             self.library.modelAcquisitionCheckpoint = checkpoint
             self.persist()
         }
-        self.remoteControl.configureInstructionHandler { [weak self] instruction in
-            self?.acceptRemoteInstruction(instruction)
-                ?? RemoteInstructionDecision(
-                    status: .unavailable,
-                    message: "Local Factoryのワークスペースを確認できません"
-                )
-        }
         self.computerOperator.configureResultHandler { [weak self] projectID, result in
             self?.recordComputerOperation(result, projectID: projectID)
-        }
-        self.remoteControl.configureApprovalHandler { [weak self] request in
-            guard let self else { return }
-            self.pendingApprovalQueue = self.approvalQueue
-            self.pendingApprovalProjectID = self.library.selectedRecord?.id
-            self.approvalQueue.enqueue(id: UUID(), description: request.reason)
         }
         self.computerOperator.configureCheckpointPersistence { [weak self] projectID, checkpoint in
             guard let self else { return }
@@ -293,13 +261,6 @@ final class WorkspaceStore {
     }
 }
 
-/// No-op fallback so `RemoteControlStore` always receives a non-optional `AgentWireLink`.
-private final class NoopAgentWireLink: AgentWireLink {
-    var currentRequestID: UUID?
-    func sendProductionCommand(_ command: ProductionCommand) {}
-    func sendReceipt(requestID: UUID, decision: RemoteInstructionDecision) {}
-}
-
 extension WorkspaceStore {
     var project: HarnessProject { library.selectedRecord?.project ?? .starter }
 
@@ -325,7 +286,7 @@ extension WorkspaceStore {
     }
 
     var appleAppSources: [AppleAppSource] {
-        RemoteAppSource.sources + library.activeRecords.compactMap { record in
+        library.activeRecords.compactMap { record in
             guard let rootPath = record.sourceLocation else { return nil }
             return AppleAppSource(
                 projectID: record.id,

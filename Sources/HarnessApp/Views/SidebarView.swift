@@ -26,7 +26,6 @@ struct SidebarView: View {
             entry("Agents", store.selectedSection == .agents, HarnessAccessibilityID.sidebarAgents) { store.selectedSection = .agents }
             entry("Models", store.selectedSection == .models, HarnessAccessibilityID.sidebarModels) { store.selectedSection = .models }
             entry("Apps", store.selectedSection == .apps, HarnessAccessibilityID.sidebarApps) { store.selectedSection = .apps }
-            entry("Remote", store.selectedSection == .agent, HarnessAccessibilityID.sidebarRemote) { store.selectedSection = .agent }
             entry("Settings", isSettings, HarnessAccessibilityID.sidebarAppearance) { store.selectedSection = .settings }
 
             label("Utility")

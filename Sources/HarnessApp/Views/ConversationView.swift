@@ -16,7 +16,7 @@ struct ConversationView: View {
     /// Mock Screen 01 entry kinds: You / Factory — Plan / Working / Validation. The wording decides (fixing → Working,
     /// verification outcome → Validation); a message with a change card takes the card's state (ChatChangeCard).
     private func entryKind(for message: ConversationMessage) -> String {
-        if message.role == .user { return message.origin == .remoteUser ? "You — iPhone" : "You" }
+        if message.role == .user { return "You" }
         if message.origin == .externalReview { return "Factory — Review" }
         let text = message.content
         if text.contains("通りません") || text.contains("検証") && (text.contains("合格") || text.contains("失敗")) {

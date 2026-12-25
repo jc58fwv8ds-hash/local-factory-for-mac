@@ -46,7 +46,7 @@ enum InstructionContinuationChecks {
         ProjectInferenceWorkflow.complete(response: "転送の案を説明します。", model: model, workItemID: responseID, in: &project)
         for phrase in ["続けて", "再開", "続けよ"] {
             let acceptedID = ProjectInferenceWorkflow.accept(
-                instruction: phrase, workItemID: UUID(), origin: .remoteUser, in: &project
+                instruction: phrase, workItemID: UUID(), in: &project
             )
             try expect(acceptedID == responseID, "Continuation created a duplicate response item")
             ProjectOperationCheckpointWorkflow.started(.modelInference, referenceID: acceptedID, in: &project)
