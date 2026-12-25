@@ -240,7 +240,16 @@ Button("追加") {
 2. **(次点) Factory自身が仕上げの一手として同等のテストを書いて実行する**: モデルが1を書き忘れた場合に備え、ビルド・既存テスト通過後、Factory側が「追加して個別の値を付ける」関数の対らしきもの(戻り値のない`add`系関数と、直後に呼ばれる`店.〇〇.first/.last`を含む一手)を自動で見つけ、2件作って見分ける使い捨てのXCTestを自分で書いて`xcodebuild test`で実行する。1より確実(モデルの書き忘れに依存しない)だが、「どれが追加関数か」をコードから自動で特定する必要があり、汎用化の難度が上がる。
 3. **(保留、今回は手を付けない) 実機/シミュレータでのUI操作による確認**: 画面を実際にタップして確かめる、最も忠実な方法(Edenが見つけた「1行目が追加直後に出ない」表示順の問題もこれでしか拾えない)。ただしこのセッション自身の環境でのXCUITest/screencaptureは0.2〜0.6節で確定済みのとおり成立しない(物理ディスプレイなし等)。Edenの経路(別エージェント、実際のAX/GUIアクセスを持つ)であれば将来的に成り立ちうるが、毎回の生成のたびに行う軽い検査としては高コストすぎるため、最終受け入れ確認などに限定する判断が要る。
 
-優先順位: 1 → 2 → 3。1はコストが最も低く、既存の仕組み(Factory自身のテスト作成・本物のビルド実行)をそのまま使え、今回の実例(植物ごとにメモ)にもそのまま当てはまる。実装(プロンプト/指示の具体的な追加箇所の特定を含む)は次工程の判断に委ねる。
+優先順位: 1 → 2 → 3。1はコストが最も低く、既存の仕組み(Factory自身のテスト作成・本物のビルド実行)をそのまま使え、今回の実例(植物ごとにメモ)にもそのまま当てはまる。
+
+**2026-12-25 追記: 候補1を実装した**。新しい検出器`NewRecordIdentityCheck`(`Sources/HarnessCore/NewRecordIdentityCheck.swift`)として、既存の`*Check*.swift`群と同じ経路(`FileChangeAutopilot+StaticChecks.swift`の`staticFindings`、ビルド失敗として扱われ自動修理ループに乗る)に配線した。コードの形そのものを「バグだ」と断定するのではなく、「リスクのある形(戻り値を使わない`add`系の呼び出しの直後に、同じ受け手の`.first!`/`.last!`/`[0]`で選び直して渡す形)があるのに、それを実際に確かめるテスト(同じ関数を2回呼び、2つの異なる値を渡し、2件とも`#expect`/`XCTAssert`で確かめている)が項目のテストに1つも無い」ことだけを機械的に検出する設計にした——これが「プロンプト文言の追加だけで済ませない、機械判定で検出できる経路」にあたる。見つかった時のメッセージ自体が、モデルへの指示文(直すか、確かめるテストを足すか)を兼ねる。
+
+- `eval/real-use-20261223`由来の実際の欠陥形(`AddPlantSheet.swift`の`store.add(...)`→`store.updateNote(plant: store.plants.first!, ...)`)をそのままテスト`Tests/HarnessAppTests/NewRecordIdentityCheckTests.swift`の`theIncidentItselfIsFound`・`noCoveringTestMeansTheFindingStands`に写し、**赤(検出)**を確認。
+- 直した形で**緑(検出なし)**になることを2通り確認: (a) `store.add`の戻り値をそのまま使うコードに直す(`theReturnedReferenceUsedDirectlyIsLeftAlone`)、(b) コードはそのままで、2件作って別々の値を渡し2件とも確かめるテストを追加する(`aTestThatMakesAndAimsAtTwoClearsTheFinding`)——どちらも監督指示の「①1a/1bの実欠陥で赤くなること、直した形で緑になること」に対応する。
+- 検出器自身の4つの絞り込み(受け手が同じであること・テスト内で作る関数が2回・狙う関数の引数が2通り・確認が2件以上)をそれぞれ弱める変異を試し、4つとも専用テストが生存→検出することを確認(弱めた時点では2件が生存したため、`aTestThatMakesTwoButAimsAtOnlyOneDoesNotClearIt`・`aimingTwiceAtTheOnlyOneEverMadeDoesNotClearIt`を追加して塞いだ)。計10件のテストすべてが実際のビルド・SwiftData要らずの純粋な文字列検査で動く。
+- `swift test`: 981 tests/243 suites/0 failures(新設10件を含む)。`HarnessCoreChecks`: 全項目✓。`check_architecture.sh`: 22件、既知どおり変化なし。
+
+候補2・3は引き続き手を付けていない(今回は候補1のみが対象)。
 
 ### 安全上の所見(判断待ち、Factory側の製品仕様): 書き込み先シートが利用者の本物のプロジェクトを初めから選んでいた
 
