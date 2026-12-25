@@ -7,6 +7,8 @@ import Foundation
 /// the network (only local sockets remain) and every write outside the run's own folder and macOS's per-user temporary and
 /// cache folders. Measured on HarnessRemote (iOS app, 8 tests): build 4.3 s and tests pass inside it, a write to
 /// ~/Desktop and a request to example.com are refused. Packages are fetched before, outside it (see the service).
+/// HarnessRemote itself, and the live test that re-measured this against it, were removed 2026-12-26; the mechanism
+/// and this measurement's conclusion still hold, just demonstrated against SwiftPM/Xcode projects in general now.
 public enum XcodeIsolation {
     /// Swift macro plugins put themselves in a sandbox, which a sandboxed process may not do; the outer one stays.
     public static let buildSettings = ["OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox"]
