@@ -172,6 +172,19 @@ struct BatchExaminerStageTests {
         #expect(failures.first?.expected == "[]")
     }
 
+    /// 2026-12-25 mutation audit: `crashedExaminerTests` also treats a killing signal (not just a Swift trap) as a crash
+    /// (s-171's own evidence, `swiftpm-testing-helper ... exited with unexpected signal code 5`) — dropping that half of
+    /// the guard passed every existing test here, since none of them crash by signal instead of `Fatal error`.
+    @Test func aSignalledExaminerRunIsIsolatedNotPassed() {
+        let output = """
+        ◇ Test examiner_a() started.
+        ◇ Test examiner_b() started.
+        ✔ Test examiner_a() passed after 0.001 seconds.
+        error: Process '/path/swiftpm-testing-helper ...' exited with unexpected signal code 5
+        """
+        #expect(BatchExaminerStage.crashedExaminerTests(in: output) == ["examiner_b"])
+    }
+
     /// 2026-12-23 (Stage 4): a run stopped at the time limit leaves no output, and nothing in it had failed.
     @Test func testsWithoutAResultAreUnfinishedOnlyWhenTheRunStoppedEarly() {
         let tests = "@Test func examiner_a() {}\n@Test func examiner_b() {}\n"
