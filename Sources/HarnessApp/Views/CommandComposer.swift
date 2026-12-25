@@ -39,8 +39,8 @@ struct CommandComposer: View {
             StageLine(indicator: .shared)
             HStack(spacing: 18) {
                 FactoryField(prompt: store.workspaceMode == .chat && !autopilotIsOn ? "メッセージを入力" : "作りたいもの、直したいことを書く",
-                             text: $store.instruction, tracking: 0.8, promptColor: Color.black.opacity(0.4), lineLimit: 1...6,
-                             textColor: .black, fieldBackground: .white, tint: .black)
+                             text: $store.instruction, tracking: 0.8, promptColor: Color.black.opacity(0.72), promptSize: 15.5,
+                             lineLimit: 1...6, textColor: .black, pipBoyScreen: true, tint: .black)
                     .focused($fieldIsFocused)
                     .accessibilityIdentifier(HarnessAccessibilityID.commandField)
                     .disabled(store.isGenerating)

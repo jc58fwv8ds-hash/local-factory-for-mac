@@ -134,27 +134,46 @@ struct FactoryField: View {
     var size: CGFloat = 13.5
     var tracking: CGFloat = 0.55
     var promptColor = FactoryDesign.dim
+    /// nil keeps the prompt at `size` (every screen but the CRT field, unchanged). The CRT field passes a
+    /// larger value: the supervisor found the placeholder too small to read against the tube's glass (2026-12-26).
+    var promptSize: CGFloat?
     var lineLimit: ClosedRange<Int> = 1...1
     /// White-on-black screens pass nothing (unchanged). The CRT input field passes white/black so the
     /// typed text stays readable against the bright background the supervisor asked for (2026-12-25).
     var textColor = FactoryDesign.text
-    var fieldBackground: Color?
+    /// The Pip-Boy tube treatment (supervisor, 2026-12-26: ガラスの透明感・走査線・蛍光体の発光・湾曲と周辺減光).
+    /// See `pipBoyGlass()` in FactoryDesign.swift.
+    var pipBoyScreen = false
     var tint: Color = .white
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(prompt).foregroundStyle(promptColor), axis: lineLimit.upperBound > 1 ? .vertical : .horizontal)
-            .textFieldStyle(.plain)
-            .lineLimit(lineLimit)
-            .font(.harness(size: size)).tracking(tracking)
-            .foregroundStyle(textColor)
-            .tint(tint)
-            .accessibilityLabel(prompt)
-            .padding(fieldBackground == nil ? 0 : 10)
-            .background {
-                if let fieldBackground {
-                    RoundedRectangle(cornerRadius: 6).fill(fieldBackground)
-                }
+        ZStack(alignment: .leading) {
+            // AppKit's own placeholder vibrancy ignores an explicit colour on a bright/CRT field (confirmed on
+            // screen, 2026-12-26: the native `prompt:` text stayed pale on the green glass regardless of the
+            // colour passed to it) — so the Pip-Boy field draws its own placeholder instead, fully under our
+            // control, and gives the native one an empty string so it never shows.
+            if pipBoyScreen, text.isEmpty {
+                Text(prompt).font(.harness(size: promptSize ?? size)).tracking(tracking).foregroundStyle(promptColor)
+                    .allowsHitTesting(false)
             }
+            TextField("", text: $text, prompt: pipBoyScreen ? nil : Text(prompt).font(.harness(size: promptSize ?? size)).foregroundStyle(promptColor),
+                       axis: lineLimit.upperBound > 1 ? .vertical : .horizontal)
+                .textFieldStyle(.plain)
+                .lineLimit(lineLimit)
+                .font(.harness(size: size)).tracking(tracking)
+                .foregroundStyle(textColor)
+                .tint(tint)
+                .accessibilityLabel(prompt)
+        }
+        .padding(pipBoyScreen ? 10 : 0)
+        .modifier(PipBoyFieldModifier(isOn: pipBoyScreen))
+    }
+}
+
+private struct PipBoyFieldModifier: ViewModifier {
+    let isOn: Bool
+    func body(content: Content) -> some View {
+        if isOn { content.pipBoyGlass() } else { content }
     }
 }
 
