@@ -188,4 +188,11 @@ swift test: 971/242/0 failures(新設7件を含む)。HarnessCoreChecks: 全項�
 
 swift test: 981/243/0 failures(新設10件を含む)。HarnessCoreChecks: 全項目✓。check_architecture.sh: 22件、既知どおり変化なし。
 
+**2026-12-25 追記5**: `SharedIdentityCheck`・`NewRecordIdentityCheck`を、既存の生成プロジェクト群(`~/local-factory-evidence-20261224/accept`配下、Edenが作業中の`redo-3a`は除外)に実際に当てて誤報が出ないかを実測した。対象48プロジェクト(`after-*`・`before-*`・`redo-1a/1b/2/4a〜4d`・`var/v1〜v10`・`copy`・`mut/HarnessRemote`等)。
+
+- `SharedIdentityCheck`: 4件、すべて`after-redo-1a`・`after-redo-1b`・`redo-1a`・`redo-1b`の`Models/Plant.swift:10`(①の実欠陥そのもの、1aとbは同一ソースのため重複)。他44プロジェクトでは0件——誤報なし。
+- `NewRecordIdentityCheck`: 4件、同じ4プロジェクトの`Views/AddPlantSheet.swift:40`(同じ①の実欠陥)。他44プロジェクトでは0件——誤報なし。
+
+両検出器とも、既知の実欠陥だけを正確に言い当て、それ以外では沈黙した。測定用の一時テスト(`Tests/HarnessAppTests/ZZAdHocFalsePositiveScan.swift`)はコミットしていない(使い捨てのため実行後に削除)。
+
 DONE
