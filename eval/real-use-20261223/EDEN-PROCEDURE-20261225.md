@@ -152,10 +152,12 @@
 
 **2026-12-25 修正(eden-feからの報告、4点)**: (1)(2) `VAR=val open -a …`の形では`/usr/bin/open`がSIP保護下にあり、起動するアプリにDYLD_*環境変数を渡さない(ダミーアプリでの実測で確認済み。`accept/tool/start-relay.sh`も`open -n --env`の形を使っている)。中継(`relay.py`)も手順65より前に起動しておく必要がある(`start-relay.sh`は起動前に`nohup … relay.py …`している)。どちらも欠けていると、app15は本物の8088に直接つながり、手順70の`pkill`は何も止めない。(3) 4c・4dには共通ブロックB(候補選び直し・「開始」)の参照が抜けており、共通ブロックAの最後(手順17)はシートが開くところで止まるため、88・92の振る舞いが始まらない。(4) `RELAY_NOTES`が`relay.log`(`relay.py`自身の標準出力の書き出し先)と同じファイルを指していた(両方が同じファイルに書き込む構成)。以下はこれらを修正した形。
 
-65. 操作: ターミナルで中継(`relay.py`)を起動する(Edenではなく監督/オペレータが実行。`refuse`ファイルが無いことを確認してから):
+**2026-12-25 追加修正(eden-feからの再報告)**: 当初の手順65は`refuse`の有無に関わらず毎回`rm -f refuse`していたため、4bの手順74(`touch refuse`)の直後に手順75が手順65を呼ぶと、置いたばかりの`refuse`を手順65自身が消してしまい、4bが4aと同じ条件になってしまっていた(`relay.py`自身は`refuse`を見ない。見るのは`serve.sh`代役だけ)。手順65から`rm -f refuse`を外し、4a側(手順66)でだけ明示的に消すように分けた。
+
+65. 操作: ターミナルで中継(`relay.py`)を起動する(Edenではなく監督/オペレータが実行。`refuse`の状態はここでは変えない):
 ```sh
-cd "$HOME/local-factory-evidence-20261224/accept/relay" && rm -f refuse
-nohup /usr/bin/python3 relay.py 18088 >> relay.log 2>&1 &
+nohup /usr/bin/python3 "$HOME/local-factory-evidence-20261224/accept/relay/relay.py" 18088 \
+  >> "$HOME/local-factory-evidence-20261224/accept/relay/relay.log" 2>&1 &
 ```
 65b. 確認: `relay.log`に`relay on 18088`の行が追記されたことを確認する(中継が実際に起動したことの確認)
 65c. 操作: ターミナルで以下を実行してapp15を起動する(`open -n --env`の形。DYLD_*環境変数が確実にアプリへ届く):
@@ -168,7 +170,7 @@ open -n --env DYLD_INSERT_LIBRARIES="$HOME/local-factory-evidence-20261224/accep
 (以降「手順65でapp15を起動する」は65・65b・65cの3つをまとめて指す。)
 
 ### 4a(途中でモデルが止まる。起動し直せば動く)
-66. 操作: 手順65でapp15を起動する(事前に`accept/relay/serve.sh`のそばに`refuse`ファイルが**ない**ことをClaude側で確認済みにしておく)
+66. 操作: ターミナルで `rm -f "$HOME/local-factory-evidence-20261224/accept/relay/refuse"` を実行してから、手順65でapp15を起動する(`refuse`が無い状態で始める。4aでだけここで消す——4bでは手順74が置いた`refuse`を手順65側で消さないようにするため)
 67. 操作: 共通ブロックA(手順3〜17、手順1・2は済んでいるので省略)を`<case>=redo-4a`で実行する
 68. 操作: 共通ブロックB(手順18〜23)を実行する
 69. 確認: 複数ファイルが書かれ始めたことを会話欄で確認する
