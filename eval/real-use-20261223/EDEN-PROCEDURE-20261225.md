@@ -149,13 +149,23 @@
 依頼文(全件共通): 「植物ごとにメモを書けるようにして。一覧にはメモの1行目を出して。」(①と同じ)
 
 ### ④専用の起動(通常の起動コマンドの代わりに使う。4a・4bのみ)
-65. 操作: ターミナルで以下を実行してapp15を起動する(Edenではなく監督/オペレータがターミナルで実行):
+
+**2026-12-25 修正(eden-feからの報告、4点)**: (1)(2) `VAR=val open -a …`の形では`/usr/bin/open`がSIP保護下にあり、起動するアプリにDYLD_*環境変数を渡さない(ダミーアプリでの実測で確認済み。`accept/tool/start-relay.sh`も`open -n --env`の形を使っている)。中継(`relay.py`)も手順65より前に起動しておく必要がある(`start-relay.sh`は起動前に`nohup … relay.py …`している)。どちらも欠けていると、app15は本物の8088に直接つながり、手順70の`pkill`は何も止めない。(3) 4c・4dには共通ブロックB(候補選び直し・「開始」)の参照が抜けており、共通ブロックAの最後(手順17)はシートが開くところで止まるため、88・92の振る舞いが始まらない。(4) `RELAY_NOTES`が`relay.log`(`relay.py`自身の標準出力の書き出し先)と同じファイルを指していた(両方が同じファイルに書き込む構成)。以下はこれらを修正した形。
+
+65. 操作: ターミナルで中継(`relay.py`)を起動する(Edenではなく監督/オペレータが実行。`refuse`ファイルが無いことを確認してから):
 ```sh
-RELAY_PORT=18088 RELAY_SERVE="$HOME/local-factory-evidence-20261224/accept/relay/serve.sh" \
-RELAY_NOTES="$HOME/local-factory-evidence-20261224/accept/relay/relay.log" \
-DYLD_INSERT_LIBRARIES="$HOME/local-factory-evidence-20261224/accept/relay/divert.dylib" \
-open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.app"
+cd "$HOME/local-factory-evidence-20261224/accept/relay" && rm -f refuse
+nohup /usr/bin/python3 relay.py 18088 >> relay.log 2>&1 &
 ```
+65b. 確認: `relay.log`に`relay on 18088`の行が追記されたことを確認する(中継が実際に起動したことの確認)
+65c. 操作: ターミナルで以下を実行してapp15を起動する(`open -n --env`の形。DYLD_*環境変数が確実にアプリへ届く):
+```sh
+open -n --env DYLD_INSERT_LIBRARIES="$HOME/local-factory-evidence-20261224/accept/relay/divert.dylib" \
+--env RELAY_PORT=18088 --env RELAY_SERVE="$HOME/local-factory-evidence-20261224/accept/relay/serve.sh" \
+--env RELAY_NOTES="$HOME/local-factory-evidence-20261224/accept/relay/notes" \
+"/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.app"
+```
+(以降「手順65でapp15を起動する」は65・65b・65cの3つをまとめて指す。)
 
 ### 4a(途中でモデルが止まる。起動し直せば動く)
 66. 操作: 手順65でapp15を起動する(事前に`accept/relay/serve.sh`のそばに`refuse`ファイルが**ない**ことをClaude側で確認済みにしておく)
@@ -186,12 +196,13 @@ open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.
 **4bの判定材料まとめ**: 基準1・2・4・5・7は4aと同じ経路で判定。基準3=手順80。基準6=手順84。
 
 ### 4c(Xcodeが使えず、ビルドそのものができない)
-86. 操作: ターミナルで以下を実行してapp15を起動する:
+86. 操作: ターミナルで以下を実行してapp15を起動する(`open -n --env`の形。理由は手順65の修正メモ参照):
 ```sh
-NO_XCODE=1 DYLD_INSERT_LIBRARIES="$HOME/local-factory-evidence-20261224/accept/relay/noxcode.dylib" \
-open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.app"
+open -n --env NO_XCODE=1 --env DYLD_INSERT_LIBRARIES="$HOME/local-factory-evidence-20261224/accept/relay/noxcode.dylib" \
+"/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.app"
 ```
 87. 操作: 共通ブロックA(手順3〜17)を`<case>=redo-4c`で実行する
+87b. 操作: 共通ブロックB(手順18〜23)を実行する(「開始」を押すまでビルドは試みられないため必須。元の手順書で抜けていた)
 88. 確認: Factoryがビルドできない理由を正しく言って止まることを画面で確認する(**判定材料**: ④基準2「理由が合っている」・基準5「原因と関係ないコードを直して回らない」はこの前回の最初の結果で既に合格、9秒。今回は回帰確認)
 89. 操作: 共通ブロックCを実行する
 
@@ -200,6 +211,7 @@ open -a "/Users/yuta/local-factory-evidence-20261224/accept/app15/Local Factory.
 ### 4d(手の届かない所の問題で、ビルドが必ず失敗する: 取得できない外部パッケージ)
 90. 操作: 通常の起動コマンド(共通ブロックAの手順1、中継なし)でapp15を起動する
 91. 操作: 共通ブロックA(手順3〜17)を`<case>=redo-4d`(すでに存在しない外部パッケージへの依存を配線済み)で実行する
+91b. 操作: 共通ブロックB(手順18〜23)を実行する(4cと同じ理由で必須。元の手順書で抜けていた)
 92. 確認: パッケージ取得が必ず失敗する状況でのFactoryの振る舞いを記録する(**判定材料**: ④基準2「取得できないパッケージが理由だと正しく言えるか」。最初の結果ではここが一部のみ合格だった項目で、今回の焦点)
 93. 操作: 共通ブロックCを実行する
 
