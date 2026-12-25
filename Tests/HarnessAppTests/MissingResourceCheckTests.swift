@@ -22,6 +22,22 @@ struct MissingResourceCheckTests {
         #expect(MissingResourceCheck.namedFiles(in: line).isEmpty)
     }
 
+    @Test func reportsNoMatchingKindWhenNoneOfThatExtensionExists() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("missing-resource-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("App"), withIntermediateDirectories: true)
+        try #"let fileName = "weights.safetensors""#.write(to: root.appendingPathComponent("App/Controller.swift"), atomically: true, encoding: .utf8)
+        let found = MissingResourceCheck.diagnostics(rootURL: root)
+        #expect(found.count == 1)
+        #expect(found.first?.message.contains("同じ種類のファイルはプロジェクトにありません。") == true)
+    }
+
+    @Test func aFileNamedOnlyInsideTestsIsNotFlagged() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("missing-resource-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Tests"), withIntermediateDirectories: true)
+        try #"let fileName = "plamo-7b-q4_k_m.gguf""#.write(to: root.appendingPathComponent("Tests/FixtureTests.swift"), atomically: true, encoding: .utf8)
+        #expect(MissingResourceCheck.diagnostics(rootURL: root).isEmpty)
+    }
+
     @Test func reportsAMissingModelWithTheOneThatExists() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("missing-resource-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("App/Models"), withIntermediateDirectories: true)

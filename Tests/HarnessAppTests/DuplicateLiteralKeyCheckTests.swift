@@ -18,6 +18,32 @@ struct DuplicateLiteralKeyCheckTests {
         #expect(found.count == 1)
         #expect(found.first?.0 == 4 && found.first?.1 == "二頭獣")
     }
+
+    @Test func aKeyRepeatedThreeTimesIsReportedOnlyOnce() {
+        let text = """
+        let a: [String: String] = [
+            "二頭獣": "A",
+            "二頭獣": "B",
+            "二頭獣": "C"
+        ]
+        """
+        let found = DuplicateLiteralKeyCheck.duplicates(in: text)
+        #expect(found.count == 1)
+        #expect(found.first?.0 == 3)
+    }
+
+    @Test func depthNeverGoesNegativeAcrossAnUnbalancedClosingBracket() {
+        let text = """
+        ]
+        let a: [String: String] = [
+            "二頭": "x",
+            "二頭": "y"
+        ]
+        """
+        let found = DuplicateLiteralKeyCheck.duplicates(in: text)
+        #expect(found.count == 1)
+        #expect(found.first?.0 == 4)
+    }
 }
 
 struct CompileFailureFilesTests {
