@@ -52,7 +52,6 @@ final class WorkspaceStore {
     var pdfChanges: [UUID: PDFChange] = [:]
     var wordChanges: [UUID: WordChange] = [:]
     var appInstallChanges: [UUID: AppInstallChange] = [:]
-    var lastLightJobRoute: String?   // where the last light job ran (HelperNode): 補助の Mac / この Mac
     var fileOperationHooks: [any FileOperationHook] = [OriginalProtectionHook()]   // checks / records per file operation (#42)
     /// Chat or code (WorkspaceStore+Mode), what the next message is for, image / video cards, a request awaiting consent.
     var workspaceMode: WorkspaceMode = .saved

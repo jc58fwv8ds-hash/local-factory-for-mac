@@ -20,7 +20,6 @@ struct Rem5ServerTests {
         #expect(ModelRuntimes.target(backburnerModel: "rem5:/m/q.gguf") == .init(backend: "rem5", model: "/m/q.gguf"))
         #expect(ModelRuntimes.target(backburnerModel: "gguf:/m/s.gguf") == .init(backend: "backburner", model: "/m/s.gguf"))
         #expect(ModelRuntimes.target(backburnerModel: "qwen3.8-27b-iq4xs") == .init(backend: "backburner", model: nil))
-        #expect(ModelRuntimes.target(backburnerModel: "helper:qwen3-8b") == nil)
         let request = InferenceRequest(runtime: .backburner, modelIdentifier: "rem5:/m/q.gguf", messages: [.init(role: .user, content: "hi")])
         #expect(ModelRuntimes.target(for: request)?.backend == "rem5")
         #expect(ModelRuntimes.target(for: InferenceRequest(runtime: .ollama, modelIdentifier: "rem5:/m/q.gguf",

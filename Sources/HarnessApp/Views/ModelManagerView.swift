@@ -24,7 +24,6 @@ struct ModelManagerView: View {
             installed
             recommended
             PurposeModelSection()
-            HelperNodeSection()
             engines
         }
         .onAppear {

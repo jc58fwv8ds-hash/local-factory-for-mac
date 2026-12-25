@@ -4,11 +4,6 @@ import AppKit
 final class HarnessApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if MainActor.assumeIsolated({ ComputerUseSelfTest.runIfRequested() }) { return }
-        // The helper Mac's small model is started in the background at launch (2026-10-21): the first light job then does
-        // not wait the ~25 s it takes to load.
-        if HelperNode.Configuration.saved.enabled {
-            Task.detached(priority: .utility) { _ = await HelperNode.shared.ensureReady() }
-        }
         // 2026-11-25: Xcode's developer data kept from piling up (DeveloperDataJanitor).
         DeveloperDataSweeper.start()
         // 2026-12-16: free space watched, rem5 caches trimmed before the disk fills (Rem5StorageWatch).
@@ -42,11 +37,9 @@ final class HarnessApplicationDelegate: NSObject, NSApplicationDelegate {
 
     /// A Backburner server started by this App goes away with it (one started in Terminal is left running).
     func applicationWillTerminate(_ notification: Notification) {
-        // The helper Mac's model is stopped too (it runs on someone else's Mac).
         let done = DispatchSemaphore(value: 0)
         Task.detached {
             await ModelRuntimes.shared.shutdown()
-            await HelperNode.shared.stop()
             done.signal()
         }
         _ = done.wait(timeout: .now() + 3)
