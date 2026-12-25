@@ -64,6 +64,21 @@ struct StepCheckTests {
         #expect(diff == "+         outStatus.pointee = .noDataNow")
     }
 
+    @Test func notYetNotedReadsBackWhatUnchangedFeedbackAdded() {
+        let instruction = "直して" + StepCheck.unchangedFeedback("body がまだ空のままです。")
+        #expect(StepCheck.notYetNoted(in: instruction) == "body がまだ空のままです。")
+        #expect(StepCheck.notYetNoted(in: "直して") == nil)
+    }
+
+    @Test func aLongFileWithNoNamedFunctionShowsItsStartInstead() {
+        let filler = (0..<400).map { "    func filler\($0)() { let value = \($0) * 2; print(value, \"padding text for length\") }" }.joined(separator: "\n")
+        let file = "final class Controller {\n" + filler + "\n}"
+        #expect(file.count > StepCheck.maximumFileCharacters)
+        let ask = StepCheck.request(step: "handleTranscript に途中の文を送らない", path: "C.swift", diff: "+ x", file: file)
+        #expect(ask.contains("長いので先頭だけ"))
+        #expect(ask.contains("filler0"))
+    }
+
     // 2026-11-25 review: an answer that could not be read was taken as OK and the change was saved as checked.
     @Test func anUnreadableAnswerIsNotAPass() {
         #expect(StepCheck.verdict(from: "OK") == .ok)

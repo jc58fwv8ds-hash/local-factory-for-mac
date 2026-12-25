@@ -22,4 +22,19 @@ struct UnfinishedCodeCheckTests {
         #expect(found.first?.message.contains("仮の作り") == true)
         try? FileManager.default.removeItem(at: root)
     }
+
+    @Test func aNonSwiftSavedFileIsNeverScanned() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("unfinished-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("App"), withIntermediateDirectories: true)
+        try "// TODO: fill in the real prompt\n".write(to: root.appendingPathComponent("App/config.json"), atomically: true, encoding: .utf8)
+        let found = UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: ["App/config.json"], before: { _ in nil })
+        #expect(found.isEmpty)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    @Test func theMessageNamesOnlyTheFirstThreeFindings() {
+        let message = UnfinishedCodeCheck.message(["// a", "// b", "// c", "// d"])
+        #expect(message.contains("「// a」") && message.contains("「// b」") && message.contains("「// c」"))
+        #expect(!message.contains("「// d」"))
+    }
 }

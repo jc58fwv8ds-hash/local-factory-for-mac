@@ -46,6 +46,24 @@ struct UnfinishedCodeTests {
         #expect(UnfinishedCode.findings(in: old + "\nlet b = 2", previous: old).isEmpty)
     }
 
+    @Test func aNotSupportedLineEndingInReturnIsAlsoFound() {
+        let content = """
+        func translate(_ text: String) -> String {
+            print("does not support this language")
+            return text
+        }
+        """
+        let found = UnfinishedCode.findings(in: content)
+        #expect(found.contains { $0.contains("does not support") })
+    }
+
+    @Test func aNinthUnfinishedLineIsNotReported() {
+        let lines = (1...9).map { "// todo \($0)" }.joined(separator: "\n")
+        let found = UnfinishedCode.findings(in: lines)
+        #expect(found.count == 8)
+        #expect(!found.contains("// todo 9"))
+    }
+
     @Test func eachFileWriterSeesTheUsersOwnList() {
         let request = "用語集の最初の中身は No cap=マジで、güey=おまえ。"
         let target = ArtifactCreationTarget(relativePath: "App/SlangGlossary.swift", instruction: "指定された一覧を初期値にする")
