@@ -1,0 +1,26 @@
+{
+  "id": "s-182",
+  "objective": "#RRGGBB形式の16進カラーコードの明るさを、パーセントで調整する関数を直してください(負の値で暗く、正の値で明るく)。各チャンネルは0〜255の範囲に収めてください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"ColorKit\",\n    targets: [\n        .target(name: \"ColorKit\"),\n        .testTarget(name: \"ColorKitTests\", dependencies: [\"ColorKit\"])\n    ]\n)\n",
+    "Sources/ColorKit/ColorBrightness.swift": "import Foundation\n\n/// Adjusts a `#RRGGBB` hex color's brightness by a percentage (negative darkens, positive brightens).\npublic enum ColorBrightness {\n    public static func adjust(_ hex: String, by percent: Int) -> String {\n        let chars = Array(hex)\n        guard chars.count == 7, chars[0] == \"#\" else { return hex }\n        func channel(_ start: Int) -> Int {\n            Int(String(chars[start...(start + 1)]), radix: 16) ?? 0\n        }\n        func scale(_ v: Int) -> Int {\n            let scaled = v * (100 + percent) / 100\n            return min(255, scaled)\n        }\n        let r = scale(channel(1)), g = scale(channel(3)), b = scale(channel(5))\n        return String(format: \"#%02X%02X%02X\", r, g, b)\n    }\n}\n",
+    "Tests/ColorKitTests/ColorBrightnessAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import ColorKit\n\n@Suite struct ColorBrightnessAcceptanceTests {\n    @Test func darkeningHalvesEachChannel() {\n        #expect(ColorBrightness.adjust(\"#FF0000\", by: -50) == \"#7F0000\")\n    }\n\n    @Test func extremeDarkeningClampsAtZero() {\n        #expect(ColorBrightness.adjust(\"#646464\", by: -150) == \"#000000\")\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ColorKitTests/ColorBrightnessAcceptanceTests.swift"
+  ],
+  "maxEdits": 1,
+  "maxLines": 1,
+  "reference": {
+    "Sources/ColorKit/ColorBrightness.swift": "import Foundation\n\n/// Adjusts a `#RRGGBB` hex color's brightness by a percentage (negative darkens, positive brightens).\npublic enum ColorBrightness {\n    public static func adjust(_ hex: String, by percent: Int) -> String {\n        let chars = Array(hex)\n        guard chars.count == 7, chars[0] == \"#\" else { return hex }\n        func channel(_ start: Int) -> Int {\n            Int(String(chars[start...(start + 1)]), radix: 16) ?? 0\n        }\n        func scale(_ v: Int) -> Int {\n            let scaled = v * (100 + percent) / 100\n            return max(0, min(255, scaled))\n        }\n        let r = scale(channel(1)), g = scale(channel(3)), b = scale(channel(5))\n        return String(format: \"#%02X%02X%02X\", r, g, b)\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ColorKitTests/ColorBrightnessHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import ColorKit\n\n@Suite struct ColorBrightnessHoldoutTests {\n    @Test func extremeDarkeningClampsEachChannelIndependently() {\n        #expect(ColorBrightness.adjust(\"#FF6400\", by: -200) == \"#000000\")\n    }\n\n    @Test func onlyOneChannelGoesNegativeAndIsClamped() {\n        #expect(ColorBrightness.adjust(\"#0A00FF\", by: -150) == \"#000000\")\n    }\n\n    @Test func moderatelyExtremeDarkeningStillClampsAtZero() {\n        #expect(ColorBrightness.adjust(\"#C8C8C8\", by: -120) == \"#000000\")\n    }\n}\n"
+  },
+  "origin": "UIのテーマカラー調整のような、明るさパーセント指定での色加工処理。上限(255)の収め忘れ防止はできているが、極端に暗くした時に下限(0)へ収める処理が抜けている欠陥。",
+  "rationale": "見えるテストは、-150%のような極端な暗さ指定で各チャンネルが0未満になり得ることを示す(負の値を16進2桁で書式化すると桁あふれした文字列になり、すぐ気づける)。隠しテストは、チャンネルごとに負になる量が違う場合・1チャンネルだけ負になる場合など、下限の収め方が本当にチャンネルごとに独立して正しいかを確かめる。plausibleWrongは、下限だけ直して上限の収めを外す案を試したが、既存のテストのどれも上限超過を確認していなかったため区別できず、新しい上限超過テストを隠しテストに加えると今度は元の初期コードでは失敗しない(初期コードは上限処理自体は正しかった)ため使えなかった。スキーマ上任意であることを確認した上で省略した。"
+}
