@@ -1,0 +1,26 @@
+{
+  "id": "s-191",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "objective": "英字をshiftの分だけアルファベット内で巡回シフトする暗号のencodeとdecodeを直してください。例えばshift=3なら'a'は'd'になり、'z'は巡回して'c'になります(26文字で一周)。大文字は大文字のまま、数字や記号・空白はそのまま変化しません。decodeはencodeとちょうど逆の操作で、同じshiftの値を渡せば元の文章に戻ります。",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"CaesarKit\",\n    targets: [\n        .target(name: \"CaesarKit\"),\n        .testTarget(name: \"CaesarKitTests\", dependencies: [\"CaesarKit\"])\n    ]\n)\n",
+    "Sources/CaesarKit/Caesar.swift": "import Foundation\n\npublic enum Caesar {\n    public static func shiftLetter(_ c: Character, by shift: Int) -> Character {\n        guard c.isLetter, let a = c.asciiValue else { return c }\n        let base: UInt8 = c.isUppercase ? 65 : 97\n        let x = Int(a - base)\n        let shifted = ((x + shift) % 26 + 26) % 26\n        return Character(UnicodeScalar(base + UInt8(shifted)))\n    }\n\n    public static func encode(_ s: String, shift: Int) -> String {\n        String(s.map { shiftLetter($0, by: shift) })\n    }\n\n    public static func decode(_ s: String, shift: Int) -> String {\n        encode(s, shift: shift)\n    }\n}\n",
+    "Tests/CaesarKitTests/CaesarAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import CaesarKit\n\n@Suite struct CaesarAcceptanceTests {\n    @Test func encodeShiftsLettersForward() {\n        #expect(Caesar.encode(\"abc\", shift: 1) == \"bcd\")\n    }\n\n    @Test func decodeInvertsEncodeWithSameShift() {\n        #expect(Caesar.decode(Caesar.encode(\"Hello\", shift: 3), shift: 3) == \"Hello\")\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CaesarKitTests/CaesarAcceptanceTests.swift"
+  ],
+  "maxEdits": 1,
+  "maxLines": 4,
+  "reference": {
+    "Sources/CaesarKit/Caesar.swift": "import Foundation\n\npublic enum Caesar {\n    public static func shiftLetter(_ c: Character, by shift: Int) -> Character {\n        guard c.isLetter, let a = c.asciiValue else { return c }\n        let base: UInt8 = c.isUppercase ? 65 : 97\n        let x = Int(a - base)\n        let shifted = ((x + shift) % 26 + 26) % 26\n        return Character(UnicodeScalar(base + UInt8(shifted)))\n    }\n\n    public static func encode(_ s: String, shift: Int) -> String {\n        String(s.map { shiftLetter($0, by: shift) })\n    }\n\n    public static func decode(_ s: String, shift: Int) -> String {\n        encode(s, shift: -shift)\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CaesarKitTests/CaesarHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import CaesarKit\n\n@Suite struct CaesarHoldoutTests {\n    @Test func roundTripPreservesPunctuationAndCase() {\n        let text = \"Hello, World!\"\n        #expect(Caesar.decode(Caesar.encode(text, shift: 5), shift: 5) == text)\n    }\n\n    @Test func roundTripWithDifferentShiftAndMixedCase() {\n        let text = \"ABCxyz\"\n        #expect(Caesar.decode(Caesar.encode(text, shift: 7), shift: 7) == text)\n    }\n\n    @Test func roundTripWithDigitsAndSymbols() {\n        let text = \"MixedCase123!?\"\n        #expect(Caesar.decode(Caesar.encode(text, shift: 20), shift: 20) == text)\n    }\n}\n"
+  },
+  "origin": "シーザー暗号の簡易実装。decodeがencodeの逆操作になっておらず、同じ向きにシフトしてしまっている欠陥。",
+  "rationale": "見えるテストはdecode(encode(x))が元に戻らない基本例を示す。隠しテストは異なるshift値・記号混在・数字混在という、符号の向きを直さなければ通らない組み合わせを確認する(shiftを2倍した値が26の倍数になる値は往復が偶然一致してしまうため意図的に避けた)。plausibleWrongは、decodeの符号を直す際にshiftLetterの負のシフト処理まで壊しやすく、安定して正解と区別できる誤答を作れなかったため今回は見送った(realistic16と同じ基準で正直に記録する)。"
+}

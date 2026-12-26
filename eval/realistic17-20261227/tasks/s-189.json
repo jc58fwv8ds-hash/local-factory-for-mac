@@ -1,0 +1,29 @@
+{
+  "id": "s-189",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "objective": "区間のリスト(各区間は開始と終了の2つの整数)を受け取り、重なっている区間、または端点が接している区間(例: [1,3]と[3,6]のように一方の終了ともう一方の開始が同じ)をひとつにまとめてください。入力の順序はバラバラな場合があるので、まとめる前に開始位置で並べ替えてください。結果は開始位置の昇順で返してください。",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"IntervalsKit\",\n    targets: [\n        .target(name: \"IntervalsKit\"),\n        .testTarget(name: \"IntervalsKitTests\", dependencies: [\"IntervalsKit\"])\n    ]\n)\n",
+    "Sources/IntervalsKit/Intervals.swift": "import Foundation\n\npublic enum Intervals {\n    /// Each interval is [start, end]. Touching endpoints (end == next start) count as overlapping.\n    public static func merge(_ intervals: [[Int]]) -> [[Int]] {\n        guard !intervals.isEmpty else { return [] }\n        var result: [[Int]] = [intervals[0]]\n        for interval in intervals.dropFirst() {\n            if interval[0] <= result[result.count - 1][1] {\n                result[result.count - 1][1] = max(result[result.count - 1][1], interval[1])\n            } else {\n                result.append(interval)\n            }\n        }\n        return result\n    }\n}\n",
+    "Tests/IntervalsKitTests/IntervalsAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import IntervalsKit\n\n@Suite struct IntervalsAcceptanceTests {\n    @Test func alreadySortedOverlappingIntervalsMerge() {\n        #expect(Intervals.merge([[1, 3], [2, 6], [8, 10]]) == [[1, 6], [8, 10]])\n    }\n\n    @Test func unsortedInputIsHandledCorrectly() {\n        #expect(Intervals.merge([[8, 10], [1, 3], [2, 6]]) == [[1, 6], [8, 10]])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/IntervalsKitTests/IntervalsAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 15,
+  "reference": {
+    "Sources/IntervalsKit/Intervals.swift": "import Foundation\n\npublic enum Intervals {\n    /// Each interval is [start, end]. Touching endpoints (end == next start) count as overlapping.\n    public static func merge(_ intervals: [[Int]]) -> [[Int]] {\n        guard !intervals.isEmpty else { return [] }\n        let sorted = intervals.sorted { $0[0] < $1[0] }\n        var result: [[Int]] = [sorted[0]]\n        for interval in sorted.dropFirst() {\n            if interval[0] <= result[result.count - 1][1] {\n                result[result.count - 1][1] = max(result[result.count - 1][1], interval[1])\n            } else {\n                result.append(interval)\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/IntervalsKitTests/IntervalsHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import IntervalsKit\n\n@Suite struct IntervalsHoldoutTests {\n    @Test func touchingEndpointsMergeIntoOne() {\n        #expect(Intervals.merge([[1, 3], [3, 6]]) == [[1, 6]])\n    }\n\n    @Test func fullyNestedIntervalMergesIntoOuter() {\n        #expect(Intervals.merge([[1, 10], [2, 3]]) == [[1, 10]])\n    }\n\n    @Test func disjointIntervalsStaySeparateAfterSorting() {\n        #expect(Intervals.merge([[5, 6], [1, 2]]) == [[1, 2], [5, 6]])\n    }\n\n    @Test func emptyListReturnsEmpty() {\n        #expect(Intervals.merge([]) == [])\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/IntervalsKit/Intervals.swift": "import Foundation\n\npublic enum Intervals {\n    public static func merge(_ intervals: [[Int]]) -> [[Int]] {\n        guard !intervals.isEmpty else { return [] }\n        let sorted = intervals.sorted { $0[0] < $1[0] }\n        var result: [[Int]] = [sorted[0]]\n        for interval in sorted.dropFirst() {\n            if interval[0] < result[result.count - 1][1] {\n                result[result.count - 1][1] = max(result[result.count - 1][1], interval[1])\n            } else {\n                result.append(interval)\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "origin": "カレンダーの予定表示などで使う区間マージ処理。入力が並べ替え済みだという前提に頼ってしまっている欠陥。",
+  "rationale": "見えるテストは並べ替えられていない入力でまとめ処理が崩れることを示す。隠しテストは端点が接している場合・完全に内包されている区間・まとめた後も別々のまま残る区間・空リストという、並べ替えだけでは気づけない境界条件(接している場合の扱い)を確認する。"
+}

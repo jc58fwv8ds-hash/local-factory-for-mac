@@ -1,0 +1,29 @@
+{
+  "id": "s-188",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "objective": "ローマ数字(I,V,X,L,C,D,M)の文字列を整数に変換する関数を直してください。小さい数字を表す文字が、それより大きい数字を表す文字の直前に置かれている場合は引き算になります(例: IV=4, IX=9, XL=40, XC=90, CD=400, CM=900)。それ以外は単純に足し算です(例: III=3, VIII=8)。整数からローマ数字への変換(toRoman)は既に正しく動いているので変更不要です。",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"RomanKit\",\n    targets: [\n        .target(name: \"RomanKit\"),\n        .testTarget(name: \"RomanKitTests\", dependencies: [\"RomanKit\"])\n    ]\n)\n",
+    "Sources/RomanKit/Roman.swift": "import Foundation\n\npublic enum Roman {\n    private static let values: [(String, Int)] = [\n        (\"M\", 1000), (\"CM\", 900), (\"D\", 500), (\"CD\", 400), (\"C\", 100), (\"XC\", 90),\n        (\"L\", 50), (\"XL\", 40), (\"X\", 10), (\"IX\", 9), (\"V\", 5), (\"IV\", 4), (\"I\", 1)\n    ]\n\n    public static func toInteger(_ s: String) -> Int {\n        let letterValue: [Character: Int] = [\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50, \"C\": 100, \"D\": 500, \"M\": 1000]\n        var total = 0\n        for c in s {\n            total += letterValue[c] ?? 0\n        }\n        return total\n    }\n\n    public static func toRoman(_ n: Int) -> String {\n        var remaining = n\n        var result = \"\"\n        for (symbol, value) in values {\n            while remaining >= value {\n                result += symbol\n                remaining -= value\n            }\n        }\n        return result\n    }\n}\n",
+    "Tests/RomanKitTests/RomanAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import RomanKit\n\n@Suite struct RomanAcceptanceTests {\n    @Test func plainAdditiveNumeralIsCorrect() {\n        #expect(Roman.toInteger(\"III\") == 3)\n    }\n\n    @Test func subtractiveNineIsCorrect() {\n        #expect(Roman.toInteger(\"IX\") == 9)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/RomanKitTests/RomanAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 20,
+  "reference": {
+    "Sources/RomanKit/Roman.swift": "import Foundation\n\npublic enum Roman {\n    private static let values: [(String, Int)] = [\n        (\"M\", 1000), (\"CM\", 900), (\"D\", 500), (\"CD\", 400), (\"C\", 100), (\"XC\", 90),\n        (\"L\", 50), (\"XL\", 40), (\"X\", 10), (\"IX\", 9), (\"V\", 5), (\"IV\", 4), (\"I\", 1)\n    ]\n\n    public static func toInteger(_ s: String) -> Int {\n        let letterValue: [Character: Int] = [\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50, \"C\": 100, \"D\": 500, \"M\": 1000]\n        let chars = Array(s)\n        var total = 0\n        var i = 0\n        while i < chars.count {\n            let value = letterValue[chars[i]] ?? 0\n            if i + 1 < chars.count, let next = letterValue[chars[i + 1]], value < next {\n                total += next - value\n                i += 2\n            } else {\n                total += value\n                i += 1\n            }\n        }\n        return total\n    }\n\n    public static func toRoman(_ n: Int) -> String {\n        var remaining = n\n        var result = \"\"\n        for (symbol, value) in values {\n            while remaining >= value {\n                result += symbol\n                remaining -= value\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/RomanKitTests/RomanHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import RomanKit\n\n@Suite struct RomanHoldoutTests {\n    @Test func fortyUsesSubtractiveTen() {\n        #expect(Roman.toInteger(\"XL\") == 40)\n    }\n\n    @Test func ninetyUsesSubtractiveTen() {\n        #expect(Roman.toInteger(\"XC\") == 90)\n    }\n\n    @Test func fourHundredUsesSubtractiveHundred() {\n        #expect(Roman.toInteger(\"CD\") == 400)\n    }\n\n    @Test func combinedYearNumeralIsCorrect() {\n        #expect(Roman.toInteger(\"MCMXCIV\") == 1994)\n    }\n\n    @Test func roundTripThroughToRoman() {\n        #expect(Roman.toInteger(Roman.toRoman(1994)) == 1994)\n        #expect(Roman.toInteger(Roman.toRoman(444)) == 444)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/RomanKit/Roman.swift": "import Foundation\n\npublic enum Roman {\n    private static let values: [(String, Int)] = [\n        (\"M\", 1000), (\"CM\", 900), (\"D\", 500), (\"CD\", 400), (\"C\", 100), (\"XC\", 90),\n        (\"L\", 50), (\"XL\", 40), (\"X\", 10), (\"IX\", 9), (\"V\", 5), (\"IV\", 4), (\"I\", 1)\n    ]\n\n    public static func toInteger(_ s: String) -> Int {\n        let letterValue: [Character: Int] = [\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50, \"C\": 100, \"D\": 500, \"M\": 1000]\n        let normalized = s.replacingOccurrences(of: \"IV\", with: \"IIII\").replacingOccurrences(of: \"IX\", with: \"VIIII\")\n        var total = 0\n        for c in normalized {\n            total += letterValue[c] ?? 0\n        }\n        return total\n    }\n\n    public static func toRoman(_ n: Int) -> String {\n        var remaining = n\n        var result = \"\"\n        for (symbol, value) in values {\n            while remaining >= value {\n                result += symbol\n                remaining -= value\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "origin": "簡易な数値表記変換ユーティリティ。引き算規則を無視して文字ごとの値を単純に足してしまう欠陥。",
+  "rationale": "見えるテストはIXのような基本的な引き算表記で足し算のまま壊れることを示す。隠しテストはXL・XC・CD・組み合わせ年号・toRomanとの往復という、文字ペアごとの個別対応(IV,IXだけの置換)では通らない範囲を確認する。"
+}

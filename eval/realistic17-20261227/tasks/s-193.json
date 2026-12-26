@@ -1,0 +1,29 @@
+{
+  "id": "s-193",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "objective": "値の重複がない昇順の配列を、どこかの位置で回転させた配列(例: [4,5,6,7,0,1,2])の中から目的の値を二分探索で探し、見つかればその添字を、見つからなければ-1を返す関数を直してください。回転していない普通の昇順配列が渡されることもあります。",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"RotatedSearchKit\",\n    targets: [\n        .target(name: \"RotatedSearchKit\"),\n        .testTarget(name: \"RotatedSearchKitTests\", dependencies: [\"RotatedSearchKit\"])\n    ]\n)\n",
+    "Sources/RotatedSearchKit/RotatedSearch.swift": "import Foundation\n\n/// Binary search over a sorted array of distinct integers that has been rotated at some unknown pivot.\npublic enum RotatedSearch {\n    public static func search(_ nums: [Int], _ target: Int) -> Int {\n        var lo = 0, hi = nums.count - 1\n        while lo <= hi {\n            let mid = (lo + hi) / 2\n            if nums[mid] == target { return mid }\n            if nums[lo] < nums[mid] {\n                if nums[lo] < target && target < nums[mid] {\n                    hi = mid - 1\n                } else {\n                    lo = mid + 1\n                }\n            } else {\n                if nums[mid] < target && target <= nums[hi] {\n                    lo = mid + 1\n                } else {\n                    hi = mid - 1\n                }\n            }\n        }\n        return -1\n    }\n}\n",
+    "Tests/RotatedSearchKitTests/RotatedSearchAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import RotatedSearchKit\n\n@Suite struct RotatedSearchAcceptanceTests {\n    @Test func targetAtTheLowBoundOfTheLeftSortedHalf() {\n        #expect(RotatedSearch.search([4, 5, 6, 7, 0, 1, 2], 4) == 0)\n    }\n\n    @Test func targetInTheMiddleOfTheUnrotatedHalf() {\n        #expect(RotatedSearch.search([4, 5, 6, 7, 0, 1, 2], 0) == 4)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/RotatedSearchKitTests/RotatedSearchAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 8,
+  "reference": {
+    "Sources/RotatedSearchKit/RotatedSearch.swift": "import Foundation\n\npublic enum RotatedSearch {\n    public static func search(_ nums: [Int], _ target: Int) -> Int {\n        var lo = 0, hi = nums.count - 1\n        while lo <= hi {\n            let mid = (lo + hi) / 2\n            if nums[mid] == target { return mid }\n            if nums[lo] < nums[mid] {\n                if nums[lo] <= target && target < nums[mid] {\n                    hi = mid - 1\n                } else {\n                    lo = mid + 1\n                }\n            } else {\n                if nums[mid] < target && target <= nums[hi] {\n                    lo = mid + 1\n                } else {\n                    hi = mid - 1\n                }\n            }\n        }\n        return -1\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/RotatedSearchKitTests/RotatedSearchHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import RotatedSearchKit\n\n@Suite struct RotatedSearchHoldoutTests {\n    @Test func targetAtTheLowBoundAfterADifferentRotation() {\n        #expect(RotatedSearch.search([6, 7, 0, 1, 2, 4, 5], 6) == 0)\n    }\n\n    @Test func targetAtTheHighBoundOfTheRightSortedHalf() {\n        #expect(RotatedSearch.search([6, 7, 0, 1, 2, 4, 5], 5) == 6)\n    }\n\n    @Test func missingTargetReturnsNegativeOne() {\n        #expect(RotatedSearch.search([4, 5, 6, 7, 0, 1, 2], 3) == -1)\n    }\n\n    @Test func singleElementArray() {\n        #expect(RotatedSearch.search([1], 1) == 0)\n        #expect(RotatedSearch.search([1], 0) == -1)\n    }\n\n    @Test func unrotatedSortedArrayStillWorks() {\n        #expect(RotatedSearch.search([1, 3, 5], 1) == 0)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/RotatedSearchKit/RotatedSearch.swift": "import Foundation\n\npublic enum RotatedSearch {\n    public static func search(_ nums: [Int], _ target: Int) -> Int {\n        var lo = 0, hi = nums.count - 1\n        while lo <= hi {\n            let mid = (lo + hi) / 2\n            if nums[mid] == target { return mid }\n            if nums[lo] < nums[mid] {\n                if nums[lo] <= target && target < nums[mid] {\n                    hi = mid - 1\n                } else {\n                    lo = mid + 1\n                }\n            } else {\n                if nums[mid] <= target && target < nums[hi] {\n                    lo = mid + 1\n                } else {\n                    hi = mid - 1\n                }\n            }\n        }\n        return -1\n    }\n}\n"
+  },
+  "origin": "回転済みソート配列に対する二分探索。左半分が昇順かどうかを判定したあとの境界条件(等号)の付け方を誤り、探している値が区間の下端ちょうどにあるときに見逃す欠陥。",
+  "rationale": "見えるテストは左側の昇順区間の下端ちょうどを探す基本例を示す。隠しテストは別の回転での同じ境界・右側の昇順区間の上端ちょうど・該当なし・要素1個・回転していない配列という、左側の等号だけ直しても通らない右側の対称な境界を確認する。"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-192",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "objective": "文字を並べ替えると同じになる単語(アナグラム)同士をグループにまとめる関数を直してください。各グループの中の単語の順序は入力されたときの順序のままにしてください。グループ同士の並び順は、各グループの正規形(グループ内の単語の文字をアルファベット順に並べ替えたもの)をアルファベット順に比べて決めてください。",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"AnagramGroupKit\",\n    targets: [\n        .target(name: \"AnagramGroupKit\"),\n        .testTarget(name: \"AnagramGroupKitTests\", dependencies: [\"AnagramGroupKit\"])\n    ]\n)\n",
+    "Sources/AnagramGroupKit/AnagramGroup.swift": "import Foundation\n\npublic enum AnagramGroup {\n    /// Groups words that are anagrams of each other. Within a group, words keep their original\n    /// relative order. Groups are ordered by their canonical (sorted-letters) key, alphabetically.\n    public static func group(_ words: [String]) -> [[String]] {\n        var groups: [String: [String]] = [:]\n        var order: [String] = []\n        for w in words {\n            let key = \"\\(w.count)-\\(w.first ?? \" \")\"\n            if groups[key] == nil { order.append(key) }\n            groups[key, default: []].append(w)\n        }\n        return groups.keys.sorted().map { groups[$0]! }\n    }\n}\n",
+    "Tests/AnagramGroupKitTests/AnagramGroupAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import AnagramGroupKit\n\n@Suite struct AnagramGroupAcceptanceTests {\n    @Test func anagramsWithDifferentFirstLettersAreGrouped() {\n        let result = AnagramGroup.group([\"eat\", \"tea\", \"tan\", \"ate\", \"nat\", \"bat\"])\n        #expect(result == [[\"bat\"], [\"eat\", \"tea\", \"ate\"], [\"tan\", \"nat\"]])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/AnagramGroupKitTests/AnagramGroupAcceptanceTests.swift"
+  ],
+  "maxEdits": 4,
+  "maxLines": 10,
+  "reference": {
+    "Sources/AnagramGroupKit/AnagramGroup.swift": "import Foundation\n\npublic enum AnagramGroup {\n    public static func group(_ words: [String]) -> [[String]] {\n        var groups: [String: [String]] = [:]\n        for w in words {\n            let key = String(w.sorted())\n            groups[key, default: []].append(w)\n        }\n        return groups.keys.sorted().map { groups[$0]! }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/AnagramGroupKitTests/AnagramGroupHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import AnagramGroupKit\n\n@Suite struct AnagramGroupHoldoutTests {\n    @Test func groupsAreOrderedByCanonicalKeyNotFirstWord() {\n        let result = AnagramGroup.group([\"bat\", \"ate\", \"eat\", \"tea\"])\n        #expect(result == [[\"bat\"], [\"ate\", \"eat\", \"tea\"]])\n    }\n\n    @Test func singleLetterWordsGroupTogether() {\n        #expect(AnagramGroup.group([\"a\", \"a\", \"b\"]) == [[\"a\", \"a\"], [\"b\"]])\n    }\n\n    @Test func emptyListReturnsEmpty() {\n        #expect(AnagramGroup.group([]) == [])\n    }\n\n    @Test func longerWordsWithRepeatedLettersGroupCorrectly() {\n        let result = AnagramGroup.group([\"listen\", \"banana\", \"silent\", \"enlist\"])\n        #expect(result == [[\"banana\"], [\"listen\", \"silent\", \"enlist\"]])\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/AnagramGroupKit/AnagramGroup.swift": "import Foundation\n\npublic enum AnagramGroup {\n    public static func group(_ words: [String]) -> [[String]] {\n        var groups: [String: [String]] = [:]\n        var firstSeen: [String: String] = [:]\n        for w in words {\n            let key = String(w.sorted())\n            if groups[key] == nil { firstSeen[key] = w }\n            groups[key, default: []].append(w)\n        }\n        return groups.keys.sorted { (firstSeen[$0] ?? \"\") < (firstSeen[$1] ?? \"\") }.map { groups[$0]! }\n    }\n}\n"
+  },
+  "origin": "単語帳アプリ等でのアナグラムのグループ化機能。文字数と先頭文字だけを鍵にしてしまい、本当のアナグラムを見分けられない欠陥。",
+  "rationale": "見えるテストは先頭文字が違うアナグラム(eat/tea)が別グループになってしまう基本例を示す。隠しテストは並び順の根拠(正規形であって最初に出てきた単語ではない)・1文字の単語・空リスト・繰り返し文字を含む長い単語という、文字数+先頭文字という決め打ちの鍵では通らない組み合わせを確認する。"
+}

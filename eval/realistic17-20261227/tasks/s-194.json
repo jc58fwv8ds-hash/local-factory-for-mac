@@ -1,0 +1,26 @@
+{
+  "id": "s-194",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "objective": "正方行列(行数と列数が同じ、整数の二次元配列)を時計回りに90度回転させた新しい行列を返す関数を直してください。例: [[1,2],[3,4]] を時計回りに90度回転すると [[3,1],[4,2]] になります(元の1行目[1,2]が、回転後は右側の列[1,2]を上から下に読んだ形になります)。",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"MatrixRotateKit\",\n    targets: [\n        .target(name: \"MatrixRotateKit\"),\n        .testTarget(name: \"MatrixRotateKitTests\", dependencies: [\"MatrixRotateKit\"])\n    ]\n)\n",
+    "Sources/MatrixRotateKit/MatrixRotate.swift": "import Foundation\n\n/// Rotates a square matrix 90 degrees clockwise, returning a new matrix.\npublic enum MatrixRotate {\n    public static func rotateClockwise(_ matrix: [[Int]]) -> [[Int]] {\n        let n = matrix.count\n        var result = Array(repeating: Array(repeating: 0, count: n), count: n)\n        for i in 0..<n {\n            for j in 0..<n {\n                result[j][i] = matrix[i][j]\n            }\n        }\n        return result\n    }\n}\n",
+    "Tests/MatrixRotateKitTests/MatrixRotateAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import MatrixRotateKit\n\n@Suite struct MatrixRotateAcceptanceTests {\n    @Test func twoByTwoRotatesClockwise() {\n        #expect(MatrixRotate.rotateClockwise([[1, 2], [3, 4]]) == [[3, 1], [4, 2]])\n    }\n\n    @Test func oneByOneIsUnchanged() {\n        #expect(MatrixRotate.rotateClockwise([[5]]) == [[5]])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/MatrixRotateKitTests/MatrixRotateAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 8,
+  "reference": {
+    "Sources/MatrixRotateKit/MatrixRotate.swift": "import Foundation\n\npublic enum MatrixRotate {\n    public static func rotateClockwise(_ matrix: [[Int]]) -> [[Int]] {\n        let n = matrix.count\n        var result = Array(repeating: Array(repeating: 0, count: n), count: n)\n        for i in 0..<n {\n            for j in 0..<n {\n                result[j][n - 1 - i] = matrix[i][j]\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/MatrixRotateKitTests/MatrixRotateHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import MatrixRotateKit\n\n@Suite struct MatrixRotateHoldoutTests {\n    @Test func threeByThreeRotatesClockwise() {\n        let input = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\n        #expect(MatrixRotate.rotateClockwise(input) == [[7, 4, 1], [8, 5, 2], [9, 6, 3]])\n    }\n\n    @Test func rotatingTwiceGivesOneHundredEightyDegrees() {\n        let input = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\n        let twice = MatrixRotate.rotateClockwise(MatrixRotate.rotateClockwise(input))\n        #expect(twice == [[9, 8, 7], [6, 5, 4], [3, 2, 1]])\n    }\n\n    @Test func fourByFourRotatesClockwise() {\n        let input = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]\n        let expected = [[13, 9, 5, 1], [14, 10, 6, 2], [15, 11, 7, 3], [16, 12, 8, 4]]\n        #expect(MatrixRotate.rotateClockwise(input) == expected)\n    }\n}\n"
+  },
+  "origin": "画像のサムネイル回転などで使う正方行列の90度回転処理。転置(行と列の入れ替え)はしているが、最後の行の反転をし忘れている欠陥(転置だけで止まっている)。",
+  "rationale": "見えるテストは2x2の具体例で転置だけでは時計回りにならないことを示す(1x1は転置してもそのままなので区別できない)。隠しテストは3x3・2回適用して180度になること・4x4という、転置止まりの実装では一般に通らないサイズを確認する。plausibleWrongは、転置方向を変えた別の誤答がことごとく2x2の見えるテストにも矛盾してしまい、見えるテストを通りつつ隠しテストだけで区別できる誤答を作れなかったため今回は見送った(realistic16と同じ基準で正直に記録する)。"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-190",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "objective": "空白区切りの文章から、出現回数が多い順に単語を最大k個返す関数を直してください。大文字と小文字は区別せず同じ単語として数えてください(例: \"Apple\"と\"apple\"は同じ単語)。出現回数が同じ単語が複数ある場合は、アルファベット順(小文字に揃えた上で)が早いものを先にしてください。返す単語はすべて小文字にしてください。",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"WordFreqKit\",\n    targets: [\n        .target(name: \"WordFreqKit\"),\n        .testTarget(name: \"WordFreqKitTests\", dependencies: [\"WordFreqKit\"])\n    ]\n)\n",
+    "Sources/WordFreqKit/WordFreq.swift": "import Foundation\n\npublic enum WordFreq {\n    /// Splits on single spaces, counts case-insensitively, returns up to k words sorted by count\n    /// descending then alphabetically ascending on ties.\n    public static func topWords(_ text: String, _ k: Int) -> [String] {\n        let words = text.split(separator: \" \").map { String($0) }\n        var counts: [String: Int] = [:]\n        for w in words { counts[w, default: 0] += 1 }\n        let sorted = counts.sorted { a, b in\n            a.value != b.value ? a.value > b.value : a.key < b.key\n        }\n        return sorted.prefix(k).map { $0.key }\n    }\n}\n",
+    "Tests/WordFreqKitTests/WordFreqAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import WordFreqKit\n\n@Suite struct WordFreqAcceptanceTests {\n    @Test func caseVariantsOfSameWordAreCombined() {\n        #expect(WordFreq.topWords(\"Apple apple APPLE\", 1) == [\"apple\"])\n    }\n\n    @Test func plainLowercaseWithNoTiesWorks() {\n        #expect(WordFreq.topWords(\"dog cat dog bird\", 1) == [\"dog\"])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/WordFreqKitTests/WordFreqAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 10,
+  "reference": {
+    "Sources/WordFreqKit/WordFreq.swift": "import Foundation\n\npublic enum WordFreq {\n    public static func topWords(_ text: String, _ k: Int) -> [String] {\n        let words = text.split(separator: \" \").map { $0.lowercased() }\n        var counts: [String: Int] = [:]\n        for w in words { counts[w, default: 0] += 1 }\n        let sorted = counts.sorted { a, b in\n            a.value != b.value ? a.value > b.value : a.key < b.key\n        }\n        return sorted.prefix(k).map { $0.key }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/WordFreqKitTests/WordFreqHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import WordFreqKit\n\n@Suite struct WordFreqHoldoutTests {\n    @Test func caseInsensitiveCountsDetermineTopTwo() {\n        #expect(WordFreq.topWords(\"Dog dog DOG cat Cat\", 2) == [\"dog\", \"cat\"])\n    }\n\n    @Test func tieAfterCaseFoldBreaksAlphabetically() {\n        #expect(WordFreq.topWords(\"Banana BANANA apple APPLE\", 2) == [\"apple\", \"banana\"])\n    }\n\n    @Test func largeKReturnsAllNormalizedUniqueWords() {\n        #expect(WordFreq.topWords(\"Go go GO\", 5) == [\"go\"])\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/WordFreqKit/WordFreq.swift": "import Foundation\n\npublic enum WordFreq {\n    public static func topWords(_ text: String, _ k: Int) -> [String] {\n        let words = text.split(separator: \" \").map { $0.lowercased() }\n        var counts: [String: Int] = [:]\n        for w in words { counts[w, default: 0] += 1 }\n        let sorted = counts.sorted { a, b in\n            a.value != b.value ? a.value > b.value : a.key > b.key\n        }\n        return sorted.prefix(k).map { $0.key }\n    }\n}\n"
+  },
+  "origin": "ログ解析のよくある単語の出現回数ランキング。大文字小文字を区別してしまい、同じ単語が別々に数えられる欠陥。",
+  "rationale": "見えるテストは大文字小文字の表記ゆれで集計がばらける基本例を示す。隠しテストは2単語の上位判定・同数タイ時のアルファベット順・語彙数より大きいkという、表記ゆれを畳み込まない実装では通らない組み合わせを確認する。"
+}

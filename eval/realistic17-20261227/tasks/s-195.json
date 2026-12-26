@@ -1,0 +1,29 @@
+{
+  "id": "s-195",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "objective": "CSVの1行をフィールド(カンマ区切りの項目)に分解する関数を直してください。ダブルクォートで囲まれたフィールドの中のカンマは区切りとして扱わず、フィールドの中身の一部として扱ってください(例: \"a,b\",c は [\"a,b\", \"c\"] という2つのフィールドになります)。クォートで囲まれたフィールドの中に連続した2つのダブルクォート(\"\")がある場合は、区切りの終わりではなく、1個のダブルクォート文字そのものを表します。",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"CSVLineKit\",\n    targets: [\n        .target(name: \"CSVLineKit\"),\n        .testTarget(name: \"CSVLineKitTests\", dependencies: [\"CSVLineKit\"])\n    ]\n)\n",
+    "Sources/CSVLineKit/CSVLine.swift": "import Foundation\n\n/// Parses a single CSV line into fields. Fields wrapped in double quotes may contain commas; a doubled\n/// quote (\"\") inside a quoted field represents one literal double-quote character.\npublic enum CSVLine {\n    public static func parseFields(_ line: String) -> [String] {\n        return line.components(separatedBy: \",\")\n    }\n}\n",
+    "Tests/CSVLineKitTests/CSVLineAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import CSVLineKit\n\n@Suite struct CSVLineAcceptanceTests {\n    @Test func plainUnquotedFieldsSplitOnComma() {\n        #expect(CSVLine.parseFields(\"a,b,c\") == [\"a\", \"b\", \"c\"])\n    }\n\n    @Test func quotedFieldWithEmbeddedCommaIsOneField() {\n        #expect(CSVLine.parseFields(\"\\\"a,b\\\",c\") == [\"a,b\", \"c\"])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CSVLineKitTests/CSVLineAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 50,
+  "reference": {
+    "Sources/CSVLineKit/CSVLine.swift": "import Foundation\n\npublic enum CSVLine {\n    public static func parseFields(_ line: String) -> [String] {\n        var fields: [String] = []\n        var current = \"\"\n        var inQuotes = false\n        let chars = Array(line)\n        var i = 0\n        while i < chars.count {\n            let c = chars[i]\n            if inQuotes {\n                if c == \"\\\"\" {\n                    if i + 1 < chars.count && chars[i + 1] == \"\\\"\" {\n                        current.append(\"\\\"\")\n                        i += 1\n                    } else {\n                        inQuotes = false\n                    }\n                } else {\n                    current.append(c)\n                }\n            } else {\n                if c == \"\\\"\" {\n                    inQuotes = true\n                } else if c == \",\" {\n                    fields.append(current)\n                    current = \"\"\n                } else {\n                    current.append(c)\n                }\n            }\n            i += 1\n        }\n        fields.append(current)\n        return fields\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CSVLineKitTests/CSVLineHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import CSVLineKit\n\n@Suite struct CSVLineHoldoutTests {\n    @Test func doubledQuoteInsideQuotedFieldIsOneLiteralQuote() {\n        #expect(CSVLine.parseFields(\"\\\"say \\\"\\\"hi\\\"\\\"\\\",bye\") == [\"say \\\"hi\\\"\", \"bye\"])\n    }\n\n    @Test func multipleQuotedFieldsWithCommasInOneLine() {\n        #expect(CSVLine.parseFields(\"\\\"x,y\\\",\\\"p,q\\\",z\") == [\"x,y\", \"p,q\", \"z\"])\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CSVLineKit/CSVLine.swift": "import Foundation\n\npublic enum CSVLine {\n    public static func parseFields(_ line: String) -> [String] {\n        var fields: [String] = []\n        var current = \"\"\n        var inQuotes = false\n        for c in line {\n            if c == \"\\\"\" {\n                inQuotes.toggle()\n            } else if c == \",\" && !inQuotes {\n                fields.append(current)\n                current = \"\"\n            } else {\n                current.append(c)\n            }\n        }\n        fields.append(current)\n        return fields\n    }\n}\n"
+  },
+  "origin": "簡易CSVパーサ。クォートを一切考慮せずカンマだけで分割してしまっている欠陥。",
+  "rationale": "見えるテストはクォートで囲まれたフィールド内のカンマが誤って区切りとして扱われる基本例を示す。隠しテストは連続する2つのダブルクォートによるエスケープ・1行に複数のクォート付きフィールドがある場合という、クォートの開閉だけ扱って\"\"エスケープを扱わない実装では通らない組み合わせを確認する。"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "s-187",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "objective": "( ) ・ [ ] ・ { } の3種類の括弧が、正しく対応していて、かつ閉じる順序も内側から外側へ正しくなっているかを判定する関数を直してください。例: \"([)]\" は括弧の数は合っていても閉じる順序が内側から外側になっていないので釣り合っていません(false)。\"({[]})\" のように正しく入れ子になっていれば釣り合っています(true)。空文字列は釣り合っているとみなします(true)。",
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"BracketsKit\",\n    targets: [\n        .target(name: \"BracketsKit\"),\n        .testTarget(name: \"BracketsKitTests\", dependencies: [\"BracketsKit\"])\n    ]\n)\n",
+    "Sources/BracketsKit/Brackets.swift": "import Foundation\n\npublic enum Brackets {\n    public static func isBalanced(_ s: String) -> Bool {\n        var stack: [Character] = []\n        let pairs: [Character: Character] = [\")\": \"(\", \"]\": \"[\", \"}\": \"{\"]\n        for c in s {\n            if \"([{\".contains(c) {\n                stack.append(c)\n            } else if pairs.keys.contains(c) {\n                if stack.isEmpty { return false }\n                stack.removeLast()\n            }\n        }\n        return stack.isEmpty\n    }\n}\n",
+    "Tests/BracketsKitTests/BracketsAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import BracketsKit\n\n@Suite struct BracketsAcceptanceTests {\n    @Test func properlyNestedIsBalanced() {\n        #expect(Brackets.isBalanced(\"({[]})\"))\n    }\n\n    @Test func crossedClosingOrderIsNotBalanced() {\n        #expect(!Brackets.isBalanced(\"([)]\"))\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/BracketsKitTests/BracketsAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 10,
+  "reference": {
+    "Sources/BracketsKit/Brackets.swift": "import Foundation\n\npublic enum Brackets {\n    public static func isBalanced(_ s: String) -> Bool {\n        var stack: [Character] = []\n        let pairs: [Character: Character] = [\")\": \"(\", \"]\": \"[\", \"}\": \"{\"]\n        for c in s {\n            if \"([{\".contains(c) {\n                stack.append(c)\n            } else if pairs.keys.contains(c) {\n                if stack.isEmpty { return false }\n                let top = stack.removeLast()\n                if top != pairs[c] { return false }\n            }\n        }\n        return stack.isEmpty\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/BracketsKitTests/BracketsHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import BracketsKit\n\n@Suite struct BracketsHoldoutTests {\n    @Test func emptyStringIsBalanced() {\n        #expect(Brackets.isBalanced(\"\"))\n    }\n\n    @Test func mismatchedTypesIsNotBalanced() {\n        #expect(!Brackets.isBalanced(\"(]\"))\n    }\n\n    @Test func closingWithoutOpeningIsNotBalanced() {\n        #expect(!Brackets.isBalanced(\"]\"))\n    }\n\n    @Test func deeplyNestedMismatchIsNotBalanced() {\n        #expect(!Brackets.isBalanced(\"([{)}]\"))\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/BracketsKit/Brackets.swift": "import Foundation\n\npublic enum Brackets {\n    public static func isBalanced(_ s: String) -> Bool {\n        var stack: [Character] = []\n        let pairs: [Character: Character] = [\")\": \"(\", \"]\": \"[\", \"}\": \"{\"]\n        for c in s {\n            if \"([{\".contains(c) {\n                stack.append(c)\n            } else if pairs.keys.contains(c) {\n                if stack.removeLast() != pairs[c] { return false }\n            }\n        }\n        return stack.isEmpty\n    }\n}\n"
+  },
+  "origin": "構文チェッカーの括弧対応検証。閉じ括弧が来たときに種類を照合せず、スタックが空でなければ何でもポップしてしまう欠陥。",
+  "rationale": "見えるテストは種類の照合をしないと \"([)]\" を誤って釣り合っていると判定してしまうことを示す。隠しテストは空文字列・種類違いの単純な不一致・開き括弧なしの単独閉じ括弧・深い入れ子の不一致という、種類照合がなければ通らない範囲を確認する。"
+}
