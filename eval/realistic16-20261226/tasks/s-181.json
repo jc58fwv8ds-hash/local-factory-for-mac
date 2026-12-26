@@ -1,0 +1,26 @@
+{
+  "id": "s-181",
+  "objective": "数の並びの中から、厳密に増え続ける部分列(連続している必要はない)の一番長いものの長さを求める関数を直してください。同じ値が続いても、それは「増えた」とは数えないでください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"LISKit\",\n    targets: [\n        .target(name: \"LISKit\"),\n        .testTarget(name: \"LISKitTests\", dependencies: [\"LISKit\"])\n    ]\n)\n",
+    "Sources/LISKit/LIS.swift": "import Foundation\n\n/// The length of the longest strictly increasing subsequence (e.g. the longest run of improving daily scores,\n/// not necessarily consecutive days) — equal values do not extend the run.\npublic enum LIS {\n    public static func lisLength(_ numbers: [Int]) -> Int {\n        guard !numbers.isEmpty else { return 0 }\n        var dp = [Int](repeating: 1, count: numbers.count)\n        for i in 0..<numbers.count {\n            for j in 0..<i {\n                if numbers[j] <= numbers[i] {\n                    dp[i] = max(dp[i], dp[j] + 1)\n                }\n            }\n        }\n        return dp.max() ?? 0\n    }\n}\n",
+    "Tests/LISKitTests/LISAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import LISKit\n\n@Suite struct LISAcceptanceTests {\n    @Test func equalValuesDoNotExtendTheRun() {\n        #expect(LIS.lisLength([1, 2, 2, 3]) == 3)\n    }\n\n    @Test func strictlyDecreasingHasLengthOne() {\n        #expect(LIS.lisLength([5, 4, 3, 2, 1]) == 1)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/LISKitTests/LISAcceptanceTests.swift"
+  ],
+  "maxEdits": 1,
+  "maxLines": 1,
+  "reference": {
+    "Sources/LISKit/LIS.swift": "import Foundation\n\n/// The length of the longest strictly increasing subsequence (e.g. the longest run of improving daily scores,\n/// not necessarily consecutive days) — equal values do not extend the run.\npublic enum LIS {\n    public static func lisLength(_ numbers: [Int]) -> Int {\n        guard !numbers.isEmpty else { return 0 }\n        var dp = [Int](repeating: 1, count: numbers.count)\n        for i in 0..<numbers.count {\n            for j in 0..<i {\n                if numbers[j] < numbers[i] {\n                    dp[i] = max(dp[i], dp[j] + 1)\n                }\n            }\n        }\n        return dp.max() ?? 0\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/LISKitTests/LISHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import LISKit\n\n@Suite struct LISHoldoutTests {\n    @Test func allEqualValuesHaveLengthOne() {\n        #expect(LIS.lisLength([1, 1, 1]) == 1)\n    }\n\n    @Test func pairsOfEqualValuesDoNotExtendTheRun() {\n        #expect(LIS.lisLength([3, 3, 4, 4, 5]) == 3)\n    }\n\n    @Test func twoEqualValuesHaveLengthOne() {\n        #expect(LIS.lisLength([2, 2]) == 1)\n    }\n\n    @Test func aRealIncreaseAfterEqualValuesIsCountedOnce() {\n        #expect(LIS.lisLength([1, 3, 3, 3, 5, 2]) == 3)\n    }\n}\n"
+  },
+  "origin": "成績の推移など、厳密な改善が続いた期間の長さを測る処理。比較が `<=`(減らなければ良い)になっていて、同じ値が続く場合まで「増えている」と数えてしまう欠陥。",
+  "rationale": "見えるテストは、同じ値が1回挟まるだけで答えが変わることを示す。隠しテストは、全部同じ値・2個だけ同じ値・複数箇所で同じ値が挟まる場合など、「同じなら増えたことにしない」という規則がどこまで一貫しているかを確かめる。plausibleWrongは、別の欠陥(初期値の抜け・最初に見つかった前者だけを使う等)がことごとく見えるテストまで壊してしまい、見えるテストを保ったまま隠しテストだけに欠陥を残す形を作れなかったため、スキーマ上任意であることを確認した上で省略した。"
+}
