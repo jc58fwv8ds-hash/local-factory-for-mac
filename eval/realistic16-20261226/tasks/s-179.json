@@ -1,0 +1,29 @@
+{
+  "id": "s-179",
+  "objective": "数の並びの中から、2つを選んで目的の数になる組を全部探す関数を直してください。同じ組(同じ2つの数の値の組み合わせ)は1回だけ数えてください。それぞれの組は小さい方の数を先、大きい方の数を後に書いてください。結果は小さい方の数が小さい順に並べてください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"PairSumKit\",\n    targets: [\n        .target(name: \"PairSumKit\"),\n        .testTarget(name: \"PairSumKitTests\", dependencies: [\"PairSumKit\"])\n    ]\n)\n",
+    "Sources/PairSumKit/PairSum.swift": "import Foundation\n\n/// Finds every distinct pair of numbers (by value, not by index) that add up to a target — e.g. finding\n/// which two prices in a receipt add up to a known total.\npublic enum PairSum {\n    public static func pairsSummingTo(_ numbers: [Int], target: Int) -> [[Int]] {\n        var pairs: [[Int]] = []\n        for i in 0..<numbers.count {\n            for j in (i + 1)..<numbers.count {\n                if numbers[i] + numbers[j] == target {\n                    pairs.append([min(numbers[i], numbers[j]), max(numbers[i], numbers[j])])\n                }\n            }\n        }\n        return pairs.sorted { $0[0] < $1[0] }\n    }\n}\n",
+    "Tests/PairSumKitTests/PairSumAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import PairSumKit\n\n@Suite struct PairSumAcceptanceTests {\n    @Test func duplicatePairFromTwoIndexCombinationsIsReportedOnce() {\n        #expect(PairSum.pairsSummingTo([2, 5, 2, 3], target: 7) == [[2, 5]])\n    }\n\n    @Test func distinctPairsAreSortedByTheSmallerNumber() {\n        #expect(PairSum.pairsSummingTo([4, 1, 2, 3, 99], target: 5) == [[1, 4], [2, 3]])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PairSumKitTests/PairSumAcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 15,
+  "reference": {
+    "Sources/PairSumKit/PairSum.swift": "import Foundation\n\n/// Finds every distinct pair of numbers (by value, not by index) that add up to a target — e.g. finding\n/// which two prices in a receipt add up to a known total.\npublic enum PairSum {\n    public static func pairsSummingTo(_ numbers: [Int], target: Int) -> [[Int]] {\n        var seen: Set<[Int]> = []\n        for i in 0..<numbers.count {\n            for j in (i + 1)..<numbers.count {\n                if numbers[i] + numbers[j] == target {\n                    seen.insert([min(numbers[i], numbers[j]), max(numbers[i], numbers[j])])\n                }\n            }\n        }\n        return seen.sorted { $0[0] < $1[0] }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/PairSumKitTests/PairSumHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import PairSumKit\n\n@Suite struct PairSumHoldoutTests {\n    @Test func threeIndexCombinationsOfTheSamePairCollapseToOne() {\n        #expect(PairSum.pairsSummingTo([3, 3, 3, 9], target: 12) == [[3, 9]])\n    }\n\n    @Test func multipleDistinctPairsAreEachReportedOnceAndSorted() {\n        #expect(PairSum.pairsSummingTo([1, 6, 2, 5, 3, 4, 6, 1], target: 7) == [[1, 6], [2, 5], [3, 4]])\n    }\n\n    @Test func duplicateValuesOnBothSidesOfThePairStillCollapseToOne() {\n        #expect(PairSum.pairsSummingTo([2, 9, 9, 2], target: 11) == [[2, 9]])\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/PairSumKit/PairSum.swift": "import Foundation\n\npublic enum PairSum {\n    public static func pairsSummingTo(_ numbers: [Int], target: Int) -> [[Int]] {\n        var seen: Set<[Int]> = []\n        let upper = numbers.count - 1\n        for i in 0..<numbers.count {\n            guard i + 1 < upper else { continue }\n            for j in (i + 1)..<upper {\n                if numbers[i] + numbers[j] == target {\n                    seen.insert([min(numbers[i], numbers[j]), max(numbers[i], numbers[j])])\n                }\n            }\n        }\n        return seen.sorted { $0[0] < $1[0] }\n    }\n}\n"
+  },
+  "origin": "レシートの2項目の合計照合のような「2数の組」探索ユーティリティ。同じ値の組が複数の添字の組み合わせから見つかった時、重複除去を忘れてそのまま全部報告してしまう欠陥。",
+  "rationale": "見えるテストは、同じ値の組が複数回見つかる状況(添字違いの重複)で1回しか報告されないことを確認する。隠しテストは、3回以上重複する場合・複数の異なる組が同時に存在しソートが必要な場合・両側に重複値がある場合という、重複除去の対象範囲が本当に正しいかを別の角度から確かめる。"
+}
