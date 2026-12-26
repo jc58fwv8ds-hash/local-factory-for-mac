@@ -195,6 +195,12 @@ Simulator操作も同じ`BoundedCommandRunner`を使い、Process・タイムア
 
 モデル管理は`ModelCatalog`、`ModelInventory`、`ModelOutputParser`、`LocalModelService`へ分割しています。`scripts/check_architecture.sh`はSwiftファイル350行上限、CoreからSwiftUI/AppKitへの依存、Viewから通信・プロセス・ファイルシステムへの直接アクセスを検出します。
 
+2026-12-26時点で350行上限に抵触したまま残っている2ファイル（`Sources/TaskOrchestrator/TaskOrchestrator.swift`、`Sources/HarnessKernelPilot/PracticalTaskRunner+AgentLoop.swift`）は、意図的に分割を見送った記録です。両方とも「plan→propose→apply→build→test→verify」を1つの`async`ループとして回す、単一の巨大関数（`runTaskLogged`の`attempts`ループ、`AgentLoop.run()`）が本体で、budget/feedback/previousDiff/previousProposals/previousPlan/runtimeFeedback/runtimePlan/verificationFailuresのような9個前後の可変ローカル変数が、ループの各分岐（repair/replan/rollback/requirement gate）を横断して読み書きされます。
+
+`TaskOrchestrator.runTaskLogged`については2026-12-26、この9変数を1つの`struct RecoveryState`へまとめ、`var state = RecoveryState()`として参照箇所を`state.budget`等に置き換える変更を実際に試みました。`swift build`は警告なしで成功しましたが、`HARNESS_PIPELINE_TESTS=1 swift test --filter firstPassReachesRequirementGateWithoutFinalizing`（最も単純なhappy-pathのテスト1件）が`Fatal access conflict detected`（`Simultaneous accesses ... but modification requires exclusive access`、両方のアクセスとも`runTaskLogged`内の近接したオフセット）で実行時クラッシュしました。原因は、ループ内で`state`を参照する入れ子関数`label`/`fail`（`budget`/`runtimeFeedback`を読む）が`state`全体をキャプチャする一方、`budget: &state.budget`のような`inout`アクセスを`await`をまたぐ非同期呼び出しへ渡しているため、Swiftの排他性(exclusivity)実行時チェックが両者を同一ストレージへの同時アクセスと判定したことです。変更を`git checkout --`で元に戻すと同じテストは即座に成功し、クラッシュが変更由来であることを確認しました（変更前・変更後それぞれで単体テストを再実行して比較、再現性あり）。したがって「共有ローカル変数を1つの状態構造体へまとめる」という一見無害な変換でも、ループ内に状態をキャプチャする入れ子クロージャと`inout`な非同期呼び出しが混在するこの関数では安全な機械的継ぎ目にならないと判断し、分割を行っていません。
+
+代替案として次に検討する価値があるのは、`budget`/`runtimeFeedback`等を読むだけの`label`/`fail`を**先に**、`state`ではなく明示的な値渡しパラメータを取る`static`関数（`TaskOrchestrator`の型メソッド）へ変換し、ループ内の呼び出し側だけ引数を明示する小さな変更です。入れ子関数によるキャプチャをなくしてから状態構造体化を再度試みれば、このクラッシュの原因（キャプチャと`inout`の重なり）を切り離せる可能性があります。ただしこれも呼び出し箇所10箇所前後の書き換えを伴うため、次回あらためて1件ずつ検証してから進めるべきです。
+
 外観設定はプロジェクト記憶や`WorkspaceStore`へ混ぜず、App層の`AppearanceSettings`へ分離します。テーマIDと明暗モードだけを`UserDefaults`へ保存し、色表現は`HarnessColorTheme`からSwiftUIのアクセント色として配布します。各Viewは固定ブランド色を持たず、意味的なアクセント色を参照します。
 
 通常UIの文字はApp層の`HarnessTypography`へ集約します。英字はApple Garamondを第一候補、日本語は各ウェイトに対応した`HiraginoSans-W2...W6`をcascade descriptorとして明示します。Apple Garamondが未導入ならmacOS標準セリフデザインへ切り替え、欠損グリフや起動失敗を防ぎます。Viewは`.harness(...)`の意味的トークンだけを参照し、コード・差分・検証ログに限って等幅フォントを許可します。`scripts/check_architecture.sh`が生の標準フォント指定の再混入を検出します。
