@@ -1,0 +1,32 @@
+{
+  "id": "s-200",
+  "objective": "カートの合計金額の計算を直してください。各商品(CartItem)の小計(lineTotal)は「価格×数量×(1-割引率/100)」で計算しますが、割引率が100を超える場合にマイナスの小計になってしまうので、小計は0円未満にならないようにしてください(割引率が100を超えるときは小計を0円にします)。また、カート全体の合計を計算するCartTotals.grandTotal(items:)は、各商品のlineTotalを合計する必要がありますが、現状は割引を無視して価格×数量をそのまま合計してしまっています。各商品のlineTotalの値を使って合計するように直してください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"CartKit\",\n    targets: [\n        .target(name: \"CartKit\"),\n        .testTarget(name: \"CartKitTests\", dependencies: [\"CartKit\"])\n    ]\n)\n",
+    "Sources/CartKit/CartItem.swift": "public struct CartItem {\n    public let price: Double\n    public let quantity: Int\n    public let discountPercent: Double\n\n    public init(price: Double, quantity: Int, discountPercent: Double) {\n        self.price = price\n        self.quantity = quantity\n        self.discountPercent = discountPercent\n    }\n\n    // bug: not clamped, a discountPercent over 100 makes this negative\n    public var lineTotal: Double {\n        price * Double(quantity) * (1 - discountPercent / 100)\n    }\n}\n",
+    "Sources/CartKit/CartTotals.swift": "public enum CartTotals {\n    // bug: ignores each item's discount entirely\n    public static func grandTotal(items: [CartItem]) -> Double {\n        items.reduce(0) { $0 + $1.price * Double($1.quantity) }\n    }\n}\n",
+    "Tests/CartKitTests/CartAcceptanceTests.swift": "import Testing\n@testable import CartKit\n\nstruct CartAcceptanceTests {\n    @Test func grandTotalAppliesEachItemsDiscount() {\n        let items = [CartItem(price: 1000, quantity: 2, discountPercent: 50)]\n        #expect(CartTotals.grandTotal(items: items) == 1000)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CartKitTests/CartAcceptanceTests.swift"
+  ],
+  "maxEdits": 6,
+  "maxLines": 10,
+  "reference": {
+    "Sources/CartKit/CartItem.swift": "public struct CartItem {\n    public let price: Double\n    public let quantity: Int\n    public let discountPercent: Double\n\n    public init(price: Double, quantity: Int, discountPercent: Double) {\n        self.price = price\n        self.quantity = quantity\n        self.discountPercent = discountPercent\n    }\n\n    public var lineTotal: Double {\n        max(0, price * Double(quantity) * (1 - discountPercent / 100))\n    }\n}\n",
+    "Sources/CartKit/CartTotals.swift": "public enum CartTotals {\n    public static func grandTotal(items: [CartItem]) -> Double {\n        items.reduce(0) { $0 + $1.lineTotal }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CartKitTests/CartHoldoutTests.swift": "import Testing\n@testable import CartKit\n\nstruct CartHoldoutTests {\n    @Test func lineTotalNeverGoesNegative() {\n        let item = CartItem(price: 1000, quantity: 1, discountPercent: 150)\n        #expect(item.lineTotal == 0)\n    }\n\n    @Test func grandTotalSumsMixedDiscounts() {\n        let items = [CartItem(price: 1000, quantity: 2, discountPercent: 50),\n                     CartItem(price: 500, quantity: 1, discountPercent: 0)]\n        #expect(CartTotals.grandTotal(items: items) == 1500)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CartKit/CartItem.swift": "public struct CartItem {\n    public let price: Double\n    public let quantity: Int\n    public let discountPercent: Double\n\n    public init(price: Double, quantity: Int, discountPercent: Double) {\n        self.price = price\n        self.quantity = quantity\n        self.discountPercent = discountPercent\n    }\n\n    // bug: not clamped, a discountPercent over 100 makes this negative\n    public var lineTotal: Double {\n        price * Double(quantity) * (1 - discountPercent / 100)\n    }\n}\n",
+    "Sources/CartKit/CartTotals.swift": "public enum CartTotals {\n    public static func grandTotal(items: [CartItem]) -> Double {\n        items.reduce(0) { $0 + $1.lineTotal }\n    }\n}\n"
+  },
+  "origin": "a shopping-cart total calculator split between a line-item model and an aggregator",
+  "rationale": "objective states both the lineTotal clamping rule and that grandTotal must use lineTotal; holdout independently checks the clamp (not exercised by the discount-sum acceptance test) and a mixed-discount sum"
+}

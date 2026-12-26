@@ -1,0 +1,32 @@
+{
+  "id": "s-201",
+  "objective": "一覧のページング機能を追加してください。ListViewModel.page(index:pageSize:)は現在ページ番号(index、0始まり)とページサイズ(pageSize)を受け取りますが、無視して常に全件をそのまま返しています。itemsを文字列の昇順(<演算子での比較)で並べ替えたあと、index番目のページ(0始まり、pageSize件ずつ区切ったページ)だけを返すようにしてください。並べ替えにはSorter.sortedIndices(of:)を使ってください。これも現在は並べ替えずに元の順番のインデックスをそのまま返しています。range外(存在しないページ)のindexを指定した場合は空配列を返してください。",
+  "size": "small",
+  "category": "feature",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"ListKit\",\n    targets: [\n        .target(name: \"ListKit\"),\n        .testTarget(name: \"ListKitTests\", dependencies: [\"ListKit\"])\n    ]\n)\n",
+    "Sources/ListKit/Sorter.swift": "public enum Sorter {\n    // bug: a stub -- returns the original order, no sorting\n    public static func sortedIndices(of items: [String]) -> [Int] {\n        Array(items.indices)\n    }\n}\n",
+    "Sources/ListKit/ListViewModel.swift": "public final class ListViewModel {\n    public let items: [String]\n\n    public init(items: [String]) {\n        self.items = items\n    }\n\n    // bug: a stub -- ignores index/pageSize, returns everything unsorted\n    public func page(index: Int, pageSize: Int) -> [String] {\n        items\n    }\n}\n",
+    "Tests/ListKitTests/ListAcceptanceTests.swift": "import Testing\n@testable import ListKit\n\nstruct ListAcceptanceTests {\n    @Test func firstPageIsSortedAscending() {\n        let vm = ListViewModel(items: [\"banana\", \"apple\", \"cherry\"])\n        #expect(vm.page(index: 0, pageSize: 2) == [\"apple\", \"banana\"])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ListKitTests/ListAcceptanceTests.swift"
+  ],
+  "maxEdits": 6,
+  "maxLines": 14,
+  "reference": {
+    "Sources/ListKit/Sorter.swift": "public enum Sorter {\n    public static func sortedIndices(of items: [String]) -> [Int] {\n        items.indices.sorted { items[$0] < items[$1] }\n    }\n}\n",
+    "Sources/ListKit/ListViewModel.swift": "public final class ListViewModel {\n    public let items: [String]\n\n    public init(items: [String]) {\n        self.items = items\n    }\n\n    public func page(index: Int, pageSize: Int) -> [String] {\n        let order = Sorter.sortedIndices(of: items)\n        let start = index * pageSize\n        guard start < order.count, start >= 0 else { return [] }\n        let end = min(start + pageSize, order.count)\n        return order[start..<end].map { items[$0] }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ListKitTests/ListHoldoutTests.swift": "import Testing\n@testable import ListKit\n\nstruct ListHoldoutTests {\n    @Test func secondPageHasTheRemainder() {\n        let vm = ListViewModel(items: [\"banana\", \"apple\", \"cherry\"])\n        #expect(vm.page(index: 1, pageSize: 2) == [\"cherry\"])\n    }\n\n    @Test func outOfRangePageIsEmpty() {\n        let vm = ListViewModel(items: [\"banana\", \"apple\", \"cherry\"])\n        #expect(vm.page(index: 5, pageSize: 2) == [])\n    }\n\n    @Test func sorterOrdersIndicesAscending() {\n        #expect(Sorter.sortedIndices(of: [\"b\", \"a\", \"c\"]) == [1, 0, 2])\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/ListKit/Sorter.swift": "public enum Sorter {\n    public static func sortedIndices(of items: [String]) -> [Int] {\n        items.indices.sorted { items[$0] < items[$1] }\n    }\n}\n",
+    "Sources/ListKit/ListViewModel.swift": "public final class ListViewModel {\n    public let items: [String]\n\n    public init(items: [String]) {\n        self.items = items\n    }\n\n    public func page(index: Int, pageSize: Int) -> [String] {\n        let order = Sorter.sortedIndices(of: items)\n        let start = index * pageSize\n        let end = start + pageSize\n        return order[start..<end].map { items[$0] }\n    }\n}\n"
+  },
+  "origin": "adding pagination to an in-memory list view-model",
+  "rationale": "objective states the sort order, page-size slicing, and out-of-range rule explicitly; holdout checks the second page, the out-of-range empty case, and the sorter directly, none exercised by the single first-page acceptance test"
+}

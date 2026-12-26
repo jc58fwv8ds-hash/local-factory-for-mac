@@ -1,0 +1,30 @@
+{
+  "id": "s-196",
+  "objective": "ToDoリストの保存機能を直してください。TodoStore.encode(_:)がToDoの完了状態(isDone)を正しく保存できておらず、保存してから読み込むと未完了のToDoまで完了として記録されてしまいます。各ToDoは1行、「id|title|isDone」の形式(区切りは半角の|、isDoneは完了なら1、未完了なら0)でテキストに変換して保存してください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"TodoKit\",\n    targets: [\n        .target(name: \"TodoKit\"),\n        .testTarget(name: \"TodoKitTests\", dependencies: [\"TodoKit\"])\n    ]\n)\n",
+    "Sources/TodoKit/Todo.swift": "public struct Todo: Equatable {\n    public let id: Int\n    public var title: String\n    public var isDone: Bool\n\n    public init(id: Int, title: String, isDone: Bool) {\n        self.id = id\n        self.title = title\n        self.isDone = isDone\n    }\n}\n",
+    "Sources/TodoKit/TodoStore.swift": "public enum TodoStore {\n    // Each todo is one line: \"id|title|isDone\". isDone is written as 1 for true, 0 for false.\n    public static func encode(_ todos: [Todo]) -> String {\n        todos.map { \"\\($0.id)|\\($0.title)|1\" }.joined(separator: \"\\n\")\n    }\n\n    public static func decode(_ text: String) -> [Todo] {\n        guard !text.isEmpty else { return [] }\n        return text.split(separator: \"\\n\", omittingEmptySubsequences: true).compactMap { line in\n            let parts = line.split(separator: \"|\", omittingEmptySubsequences: false)\n            guard parts.count == 3, let id = Int(parts[0]) else { return nil }\n            return Todo(id: id, title: String(parts[1]), isDone: parts[2] == \"1\")\n        }\n    }\n}\n",
+    "Tests/TodoKitTests/TodoAcceptanceTests.swift": "import Testing\n@testable import TodoKit\n\nstruct TodoAcceptanceTests {\n    @Test func encodeWritesTheActualDoneFlag() {\n        let todos = [Todo(id: 1, title: \"買い物\", isDone: false), Todo(id: 2, title: \"掃除\", isDone: true)]\n        #expect(TodoStore.encode(todos) == \"1|買い物|0\\n2|掃除|1\")\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/TodoKitTests/TodoAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 10,
+  "reference": {
+    "Sources/TodoKit/TodoStore.swift": "public enum TodoStore {\n    // Each todo is one line: \"id|title|isDone\". isDone is written as 1 for true, 0 for false.\n    public static func encode(_ todos: [Todo]) -> String {\n        todos.map { \"\\($0.id)|\\($0.title)|\\($0.isDone ? 1 : 0)\" }.joined(separator: \"\\n\")\n    }\n\n    public static func decode(_ text: String) -> [Todo] {\n        guard !text.isEmpty else { return [] }\n        return text.split(separator: \"\\n\", omittingEmptySubsequences: true).compactMap { line in\n            let parts = line.split(separator: \"|\", omittingEmptySubsequences: false)\n            guard parts.count == 3, let id = Int(parts[0]) else { return nil }\n            return Todo(id: id, title: String(parts[1]), isDone: parts[2] == \"1\")\n        }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/TodoKitTests/TodoHoldoutTests.swift": "import Testing\n@testable import TodoKit\n\nstruct TodoHoldoutTests {\n    @Test func roundTripPreservesEachDoneFlag() {\n        let todos = [Todo(id: 1, title: \"買い物\", isDone: false), Todo(id: 2, title: \"掃除\", isDone: true),\n                     Todo(id: 3, title: \"勉強\", isDone: false)]\n        #expect(TodoStore.decode(TodoStore.encode(todos)) == todos)\n    }\n\n    @Test func decodingAKnownLiteralRestoresFalse() {\n        #expect(TodoStore.decode(\"9|洗濯|0\") == [Todo(id: 9, title: \"洗濯\", isDone: false)])\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/TodoKit/TodoStore.swift": "public enum TodoStore {\n    // Each todo is one line: \"id|title|isDone\". isDone is written as 1 for true, 0 for false.\n    public static func encode(_ todos: [Todo]) -> String {\n        todos.map { \"\\($0.id)|\\($0.title)|\\($0.isDone ? 1 : 0)\" }.joined(separator: \"\\n\")\n    }\n\n    public static func decode(_ text: String) -> [Todo] {\n        guard !text.isEmpty else { return [] }\n        return text.split(separator: \"\\n\", omittingEmptySubsequences: true).compactMap { line in\n            let parts = line.split(separator: \"|\", omittingEmptySubsequences: false)\n            guard parts.count == 3, let id = Int(parts[0]) else { return nil }\n            return Todo(id: id, title: String(parts[1]), isDone: parts[2] == \"true\")\n        }\n    }\n}\n"
+  },
+  "origin": "a small local-first todo app's save/load layer",
+  "rationale": "objective states the exact line format and that isDone must reflect each todo's real state; holdout round-trips a mix of done/undone todos and decodes a literal line, both only derivable from the stated format"
+}

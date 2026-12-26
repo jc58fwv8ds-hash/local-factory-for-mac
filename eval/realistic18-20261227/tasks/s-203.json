@@ -1,0 +1,32 @@
+{
+  "id": "s-203",
+  "objective": "キャッシュの有効期限処理を直してください。CacheEntry.isExpired(at:)は有効期限(expiry)ちょうどの時刻も期限切れとして扱うべきですが(境界を含む)、現状は有効期限より後の時刻しか期限切れと判定しません。また、Cache.get(_:at:)は期限切れのエントリを取得しようとしたときにnilを返すだけでなく、そのエントリを内部のstorageから削除してください(期限切れのまま残り続けないように)。countプロパティで現在storageに残っている件数を確認できます。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"CacheKit\",\n    targets: [\n        .target(name: \"CacheKit\"),\n        .testTarget(name: \"CacheKitTests\", dependencies: [\"CacheKit\"])\n    ]\n)\n",
+    "Sources/CacheKit/CacheEntry.swift": "public struct CacheEntry {\n    public let value: String\n    public let expiry: Int\n\n    public init(value: String, expiry: Int) {\n        self.value = value\n        self.expiry = expiry\n    }\n\n    // bug: should also treat \"now == expiry\" as expired\n    public func isExpired(at now: Int) -> Bool {\n        now > expiry\n    }\n}\n",
+    "Sources/CacheKit/Cache.swift": "public final class Cache {\n    private var storage: [String: CacheEntry] = [:]\n\n    public init() {}\n\n    public var count: Int { storage.count }\n\n    public func set(_ key: String, value: String, expiry: Int) {\n        storage[key] = CacheEntry(value: value, expiry: expiry)\n    }\n\n    // bug: returns nil for an expired entry but never removes it from storage\n    public func get(_ key: String, at now: Int) -> String? {\n        guard let entry = storage[key] else { return nil }\n        if entry.isExpired(at: now) { return nil }\n        return entry.value\n    }\n}\n",
+    "Tests/CacheKitTests/CacheAcceptanceTests.swift": "import Testing\n@testable import CacheKit\n\nstruct CacheAcceptanceTests {\n    @Test func expiryMomentItselfIsExpired() {\n        let c = Cache()\n        c.set(\"a\", value: \"v\", expiry: 100)\n        #expect(c.get(\"a\", at: 100) == nil)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CacheKitTests/CacheAcceptanceTests.swift"
+  ],
+  "maxEdits": 6,
+  "maxLines": 12,
+  "reference": {
+    "Sources/CacheKit/CacheEntry.swift": "public struct CacheEntry {\n    public let value: String\n    public let expiry: Int\n\n    public init(value: String, expiry: Int) {\n        self.value = value\n        self.expiry = expiry\n    }\n\n    public func isExpired(at now: Int) -> Bool {\n        now >= expiry\n    }\n}\n",
+    "Sources/CacheKit/Cache.swift": "public final class Cache {\n    private var storage: [String: CacheEntry] = [:]\n\n    public init() {}\n\n    public var count: Int { storage.count }\n\n    public func set(_ key: String, value: String, expiry: Int) {\n        storage[key] = CacheEntry(value: value, expiry: expiry)\n    }\n\n    public func get(_ key: String, at now: Int) -> String? {\n        guard let entry = storage[key] else { return nil }\n        if entry.isExpired(at: now) {\n            storage.removeValue(forKey: key)\n            return nil\n        }\n        return entry.value\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CacheKitTests/CacheHoldoutTests.swift": "import Testing\n@testable import CacheKit\n\nstruct CacheHoldoutTests {\n    @Test func expiredEntryIsRemovedFromStorage() {\n        let c = Cache()\n        c.set(\"a\", value: \"v\", expiry: 100)\n        _ = c.get(\"a\", at: 100)\n        #expect(c.count == 0)\n    }\n\n    @Test func notYetExpiredEntryIsStillThere() {\n        let c = Cache()\n        c.set(\"a\", value: \"v\", expiry: 100)\n        #expect(c.get(\"a\", at: 99) == \"v\")\n        #expect(c.count == 1)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CacheKit/CacheEntry.swift": "public struct CacheEntry {\n    public let value: String\n    public let expiry: Int\n\n    public init(value: String, expiry: Int) {\n        self.value = value\n        self.expiry = expiry\n    }\n\n    public func isExpired(at now: Int) -> Bool {\n        now >= expiry\n    }\n}\n",
+    "Sources/CacheKit/Cache.swift": "public final class Cache {\n    private var storage: [String: CacheEntry] = [:]\n\n    public init() {}\n\n    public var count: Int { storage.count }\n\n    public func set(_ key: String, value: String, expiry: Int) {\n        storage[key] = CacheEntry(value: value, expiry: expiry)\n    }\n\n    // bug: returns nil for an expired entry but never removes it from storage\n    public func get(_ key: String, at now: Int) -> String? {\n        guard let entry = storage[key] else { return nil }\n        if entry.isExpired(at: now) { return nil }\n        return entry.value\n    }\n}\n"
+  },
+  "origin": "a TTL-based cache split between an entry model and the cache store",
+  "rationale": "objective states the inclusive expiry boundary and the eviction-on-access requirement explicitly; holdout checks storage removal after an expired access and that a not-yet-expired entry is unaffected"
+}

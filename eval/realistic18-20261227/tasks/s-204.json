@@ -1,0 +1,32 @@
+{
+  "id": "s-204",
+  "objective": "フォームのメール入力欄のバリデーションを直してください。Validator.validateEmail(_:)は、空文字列のときは.empty、半角記号の@を含まない文字列のときは.invalidFormat、それ以外(有効)のときはnilを返すべきですが、現状は空文字列の場合も.invalidFormatを返してしまい、.emptyと区別できていません。また、FormState.canSubmit は、エラーが無い(バリデーション結果がnil)ときだけtrueになるべきですが、現状は.invalidFormatのエラーがあっても送信可能(true)になってしまいます。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"FormKit\",\n    targets: [\n        .target(name: \"FormKit\"),\n        .testTarget(name: \"FormKitTests\", dependencies: [\"FormKit\"])\n    ]\n)\n",
+    "Sources/FormKit/Validator.swift": "public enum ValidationError: Equatable {\n    case empty, invalidFormat\n}\n\npublic enum Validator {\n    // bug: merges the empty case into invalidFormat, losing the distinction\n    public static func validateEmail(_ email: String) -> ValidationError? {\n        if email.isEmpty || !email.contains(\"@\") { return .invalidFormat }\n        return nil\n    }\n}\n",
+    "Sources/FormKit/FormState.swift": "public struct FormState {\n    public var email: String\n\n    public init(email: String) {\n        self.email = email\n    }\n\n    public var error: ValidationError? { Validator.validateEmail(email) }\n\n    // bug: still allows submit when there is an invalidFormat error\n    public var canSubmit: Bool {\n        error == nil || error == .invalidFormat\n    }\n}\n",
+    "Tests/FormKitTests/FormAcceptanceTests.swift": "import Testing\n@testable import FormKit\n\nstruct FormAcceptanceTests {\n    @Test func emptyEmailIsDistinctFromInvalidFormat() {\n        #expect(Validator.validateEmail(\"\") == .empty)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/FormKitTests/FormAcceptanceTests.swift"
+  ],
+  "maxEdits": 6,
+  "maxLines": 8,
+  "reference": {
+    "Sources/FormKit/Validator.swift": "public enum ValidationError: Equatable {\n    case empty, invalidFormat\n}\n\npublic enum Validator {\n    public static func validateEmail(_ email: String) -> ValidationError? {\n        if email.isEmpty { return .empty }\n        if !email.contains(\"@\") { return .invalidFormat }\n        return nil\n    }\n}\n",
+    "Sources/FormKit/FormState.swift": "public struct FormState {\n    public var email: String\n\n    public init(email: String) {\n        self.email = email\n    }\n\n    public var error: ValidationError? { Validator.validateEmail(email) }\n\n    public var canSubmit: Bool {\n        error == nil\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/FormKitTests/FormHoldoutTests.swift": "import Testing\n@testable import FormKit\n\nstruct FormHoldoutTests {\n    @Test func missingAtSignIsInvalidFormat() {\n        #expect(Validator.validateEmail(\"abc\") == .invalidFormat)\n    }\n\n    @Test func invalidFormatBlocksSubmit() {\n        #expect(FormState(email: \"abc\").canSubmit == false)\n    }\n\n    @Test func validEmailAllowsSubmit() {\n        #expect(FormState(email: \"a@b.com\").canSubmit == true)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/FormKit/Validator.swift": "public enum ValidationError: Equatable {\n    case empty, invalidFormat\n}\n\npublic enum Validator {\n    public static func validateEmail(_ email: String) -> ValidationError? {\n        if email.isEmpty { return .empty }\n        if !email.contains(\"@\") { return .invalidFormat }\n        return nil\n    }\n}\n",
+    "Sources/FormKit/FormState.swift": "public struct FormState {\n    public var email: String\n\n    public init(email: String) {\n        self.email = email\n    }\n\n    public var error: ValidationError? { Validator.validateEmail(email) }\n\n    // bug: still allows submit when there is an invalidFormat error\n    public var canSubmit: Bool {\n        error == nil || error == .invalidFormat\n    }\n}\n"
+  },
+  "origin": "a small UI form's input validation state",
+  "rationale": "objective states the three distinct validateEmail outcomes and the exact canSubmit gating rule; holdout checks the still-correct invalidFormat case, that it blocks submit, and that a valid email allows submit -- none exercised by the single empty-case acceptance test"
+}

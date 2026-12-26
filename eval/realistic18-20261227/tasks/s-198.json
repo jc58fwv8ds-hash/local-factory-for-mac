@@ -1,0 +1,29 @@
+{
+  "id": "s-198",
+  "objective": "接続状態を管理するConnectionMachineを直してください。状態は idle→connecting→connected の順に進み、connecting中またはconnected中にエラーが起きたらerror状態になります。今回直してほしいのは、error状態になったあとにreconnect()を呼んだらconnecting状態に戻れるようにすることです。現状はerror状態でreconnect()を呼んでも何も状態が変わりません。idle状態やconnected状態でreconnect()を呼んだ場合は何も変えず元の状態のままにしてください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"ConnKit\",\n    targets: [\n        .target(name: \"ConnKit\"),\n        .testTarget(name: \"ConnKitTests\", dependencies: [\"ConnKit\"])\n    ]\n)\n",
+    "Sources/ConnKit/ConnectionMachine.swift": "public enum ConnectionState: Equatable {\n    case idle, connecting, connected, error\n}\n\npublic final class ConnectionMachine {\n    public private(set) var state: ConnectionState = .idle\n\n    public init() {}\n\n    public func connect() {\n        if state == .idle { state = .connecting }\n    }\n\n    public func didConnect() {\n        if state == .connecting { state = .connected }\n    }\n\n    public func fail() {\n        if state == .connecting || state == .connected { state = .error }\n    }\n\n    public func reconnect() {\n        // bug: does nothing from .error\n    }\n}\n",
+    "Tests/ConnKitTests/ConnectionAcceptanceTests.swift": "import Testing\n@testable import ConnKit\n\nstruct ConnectionAcceptanceTests {\n    @Test func reconnectFromErrorGoesToConnecting() {\n        let m = ConnectionMachine()\n        m.connect(); m.fail()\n        #expect(m.state == .error)\n        m.reconnect()\n        #expect(m.state == .connecting)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/ConnKitTests/ConnectionAcceptanceTests.swift"
+  ],
+  "maxEdits": 1,
+  "maxLines": 6,
+  "reference": {
+    "Sources/ConnKit/ConnectionMachine.swift": "public enum ConnectionState: Equatable {\n    case idle, connecting, connected, error\n}\n\npublic final class ConnectionMachine {\n    public private(set) var state: ConnectionState = .idle\n\n    public init() {}\n\n    public func connect() {\n        if state == .idle { state = .connecting }\n    }\n\n    public func didConnect() {\n        if state == .connecting { state = .connected }\n    }\n\n    public func fail() {\n        if state == .connecting || state == .connected { state = .error }\n    }\n\n    public func reconnect() {\n        if state == .error { state = .connecting }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/ConnKitTests/ConnectionHoldoutTests.swift": "import Testing\n@testable import ConnKit\n\nstruct ConnectionHoldoutTests {\n    @Test func reconnectFromIdleDoesNothing() {\n        let m = ConnectionMachine()\n        m.reconnect()\n        #expect(m.state == .idle)\n    }\n\n    @Test func reconnectFromConnectedDoesNothing() {\n        let m = ConnectionMachine()\n        m.connect(); m.didConnect()\n        m.reconnect()\n        #expect(m.state == .connected)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/ConnKit/ConnectionMachine.swift": "public enum ConnectionState: Equatable {\n    case idle, connecting, connected, error\n}\n\npublic final class ConnectionMachine {\n    public private(set) var state: ConnectionState = .idle\n\n    public init() {}\n\n    public func connect() {\n        if state == .idle { state = .connecting }\n    }\n\n    public func didConnect() {\n        if state == .connecting { state = .connected }\n    }\n\n    public func fail() {\n        if state == .connecting || state == .connected { state = .error }\n    }\n\n    public func reconnect() {\n        state = .connecting\n    }\n}\n"
+  },
+  "origin": "a network/session connection lifecycle state machine",
+  "rationale": "objective explicitly states reconnect() must be a no-op outside .error; holdout checks exactly the two other states named in the objective (idle, connected) that the single acceptance test doesn't touch"
+}

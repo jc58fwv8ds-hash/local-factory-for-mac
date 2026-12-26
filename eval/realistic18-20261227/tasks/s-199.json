@@ -1,0 +1,27 @@
+{
+  "id": "s-199",
+  "objective": "RetryPolicyのexhausted(afterAttempts:)を直してください。これはリトライ回数が上限(maxAttempts)に達したかどうかを判定する関数です。maxAttemptsが3の場合、1回目・2回目の試行後はまだ上限に達していない(false)、3回目の試行後に上限に達した(true)と判定してください。現状は2回目の試行後にもう上限に達したと誤判定してしまいます。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"RetryKit\",\n    targets: [\n        .target(name: \"RetryKit\"),\n        .testTarget(name: \"RetryKitTests\", dependencies: [\"RetryKit\"])\n    ]\n)\n",
+    "Sources/RetryKit/RetryPolicy.swift": "public struct RetryPolicy {\n    public let maxAttempts: Int\n\n    public init(maxAttempts: Int) {\n        self.maxAttempts = maxAttempts\n    }\n\n    // delay before attempt N (1-based), doubling each time, starting at 1 second.\n    public func delay(forAttempt attempt: Int) -> Int {\n        guard attempt > 1 else { return 0 }\n        return 1 << (attempt - 2)\n    }\n\n    // bug: off-by-one, reports exhausted one attempt too early\n    public func exhausted(afterAttempts attempts: Int) -> Bool {\n        attempts >= maxAttempts - 1\n    }\n}\n",
+    "Sources/RetryKit/RetryingCaller.swift": "public final class RetryingCaller {\n    private let policy: RetryPolicy\n    public private(set) var attempts = 0\n    public private(set) var gaveUp = false\n\n    public init(policy: RetryPolicy) {\n        self.policy = policy\n    }\n\n    // call this once per attempt; returns true while the caller should keep trying.\n    public func recordAttemptAndShouldContinue() -> Bool {\n        attempts += 1\n        if policy.exhausted(afterAttempts: attempts) {\n            gaveUp = true\n            return false\n        }\n        return true\n    }\n}\n",
+    "Tests/RetryKitTests/RetryAcceptanceTests.swift": "import Testing\n@testable import RetryKit\n\nstruct RetryAcceptanceTests {\n    @Test func notExhaustedBeforeMaxAttempts() {\n        let policy = RetryPolicy(maxAttempts: 3)\n        #expect(policy.exhausted(afterAttempts: 2) == false)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/RetryKitTests/RetryAcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 6,
+  "reference": {
+    "Sources/RetryKit/RetryPolicy.swift": "public struct RetryPolicy {\n    public let maxAttempts: Int\n\n    public init(maxAttempts: Int) {\n        self.maxAttempts = maxAttempts\n    }\n\n    // delay before attempt N (1-based), doubling each time, starting at 1 second.\n    public func delay(forAttempt attempt: Int) -> Int {\n        guard attempt > 1 else { return 0 }\n        return 1 << (attempt - 2)\n    }\n\n    public func exhausted(afterAttempts attempts: Int) -> Bool {\n        attempts >= maxAttempts\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/RetryKitTests/RetryHoldoutTests.swift": "import Testing\n@testable import RetryKit\n\nstruct RetryHoldoutTests {\n    @Test func exhaustedExactlyAtMaxAttempts() {\n        let policy = RetryPolicy(maxAttempts: 3)\n        #expect(policy.exhausted(afterAttempts: 3) == true)\n    }\n\n    @Test func callerDoesNotGiveUpBeforeMaxAttempts() {\n        let caller = RetryingCaller(policy: RetryPolicy(maxAttempts: 3))\n        #expect(caller.recordAttemptAndShouldContinue() == true)\n        #expect(caller.recordAttemptAndShouldContinue() == true)\n        #expect(caller.gaveUp == false)\n    }\n\n    @Test func callerGivesUpOnTheMaxAttempt() {\n        let caller = RetryingCaller(policy: RetryPolicy(maxAttempts: 3))\n        _ = caller.recordAttemptAndShouldContinue()\n        _ = caller.recordAttemptAndShouldContinue()\n        #expect(caller.recordAttemptAndShouldContinue() == false)\n        #expect(caller.gaveUp == true)\n    }\n}\n"
+  },
+  "origin": "a retry/backoff utility shared by two network call sites",
+  "rationale": "objective gives the exact worked example (maxAttempts=3: false at attempt 2, true at attempt 3); holdout checks the exact boundary plus the second file's caller-visible behaviour (gaveUp), both implied by the same stated rule"
+}

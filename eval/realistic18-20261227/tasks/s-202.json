@@ -1,0 +1,32 @@
+{
+  "id": "s-202",
+  "objective": "イベントのスケジューラーを直してください。Scheduler.add(_:dedupWindowSeconds:)は、同じidのイベントがdedupWindowSeconds秒以内に既に登録されていたら重複として追加せずfalseを返すべきですが、現状は重複チェックを全く行わずに常に追加してtrueを返してしまいます。また、Event.isNear(_:windowSeconds:)は間隔がちょうどwindowSeconds秒のときも「近い」と判定するべきですが(境界を含む)、現状はちょうどwindowSeconds秒のときは「近くない」と判定してしまいます。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"SchedKit\",\n    targets: [\n        .target(name: \"SchedKit\"),\n        .testTarget(name: \"SchedKitTests\", dependencies: [\"SchedKit\"])\n    ]\n)\n",
+    "Sources/SchedKit/Event.swift": "public struct Event: Equatable {\n    public let id: String\n    public let timestamp: Int\n\n    public init(id: String, timestamp: Int) {\n        self.id = id\n        self.timestamp = timestamp\n    }\n\n    // bug: off-by-one at the boundary, an exact-windowSeconds gap should count as near\n    public func isNear(_ other: Event, windowSeconds: Int) -> Bool {\n        id == other.id && abs(timestamp - other.timestamp) < windowSeconds\n    }\n}\n",
+    "Sources/SchedKit/Scheduler.swift": "public final class Scheduler {\n    public private(set) var events: [Event] = []\n\n    public init() {}\n\n    // bug: never checks for duplicates, always adds and reports success\n    @discardableResult\n    public func add(_ event: Event, dedupWindowSeconds: Int) -> Bool {\n        events.append(event)\n        return true\n    }\n}\n",
+    "Tests/SchedKitTests/SchedulerAcceptanceTests.swift": "import Testing\n@testable import SchedKit\n\nstruct SchedulerAcceptanceTests {\n    @Test func secondAddWithinWindowIsRejected() {\n        let s = Scheduler()\n        #expect(s.add(Event(id: \"a\", timestamp: 0), dedupWindowSeconds: 60) == true)\n        #expect(s.add(Event(id: \"a\", timestamp: 30), dedupWindowSeconds: 60) == false)\n        #expect(s.events.count == 1)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SchedKitTests/SchedulerAcceptanceTests.swift"
+  ],
+  "maxEdits": 6,
+  "maxLines": 10,
+  "reference": {
+    "Sources/SchedKit/Event.swift": "public struct Event: Equatable {\n    public let id: String\n    public let timestamp: Int\n\n    public init(id: String, timestamp: Int) {\n        self.id = id\n        self.timestamp = timestamp\n    }\n\n    public func isNear(_ other: Event, windowSeconds: Int) -> Bool {\n        id == other.id && abs(timestamp - other.timestamp) <= windowSeconds\n    }\n}\n",
+    "Sources/SchedKit/Scheduler.swift": "public final class Scheduler {\n    public private(set) var events: [Event] = []\n\n    public init() {}\n\n    @discardableResult\n    public func add(_ event: Event, dedupWindowSeconds: Int) -> Bool {\n        if events.contains(where: { $0.isNear(event, windowSeconds: dedupWindowSeconds) }) {\n            return false\n        }\n        events.append(event)\n        return true\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SchedKitTests/SchedulerHoldoutTests.swift": "import Testing\n@testable import SchedKit\n\nstruct SchedulerHoldoutTests {\n    @Test func exactWindowBoundaryCountsAsNear() {\n        let e1 = Event(id: \"a\", timestamp: 0)\n        let e2 = Event(id: \"a\", timestamp: 60)\n        #expect(e1.isNear(e2, windowSeconds: 60) == true)\n    }\n\n    @Test func exactWindowBoundaryIsRejectedByScheduler() {\n        let s = Scheduler()\n        #expect(s.add(Event(id: \"a\", timestamp: 0), dedupWindowSeconds: 60) == true)\n        #expect(s.add(Event(id: \"a\", timestamp: 60), dedupWindowSeconds: 60) == false)\n    }\n\n    @Test func differentIdsAreNeverDeduped() {\n        let s = Scheduler()\n        #expect(s.add(Event(id: \"a\", timestamp: 0), dedupWindowSeconds: 60) == true)\n        #expect(s.add(Event(id: \"b\", timestamp: 0), dedupWindowSeconds: 60) == true)\n        #expect(s.events.count == 2)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/SchedKit/Event.swift": "public struct Event: Equatable {\n    public let id: String\n    public let timestamp: Int\n\n    public init(id: String, timestamp: Int) {\n        self.id = id\n        self.timestamp = timestamp\n    }\n\n    // bug: off-by-one at the boundary, an exact-windowSeconds gap should count as near\n    public func isNear(_ other: Event, windowSeconds: Int) -> Bool {\n        id == other.id && abs(timestamp - other.timestamp) < windowSeconds\n    }\n}\n",
+    "Sources/SchedKit/Scheduler.swift": "public final class Scheduler {\n    public private(set) var events: [Event] = []\n\n    public init() {}\n\n    @discardableResult\n    public func add(_ event: Event, dedupWindowSeconds: Int) -> Bool {\n        if events.contains(where: { $0.isNear(event, windowSeconds: dedupWindowSeconds) }) {\n            return false\n        }\n        events.append(event)\n        return true\n    }\n}\n"
+  },
+  "origin": "an event dedup queue split between an Event model and a Scheduler",
+  "rationale": "objective states both the dedup-window rule and that the boundary (exact windowSeconds gap) must count as near; holdout checks the boundary on Event.isNear directly and via Scheduler, plus that different ids are never deduped"
+}

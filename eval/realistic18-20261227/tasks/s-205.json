@@ -1,0 +1,32 @@
+{
+  "id": "s-205",
+  "objective": "通知配信の処理を直してください。NotificationQueue.dequeue()はキューの先頭のidを取り出したら、そのidをpendingから取り除いてください。現状は取り除かずに同じidを何度でも返し続けてしまいます。pendingが空のときはnilを返してください。また、DeliveryTracker.markDelivered(_:)は、既に配信済み(delivered済み)のidを再度配信済みにしようとした場合、deliveredへの追加はせずduplicateAttemptsを1増やすだけにしてください。現状はduplicateAttemptsを増やしません。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": true,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"NotifyKit\",\n    targets: [\n        .target(name: \"NotifyKit\"),\n        .testTarget(name: \"NotifyKitTests\", dependencies: [\"NotifyKit\"])\n    ]\n)\n",
+    "Sources/NotifyKit/NotificationQueue.swift": "public final class NotificationQueue {\n    public private(set) var pending: [String]\n\n    public init(pending: [String]) {\n        self.pending = pending\n    }\n\n    // bug: never removes the id, so the same one is returned forever\n    public func dequeue() -> String? {\n        pending.first\n    }\n}\n",
+    "Sources/NotifyKit/DeliveryTracker.swift": "public final class DeliveryTracker {\n    public private(set) var delivered: Set<String> = []\n    public private(set) var duplicateAttempts = 0\n\n    public init() {}\n\n    // bug: doesn't detect a repeat id, so duplicateAttempts never increments\n    public func markDelivered(_ id: String) {\n        delivered.insert(id)\n    }\n}\n",
+    "Tests/NotifyKitTests/NotifyAcceptanceTests.swift": "import Testing\n@testable import NotifyKit\n\nstruct NotifyAcceptanceTests {\n    @Test func dequeueRemovesTheIdFromPending() {\n        let q = NotificationQueue(pending: [\"a\", \"b\"])\n        #expect(q.dequeue() == \"a\")\n        #expect(q.pending == [\"b\"])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/NotifyKitTests/NotifyAcceptanceTests.swift"
+  ],
+  "maxEdits": 6,
+  "maxLines": 12,
+  "reference": {
+    "Sources/NotifyKit/NotificationQueue.swift": "public final class NotificationQueue {\n    public private(set) var pending: [String]\n\n    public init(pending: [String]) {\n        self.pending = pending\n    }\n\n    public func dequeue() -> String? {\n        guard !pending.isEmpty else { return nil }\n        return pending.removeFirst()\n    }\n}\n",
+    "Sources/NotifyKit/DeliveryTracker.swift": "public final class DeliveryTracker {\n    public private(set) var delivered: Set<String> = []\n    public private(set) var duplicateAttempts = 0\n\n    public init() {}\n\n    public func markDelivered(_ id: String) {\n        if delivered.contains(id) {\n            duplicateAttempts += 1\n            return\n        }\n        delivered.insert(id)\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/NotifyKitTests/NotifyHoldoutTests.swift": "import Testing\n@testable import NotifyKit\n\nstruct NotifyHoldoutTests {\n    @Test func dequeueDrainsThenReturnsNil() {\n        let q = NotificationQueue(pending: [\"a\", \"b\"])\n        #expect(q.dequeue() == \"a\")\n        #expect(q.dequeue() == \"b\")\n        #expect(q.dequeue() == nil)\n    }\n\n    @Test func repeatDeliveryIsCountedNotReinserted() {\n        let t = DeliveryTracker()\n        t.markDelivered(\"x\")\n        t.markDelivered(\"x\")\n        #expect(t.delivered.count == 1)\n        #expect(t.duplicateAttempts == 1)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/NotifyKit/NotificationQueue.swift": "public final class NotificationQueue {\n    public private(set) var pending: [String]\n\n    public init(pending: [String]) {\n        self.pending = pending\n    }\n\n    public func dequeue() -> String? {\n        guard !pending.isEmpty else { return nil }\n        return pending.removeFirst()\n    }\n}\n",
+    "Sources/NotifyKit/DeliveryTracker.swift": "public final class DeliveryTracker {\n    public private(set) var delivered: Set<String> = []\n    public private(set) var duplicateAttempts = 0\n\n    public init() {}\n\n    // bug: doesn't detect a repeat id, so duplicateAttempts never increments\n    public func markDelivered(_ id: String) {\n        delivered.insert(id)\n    }\n}\n"
+  },
+  "origin": "a notification queue and delivery tracker whose state interacts across two files",
+  "rationale": "objective states the exact dequeue-removal and duplicate-delivery-counting rules; holdout drains the queue to nil and checks duplicate counting, neither exercised by the single dequeue-removes-one-id acceptance test"
+}

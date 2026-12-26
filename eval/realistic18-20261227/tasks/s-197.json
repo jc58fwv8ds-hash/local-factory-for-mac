@@ -1,0 +1,29 @@
+{
+  "id": "s-197",
+  "objective": "設定の読み込み処理を直してください。SettingsMigration.migrate(_:)は旧バージョン(v1)の設定辞書を新バージョン(v2)に変換しますが、\"notificationsEnabled\"キーの変換が間違っています。v1では\"notifications\"キーに\"on\"か\"off\"という文字列で保存されていました。v2では同じ意味を\"notificationsEnabled\"キーにtrueかfalseの真偽値として持たせてください。\"notifications\"キーが無い場合はtrueを既定値としてください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"SettingsKit\",\n    targets: [\n        .target(name: \"SettingsKit\"),\n        .testTarget(name: \"SettingsKitTests\", dependencies: [\"SettingsKit\"])\n    ]\n)\n",
+    "Sources/SettingsKit/SettingsMigration.swift": "public enum SettingsMigration {\n    // v1 keys: \"notifications\" (\"on\"/\"off\"), \"volume\" (String, 0-100).\n    // v2 keys: \"notificationsEnabled\" (Bool), \"volume\" (Int, 0-100).\n    public static func migrate(_ v1: [String: String]) -> [String: Any] {\n        var v2: [String: Any] = [:]\n        if let raw = v1[\"notifications\"] {\n            v2[\"notificationsEnabled\"] = raw != \"on\"\n        } else {\n            v2[\"notificationsEnabled\"] = true\n        }\n        v2[\"volume\"] = Int(v1[\"volume\"] ?? \"\") ?? 50\n        return v2\n    }\n}\n",
+    "Tests/SettingsKitTests/SettingsAcceptanceTests.swift": "import Testing\n@testable import SettingsKit\n\nstruct SettingsAcceptanceTests {\n    @Test func offBecomesFalse() {\n        let v2 = SettingsMigration.migrate([\"notifications\": \"off\", \"volume\": \"70\"])\n        #expect(v2[\"notificationsEnabled\"] as? Bool == false)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SettingsKitTests/SettingsAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 8,
+  "reference": {
+    "Sources/SettingsKit/SettingsMigration.swift": "public enum SettingsMigration {\n    // v1 keys: \"notifications\" (\"on\"/\"off\"), \"volume\" (String, 0-100).\n    // v2 keys: \"notificationsEnabled\" (Bool), \"volume\" (Int, 0-100).\n    public static func migrate(_ v1: [String: String]) -> [String: Any] {\n        var v2: [String: Any] = [:]\n        if let raw = v1[\"notifications\"] {\n            v2[\"notificationsEnabled\"] = raw != \"off\"\n        } else {\n            v2[\"notificationsEnabled\"] = true\n        }\n        v2[\"volume\"] = Int(v1[\"volume\"] ?? \"\") ?? 50\n        return v2\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SettingsKitTests/SettingsHoldoutTests.swift": "import Testing\n@testable import SettingsKit\n\nstruct SettingsHoldoutTests {\n    @Test func onBecomesTrue() {\n        let v2 = SettingsMigration.migrate([\"notifications\": \"on\", \"volume\": \"70\"])\n        #expect(v2[\"notificationsEnabled\"] as? Bool == true)\n    }\n\n    @Test func missingKeyDefaultsToTrue() {\n        let v2 = SettingsMigration.migrate([\"volume\": \"70\"])\n        #expect(v2[\"notificationsEnabled\"] as? Bool == true)\n    }\n\n    @Test func volumeFallsBackTo50WhenUnparseable() {\n        let v2 = SettingsMigration.migrate([\"notifications\": \"on\", \"volume\": \"loud\"])\n        #expect(v2[\"volume\"] as? Int == 50)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/SettingsKit/SettingsMigration.swift": "public enum SettingsMigration {\n    // v1 keys: \"notifications\" (\"on\"/\"off\"), \"volume\" (String, 0-100).\n    // v2 keys: \"notificationsEnabled\" (Bool), \"volume\" (Int, 0-100).\n    public static func migrate(_ v1: [String: String]) -> [String: Any] {\n        var v2: [String: Any] = [:]\n        if let raw = v1[\"notifications\"] {\n            v2[\"notificationsEnabled\"] = raw == \"on\"\n        } else {\n            v2[\"notificationsEnabled\"] = false\n        }\n        v2[\"volume\"] = Int(v1[\"volume\"] ?? \"\") ?? 50\n        return v2\n    }\n}\n"
+  },
+  "origin": "a settings-file schema migration in an app's preferences layer",
+  "rationale": "objective states both directions of the on/off mapping and the missing-key default explicitly; holdout checks the on case and the missing-key default, both named in the objective but not exercised by the single acceptance test"
+}
