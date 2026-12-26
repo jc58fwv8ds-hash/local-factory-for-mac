@@ -92,6 +92,48 @@ struct BatchPipelineReplayTests {
         #expect(!prompts.filter { !$0.contains("You are an independent examiner") }.contains { $0.contains("capsAtTenLevel") })
     }
 
+    /// 2026-12-26, characterization before splitting runTaskLogged (監督 instruction): its two guards before the
+    /// attempt loop even starts were otherwise untested. The isolation guard trips before task.json is even read —
+    /// no output directory, no model call.
+    @Test func rootOutsideCandidateWorkThrowsScopeBeforeAnythingElseRuns() async throws {
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("b1-outside-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let output = outside.appendingPathComponent("output")
+        let script = Script(plans: [], edits: [])
+        do {
+            try await PilotModelSeam.$script.withValue(.init(respond: { try await script.respond($0) })) {
+                try await TaskOrchestrator.runTask(candidate: candidate, root: outside, key: "b1-outside", model: "scripted", output: output)
+            }
+            Issue.record("expected Failure.scope")
+        } catch TaskOrchestrator.Failure.scope {
+            // expected
+        } catch { Issue.record("unexpected error: \(error)") }
+        #expect(!FileManager.default.fileExists(atPath: output.path))
+        #expect(await script.allPrompts().isEmpty)
+    }
+
+    /// A result.json already on disk (a run that finished, successfully or not, still occupying this output
+    /// directory) stops a fresh call outright — BatchRecoveryInspector only informs the printed message, and no
+    /// reapply, rollback or model call happens on this path (OrchestratorKillResumeTests covers the resume path;
+    /// this is a plain second call with no prior kill).
+    @Test func existingResultJSONThrowsAlreadyStartedWithoutCallingTheModel() async throws {
+        let (root, output, cleanup) = try fixture("already-started")
+        defer { cleanup() }
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: output.appendingPathComponent("result.json"))
+        let script = Script(plans: [], edits: [])
+        do {
+            try await PilotModelSeam.$script.withValue(.init(respond: { try await script.respond($0) })) {
+                try await TaskOrchestrator.runTask(candidate: candidate, root: root, key: "b1-already-started", model: "scripted", output: output)
+            }
+            Issue.record("expected Failure.alreadyStarted")
+        } catch TaskOrchestrator.Failure.alreadyStarted {
+            // expected
+        } catch { Issue.record("unexpected error: \(error)") }
+        #expect(await script.allPrompts().isEmpty)
+    }
+
     @Test func compilerRepairRecoversAndIsNotFirstPass() async throws {
         let (record, source, _) = try await run("repair", plans: [Self.plan()],
             edits: [Self.edit("return v", "return clampToTen(v)"), Self.edit("return clampToTen(v)", "return min(v, 10)")])
