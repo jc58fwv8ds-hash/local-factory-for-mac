@@ -25,8 +25,14 @@ public enum EditOnlyDeleteSwipeCheck {
         }
     }
 
-    private static let editLikeCall = #"\bon?[Ee]dit\w*\s*\("#
-    private static let deleteLikeCall = #"\bon?[Dd]elete\w*\s*\(|\bon?[Rr]emove\w*\s*\(|\bon?[Dd]estroy\w*\s*\(|\.delete\s*\(|\.remove\w*\s*\("#
+    // 2026-12-26, eden-clone-wt-96 (source read, confirmed): `on?` only makes the "n" optional, not the "on" prefix
+    // itself, so "editPlant(" and "deletePlant(" (no "on") never matched either pattern — the opposite of a false
+    // positive, but it meant a button that both opened an edit sheet by a plainly-named call and genuinely deleted
+    // by another plainly-named call could still be flagged, since the real delete call went unrecognized. `(?:on)?`
+    // makes the whole prefix optional, matching "onEdit("/"Edit(" alike (still requiring a `\b` before it, so
+    // "credit(" is not "[Ee]dit(" by accident).
+    private static let editLikeCall = #"\b(?:on)?[Ee]dit\w*\s*\("#
+    private static let deleteLikeCall = #"\b(?:on)?[Dd]elete\w*\s*\(|\b(?:on)?[Rr]emove\w*\s*\(|\b(?:on)?[Dd]estroy\w*\s*\(|\.delete\s*\(|\.remove\w*\s*\("#
 
     static func findings(in files: [(path: String, text: String)]) -> [Finding] {
         files.flatMap { file -> [Finding] in

@@ -104,6 +104,34 @@ import Testing
         #expect(found(row(swipe)).isEmpty)
     }
 
+    /// 2026-12-26, eden-clone-wt-96 (source read): a plainly-named edit call with no "on" prefix is the same
+    /// incident shape and must still be found.
+    @Test func aPlainlyNamedEditCallWithNoOnPrefixIsFound() throws {
+        let swipe = """
+                    Button(role: .destructive) {
+                        editPlant()
+                    } label: {
+                        Label("削除", systemImage: "trash")
+                    }
+        """
+        #expect(found(row(swipe)).count == 1)
+    }
+
+    /// The same gap, the other direction: a plainly-named delete call with no "on" prefix must still clear the
+    /// finding, the same as `onDelete(plant)` does — this is the false-positive `on?` (vs `(?:on)?`) would have
+    /// caused once editLikeCall was widened to match plain names too.
+    @Test func aButtonThatCallsAPlainlyNamedDeleteIsNotFlagged() {
+        let swipe = """
+                    Button(role: .destructive) {
+                        deletePlant()
+                        editPlant()
+                    } label: {
+                        Label("削除", systemImage: "trash")
+                    }
+        """
+        #expect(found(row(swipe)).isEmpty)
+    }
+
     /// `role: .destructive` without a 削除/Delete label is some other destructive action, not this incident's shape.
     @Test func aDestructiveButtonLabelledSomethingElseIsNotFlagged() {
         let swipe = """
