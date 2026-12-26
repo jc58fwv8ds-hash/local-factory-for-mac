@@ -1,0 +1,26 @@
+{
+  "id": "s-180",
+  "objective": "縦横に並んだ数の表(座席表のようなもの)を、左上から始めて時計回りの渦巻き順に読み出す関数を直してください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"SpiralKit\",\n    targets: [\n        .target(name: \"SpiralKit\"),\n        .testTarget(name: \"SpiralKitTests\", dependencies: [\"SpiralKit\"])\n    ]\n)\n",
+    "Sources/SpiralKit/Spiral.swift": "import Foundation\n\n/// Reads a rectangular grid (e.g. a seating chart) in clockwise spiral order starting from the top-left.\npublic enum Spiral {\n    public static func spiralOrder(_ matrix: [[Int]]) -> [Int] {\n        guard !matrix.isEmpty, !matrix[0].isEmpty else { return [] }\n        var result: [Int] = []\n        var top = 0, bottom = matrix.count - 1\n        var left = 0, right = matrix[0].count - 1\n        while top < bottom, left < right {\n            for col in left...right { result.append(matrix[top][col]) }\n            top += 1\n            if top <= bottom {\n                for row in top...bottom { result.append(matrix[row][right]) }\n                right -= 1\n            }\n            if top <= bottom, left <= right {\n                for col in stride(from: right, through: left, by: -1) { result.append(matrix[bottom][col]) }\n                bottom -= 1\n            }\n            if top <= bottom, left <= right {\n                for row in stride(from: bottom, through: top, by: -1) { result.append(matrix[row][left]) }\n                left += 1\n            }\n        }\n        return result\n    }\n}\n",
+    "Tests/SpiralKitTests/SpiralAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import SpiralKit\n\n@Suite struct SpiralAcceptanceTests {\n    @Test func threeByThreeSquare() {\n        #expect(Spiral.spiralOrder([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == [1, 2, 3, 6, 9, 8, 7, 4, 5])\n    }\n\n    @Test func wideRectangle() {\n        #expect(Spiral.spiralOrder([[1, 2, 3, 4], [5, 6, 7, 8]]) == [1, 2, 3, 4, 8, 7, 6, 5])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/SpiralKitTests/SpiralAcceptanceTests.swift"
+  ],
+  "maxEdits": 1,
+  "maxLines": 4,
+  "reference": {
+    "Sources/SpiralKit/Spiral.swift": "import Foundation\n\n/// Reads a rectangular grid (e.g. a seating chart) in clockwise spiral order starting from the top-left.\npublic enum Spiral {\n    public static func spiralOrder(_ matrix: [[Int]]) -> [Int] {\n        guard !matrix.isEmpty, !matrix[0].isEmpty else { return [] }\n        var result: [Int] = []\n        var top = 0, bottom = matrix.count - 1\n        var left = 0, right = matrix[0].count - 1\n        while top <= bottom, left <= right {\n            for col in left...right { result.append(matrix[top][col]) }\n            top += 1\n            if top <= bottom {\n                for row in top...bottom { result.append(matrix[row][right]) }\n                right -= 1\n            }\n            if top <= bottom, left <= right {\n                for col in stride(from: right, through: left, by: -1) { result.append(matrix[bottom][col]) }\n                bottom -= 1\n            }\n            if top <= bottom, left <= right {\n                for row in stride(from: bottom, through: top, by: -1) { result.append(matrix[row][left]) }\n                left += 1\n            }\n        }\n        return result\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/SpiralKitTests/SpiralHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import SpiralKit\n\n@Suite struct SpiralHoldoutTests {\n    @Test func tallRectangle() {\n        #expect(Spiral.spiralOrder([[1, 2], [3, 4], [5, 6], [7, 8]]) == [1, 2, 4, 6, 8, 7, 5, 3])\n    }\n\n    @Test func singleRow() {\n        #expect(Spiral.spiralOrder([[1, 2, 3]]) == [1, 2, 3])\n    }\n\n    @Test func singleColumn() {\n        #expect(Spiral.spiralOrder([[1], [2], [3]]) == [1, 2, 3])\n    }\n\n    @Test func fourByThreeHasTwoFullRings() {\n        #expect(Spiral.spiralOrder([[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]]) == [1, 2, 3, 6, 9, 12, 11, 10, 7, 4, 5, 8])\n    }\n}\n"
+  },
+  "origin": "座席表・スプレッドシートの範囲読み上げのような、行列を渦巻き順に読む定番処理。外側のループ条件を `<=` ではなく `<` にしてしまい、一番内側の行・列(真ん中の1マスや、1行/1列しかない表全体)を読み落とす欠陥。",
+  "rationale": "見えるテストは3x3の正方形(真ん中の1マスが抜ける)で欠陥に気づけることを示す。隠しテストは、1行だけ・1列だけの表(外側のループが一度も回らず空になる、最も極端な形)と、4x3(2重の渦になり、一番内側の渦が丸ごと抜ける)という、内側がどれだけ残るかの境界を確かめる。このアルゴリズムでは、見えるテストを壊さずに別の欠陥だけを残す「もっともらしい誤答」を安全に作れなかったため、今回は参照解と見える/隠しテストのみとした。"
+}
