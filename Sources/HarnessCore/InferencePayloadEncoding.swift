@@ -145,15 +145,29 @@ private struct OpenAIInferencePayload: Encodable {
     let stream: Bool
     let maxTokens: Int
     let responseFormat: OpenAIResponseFormat?
-    /// Same as Ollama's `think: false`: llama-server chat templates (e.g. Qwen) otherwise emit reasoning first.
-    /// Servers that do not know the field ignore it.
-    let chatTemplateKwargs = ["enable_thinking": false]
+    let chatTemplateKwargs = ChatTemplateKwargs()
 
     enum CodingKeys: String, CodingKey {
         case model, messages, temperature, stream
         case maxTokens = "max_tokens"
         case responseFormat = "response_format"
         case chatTemplateKwargs = "chat_template_kwargs"
+    }
+}
+
+/// Same as Ollama's `think: false`: llama-server chat templates (e.g. Qwen) otherwise emit reasoning first,
+/// which can consume a whole small output budget (the pre/post-task health probe's 64 tokens, confirmed
+/// directly against Glimmer 1.5 2026-12-27: `content` stayed empty at full reasoning effort, filled correctly
+/// once `reasoning_effort` was added) before any `content` appears. `reasoning_effort` is Glimmer's own
+/// equivalent knob (no `enable_thinking` of its own); harmless to send both — a server that does not recognize
+/// either field ignores it.
+private struct ChatTemplateKwargs: Encodable {
+    let enableThinking = false
+    let reasoningEffort = "low"
+
+    enum CodingKeys: String, CodingKey {
+        case enableThinking = "enable_thinking"
+        case reasoningEffort = "reasoning_effort"
     }
 }
 

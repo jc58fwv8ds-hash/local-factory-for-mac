@@ -34,7 +34,9 @@ struct BackburnerServerTests {
             messages: [.init(role: .user, content: "hi")], maximumOutputTokens: 600)
         let json = try #require(try JSONSerialization.jsonObject(with: InferencePayloadEncoder.body(for: request)) as? [String: Any])
         #expect(json["max_tokens"] as? Int == request.maximumOutputTokens)
-        #expect((json["chat_template_kwargs"] as? [String: Bool])?["enable_thinking"] == false)
+        let kwargs = try #require(json["chat_template_kwargs"] as? [String: Any])
+        #expect(kwargs["enable_thinking"] as? Bool == false)
+        #expect(kwargs["reasoning_effort"] as? String == "low")
         #expect(LocalInferenceService.backburnerChatURL == "http://127.0.0.1:8080/v1/chat/completions")
     }
 
