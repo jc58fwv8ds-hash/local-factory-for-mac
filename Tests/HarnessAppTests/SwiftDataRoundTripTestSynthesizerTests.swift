@@ -50,4 +50,68 @@ struct SwiftDataRoundTripTestSynthesizerTests {
         #expect(text.contains("#expect(read1?.name == \"A2\""))
         #expect(text.contains("#expect(read2?.tag == \"y\""))
     }
+
+    /// 2026-12-26: `plan(testModule:modelSource:)` reads `Plan`'s fields mechanically off `Plant.swift`'s own real
+    /// source (the after-redo-1a incident, verbatim) — `add` as the creation method (not `water`/`updateNote`,
+    /// whose parameter lists name `Plant` itself), `updateNote` as the one mutation method found (`water` changes
+    /// `lastWatered`, a `Date`, not one of the model's `String` properties this prototype looks for), `name` as
+    /// the identifying property, `plants` as the read property. An earlier version of this extraction had a real
+    /// bug here — the condition meant to exclude a func whose own parameter is the model type instead matched by
+    /// coincidence on `add`'s `name:` parameter label, so `add` itself was never recognized as a creation method
+    /// at all; this test both documents the correct, fixed behavior and would have caught that regression.
+    @Test func theRealEvidenceExtractsTheSameFactsAsTheHandBuiltPlan() throws {
+        let text = """
+        import Foundation
+        import SwiftData
+
+        @Model
+        final class Plant {
+            var id: UUID
+            var name: String
+            var interval: Int
+            var lastWatered: Date
+            @Attribute(.unique) var note: String = ""
+
+            init(id: UUID = UUID(), name: String, interval: Int, lastWatered: Date = Date()) {
+                self.id = id; self.name = name; self.interval = interval; self.lastWatered = lastWatered
+            }
+        }
+
+        @Observable
+        final class Store {
+            let container: ModelContainer
+            init() { container = try! ModelContainer(for: Plant.self) }
+
+            var plants: [Plant] {
+                let context = ModelContext(container)
+                return (try? context.fetch(FetchDescriptor<Plant>())) ?? []
+            }
+
+            func add(name: String, interval: Int) {
+                let context = ModelContext(container)
+                let plant = Plant(name: name, interval: interval, lastWatered: Date())
+                context.insert(plant)
+                try? context.save()
+            }
+
+            func water(plant: Plant) {
+                let context = ModelContext(container)
+                plant.lastWatered = Date()
+                context.insert(plant)
+                try? context.save()
+            }
+
+            func updateNote(plant: Plant, note: String) {
+                let context = ModelContext(container)
+                context.insert(plant)
+                plant.note = note
+                try? context.save()
+            }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        #expect(plan.storeType == "Store" && plan.creationMethod == "add" && plan.readProperty == "plants" && plan.identifyingProperty == "name")
+        #expect(plan.mutations.map(\.method) == ["updateNote"])
+        #expect(plan.mutations.first?.recordLabel == "plant" && plan.mutations.first?.property == "note")
+    }
 }

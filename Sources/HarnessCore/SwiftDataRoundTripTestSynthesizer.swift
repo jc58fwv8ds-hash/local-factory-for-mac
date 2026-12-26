@@ -76,4 +76,74 @@ public enum SwiftDataRoundTripTestSynthesizer {
         lines.append("}")
         return lines.joined(separator: "\n") + "\n"
     }
+
+    /// Fills a `Plan` by reading it off real source, the next minimal step after `synthesize(_:)` itself: scoped
+    /// to the one shape this round's evidence has (`@Model` + a sibling `Store`-like type with a constructor-style
+    /// creation method and one or more mutation methods taking the model as a parameter), not a general-purpose
+    /// Swift analyzer. Returns `nil` rather than guess when any required part is missing — a `Plan` that is wrong
+    /// in a way nobody checked would generate a test nobody can trust, the opposite of the point.
+    public static func plan(testModule: String, modelSource text: String) -> Plan? {
+        let source = SwiftOutline(path: "", text: text)
+        guard let model = source.ranges(#"@Model\s+final class\s+(\w+)"#).first,
+              let modelBody = source.block(at: source.ranges(#"\{"#, in: model.range.upperBound..<source.count).first?.range.location ?? -1)
+        else { return nil }
+        let modelType = source.code.substring(with: model.range(at: 1))
+        // Stored, simple (non-computed) String properties: `var NAME: String` with no `{` right after on the
+        // same declaration — a computed property's body starts there instead.
+        let stringProperties = source.ranges(#"\bvar\s+(\w+)\s*:\s*String\b(?!\s*\{)"#, in: modelBody).map { source.code.substring(with: $0.range(at: 1)) }
+        guard let identifyingProperty = stringProperties.first(where: { $0 == "name" }) ?? stringProperties.first else { return nil }
+
+        guard let store = source.ranges(#"\bfinal class\s+(\w+)\b(?!\s*:\s*\w*Decodable)"#).first(where: { source.code.substring(with: $0.range(at: 1)) != modelType }),
+              let storeBody = source.block(at: source.ranges(#"\{"#, in: store.range.upperBound..<source.count).first?.range.location ?? -1)
+        else { return nil }
+        let storeType = source.code.substring(with: store.range(at: 1))
+
+        guard let readProperty = source.ranges(#"\bvar\s+(\w+)\s*:\s*\[\s*"# + modelType + #"\s*\]"#, in: storeBody).first
+        else { return nil }
+        let readPropertyName = source.code.substring(with: readProperty.range(at: 1))
+
+        // A creation method: none of its own parameters is the model type, and its body constructs one locally.
+        var creationMethod: (name: String, arguments: [(label: String, value: String)])?
+        var mutations: [Mutation] = []
+        for found in source.ranges(#"\bfunc\s+(\w+)\s*\(([^)]*)\)[^{}]*\{"#, in: storeBody) {
+            guard let body = source.block(at: found.range.upperBound - 1) else { continue }
+            let name = source.code.substring(with: found.range(at: 1))
+            let parameterList = source.code.substring(with: found.range(at: 2))
+            let parameters = Self.parameterNames(parameterList)
+            // A creation method's own parameters never include the model type itself (that is what marks a
+            // mutation method below instead); its body constructs one locally.
+            if creationMethod == nil, !parameterList.contains(": \(modelType)"),
+               source.matches(#"\b\w+\s*=\s*"# + modelType + #"\s*\("#, in: body) {
+                let arguments = parameterList.split(separator: ",").compactMap { part -> (label: String, value: String)? in
+                    let label = part.split(separator: ":").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+                    guard !label.isEmpty else { return nil }
+                    return (label, part.lowercased().contains("string") ? "\"x\"" : "1")
+                }
+                creationMethod = (name, arguments)
+                continue
+            }
+            // A mutation method: one parameter is the model type, and the body assigns one of its String
+            // properties — the same parameter-finding `PerCallContextMutateCheck`/`PerCallContextDeleteCheck`
+            // already do, reused here for a constructive purpose instead of flagging a defect.
+            guard let recordParameter = parameters.first(where: { parameterList.contains("\($0): \(modelType)") }) else { continue }
+            guard let assignment = stringProperties.filter({ $0 != identifyingProperty })
+                .compactMap({ property -> String? in source.matches(#"\b"# + recordParameter + #"\."# + property + #"\s*=(?!=)"#, in: body) ? property : nil })
+                .first
+            else { continue }
+            mutations.append(Mutation(method: name, recordLabel: recordParameter, property: assignment, firstValue: "\"1\"", secondValue: "\"2\""))
+        }
+        guard let creationMethod, !mutations.isEmpty else { return nil }
+        return Plan(testModule: testModule, storeType: storeType, creationMethod: creationMethod.name,
+                    firstRecordArguments: creationMethod.arguments.map { $0.label == identifyingProperty ? ($0.label, "\"A\"") : $0 },
+                    secondRecordArguments: creationMethod.arguments.map { $0.label == identifyingProperty ? ($0.label, "\"B\"") : $0 },
+                    identifyingProperty: identifyingProperty, firstRecordIdentity: "\"A\"", secondRecordIdentity: "\"B\"",
+                    readProperty: readPropertyName, mutations: mutations)
+    }
+
+    /// The internal name of each parameter (the one used in the body): the last identifier before `:`, so both
+    /// `plant: Plant` and `for plant: Plant` resolve to `plant`.
+    private static func parameterNames(_ text: String) -> Set<String> {
+        let source = SwiftOutline(path: "", text: text)
+        return Set(source.ranges(#"(\w+)\s*:"#).map { source.code.substring(with: $0.range(at: 1)) })
+    }
 }

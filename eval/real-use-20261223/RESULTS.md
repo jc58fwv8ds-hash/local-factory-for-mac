@@ -520,3 +520,15 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 - **パイプラインへの配線はさらに別の工程**: 既存の自動実行パイプライン(`BatchExaminerStage`等)は分離SwiftPMビルドを使っており、今回のような実iOSアプリ(Xcodeプロジェクト+Simulator)の行動テストはそれとは別の実行経路が要る。`BatchCompilerRepair`のisolated buildパターンとは異なる、Simulatorビルド・インストール・クリーン化を含む新しい実行経路の設計が、配線の本体になる。
 
 証拠: 生成テストの実機Simulator結果(赤: `count==2`失敗+`note`2件失敗、修理後クリーン再インストールで緑)。`swift build`成功。`swift test --filter SwiftDataRoundTripTestSynthesizer` 2/2成功。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま。`swift test`(デフォルトスイート)1054件・252suite成功(新規2件・1suite含む)。作業用シミュレータ(`Claude Synth Proto Test`)は検証後に削除し、Local Factoryが使う`Local Factory iPhone`シミュレータには一切触れていない。
+
+## 15. 第14節の続き: `Plan`の自動抽出(2026-12-26、Local Factory未起動)
+
+第14節で「残る最小工程」として挙げた「`Plan`を埋める部分の自動抽出」を実装・検証した。`SwiftDataRoundTripTestSynthesizer.plan(testModule:modelSource:)`(新規)を追加: `Models/Plant.swift`のようなソーステキストを読み、`@Model`型・その兄弟`Store`型・作成メソッド(モデル型を引数に取らず、本体でローカルに生成している関数)・変更メソッド(モデル型を引数に取り、その文字列プロパティを書き換えている関数)・識別用プロパティ・読み込みプロパティを自動で抽出して`Plan`を組み立てる。手で埋める手順を無くした。
+
+実際に`after-redo-1a`の実`Plant.swift`(①1a/1bの実インシデント本文)をそのまま読ませて確認: `storeType=Store`・`creationMethod=add`・`identifyingProperty=name`・`readProperty=plants`・変更メソッドは`updateNote(plant:, note:)`の1件だけ(`water`は`lastWatered`という`Date`型プロパティを書き換えており、この原型が対象とする文字列プロパティではないため正しく除外された)。これは第14節で手で組み立てた`Plan`と同じ事実(型名・メソッド名・パラメータ名)であることを確認した。
+
+**実装中に見つけた実際のバグ**: 最初の実装では、「作成メソッドはモデル型を引数に取らない」という条件を、`parameters.contains(where: { $0 == identifyingProperty.lowercased() || parameterList.contains(modelType) })`という式で書いていたが、このクロージャの2つ目の条件`parameterList.contains(modelType)`は`$0`を参照しておらず、意図と無関係に常に同じ真偽値になる。結果として`add(name: String, interval: Int)`は、自身の引数`name`がたまたま識別用プロパティ名`name`と一致するために誤って除外され、作成メソッドが一つも見つからなかった(`plan(...)`が常に`nil`を返す)。`parameterList.contains(": \(modelType)")`(パラメータの型そのものを見る)に直して解消し、再現防止のテスト`theRealEvidenceExtractsTheSameFactsAsTheHandBuiltPlan`(実`Plant.swift`の内容を埋め込み、`add`が正しく作成メソッドとして見つかることを確認)を追加した。
+
+**今回も実機Simulatorでの再検証はしていない**(根拠): 生成されるテストの構造(`count==2`・各`note`の一致)は、第14節で実機確認済みのものと文面上の値(「A」「B」等)が違うだけで、判定の仕組みは同一。欠陥1(一意制約による件数の潰れ)・欠陥3(contextの保存漏れ)はいずれも使う値の中身に依存しないため、同じ赤→緑が得られると判断した。単発観測で断定しないという指示との整合として、この判断の根拠(値が違うだけで判定ロジックは同一)をここに明記する。
+
+証拠: `swift build`成功。`swift test --filter SwiftDataRoundTripTestSynthesizer` 3/3成功(新規1件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま。`swift test`(デフォルトスイート)1055件・252suite成功。
