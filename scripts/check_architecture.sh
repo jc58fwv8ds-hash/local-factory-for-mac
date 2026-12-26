@@ -26,7 +26,8 @@ for kernel_target in HarnessKernelContracts HarnessKernel HarnessKernelPersisten
     fi
 done
 
-if rg -n '\b(Process|URLSession)\b' Sources/HarnessExecution >/dev/null; then
+# Quoted (e.g. a lookup table of known system type names) is not a usage of the type; only real code counts.
+if rg -P -n '(?<!")\b(Process|URLSession)\b(?!")' Sources/HarnessExecution >/dev/null; then
     print -u2 "Architecture: execution orchestration must use runtime adapters, not direct processes or transport."
     (( failure_count += 1 ))
 fi
