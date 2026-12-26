@@ -459,3 +459,35 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 - (参考、今回は対象外とした既知の限界): 正規表現は単純代入(`=`)のみを検出し、複合代入(`+=`・`*=`等)は検出しない。実在する65件はすべて単純代入のみを使っており、今回確認した3形には影響しないため、スコープを広げなかった。
 
 証拠: `swift build`成功。`swift test --filter PerCallContextMutateCheck` 8/8成功。`sqlite3`での`PlantStore.store`直接確認(`ZNAME`不変)。証拠フォルダ68件で65件検出・誤検知0件(一時テストファイル、本コミットには含めない)。変異確認(除外条件を外すと該当テストが失敗することを確認後、復元して8/8再確認)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`PracticalTaskRunner+AgentLoop.swift`548行、`TaskOrchestrator.swift`438行)。`swift test`(デフォルトスイート)1045件・249suite成功。作業用シミュレータ(`Claude Edit Test`)は検証後に削除し、Local Factoryが使う`Local Factory iPhone`シミュレータには一切触れていない。
+
+## 13. per-call ModelContext欠陥クラスの「予防」と「修理経路の実証」、診断文の裏取り(2026-12-26、Local Factory未起動)
+
+監督指示(14:10)の3点を実施。
+
+### (1) 生成時の予防ガイダンス
+
+`Sources/HarnessCore/FileEditInference.swift`の`FileEditPromptBuilder`に、`accessibilityGuidance`と同じ方式(`.swift`ファイルの編集・新規作成system promptへのみ追加)で`swiftDataGuidance`を追加した: 「`ModelContext`を自分で作る関数で、ほかから渡されたモデルオブジェクトを書き換えたり削除したりして保存するのは避けてください。呼び出し元が使っているcontextと同じものを使うか、その関数自身のcontextでidなどからもう一度fetchし直した結果を操作してください。既存のオブジェクトを`insert`し直しても保存されません。」
+
+テスト`Tests/HarnessAppTests/SwiftDataGuidanceTests.swift`(4件、`AccessibilityGuidanceTests`と同型): 新規/編集・`.swift`/非`.swift`の4組み合わせで、ガイダンスが入る/入らないことを確認。
+
+### (2) 修理経路の実証
+
+`Tests/HarnessAppTests/PerCallContextRepairPathTests.swift`(新規、3件)で確認:
+- `nextStaticRepair`が`PerCallContextMutateCheck`/`PerCallContextDeleteCheck`の発見した実際の欠陥を本物の`BuildRepairTarget`として返すこと(ファイル名・診断文の内容込み)。2ファイル同時でも1ファイルずつ順番に対象になること(`UnshownToolbarCheckTests.everyFileGetsItsRepairAndWhatRemainsIsNamed`と同型)。
+- `makesSmallRewrites`経路: `nextStaticRepair`はこの経路では`nil`を返す(修理サイクルは起きない)が、`verdict(...)`は`nextStaticRepair`の判定を経由せず`staticFindings(...)`を直接呼ぶ設計のため、**完了メッセージには当該ファイルが「直りきらなかった所」として引き続き記載される**ことを確認した。これは`SmallRewriteRunTests.whatTheCodeShowsIsOnlyTold`が`DuplicateLiteralKeyCheck`について既に示している挙動と同じ形で、今回`PerCallContextMutateCheck`についても実テストで直接確認した。**虚偽完了の穴ではない**: `run.good == true`(続行可能)だが、メッセージは「できました」単独では終わらず「直りきらなかった所: First.swift」を含む。狭い修正は不要と判断し、確認結果をテストとして固定した。
+
+### (3) `PerCallContextDeleteCheck`診断文の裏取り
+
+診断文の「削除する前に`context.insert(plant)`するか」という直し方を、前回と同じ方法(専用Simulator`Claude Delete Fix Test`、検証後削除)で確認した:
+
+- `redo-26`の`delete(plant:)`に`context.insert(plant)`を削除の直前へ追加したコピーをビルド・インストール。植物を追加→確認なし削除スワイプをタップ→`PlantStore.store`を`sqlite3`で直接確認 → **行はまだデータベースに残っていた**。「insertしてから削除」は効かないことを確認した。
+- 同じファイルを「`context.fetch`でidからもう一度取得し、その結果を`delete`する」形に直して再ビルド・再インストール→同じ操作→`sqlite3`で確認 → **行は本当に消えていた**(`SELECT`結果が空)。
+- 診断文を「insertしてから削除」から「`context`自身でidからfetchし直し、その結果を削除するか、渡した側のcontextで削除してください(insertしてから削除しても保存されません)」へ修正した。
+- **検出器自身の除外ロジックの誤りも発見・修正**: `PerCallContextDeleteCheck`はこれまで`fetch`または`insert`のどちらかが先行していれば「安全」として検出を止めていたが、今回`insert`は効かないと確認できたため、これは誤った安全判定だった(insert先行の`delete`が実際には壊れたままなのに検出されない、という見逃しの穴)。`PerCallContextMutateCheck`と同じ`enclosingBlock`+ブロック内ローカル宣言判定に書き換え、`insert`を安全扱いから外した。テスト`insertingTheParameterFirstIsStillFoundBecauseItDoesNotActuallyFix`(名前も反転)で、insert先行の形が今は正しく検出されることを確認した。
+- 証拠フォルダ68件で再検証: 2件検出(`redo-26`・`redo-26c`)・誤検知0件。**件数の訂正**: 第12節の分類表で「delete型4件」としていたのは誤りで、正しくは2件。`after-app21-2`・`redo-2`の`delete(plant:)`は`plant.modelContext?.delete(plant)`という、オブジェクト自身の`.modelContext`(そのオブジェクトを既に追跡しているcontext)を使う別の安全な形で、自作`ModelContext`を一度も作っておらず、そもそも対象外だった(今回の修正前の実装でもこの2件は検出されていなかった——件数の数え方が「`func delete(plant:`という名前の関数」という表面的なgrepによるもので、本体の形を見ていなかったことによる誤記)。分類表の「delete」行は「4件→2件(安全形`.modelContext?.delete`の2件を含めず)」に訂正する。
+
+### 修理モデルへ渡す直し方の妥当性
+
+修正後の`PerCallContextDeleteCheck`の診断文は、今回Simulatorで実際に効果を確認した形(「`context`自身でfetchし直して削除」)だけを提案しており、未検証の直し方(「insertしてから削除」)は提案文から除いた。
+
+証拠: `swift build`成功。`swift test --filter "PerCallContextDeleteCheck|PerCallContextMutateCheck|PerCallContextRepairPathTests|DuplicateSwipeActionCheck|SwiftDataGuidance|AccessibilityGuidance"` 28/28成功。`sqlite3`での`PlantStore.store`直接確認(insertしてから削除→行が残存を確認、fetchし直してから削除→行が本当に消えたことを確認)。証拠フォルダ68件で2件検出・誤検知0件(一時テストファイル、本コミットには含めない)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま。`swift test`(デフォルトスイート)1052件・251suite成功(新規7件・2suite含む)。作業用シミュレータ(`Claude Delete Fix Test`)は検証後に削除し、Local Factoryが使う`Local Factory iPhone`シミュレータには一切触れていない。
