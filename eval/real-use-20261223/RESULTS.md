@@ -395,3 +395,15 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 - **結論**: 今回の制約(Local Factory起動禁止・ビルドとswift testのみ)の下では、「要求の合間」のproduction側はこれ以上再現・特性化できない。表示側は既に裏取り済みで、production側は2026-12-26のEden P2実機試験(`0.9.275`/`0.9.276`、`EDEN-RESULT-20261226.md`146〜157行目、4パターンとも`ModelRecoveryNotice`の文言が正しく1回だけ出ることを確認済み)で確認されている。コードの変更は無し(本節は記録のみ)。
 
 証拠: `swift build` 成功。`swift test --filter "ModelStopTests|ModelRecoveryNoticeTests|ProcessStopReasonTests"` 全件成功(後述コミットに証跡)。`swift run HarnessCoreChecks` 全項目✓。`check_architecture.sh`残件は既知の2件のまま(`PracticalTaskRunner+AgentLoop.swift`548行、`TaskOrchestrator.swift`438行)。
+
+## 10. 完成アプリ自体の動作をiOS Simulatorで検証(Local Factory未起動): `redo-26`の確認なし削除は「黙って消える」のではなく「見た目だけ消えて実は消えていない」
+
+監督判断でiOS Simulatorでのビルド&実行まで許可されたため、`DuplicateSwipeActionCheck`が指摘した`redo-26`の重複スワイプ(「画面でどちらが動くかは未確認」、`EDEN-RESULT-20261226.md`169行目)を実機で解消した。**Local Factory自体は一度も起動していない**(生成物である`ShokubutsuMizuyariKanriSuru4`と、既存の汎用UI操作ハーネス`accept/ui/Operate.xcodeproj`だけを、Local Factoryが現在使っている`Local Factory iPhone`シミュレータとは別の専用シミュレータ(`Claude Swipe Test`、作業後に削除済み)で動かした)。
+
+- **手順**: `accept/redo-26/ShokubutsuMizuyariKanriSuru4`を`/tmp`へ複製し、`xcodebuild build`でSimulator向けにビルド→`xcrun simctl install`→`launch`。`accept/ui/Operate.xcodeproj`(STEPSファイル1行ずつXCUITestでタップ・スワイプし、結果をツリー・スクリーンショットへ記録する既存のUI操作ハーネス)をビルドし、`xcodebuild test`に`TEST_RUNNER_OUT`/`TEST_RUNNER_STEPS`/`TEST_RUNNER_APP`を渡して実行(スキームに`EnvironmentVariables`を1回だけ追加する必要があった。評価用の複製にのみ適用、`accept/ui`原本は変更していない)。
+- **結果1(`swipeleft`直後のツリー)**: 行を左スワイプすると、ラベル・識別子とも同じ「削除」ボタンが**2つ横に並んで**現れた(x=257とx=317)。`DuplicateSwipeActionCheck`が指摘した「どちらが効くか保証されない」状態が、実機でも文字どおり2つのボタンとして出現することを確認。
+- **結果2(1つ目のボタン、x=257)**: タップすると確認ダイアログは一切出ず、行はその場で一覧から消えた。しかし`terminate`→`launch`で再起動すると、**消えたはずの植物がそのまま一覧に戻ってきた**。コードを確認すると、`Store.delete(plant:)`(`Models/Plant.swift`)は呼び出しのたびに新しい`ModelContext(container)`を作り、別のcontext(`store.plants`、これも呼び出しのたびに新しいcontextで`fetch`する)から来た`plant`を`context.delete(plant)`しており、SwiftDataの仕様上この削除は効かず、`try? context.save()`がその失敗を飲み込む。見た目は「確認なしで削除された」だが、実際は**何も削除されていない**(保存されない点は2026-12-26の別件`candidate2-demo`で見つかった`updateNote`の欠陥と同じ「呼び出しごとに別contextを作る」欠陥クラス、ただし今回は`insert`ではなく`delete`)。
+- **結果3(2つ目のボタン、x=317)**: タップすると`.confirmationDialog`のシート(「削除」ボタンを含む、高さ80ptの小さいアクションシート)が正しく表示された。こちらは`PlantRowView`自身の`.swipeActions`からの正しい経路。
+- **汎用修理**: `Sources/HarnessCore/PerCallContextDeleteCheck.swift`(新規)。関数が自分で`ModelContext(...)`を作り、その関数自身の引数を`context.delete(引数)`している(その引数をこのcontextで`fetch`も`insert`もしていない)形を検出する。`Store.delete(plant:)`というアプリ固有の名前ではなく、「自分で作ったcontextで、自分のcontextが扱っていないものを削除する」という形そのものを見るので、`Store`以外の名前・ほかのモデル型にも汎用的に効く。`FileChangeAutopilot+StaticChecks.swift`の`staticFindings`へ配線。単体テスト6件(実際の欠陥の再現、安全な形3種が誤検知しないことの確認)。証拠フォルダの実プロジェクト68件に対して検証し、`redo-26`・`redo-26c`(同じ`Plant.swift`を共有)の2件だけを検出、誤検知0件。
+
+証拠: `swift build`成功。`swift test --filter PerCallContextDeleteCheck`6/6成功。`xcodebuild build`/`test`の実行ログ(スクリーンショット・アクセシビリティツリー・`log.txt`、一時ディレクトリに保存、本コミットには含めない)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま。`swift test`(デフォルトスイート)1037件・248suite成功(新規6件含む)。作業用シミュレータ(`Claude Swipe Test`)は検証後に削除し、Local Factoryが使う`Local Factory iPhone`シミュレータには一切触れていない。
