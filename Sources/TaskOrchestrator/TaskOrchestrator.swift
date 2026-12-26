@@ -143,16 +143,25 @@ package enum TaskOrchestrator {
         record["mandatoryClauseCount"] = clauses.filter(\.mandatoryCandidate).count
         record["clauseReplanCount"] = 0; record["extractionFailure"] = false
         try await ledger.end("context")
-        var budget = RequirementCoverage.Budget()
-        var promotionUsed = false
-        var feedback: String?
-        var previousDiff: String?
-        var previousProposals: [FileChangeProposal]?
-        var previousPlan: RequirementCoveragePlan?
-        var runtimeFeedback: String?
-        var runtimePlan: RequirementCoveragePlan?
-        var verificationFailures = 0
-
+        // 2026-12-26 (監督 instruction): the attempt loop's recovery/replan state, bundled into one
+        // struct now that label/fail take explicit value parameters instead of capturing it (see
+        // TaskOrchestrator+Task.swift and docs/ARCHITECTURE.md for why that order matters — the
+        // previous, reverted attempt at this same struct crashed with a Swift exclusivity violation
+        // because label/fail captured the whole aggregate while a field of it was separately under
+        // `inout` access across `await`). Fields and behavior are unchanged from the separate locals
+        // this replaced.
+        struct RecoveryState {
+            var budget = RequirementCoverage.Budget()
+            var promotionUsed = false
+            var feedback: String?
+            var previousDiff: String?
+            var previousProposals: [FileChangeProposal]?
+            var previousPlan: RequirementCoveragePlan?
+            var runtimeFeedback: String?
+            var runtimePlan: RequirementCoveragePlan?
+            var verificationFailures = 0
+        }
+        var state = RecoveryState()
 
         // Attempt 3 is reachable only through the repeated-replan recovery below, and
         // attempt 4 only through the second-verification-failure follow-up; every other
@@ -163,10 +172,10 @@ package enum TaskOrchestrator {
             try await ledger.begin("plan")
             let plan: RequirementCoveragePlan
             do {
-                if let runtimePlan { plan = runtimePlan } else {
-                plan = try await BatchCoverageStage.plan(directory: dir, feedback: feedback, objective: task.objective,
-                    model: model, scope: &scope, sources: &sources, root: root, protected: protected, budget: &budget,
-                    promotionUsed: &promotionUsed, record: record, clauses: clauses, targetCandidates: targetCandidates, tests: tests)
+                if let runtimePlan = state.runtimePlan { plan = runtimePlan } else {
+                plan = try await BatchCoverageStage.plan(directory: dir, feedback: state.feedback, objective: task.objective,
+                    model: model, scope: &scope, sources: &sources, root: root, protected: protected, budget: &state.budget,
+                    promotionUsed: &state.promotionUsed, record: record, clauses: clauses, targetCandidates: targetCandidates, tests: tests)
                 }
             } catch {
                 if case BatchCoverageStage.Stop.objectiveClauseUncovered = error {
@@ -174,8 +183,8 @@ package enum TaskOrchestrator {
                 } else if case BatchCoverageStage.Stop.targetCoverageFail = error {
                     record["failureClass"] = "TARGET_COVERAGE_FAIL"
                 } else { record["failureClass"] = "Coverage plan (\(error))" }
-                Self.label(attempt, repaired: false, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
-                try Self.fail("plan", error, budget: budget, record: record); break attempts
+                Self.label(attempt, repaired: false, pass: false, budget: state.budget, runtimeFeedback: state.runtimeFeedback, record: record)
+                try Self.fail("plan", error, budget: state.budget, record: record); break attempts
             }
             try await ledger.end("plan")
             record["phase"] = "proposing"; try record.save()
@@ -184,14 +193,14 @@ package enum TaskOrchestrator {
             do {
                 proposals = try await BatchProposalStage.propose(directory: dir, plan: plan, objective: task.objective,
                     model: model, scope: &scope, sources: sources, protected: protected, appendOnly: task.appendOnly,
-                    maxEdits: task.maxEdits, maxLines: task.maxLines, root: root, editor: editor, budget: &budget, record: record,
-                    runtimeFeedback: runtimeFeedback, outputTokens: min(max(task.proposalOutputTokens ?? 2048, 512), 8192),
-                    feedback: feedback)
+                    maxEdits: task.maxEdits, maxLines: task.maxLines, root: root, editor: editor, budget: &state.budget, record: record,
+                    runtimeFeedback: state.runtimeFeedback, outputTokens: min(max(task.proposalOutputTokens ?? 2048, 512), 8192),
+                    feedback: state.feedback)
                 guard Set(task.appendOnly).isSubset(of: Set(proposals.map(\.relativePath))) else { throw Failure.testDiff }
             } catch {
                 record["failureClass"] = "ACI / Context (proposal rejected)"
-                Self.label(attempt, repaired: false, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
-                try Self.fail("proposal", error, budget: budget, record: record); break attempts
+                Self.label(attempt, repaired: false, pass: false, budget: state.budget, runtimeFeedback: state.runtimeFeedback, record: record)
+                try Self.fail("proposal", error, budget: state.budget, record: record); break attempts
             }
             // A replan that reproduces the rejected change is not applied or re-tested. Once, the
             // repetition itself is handed back as an observation and the model re-derives with a
@@ -199,21 +208,21 @@ package enum TaskOrchestrator {
             // Near-duplicates count too (2026-12-18 chappy review): the same logic resubmitted
             // with cosmetic edits, or under a reworded but substantively identical plan, is the
             // same attempt. Similarity is recorded either way so the stop is auditable.
-            let exactRepeat = previousDiff != nil && RuntimeRepair.fingerprint(proposals) == previousDiff
-            let changeSimilarity = previousProposals.map { RuntimeRepair.changeSimilarity(proposals, $0) }
-            let planSimilarity = previousPlan.map { RequirementCoverage.planSimilarity(plan, $0) }
-            if previousProposals != nil {
+            let exactRepeat = state.previousDiff != nil && RuntimeRepair.fingerprint(proposals) == state.previousDiff
+            let changeSimilarity = state.previousProposals.map { RuntimeRepair.changeSimilarity(proposals, $0) }
+            let planSimilarity = state.previousPlan.map { RequirementCoverage.planSimilarity(plan, $0) }
+            if state.previousProposals != nil {
                 record.append("replanSimilarities", ["attempt": attempt,
                     "changeSimilarity": changeSimilarity ?? -1, "planSimilarity": planSimilarity ?? -1,
                     "exactRepeat": exactRepeat] as [String: Any]); try record.save()
             }
-            let nearRepeat = previousProposals.map { RuntimeRepair.isNearDuplicate(proposals, $0) } ?? false
+            let nearRepeat = state.previousProposals.map { RuntimeRepair.isNearDuplicate(proposals, $0) } ?? false
             // Plan similarity alone never blocks: a substantively identical plan can still
             // carry a genuine small fix (2026-12-19 s-117 remeasure: plan 0.92 / change 0.98
             // blocked attempt 2 and the task died on execution budget). It is recorded above
             // and named in the observation when the change itself is a repeat.
             if exactRepeat || nearRepeat {
-                if attempt == 2, budget.consume(.repeatedReplan) {
+                if attempt == 2, state.budget.consume(.repeatedReplan) {
                     record.append("recoveryActions", "repeatedReplan"); try record.save()
                     let observation = "Your replan reproduced the rejected change"
                         + (exactRepeat ? " exactly" : " in substance (change similarity "
@@ -225,14 +234,14 @@ package enum TaskOrchestrator {
                         + "change the approach there — which inputs are included/excluded, ordering or "
                         + "tie-breaking, a boundary, invalid/empty handling, or representation units. State "
                         + "in the plan which dimension changed."
-                    feedback = [feedback, runtimeFeedback, observation].compactMap { $0 }.joined(separator: "\n")
-                    runtimeFeedback = nil; runtimePlan = nil
+                    state.feedback = [state.feedback, state.runtimeFeedback, observation].compactMap { $0 }.joined(separator: "\n")
+                    state.runtimeFeedback = nil; state.runtimePlan = nil
                     try await ledger.end("propose", succeeded: false)
                     continue attempts
                 }
                 record["failureClass"] = "Repeated failure (replan reproduced the previous proposal)"
-                Self.label(attempt, repaired: false, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
-                try Self.fail("replanRepeated", Failure.scope, budget: budget, record: record); break attempts
+                Self.label(attempt, repaired: false, pass: false, budget: state.budget, runtimeFeedback: state.runtimeFeedback, record: record)
+                try Self.fail("replanRepeated", Failure.scope, budget: state.budget, record: record); break attempts
             }
             try await ledger.end("propose")
             var attemptRecord: [String: Any] = ["attempt": attempt,
@@ -259,9 +268,9 @@ package enum TaskOrchestrator {
                 attemptRecord["appliedBeforeFailure"] = before
                 attemptRecord["partialApply"] = !before.isEmpty && before.count < (observed?.files.count ?? 0)
                 record.append("attempts", attemptRecord)
-                Self.label(attempt, repaired: false, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
+                Self.label(attempt, repaired: false, pass: false, budget: state.budget, runtimeFeedback: state.runtimeFeedback, record: record)
                 let reverted = try? await tx.run(root: root, direction: .rollback)
-                try Self.fail("apply", error, rollback: reverted.map { $0.files.allSatisfy { $0.status == "unapplied" } ? "PASS" : "INCOMPLETE" } ?? "FAILED", budget: budget, record: record)
+                try Self.fail("apply", error, rollback: reverted.map { $0.files.allSatisfy { $0.status == "unapplied" } ? "PASS" : "INCOMPLETE" } ?? "FAILED", budget: state.budget, record: record)
                 break attempts
             }
             var repaired = false
@@ -280,19 +289,19 @@ package enum TaskOrchestrator {
                         record["failureClass"] = "Context / target selection / task design (read-only evidence must change)"
                     }
                     guard eligibility == .repairable else { throw BatchCompilerRepair.Stop.notRepairable(eligibility.rawValue) }
-                    guard budget.consume(attempt == 1 ? .compilerRepair : .replanCompilerRepair) else { throw BatchCompilerRepair.Stop.notRepairable("recoveryBudgetExhausted") }
+                    guard state.budget.consume(attempt == 1 ? .compilerRepair : .replanCompilerRepair) else { throw BatchCompilerRepair.Stop.notRepairable("recoveryBudgetExhausted") }
                     record.append("recoveryActions", "compilerRepair(attempt \(attempt))"); repaired = true; try record.save()
                     let repair = try await BatchCompilerRepair.attempt(root: root, output: dir, model: model,
                         objective: task.objective, firstPass: proposals, failure: failure, permitted: scope.editable,
                         protected: protected, maxEdits: task.maxEdits, maxLines: task.maxLines, editor: editor, transaction: repairTx,
-                        budget: &budget, record: record)
+                        budget: &state.budget, record: record)
                     record.increment("modelProposalCount")
                     changed += repair
                     attemptRecord["repairProposal"] = BatchProposalStage.savedResponse(in: dir.appendingPathComponent("repair-proposal")) ?? ""
                     if let again = try await BatchCompilerRepair.compile(isolated, evidence: isolation, root: root) {
                         attemptRecord["repairCompile"] = "FAIL"; attemptRecord["repairDiagnostics"] = BatchCompilerRepair.encode(again.diagnostics)
                         attemptRecord["sameFailureClassRecurred"] = again.failureClass == failure.failureClass
-                        changed += try await BatchCompilerRepair.followUps(after: again, isolated: isolated, evidence: isolation, root: root, output: dir, model: model, objective: task.objective, earlier: changed, permitted: scope.editable, protected: protected, maxEdits: task.maxEdits, maxLines: task.maxLines, editor: editor, budget: &budget, record: record,
+                        changed += try await BatchCompilerRepair.followUps(after: again, isolated: isolated, evidence: isolation, root: root, output: dir, model: model, objective: task.objective, earlier: changed, permitted: scope.editable, protected: protected, maxEdits: task.maxEdits, maxLines: task.maxLines, editor: editor, budget: &state.budget, record: record,
                             history: [CompilerRepair.attemptSummary(proposals: repair, diagnostics: again.diagnostics)])
                     }
                     attemptRecord["repairCompile"] = "PASS"
@@ -304,16 +313,16 @@ package enum TaskOrchestrator {
                     changed += try await BatchLeftoverStage.followUp(root: root, directory: dir, model: model,
                         objective: task.objective, changed: changed, permitted: scope.editable, protected: protected,
                         maxEdits: task.maxEdits, maxLines: task.maxLines, editor: editor, isolated: isolated,
-                        evidence: isolation, budget: &budget, record: record)
+                        evidence: isolation, budget: &state.budget, record: record)
                     changed += try await BatchPitfallStage.afterCallers(root: root, directory: dir, model: model,
                         objective: task.objective, changed: changed, permitted: scope.editable, protected: protected,
                         maxEdits: task.maxEdits, maxLines: task.maxLines, editor: editor, isolated: isolated,
-                        evidence: isolation, budget: &budget, record: record)
+                        evidence: isolation, budget: &state.budget, record: record)
                     var visibleTests: [String: String] = [:]
                     for path in task.protectedFiles where path.hasSuffix(".swift") && path.split(separator: "/").contains("Tests") {
                         visibleTests[path] = try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
                     }
-                    let risky = !(task.gatedChecks ?? false) || !RiskSignals.reasons(repaired: attempt > 1 || !budget.used.isEmpty,
+                    let risky = !(task.gatedChecks ?? false) || !RiskSignals.reasons(repaired: attempt > 1 || !state.budget.used.isEmpty,
                         mandatoryClauses: record["mandatoryClauseCount"] as? Int, objective: task.objective).isEmpty
                     // Examiner activation-value measurement (2026-12-19): a fixed, deterministic fraction of the
                     // gate-skipped group still runs the examiner for measurement only (LowRiskSampling), so the
@@ -336,7 +345,7 @@ package enum TaskOrchestrator {
                         changed += try await BatchExaminerStage.followUp(candidate: candidate, root: root, directory: dir,
                             model: model, objective: task.objective, originals: sourcesAtStart.filter { production.contains($0.key) }, visibleTests: visibleTests,
                             permitted: scope.editable, protected: protected, maxEdits: task.maxEdits, maxLines: task.maxLines,
-                            editor: editor, isolated: isolated, evidence: isolation, budget: &budget, record: record,
+                            editor: editor, isolated: isolated, evidence: isolation, budget: &state.budget, record: record,
                             reverificationEnabled: task.reverificationCheck ?? true)
                     }
                     if (task.exampleCheck ?? false) && risky {
@@ -356,39 +365,39 @@ package enum TaskOrchestrator {
                         "gateRelaxations": record["gateRelaxations"] ?? [Any](),
                         "recoveryActions": record["recoveryActions"] ?? [Any]()] as [String: Any]
                     attemptRecord["verification"] = "PASS"; record.append("attempts", attemptRecord)
-                    Self.label(attempt, repaired: repaired, pass: true, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
+                    Self.label(attempt, repaired: repaired, pass: true, budget: state.budget, runtimeFeedback: state.runtimeFeedback, record: record)
                     // Any recovery action means the result was recovered, never a first-pass success.
                     // Tests passing never finalizes: the independent Requirement Gate decides (BatchRequirementGate).
                     try BatchRequirementGate.open(record: record, output: output, key: key, objective: task.objective, clauses: clauses,
                         plan: plan, proposals: changed, protected: protected, builderModel: model,
-                        testsPassedResult: budget.used.isEmpty ? "HARNESS_PASS" : "HARNESS_RECOVERED_SUCCESS")
+                        testsPassedResult: state.budget.used.isEmpty ? "HARNESS_PASS" : "HARNESS_RECOVERED_SUCCESS")
                     record["modelResult"] = CanaryAcceptanceDecision.modelResult(testsPassed: true, independentSpecificationPassed: nil)
                     record["promotionEligible"] = false
-                    record["focusedTests"] = "isolated SwiftPM PASS"; record["recoveryBudgetUsed"] = budget.used.map(\.rawValue)
+                    record["focusedTests"] = "isolated SwiftPM PASS"; record["recoveryBudgetUsed"] = state.budget.used.map(\.rawValue)
                     try record.save(); try await ledger.end("requirementGate"); break attempts
                 case .verificationFailed(let verdict):
                     try await ledger.end("test", succeeded: false)
                     attemptRecord["verificationFailureClass"] = verdict.kind.rawValue
                     attemptRecord["verification"] = "FAIL (requirements not met; details withheld from model)"
                     record.append("attempts", attemptRecord)
-                    Self.label(attempt, repaired: repaired, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
+                    Self.label(attempt, repaired: repaired, pass: false, budget: state.budget, runtimeFeedback: state.runtimeFeedback, record: record)
                     let rolled = await Self.rollback(tx, repairTx, repairState, root: root)
                     guard rolled == "PASS" else {
-                        try Self.fail("verification", Failure.scope, rollback: rolled, budget: budget, record: record); break attempts
+                        try Self.fail("verification", Failure.scope, rollback: rolled, budget: state.budget, record: record); break attempts
                     }
                     Self.noteRollback(record, rolled)
-                    verificationFailures += 1
-                    if verdict.runtimeRepairEligible && verificationFailures == 1 && budget.consume(.runtimeRepair) {
-                        runtimePlan = plan
-                        runtimeFeedback = RuntimeRepair.feedback(verdict: verdict, diff: CompilerRepair.renderDiff(changed))
-                        previousDiff = RuntimeRepair.fingerprint(proposals); previousProposals = proposals; previousPlan = plan
+                    state.verificationFailures += 1
+                    if verdict.runtimeRepairEligible && state.verificationFailures == 1 && state.budget.consume(.runtimeRepair) {
+                        state.runtimePlan = plan
+                        state.runtimeFeedback = RuntimeRepair.feedback(verdict: verdict, diff: CompilerRepair.renderDiff(changed))
+                        state.previousDiff = RuntimeRepair.fingerprint(proposals); state.previousProposals = proposals; state.previousPlan = plan
                         record.append("recoveryActions", "runtimeRepair"); try record.save()
                         continue attempts
                     }
-                    if verdict.kind == .assertion, verificationFailures == 1, budget.consume(.requirementReplan) {
+                    if verdict.kind == .assertion, state.verificationFailures == 1, state.budget.consume(.requirementReplan) {
                         record.append("recoveryActions", "requirementReplan"); try record.save()
-                        feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
-                        previousDiff = RuntimeRepair.fingerprint(proposals); previousProposals = proposals; previousPlan = plan
+                        state.feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
+                        state.previousDiff = RuntimeRepair.fingerprint(proposals); state.previousProposals = proposals; state.previousPlan = plan
                         continue attempts
                     }
                     // Second verification failure earns one further attempt with boundary
@@ -398,28 +407,28 @@ package enum TaskOrchestrator {
                     // attempt was spent on a repeated replan, the second failure lands on
                     // attempt 3 and must not lose the follow-up (2026-12-17 s-37).
                     // Still abstract: no test names, assertions or expected values.
-                    guard verdict.kind == .assertion, verificationFailures == 2, budget.consume(.verificationFollowUp) else {
+                    guard verdict.kind == .assertion, state.verificationFailures == 2, state.budget.consume(.verificationFollowUp) else {
                         record["failureClass"] = "Verification (requirements not met)"
-                        try Self.fail("verification", Failure.scope, rollback: rolled, budget: budget, record: record); break attempts
+                        try Self.fail("verification", Failure.scope, rollback: rolled, budget: state.budget, record: record); break attempts
                     }
                     record.append("recoveryActions", "verificationFollowUp"); try record.save()
-                    feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
+                    state.feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
                         + " Before editing, enumerate for every requirement the boundary cases the objective "
                         + "states (just below, exactly at, and just above each bound; "
                         + "leading/trailing/empty/maximum/minimum positions), "
                         + "walk each case through your planned change, and fix every case whose result would differ."
-                    previousDiff = RuntimeRepair.fingerprint(proposals); previousProposals = proposals; previousPlan = plan
-                    runtimeFeedback = nil; runtimePlan = nil
+                    state.previousDiff = RuntimeRepair.fingerprint(proposals); state.previousProposals = proposals; state.previousPlan = plan
+                    state.runtimeFeedback = nil; state.runtimePlan = nil
                     continue attempts
                 }
             } catch {
                 record.append("attempts", attemptRecord)
-                Self.label(attempt, repaired: repaired, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
+                Self.label(attempt, repaired: repaired, pass: false, budget: state.budget, runtimeFeedback: state.runtimeFeedback, record: record)
                 let rolled = await Self.rollback(tx, repairTx, repairState, root: root)
                 // After a passing build, an exception comes from the test run itself (timeout / interruption).
                 let testStage = attemptRecord["isolatedBuild"] as? String == "PASS"
                 record["failureClass"] = record["failureClass"] ?? (testStage ? "Test execution did not finish (timeout or interruption)" : "Compile")
-                try Self.fail(testStage ? "testExecution" : "compile", error, rollback: rolled, budget: budget, record: record); break attempts
+                try Self.fail(testStage ? "testExecution" : "compile", error, rollback: rolled, budget: state.budget, record: record); break attempts
             }
         }
         record["modelUsage"] = InferenceEnvironment.shared.usage; try record.save()
