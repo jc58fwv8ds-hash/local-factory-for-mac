@@ -146,4 +146,22 @@ public enum SwiftDataRoundTripTestSynthesizer {
         let source = SwiftOutline(path: "", text: text)
         return Set(source.ranges(#"(\w+)\s*:"#).map { source.code.substring(with: $0.range(at: 1)) })
     }
+
+    /// The one piece of wiring between this generator and a real project's own build+test execution: writes the
+    /// synthesized source into the project's Tests folder. Nothing else is new — a `PBXFileSystemSynchronizedRootGroup`
+    /// project (the default Local Factory template, `AppleAppProjectTemplate.swift`) builds whatever lands in that
+    /// folder with no `.pbxproj` edit, and the existing, already-production `XcodeProjectValidationService` (wired
+    /// into `FileChangeAutopilot` via `LocalProjectValidationService`/`RecordedProjectValidationService`) already
+    /// builds the project and runs its test target on a Simulator whenever one exists — this function is what was
+    /// missing in between: turning the extracted `Plan` into a file that execution path will actually pick up.
+    /// Returns `false` (and writes nothing) rather than guess when `plan(testModule:modelSource:)` itself can't.
+    @discardableResult
+    public static func install(
+        modelSource: String, testModule: String, testsFolder: URL, fileName: String = "GeneratedRoundTripTests.swift"
+    ) throws -> Bool {
+        guard let plan = plan(testModule: testModule, modelSource: modelSource) else { return false }
+        try FileManager.default.createDirectory(at: testsFolder, withIntermediateDirectories: true)
+        try synthesize(plan).write(to: testsFolder.appendingPathComponent(fileName), atomically: true, encoding: .utf8)
+        return true
+    }
 }

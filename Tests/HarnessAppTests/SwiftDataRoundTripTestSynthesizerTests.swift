@@ -114,4 +114,38 @@ struct SwiftDataRoundTripTestSynthesizerTests {
         #expect(plan.mutations.map(\.method) == ["updateNote"])
         #expect(plan.mutations.first?.recordLabel == "plant" && plan.mutations.first?.property == "note")
     }
+
+    /// The missing wiring itself (2026-12-26, 監督 instruction "配線本体へ進めて"): `install` writes the generated
+    /// test into a real folder on disk — the one step that lets a project's own existing build+test execution path
+    /// (`XcodeProjectValidationService`, already wired into `FileChangeAutopilot`) pick it up with no further code.
+    @Test func installWritesTheSynthesizedTestIntoTheTestsFolder() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftDataRoundTripInstallTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let modelSource = """
+        @Model
+        final class Plant {
+            var name: String
+            var note: String = ""
+        }
+        final class Store {
+            var plants: [Plant] { [] }
+            func add(name: String) { let plant = Plant(); _ = plant }
+            func updateNote(plant: Plant, note: String) { plant.note = note }
+        }
+        """
+        let installed = try SwiftDataRoundTripTestSynthesizer.install(modelSource: modelSource, testModule: "App", testsFolder: folder)
+        #expect(installed)
+        let written = try String(contentsOf: folder.appendingPathComponent("GeneratedRoundTripTests.swift"), encoding: .utf8)
+        #expect(written.contains("@testable import App"))
+        #expect(written.contains("store.updateNote(plant: first, note:"))
+    }
+
+    /// When `plan(...)` itself can't extract the facts it needs, `install` writes nothing rather than guess.
+    @Test func installWritesNothingWhenThePlanCannotBeExtracted() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftDataRoundTripInstallTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let installed = try SwiftDataRoundTripTestSynthesizer.install(modelSource: "struct NotAModel {}", testModule: "App", testsFolder: folder)
+        #expect(!installed)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
 }

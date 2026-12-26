@@ -532,3 +532,40 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 **今回も実機Simulatorでの再検証はしていない**(根拠): 生成されるテストの構造(`count==2`・各`note`の一致)は、第14節で実機確認済みのものと文面上の値(「A」「B」等)が違うだけで、判定の仕組みは同一。欠陥1(一意制約による件数の潰れ)・欠陥3(contextの保存漏れ)はいずれも使う値の中身に依存しないため、同じ赤→緑が得られると判断した。単発観測で断定しないという指示との整合として、この判断の根拠(値が違うだけで判定ロジックは同一)をここに明記する。
 
 証拠: `swift build`成功。`swift test --filter SwiftDataRoundTripTestSynthesizer` 3/3成功(新規1件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま。`swift test`(デフォルトスイート)1055件・252suite成功。
+
+## 16. 配線本体: 生成したテストを実プロジェクトの既存実行経路へ渡す(2026-12-26、Local Factory未起動)
+
+監督指示(「既存の自動実行パイプライン（分離SwiftPM前提）と実iOSアプリ（Xcodeプロジェクト+Simulator）向け行動テスト実行経路の差分を実コードで確認し、最小配線を1つ実装して、専用Simulatorで赤→緑を実証すること」)を実施した。
+
+### 差分の実コード確認
+
+想定していた前提(「既存の自動実行パイプラインは分離SwiftPM前提」)を実コードで確認したところ、より正確には次のとおりだった:
+
+- `TaskOrchestrator`/`HarnessKernelPilot`(`IsolatedPackageExecution`を直接使う経路)は分離SwiftPMのみで、`ProjectValidating`自体を使わずXcode/Simulatorの能力を持たない。
+- 一方、生成アプリ全般を扱う本線の自動実行パイプライン(`FileChangeAutopilot`→`WorkspaceStore`の`FileChangeSession`→`RecordedProjectValidationService`→既定の`LocalProjectValidationService`)は、**すでに**Xcodeプロジェクトを自動検出し(`XcodeProjectValidationService.support(rootPath:)`が`.xcodeproj`/`.xcworkspace`を見つければSwiftPMより先にXcode経路を選ぶ、`LocalProjectValidationService.swift`)、ビルド成功後にテストターゲットがあれば実際にSimulatorを用意して`xcodebuild test`まで自動実行する(`XcodeProjectValidationService.swift`の`testCheck`、`LocalSimulatorService`でデバイスを用意)。
+- つまり「実iOSアプリのビルド・Simulatorでのテスト実行」の経路自体はすでに本線へ配線済みで、新規実装は不要だった。**実際に欠けていたのは、`SwiftDataRoundTripTestSynthesizer`が生成した行動テストのソースを、この既存経路が拾える場所(プロジェクトのTestsフォルダ)へ実際に書き込む一手順**だけだった(第14節・第15節はテスト文字列を生成・`Plan`を抽出するところまでで止まっており、ファイルへの書き出しは毎回手作業でコピーしていた)。
+
+### 実装した最小配線
+
+`Sources/HarnessCore/SwiftDataRoundTripTestSynthesizer.swift`に`install(modelSource:testModule:testsFolder:fileName:)`を追加。`plan(testModule:modelSource:)`で事実を抽出できなければ`false`を返し何も書かない(推測で書き出さない)。抽出できれば`synthesize(_:)`の出力をそのままTestsフォルダへ書き込む(`PBXFileSystemSynchronizedRootGroup`のため`.pbxproj`編集は不要、第14節で確認済みの前提をそのまま利用)。これ一つが今回の「最小配線」であり、それ以外(ビルド・Simulatorでのテスト実行そのもの)は既存の本番コード(`XcodeProjectValidationService`・`XcodeSimulatorValidationService`)をそのまま使う。
+
+単体テスト2件(新規、`Tests/HarnessAppTests/SwiftDataRoundTripTestSynthesizerTests.swift`): `installWritesTheSynthesizedTestIntoTheTestsFolder`(実際にファイルへ書き込まれ、中身が期待どおりであることを一時ディレクトリで確認)、`installWritesNothingWhenThePlanCannotBeExtracted`(抽出できない場合は何も書かずフォルダも作らないことを確認)。
+
+### 専用Simulatorでの赤→緑実証
+
+一時スクリプト(本コミットには含めない、`Tests/HarnessAppTests/ScratchWireProofTest.swift`として作業後に削除)で、`install(...)`を実際に呼び出して確認した:
+
+1. `after-redo-1a`の実`ShokubutsuMizuyariKanriSuru4`を`/tmp/wire-red`・`/tmp/wire-green`へ複製。`/tmp/wire-green`の`Plant.swift`のみ、前回確認済みの`plant-fix.diff`相当の修理(`.unique`を`id`へ、`add`が`Plant`を返す、`Store`がcontextを1つに統一)を適用。
+2. 両方の`Plant.swift`を実際に`install(modelSource:...)`へ渡し、`ShokubutsuMizuyariKanriSuru4Tests/GeneratedRoundTripTests.swift`が実際に書き出されることを確認(手でコピーしたのではなく、本番の`install`関数自身が書いた)。
+3. 専用Simulator`Claude Wire Proto Test`(`67F12932-9CB0-4B91-ADC6-4BBF5C9C2CB9`、作業後に削除)を新規作成・起動。`Local Factory iPhone`(`9DFE9950-49D5-4327-BFA6-4E13502635BA`)には一切触れていない(作業後`xcrun simctl list devices`で`Shutdown`のまま変化なしを確認)。
+4. 既存の本番`XcodeSimulatorValidationService(project:scheme:deviceID:artifacts:).validate(rootPath:)`を`/tmp/wire-red`に対して実行(新規コードではなく既存の本番コードをそのまま呼んだだけ) → **赤**: `xcodeTest succeeded=false`。生成テストの失敗内容は`store.plants.count == 2`が`false`(`count→1`)・`read1?.note == "1"`が`false`(`nil`)・`read2?.note == "2"`が`false`(`""`) — 第14節で実機確認済みの欠陥1(一意制約による件数の潰れ)・欠陥3(別contextへの不正insertによる保存漏れ、ログに`Illegal attempt to insert a model in to a different model context`と実際に出力)が、今回は人が書いたテストではなく生成・配線されたテストによって検出された。
+5. `xcrun simctl uninstall`で`/tmp/wire-red`のインストール分を削除してから(クリーン化、前回確立した手順どおり)、同じ`XcodeSimulatorValidationService`を`/tmp/wire-green`に対して実行 → **緑**: `xcodeTest succeeded=true`、生成テスト`twoRecordsEachKeepTheirOwnIdentityAndMutations()`合格。
+6. 一時テストファイル・複製・Simulatorはすべて作業後に削除。
+
+### 分かったこと
+
+- 本線パイプラインは「分離SwiftPM前提」ではなく、Xcodeプロジェクトを検出すればSimulatorでのテスト実行まですでに自動で行う設計だった(想定と異なっていた点として記録)。
+- 候補2(Factory自身が仕上げの行動テストを書く)の残りの限界だった「配線していない」は、生成・抽出(第14・15節)と実行(既存の`XcodeProjectValidationService`等)の間の、ファイル書き出しという一手順だけだったことを実コードで確認し、埋めた。
+- 今回の`install`はどのパイプラインからも呼ばれていない(配線の起点、つまり「いつ`install`を呼ぶか」の判断は今回の範囲外): あくまで生成されたテストが本線の既存実行経路に正しく拾われることを実証した、という段階。
+
+証拠: `swift build`成功。`swift test --filter SwiftDataRoundTripTestSynthesizer` 5/5成功(新規2件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま。`swift test`(デフォルトスイート)1057件・252suite成功。専用Simulator実行ログ(赤: `xcodeTest succeeded=false`・`count→1`・`note`2件とも不一致・`Illegal attempt to insert a model in to a different model context`の実際の出力、緑: `xcodeTest succeeded=true`)。作業用シミュレータ(`Claude Wire Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。
