@@ -491,3 +491,32 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 修正後の`PerCallContextDeleteCheck`の診断文は、今回Simulatorで実際に効果を確認した形(「`context`自身でfetchし直して削除」)だけを提案しており、未検証の直し方(「insertしてから削除」)は提案文から除いた。
 
 証拠: `swift build`成功。`swift test --filter "PerCallContextDeleteCheck|PerCallContextMutateCheck|PerCallContextRepairPathTests|DuplicateSwipeActionCheck|SwiftDataGuidance|AccessibilityGuidance"` 28/28成功。`sqlite3`での`PlantStore.store`直接確認(insertしてから削除→行が残存を確認、fetchし直してから削除→行が本当に消えたことを確認)。証拠フォルダ68件で2件検出・誤検知0件(一時テストファイル、本コミットには含めない)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま。`swift test`(デフォルトスイート)1052件・251suite成功(新規7件・2suite含む)。作業用シミュレータ(`Claude Delete Fix Test`)は検証後に削除し、Local Factoryが使う`Local Factory iPhone`シミュレータには一切触れていない。
+
+## 14. 第8節の限界への最小配線案: 原型実証(2026-12-26、Local Factory未起動)
+
+第8節(`候補2「Factory自身が仕上げのテストを書く」`)の限界は、「手で書いたテストを実機で走らせて効果を確認したプロトタイプで、Factoryの自動実行パイプラインへの配線はしていない(汎用のテスト合成機構は未実装)」だった。監督指示により、広い実装に入る前に、**テスト生成そのものを機械的に行える**ことだけを、証拠フォルダの複製で原型実証した。
+
+### 設計(最小配線案)
+
+`Sources/HarnessCore/SwiftDataRoundTripTestSynthesizer.swift`(新規、プロトタイプ、自動実行パイプラインへの配線はまだしていない)。小さな構造体`Plan`(モデル型の作成メソッド名・引数、識別用プロパティ、変更メソッド名・引数・プロパティ、読み込みプロパティ)を受け取り、XCTest/Swift Testingのソース文字列を生成する`synthesize(_:)`だけを持つ。生成するテストは「2件作る→識別用プロパティで引き直す→全変更メソッドを1件ずつ別の値で適用→読み直す→件数が2件のまま・各変更が正しいレコードに付いているか」という、`candidate2-demo`の手書きテスト`TwoRecordIdentityDemoTests.swift`と同じ形を、`Plan`から機械的に組み立てる。
+
+`Plan`の各フィールドは、本番配線時には既存の検出器がすでに読み取っている事実と同じもの: モデル型とその兄弟`Store`型は`NewRecordIdentityCheck`、引数としてモデル型を受け取る変更メソッドの名前・パラメータ名は`PerCallContextMutateCheck`/`PerCallContextDeleteCheck`がすでに抽出している(危険な形を探すのに使っている同じ抽出)。今回は`Plant.swift`を読んで`Plan`を手で埋めており、「事実を自動抽出する部分」は未実装(次の最小工程の候補、下記)。
+
+### 原型実証
+
+1. `~/local-factory-evidence-20261224/accept/after-redo-1a`(①1a/1bの実インシデント、欠陥1・2・3とも未修理)を`/tmp`へ複製。
+2. `Plant.swift`/`Store`/`add`/`updateNote`の実際の名前・引数から`Plan`を組み立て、`synthesize(_:)`でテストソースを生成(手で書いたのではなく、`Plan`から機械的に出力)。
+3. 生成したファイルを複製先の`ShokubutsuMizuyariKanriSuru4Tests/`へそのまま配置(このXcodeプロジェクトは`PBXFileSystemSynchronizedRootGroup`のため、フォルダに置くだけでビルド対象になる)。
+4. 専用Simulator(`Claude Synth Proto Test`、検証後削除)でビルド・実行 → **赤(検出)**: `store.plants.count == 2`・`note`2件とも失敗。`candidate2-demo`の手書きテストの段階1と同じ失敗内容。
+5. `plant-fix.diff`相当の修理(`.unique`を`id`へ、`add`が`Plant`を返す、`Store`がcontextを1つに統一)を複製へ適用し、アプリをクリーン再インストール(キャッシュされた壊れたデータを消すため──`candidate2-demo`自身が記録していた注意点どおり)。
+6. 同じ生成テストを再実行 → **緑(合格)**。
+
+生成テストの出力文字列は`Tests/HarnessAppTests/SwiftDataRoundTripTestSynthesizerTests.swift`(新規、2件)で固定し、Simulator実行を毎回繰り返さなくても再現できるようにした。
+
+### 分かったこと・次の最小工程の候補
+
+- **テスト生成自体は機械的にできることを実証した**: `Plan`という小さな構造体さえ埋まれば、赤→緑を正しく判定する行動テストを、手で1行ずつ書かずに生成できる。
+- **残る最小工程は「`Plan`を埋める部分」の自動抽出**: `NewRecordIdentityCheck`/`PerCallContextMutateCheck`/`PerCallContextDeleteCheck`がすでに持っている抽出ロジック(モデル型・Store型・変更メソッドの名前とパラメータ)を再利用して`Plan`を自動的に組み立てる関数を書けば、人が読んで埋める手順が無くなる。今回はこの自動抽出は実装していない(広い実装に入る前の原型実証という指示の範囲外のため)。
+- **パイプラインへの配線はさらに別の工程**: 既存の自動実行パイプライン(`BatchExaminerStage`等)は分離SwiftPMビルドを使っており、今回のような実iOSアプリ(Xcodeプロジェクト+Simulator)の行動テストはそれとは別の実行経路が要る。`BatchCompilerRepair`のisolated buildパターンとは異なる、Simulatorビルド・インストール・クリーン化を含む新しい実行経路の設計が、配線の本体になる。
+
+証拠: 生成テストの実機Simulator結果(赤: `count==2`失敗+`note`2件失敗、修理後クリーン再インストールで緑)。`swift build`成功。`swift test --filter SwiftDataRoundTripTestSynthesizer` 2/2成功。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま。`swift test`(デフォルトスイート)1054件・252suite成功(新規2件・1suite含む)。作業用シミュレータ(`Claude Synth Proto Test`)は検証後に削除し、Local Factoryが使う`Local Factory iPhone`シミュレータには一切触れていない。
