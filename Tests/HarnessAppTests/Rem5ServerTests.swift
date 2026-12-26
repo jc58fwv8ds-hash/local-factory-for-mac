@@ -34,8 +34,8 @@ struct Rem5ServerTests {
         let body = try #require(try JSONSerialization.jsonObject(with: InferencePayloadEncoder.body(for: request)) as? [String: Any])
         #expect(body["response_format"] != nil)
         let kwargs = try #require(body["chat_template_kwargs"] as? [String: Any])
-        #expect(kwargs["enable_thinking"] as? Bool == false)
         #expect(kwargs["reasoning_effort"] as? String == "low")
+        #expect(kwargs["enable_thinking"] == nil, "Qwen4's own chat template raises on enable_thinking+reasoning_effort together")
         #expect(LocalInferenceService.rem5ChatURL == "http://127.0.0.1:\(Rem5Server.port)/v1/chat/completions")
     }
 

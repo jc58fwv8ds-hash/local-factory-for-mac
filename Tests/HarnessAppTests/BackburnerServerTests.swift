@@ -35,8 +35,8 @@ struct BackburnerServerTests {
         let json = try #require(try JSONSerialization.jsonObject(with: InferencePayloadEncoder.body(for: request)) as? [String: Any])
         #expect(json["max_tokens"] as? Int == request.maximumOutputTokens)
         let kwargs = try #require(json["chat_template_kwargs"] as? [String: Any])
-        #expect(kwargs["enable_thinking"] as? Bool == false)
         #expect(kwargs["reasoning_effort"] as? String == "low")
+        #expect(kwargs["enable_thinking"] == nil, "Qwen4's own chat template raises on enable_thinking+reasoning_effort together")
         #expect(LocalInferenceService.backburnerChatURL == "http://127.0.0.1:8080/v1/chat/completions")
     }
 

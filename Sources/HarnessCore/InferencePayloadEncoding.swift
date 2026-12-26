@@ -155,18 +155,21 @@ private struct OpenAIInferencePayload: Encodable {
     }
 }
 
-/// Same as Ollama's `think: false`: llama-server chat templates (e.g. Qwen) otherwise emit reasoning first,
-/// which can consume a whole small output budget (the pre/post-task health probe's 64 tokens, confirmed
-/// directly against Glimmer 1.5 2026-12-27: `content` stayed empty at full reasoning effort, filled correctly
-/// once `reasoning_effort` was added) before any `content` appears. `reasoning_effort` is Glimmer's own
-/// equivalent knob (no `enable_thinking` of its own); harmless to send both — a server that does not recognize
-/// either field ignores it.
+/// llama-server chat templates (e.g. Qwen, Glimmer) otherwise emit reasoning first, which can consume a whole
+/// small output budget (the pre/post-task health probe's 64 tokens) before any `content` appears. `reasoning_effort`
+/// is read by both Qwen's and Glimmer's templates and reduces (does not fully silence) reasoning on each.
+/// **Do not also send `enable_thinking`**: confirmed live 2026-12-27 that Qwen4's own template raises a hard
+/// Jinja exception ("Conflicting thinking settings: enable_thinking=false with reasoning_effort=low") when both
+/// are present together, which the server turns into an HTTP 500 — every real Qwen4 request failed this way from
+/// the `reasoning_effort` field being added (2026-12-26) until this fix, including the realistic17 production
+/// batch (all 10 tasks: `ENVIRONMENT_INVALID`/`noGeneration`, since the server never returns a body to read from).
+/// `enable_thinking: false` alone fully silences Qwen4's reasoning (0 chars); `reasoning_effort: "low"` alone
+/// only reduces it (confirmed ~44-276 chars on short/medium prompts, well within health-probe and task budgets)
+/// — an accepted, measured trade-off to keep one field that both model families' templates accept together.
 private struct ChatTemplateKwargs: Encodable {
-    let enableThinking = false
     let reasoningEffort = "low"
 
     enum CodingKeys: String, CodingKey {
-        case enableThinking = "enable_thinking"
         case reasoningEffort = "reasoning_effort"
     }
 }
