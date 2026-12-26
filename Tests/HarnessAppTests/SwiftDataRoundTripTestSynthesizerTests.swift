@@ -12,7 +12,7 @@ import Testing
 struct SwiftDataRoundTripTestSynthesizerTests {
     @Test func theRealPlantStorePlanProducesTheExpectedSource() {
         let plan = SwiftDataRoundTripTestSynthesizer.Plan(
-            testModule: "ShokubutsuMizuyariKanriSuru4", storeType: "Store", creationMethod: "add",
+            testModule: "ShokubutsuMizuyariKanriSuru4", modelType: "Plant", storeType: "Store", creationMethod: "add",
             firstRecordArguments: [("name", "\"バジル\""), ("interval", "3")],
             secondRecordArguments: [("name", "\"モンステラ\""), ("interval", "7")],
             identifyingProperty: "name", firstRecordIdentity: "\"バジル\"", secondRecordIdentity: "\"モンステラ\"",
@@ -35,7 +35,7 @@ struct SwiftDataRoundTripTestSynthesizerTests {
     /// is exactly one mutation method, the real `Plant`/`Store` evidence's own shape with `water` and `updateNote`.
     @Test func multipleMutationsAreEachAppliedToBothRecords() {
         let plan = SwiftDataRoundTripTestSynthesizer.Plan(
-            testModule: "App", storeType: "Store", creationMethod: "add",
+            testModule: "App", modelType: "Item", storeType: "Store", creationMethod: "add",
             firstRecordArguments: [("name", "\"A\"")], secondRecordArguments: [("name", "\"B\"")],
             identifyingProperty: "name", firstRecordIdentity: "\"A\"", secondRecordIdentity: "\"B\"",
             readProperty: "items",
@@ -203,11 +203,130 @@ struct SwiftDataRoundTripTestSynthesizerTests {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftDataInstallIfSafeTest-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try "@Test func twoRecordsEachKeepTheirOwnIdentityAndMutations() {}\n".write(
+        try "@Test func twoRecordsEachKeepTheirOwnIdentityAndMutationsForPlant() {}\n".write(
             to: folder.appendingPathComponent("HandWrittenTests.swift"), atomically: true, encoding: .utf8
         )
         let installed = try SwiftDataRoundTripTestSynthesizer.installIfSafe(modelSource: Self.modelSource, testModule: "App", testsFolder: folder)
         #expect(!installed)
         #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("GeneratedRoundTripTests.swift").path))
+    }
+
+    // MARK: - Multiple @Model types (2026-12-26, 監督 instruction「複数@Model型がある場合の扱い」)
+    //
+    // No real project in the 68-project evidence corpus has more than one genuinely distinct `@Model` type — every
+    // "multiple @Model" hit there is the same, single known artifact (a duplicate project folder, misspelled
+    // "ShokubutsuMizuyariKanriSuri4" next to the real "...Suru4", byte-identical `diff`, confirmed directly) rather
+    // than a second real model. These tests therefore validate the generalization against hand-built fixtures, not
+    // real evidence; `RESULTS.md` section 18 records this explicitly.
+
+    private static let twoModelsSharedStore = """
+    @Model
+    final class Plant {
+        var name: String
+        var note: String = ""
+    }
+    @Model
+    final class Task {
+        var title: String
+        var detail: String = ""
+    }
+    final class Store {
+        var plants: [Plant] { [] }
+        var tasks: [Task] { [] }
+        func addPlant(name: String) { let plant = Plant(); _ = plant }
+        func updateNote(plant: Plant, note: String) { plant.note = note }
+        func addTask(title: String) { let task = Task(); _ = task }
+        func updateDetail(task: Task, detail: String) { task.detail = detail }
+    }
+    """
+
+    private static let twoModelsSeparateStores = """
+    @Model
+    final class Plant {
+        var name: String
+        var note: String = ""
+    }
+    @Model
+    final class Task {
+        var title: String
+        var detail: String = ""
+    }
+    final class PlantStore {
+        var plants: [Plant] { [] }
+        func add(name: String) { let plant = Plant(); _ = plant }
+        func updateNote(plant: Plant, note: String) { plant.note = note }
+    }
+    final class TaskStore {
+        var tasks: [Task] { [] }
+        func add(title: String) { let task = Task(); _ = task }
+        func updateDetail(task: Task, detail: String) { task.detail = detail }
+    }
+    """
+
+    /// `plan(...)` (the single-model, pre-existing entry point) is unchanged: still exactly the first model found,
+    /// whether or not the source happens to declare more than one — the single-type path is not broken.
+    @Test func planStillReturnsOnlyTheFirstModelUnchanged() throws {
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: Self.twoModelsSharedStore))
+        #expect(plan.modelType == "Plant")
+    }
+
+    /// Two models sharing one store both resolve, each to its own plan and its own generated function name.
+    @Test func plansCoverBothModelsWhenTheyShareOneStore() {
+        let plans = SwiftDataRoundTripTestSynthesizer.plans(testModule: "App", modelSource: Self.twoModelsSharedStore)
+        #expect(Set(plans.map(\.modelType)) == ["Plant", "Task"])
+        for plan in plans {
+            let text = SwiftDataRoundTripTestSynthesizer.synthesize(plan)
+            #expect(text.contains("@Test func twoRecordsEachKeepTheirOwnIdentityAndMutationsFor\(plan.modelType)()"))
+        }
+    }
+
+    /// Two models with two separate, dedicated stores also both resolve — the store search is not "the first
+    /// non-model class found", it is "the first one that actually has this model's own read property".
+    @Test func plansCoverBothModelsWithTheirOwnSeparateStores() {
+        let plans = SwiftDataRoundTripTestSynthesizer.plans(testModule: "App", modelSource: Self.twoModelsSeparateStores)
+        #expect(Set(plans.map(\.modelType)) == ["Plant", "Task"])
+        #expect(plans.first(where: { $0.modelType == "Plant" })?.storeType == "PlantStore")
+        #expect(plans.first(where: { $0.modelType == "Task" })?.storeType == "TaskStore")
+    }
+
+    /// `installAllIfSafe` writes one distinct, non-colliding file per model, each with the matching generated
+    /// function name — proof the file/function naming actually avoids the collision multiple models could cause.
+    @Test func installAllIfSafeWritesOneFilePerModelWithNoCollision() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftDataInstallAllTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let installed = try SwiftDataRoundTripTestSynthesizer.installAllIfSafe(modelSource: Self.twoModelsSharedStore, testModule: "App", testsFolder: folder)
+        #expect(Set(installed) == ["Plant", "Task"])
+        let plantText = try String(contentsOf: folder.appendingPathComponent("GeneratedPlantRoundTripTests.swift"), encoding: .utf8)
+        let taskText = try String(contentsOf: folder.appendingPathComponent("GeneratedTaskRoundTripTests.swift"), encoding: .utf8)
+        #expect(plantText.contains("twoRecordsEachKeepTheirOwnIdentityAndMutationsForPlant"))
+        #expect(taskText.contains("twoRecordsEachKeepTheirOwnIdentityAndMutationsForTask"))
+    }
+
+    /// A model whose shape can't be resolved is left out without blocking the model that can be (fail-closed per
+    /// model, not all-or-nothing) — `Broken` has no creation method building it locally, so it is skipped.
+    @Test func installAllIfSafeSkipsOnlyTheModelItCannotResolve() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftDataInstallAllTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let text = """
+        @Model
+        final class Plant {
+            var name: String
+            var note: String = ""
+        }
+        @Model
+        final class Broken {
+            var name: String
+        }
+        final class Store {
+            var plants: [Plant] { [] }
+            var brokens: [Broken] { [] }
+            func addPlant(name: String) { let plant = Plant(); _ = plant }
+            func updateNote(plant: Plant, note: String) { plant.note = note }
+        }
+        """
+        let installed = try SwiftDataRoundTripTestSynthesizer.installAllIfSafe(modelSource: text, testModule: "App", testsFolder: folder)
+        #expect(installed == ["Plant"])
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("GeneratedPlantRoundTripTests.swift").path))
+        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("GeneratedBrokenRoundTripTests.swift").path))
     }
 }

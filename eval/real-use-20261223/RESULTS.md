@@ -608,3 +608,46 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 - 今回の配線は検証が走るたびに毎回試みられる(`@Model`ファイルが見つかる限り)。毎回書き直すこと自体の是非(キャッシュすべきか等)は今回の範囲外。
 
 証拠: `swift build`成功。`swift test --filter "SwiftDataRoundTripTestSynthesizer|SwiftDataGeneratedTestWiring"` 14/14成功(新規9件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`ProjectValidationSession.swift`126行、`SwiftDataGeneratedTestWiring.swift`36行、`SwiftDataRoundTripTestSynthesizer.swift`200行、いずれも350行制限内)。`swift test`(デフォルトスイート)1066件・253suite成功。専用Simulator実行ログ(赤: `xcodeTest succeeded=false`・前回と同じ失敗内容、緑: `xcodeTest succeeded=true`)。作業用シミュレータ(`Claude Wire2 Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。
+
+## 18. 複数@Model型がある場合の扱い(2026-12-26、Local Factory未起動)
+
+監督指示(「可能なら全@Model型を生成テストでカバー、技術的に全カバーできない場合はフェイルクローズドにして理由を明記、単一型の既存経路を壊さないこと」)を実施した。
+
+### 実プロジェクト複製での事前調査: 実例は無かった
+
+着手前に、証拠フォルダ68件(`/tmp/real_project_roots.txt`)全件を`@Model`の出現数で再走査した。4件で2件以上の`@Model`がヒットしたが、それぞれのファイルパスを確認したところ、全て同一の既知の現象だった: `ShokubutsuMizuyariKanriSuru4`と、スペルミスのある重複フォルダ`ShokubutsuMizuyariKanriSuri4`(`Suru4`ではなく`Suri4`)の下に、**同一内容の`Plant.swift`がバイト単位で重複して存在していた**(`diff`で実際に差分ゼロを確認)。つまり68件の実証拠には、本当に異なる2つ目の`@Model`型を持つ実例は1件も無かった(単発観測で断定しないため、`diff`で直接確認済み)。このため、今回の一般化は実証拠ではなく、手で組み立てた合成フィクスチャで検証した(下記、単体テストと専用Simulator実証の両方)。この事実は正直に記録しておく: 「全@Model型をカバーする」設計が実際に効く実例は、今のところ証拠フォルダには存在しない。
+
+### 技術的な全カバーの可否: 可能、実装した
+
+`SwiftDataRoundTripTestSynthesizer`を一般化した:
+
+- `Plan`に`modelType`を追加(生成する関数名・ファイル名を型ごとに一意にするためだけに使う)。
+- `plan(testModule:modelSource:)`(既存、単一型用)はそのまま維持し、内部で新設の`plans(testModule:modelSource:) -> [Plan]`の最初の要素を返すだけにした。**単一型の既存経路は変更していない**(同じ入力に対して同じ`Plan`を返すことを既存テストで確認継続)。
+- `plans(...)`: ソース中の全`@Model final class`を見つけ、1つずつ独立に解決する。各モデルについて、全ての(モデル型以外の)`final class`を順に候補として試し、「このモデル型の`var X: [ModelType]`読み込みプロパティを実際に持つ最初のクラス」をそのモデルの store として採用する。これにより、(a) 複数モデルが1つの store を共有する形、(b) 各モデルが自分専用の store を持つ形、のどちらも正しく解決できる(単体テストで両方を確認)。解決できないモデル(作成・変更メソッドの形が合わない等)は、そのモデルだけ結果から外れる(そのモデル単体がフェイルクローズド。他の解決できたモデルは影響を受けない)。
+- `synthesize(_:)`の生成関数名を`twoRecordsEachKeepTheirOwnIdentityAndMutationsFor\(modelType)`に変更(型ごとに一意)。
+- `installAllIfSafe(modelSource:testModule:testsFolder:)`(新規): `plans(...)`の全要素を、型ごとに別ファイル(`Generated\(modelType)RoundTripTests.swift`)として、既存の`installIfSafe`と同じ2つのガード(同名ユーザーファイル保護・関数名重複回避)を型ごとに適用しながら書き込む。解決できたモデル型名の配列を返す。既存の単一型用`install`/`installIfSafe`(固定ファイル名)はシグネチャ・既定動作とも変更していない。
+
+`Sources/HarnessApp/SwiftDataGeneratedTestWiring.swift`も一般化: アプリソースフォルダ内で`@Model`を含む**全ての**`.swift`ファイル(1つではなく)を走査し、各ファイルに対して`installAllIfSafe`を呼ぶ。これにより、同じファイル内の複数モデルと、別ファイルに分かれた複数モデルの両方をカバーする。
+
+### 単体テスト(新規15件)
+
+`SwiftDataRoundTripTestSynthesizerTests.swift`に6件追加: 単一型の`plan(...)`が複数`@Model`がある入力でも最初の1件だけを返すことに変化がないことの確認、store共有型・store別型それぞれで両モデルが解決できることの確認、`installAllIfSafe`が型ごとに別ファイル・別関数名で衝突なく書くことの確認、解決できないモデル(`Broken`、作成メソッドの形が合わない)が他方(`Plant`)を巻き込まずそのモデルだけ除外されることの確認。
+
+`SwiftDataGeneratedTestWiringTests.swift`: 既存5件のファイル名期待値を新しい型別ファイル名(`GeneratedPlantRoundTripTests.swift`)へ更新(単一型経路自体の挙動は変えていない、ファイル名が型を含むようになっただけ)。新規1件: 別ファイルに分かれた2つのモデルが、実際の配線呼び出し経由で両方とも別ファイルとしてインストールされることを確認。
+
+### 実プロジェクト複製での赤→緑実証(合成フィクスチャによる第2モデル追加)
+
+実証拠に本当の複数モデル例が無いため、`after-redo-1a`の実`ShokubutsuMizuyariKanriSuru4`を複製し、実在する`Plant`/`Store`はそのまま残し、**合成の第2モデル**(`WateringTask`/`TaskStore`、`Plant`/`Store`と全く同じ欠陥クラス: 自前`ModelContext`を使い回さず毎回作る形)を`Models/Task.swift`として追加した(赤=両方未修理、緑=両方とも前回確認済みの修理パターンを適用)。
+
+一時スクリプト(本コミットには含めない、作業後に削除)で実際の`SwiftDataGeneratedTestWiring.attempt(...)`を呼び出し、両モデルの生成テストファイルが実際に書き出されることを確認した上で、専用Simulator`Claude Wire3 Proto Test`(作業後に削除、`Local Factory iPhone`には触れていない)で実行:
+
+- **赤**: 両方のテストが独立して失敗。`twoRecordsEachKeepTheirOwnIdentityAndMutationsForPlant()`(`count→1`・`note`不一致)と`twoRecordsEachKeepTheirOwnIdentityAndMutationsForWateringTask()`(`Illegal attempt to insert a model in to a different model context`の実際の出力・`memo`不一致)の両方が、互いに独立した失敗として報告された(関数名の衝突が無いことも同時に確認)。
+- **緑**(クリーンアンインストール後): 両方のテストが独立して合格。
+
+### 分かったこと
+
+- 技術的には全`@Model`型のカバーは可能で、実装・実証した。ただし実証拠にはこの一般化が本当に効く実例が存在しないため、合成フィクスチャでの検証に留まる(上記で明記)。
+- フェイルクローズドの粒度は「モデル単位」にした: 1つのモデルが解決できなくても、他の解決できるモデルの生成は妨げない。プロジェクト全体を諦める(全か無か)設計は採らなかった。これは「可能なら全@Model型をカバー」という指示の趣旨(できる所まではやる)に沿う判断。
+- 単一型の既存経路(`plan`/`install`/`installIfSafe`の各シグネチャと既定動作)は一切変更しておらず、既存の単体テストは無修正のまま全て通った。
+
+証拠: `swift build`成功。`swift test --filter "SwiftDataRoundTripTestSynthesizer|SwiftDataGeneratedTestWiring"` 20/20成功(新規6件・新規1件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`SwiftDataRoundTripTestSynthesizer.swift`245行、`SwiftDataGeneratedTestWiring.swift`43行、いずれも350行制限内)。`swift test`(デフォルトスイート)1072件・253suite成功。証拠フォルダ68件の`@Model`再走査結果(複数ヒット4件は全て同一の重複フォルダ現象、`diff`で差分ゼロを確認、真の複数モデル実例は0件)。専用Simulator実行ログ(赤: 2モデルとも独立して失敗・`Illegal attempt to insert a model in to a different model context`の実際の出力、緑: 2モデルとも独立して合格)。作業用シミュレータ(`Claude Wire3 Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。

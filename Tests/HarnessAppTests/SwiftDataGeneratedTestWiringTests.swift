@@ -35,7 +35,7 @@ import HarnessCore
         SwiftDataGeneratedTestWiring.attempt(
             rootPath: root.path, support: ProjectValidationSupport(system: .xcode, containerName: "App.xcodeproj")
         )
-        #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("AppTests/GeneratedRoundTripTests.swift").path))
+        #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("AppTests/GeneratedPlantRoundTripTests.swift").path))
     }
 
     @Test func aSwiftPackageProjectIsLeftAlone() throws {
@@ -65,18 +65,45 @@ import HarnessCore
     }
 
     /// A real, user-authored test file with the generator's exact target filename is never overwritten by the
-    /// wiring either — the same guard `installIfSafe` already has, exercised through the real call path.
+    /// wiring either — the same guard `installAllIfSafe` already has, exercised through the real call path.
     @Test func existingUserTestsWithTheSameNameAreNeverOverwrittenThroughTheWiring() throws {
         let root = try project()
         defer { try? FileManager.default.removeItem(at: root) }
         let testsFolder = root.appendingPathComponent("AppTests")
         try FileManager.default.createDirectory(at: testsFolder, withIntermediateDirectories: true)
         let userOwn = "// hand-written\n@Test func myOwnTest() {}\n"
-        try userOwn.write(to: testsFolder.appendingPathComponent("GeneratedRoundTripTests.swift"), atomically: true, encoding: .utf8)
+        try userOwn.write(to: testsFolder.appendingPathComponent("GeneratedPlantRoundTripTests.swift"), atomically: true, encoding: .utf8)
         SwiftDataGeneratedTestWiring.attempt(
             rootPath: root.path, support: ProjectValidationSupport(system: .xcode, containerName: "App.xcodeproj")
         )
-        let unchanged = try String(contentsOf: testsFolder.appendingPathComponent("GeneratedRoundTripTests.swift"), encoding: .utf8)
+        let unchanged = try String(contentsOf: testsFolder.appendingPathComponent("GeneratedPlantRoundTripTests.swift"), encoding: .utf8)
         #expect(unchanged == userOwn)
+    }
+
+    /// Two `@Model` types declared in two *different* files under the app folder both get their own generated test
+    /// through the real wiring call (2026-12-26, 監督 instruction「複数@Model型がある場合の扱い」) — not just the
+    /// first model file found.
+    @Test func modelsInTwoDifferentFilesBothGetTheirOwnGeneratedTestThroughTheWiring() throws {
+        let root = try project()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let app = root.appendingPathComponent("App")
+        let secondModelSource = """
+        @Model
+        final class Task {
+            var title: String
+            var detail: String = ""
+        }
+        final class TaskStore {
+            var tasks: [Task] { [] }
+            func add(title: String) { let task = Task(); _ = task }
+            func updateDetail(task: Task, detail: String) { task.detail = detail }
+        }
+        """
+        try secondModelSource.write(to: app.appendingPathComponent("Task.swift"), atomically: true, encoding: .utf8)
+        SwiftDataGeneratedTestWiring.attempt(
+            rootPath: root.path, support: ProjectValidationSupport(system: .xcode, containerName: "App.xcodeproj")
+        )
+        #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("AppTests/GeneratedPlantRoundTripTests.swift").path))
+        #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("AppTests/GeneratedTaskRoundTripTests.swift").path))
     }
 }
