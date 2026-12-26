@@ -1,0 +1,29 @@
+{
+  "id": "s-176",
+  "objective": "文章の中から、一番長い回文(前から読んでも後ろから読んでも同じになる続き)を探す関数を直してください。同じ長さの回文が複数あるときは、一番早く始まるものを返すようにしてください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"PalindromeKit\",\n    targets: [\n        .target(name: \"PalindromeKit\"),\n        .testTarget(name: \"PalindromeKitTests\", dependencies: [\"PalindromeKit\"])\n    ]\n)\n",
+    "Sources/PalindromeKit/PalindromeFinder.swift": "import Foundation\n\n/// Finds the longest palindromic run inside a piece of text (e.g. highlighting a mirrored substring in a\n/// log viewer). A palindrome reads the same forwards and backwards.\npublic enum PalindromeFinder {\n    public static func longestPalindrome(in text: String) -> String {\n        let chars = Array(text)\n        guard !chars.isEmpty else { return \"\" }\n        var bestStart = 0\n        var bestLength = 1\n        for i in 0..<chars.count {\n            var l = i, r = i\n            while l >= 0, r < chars.count, chars[l] == chars[r] {\n                l -= 1\n                r += 1\n            }\n            let length = r - l - 1\n            if length > bestLength {\n                bestLength = length\n                bestStart = l + 1\n            }\n        }\n        return String(chars[bestStart..<(bestStart + bestLength)])\n    }\n}\n",
+    "Tests/PalindromeKitTests/PalindromeAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import PalindromeKit\n\n@Suite struct PalindromeAcceptanceTests {\n    @Test func evenLengthPalindromeIsFound() {\n        #expect(PalindromeFinder.longestPalindrome(in: \"abba\") == \"abba\")\n    }\n\n    @Test func longestAmongSeveralIsPicked() {\n        #expect(PalindromeFinder.longestPalindrome(in: \"xxabccbayy\") == \"abccba\")\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PalindromeKitTests/PalindromeAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 20,
+  "reference": {
+    "Sources/PalindromeKit/PalindromeFinder.swift": "import Foundation\n\n/// Finds the longest palindromic run inside a piece of text (e.g. highlighting a mirrored substring in a\n/// log viewer). A palindrome reads the same forwards and backwards.\npublic enum PalindromeFinder {\n    public static func longestPalindrome(in text: String) -> String {\n        let chars = Array(text)\n        guard !chars.isEmpty else { return \"\" }\n        var bestStart = 0\n        var bestLength = 1\n        func expand(_ left: Int, _ right: Int) {\n            var l = left, r = right\n            while l >= 0, r < chars.count, chars[l] == chars[r] {\n                l -= 1\n                r += 1\n            }\n            let length = r - l - 1\n            if length > bestLength {\n                bestLength = length\n                bestStart = l + 1\n            }\n        }\n        for i in 0..<chars.count {\n            expand(i, i)\n            expand(i, i + 1)\n        }\n        return String(chars[bestStart..<(bestStart + bestLength)])\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/PalindromeKitTests/PalindromeHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import PalindromeKit\n\n@Suite struct PalindromeHoldoutTests {\n    @Test func tieBreaksToTheEarliestStart() {\n        // \"aa\" (start 0) and \"bb\" (start 4) are both length 2; earliest must win.\n        #expect(PalindromeFinder.longestPalindrome(in: \"aaxybb\") == \"aa\")\n    }\n\n    @Test func tieBreaksToTheEarliestEvenLengthRun() {\n        // \"zz\" (start 0), \"yy\" (start 2), \"xx\" (start 4): all length 2, earliest must win.\n        #expect(PalindromeFinder.longestPalindrome(in: \"zzyyxx\") == \"zz\")\n    }\n\n    @Test func evenLengthPalindromeEmbeddedInOtherText() {\n        #expect(PalindromeFinder.longestPalindrome(in: \"abnooncd\") == \"noon\")\n    }\n\n    @Test func wholeStringEvenLengthPalindrome() {\n        #expect(PalindromeFinder.longestPalindrome(in: \"abccba\") == \"abccba\")\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/PalindromeKit/PalindromeFinder.swift": "import Foundation\n\npublic enum PalindromeFinder {\n    public static func longestPalindrome(in text: String) -> String {\n        let chars = Array(text)\n        guard !chars.isEmpty else { return \"\" }\n        var bestStart = 0\n        var bestLength = 1\n        func expand(_ left: Int, _ right: Int) {\n            var l = left, r = right\n            while l >= 0, r < chars.count, chars[l] == chars[r] {\n                l -= 1\n                r += 1\n            }\n            let length = r - l - 1\n            if length >= bestLength {\n                bestLength = length\n                bestStart = l + 1\n            }\n        }\n        for i in 0..<chars.count {\n            expand(i, i)\n            expand(i, i + 1)\n        }\n        return String(chars[bestStart..<(bestStart + bestLength)])\n    }\n}\n"
+  },
+  "origin": "文字列処理ユーティリティ集(ログ閲覧ツール等)でよくある「最長回文検出」関数。中心拡張法の実装で偶数長(中心が2文字の間にある)側の展開を書き忘れる、という現実のタイプミス形の欠陥。",
+  "rationale": "見えるテストは偶数長の回文(`abba`等)が正しく見つかることを確認する——これだけで中心拡張の片側(偶数)忘れという欠陥を検出できる。隠しテストは、同じ長さの回文が複数ある時に一番早く始まるものを選ぶという、問題文に明記された細かい規則(修理者が`>=`で書いてしまいがちな境界)を、奇数長・偶数長それぞれの文脈で確かめる。"
+}
