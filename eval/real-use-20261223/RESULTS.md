@@ -698,3 +698,41 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 - Int/Bool等は「赤→緑を確認できる型だけに限る」という条件を字義通り守り、今回は広げていない。実証拠にその種の変更メソッドが実在すれば、次の最小工程として追加できる構造になっている。
 
 証拠: `swift build`成功。`swift test --filter "SwiftDataRoundTripTestSynthesizer|SwiftDataGeneratedTestWiring"` 24/24成功(新規4件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`SwiftDataRoundTripTestSynthesizer.swift`318行、350行制限内)。`swift test`(デフォルトスイート)1076件・253suite成功。専用Simulator実行ログ(赤: `xcodeTest succeeded=false`・`count→1`・`note`不一致・`Illegal attempt to insert a model in to a different model context`の実際の出力、緑: `xcodeTest succeeded=true`・`water`/`updateNote`両方合格)。生成テストに`Date()`/`.now`が一切含まれないことを単体テストで確認。作業用シミュレータ(`Claude Wire4 Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。
+
+## 20. Int/Bool型への拡張(2026-12-26、Local Factory未起動)
+
+監督指示(優先度確認の結果「Int/Bool等への拡張」を次工程として進める、実証拠を先に探し、無ければ合成フィクスチャと明記した上で赤→緑実証)を実施した。
+
+### 実証拠の事前探索: 実例は無かった
+
+着手前に、証拠フォルダ68件全件の`@Model`宣言を系統的に探索した:
+
+- **Int**: 実在する唯一のInt型プロパティ`interval`は、全プロジェクトで作成時(`add`)にのみ設定され、作成後にこれを書き換える店メソッドは1件も見つからなかった(`grep -nE "\.interval\s*=[^=]"`でinit以外の代入を全件検索し、ヒット0件)。
+- **Bool**: `Bool`型のヒットは5件あったが、全て同一の算出プロパティ`var isOverdue: Bool { daysUntilNext < 0 }`であり、保存されるストアドプロパティではなく、書き換えられることも無い(計算結果)。
+
+つまり68件の実証拠には、Int・Boolいずれも「ミューテーション可能な実例」が1件も存在しなかった(単発観測で断定しないため、該当するファイルを全件個別に確認した上での結論)。この事実をそのまま記録し、以降の実装検証は**合成フィクスチャ**で行った(下記で明記)。
+
+### 実装
+
+`PropertyKind`に`.int`・`.bool`を追加した。リテラル生成規則は既存の`String`/`Date`と同じ設計(型ごとに1つの固定リテラル: Int→`42`、Bool→`true`)で、`Plant`/`water`専用の特殊分岐は一切追加していない(型名非依存の汎用リスト、`PropertyKind.allCases`に追加しただけ)。既存の抽出・生成ロジック(`mutableProperties`の列挙、パラメータ有無の判定、ミューテーション対象の交互切り替え、作成直後ベースラインの比較)はそのまま新しい型にも適用され、型固有のコードパスは追加していない。
+
+### 単体テスト(新規5件、いずれも合成フィクスチャと明記)
+
+`anIntMutationIsResolvedFromASyntheticFixture`・`aBoolMutationIsResolvedFromASyntheticFixture`(それぞれ単独の型での解決確認)、`allFourSupportedTypesResolveTogetherOnOneModel`(String・Date・Int・Boolの4種が1つのモデルに同時にあっても、ソース順に交互ターゲットで正しく解決されることの確認)。既存の「未対応型はフェイルクローズド」テスト2件は、対象型を`Int`から(今回対応したため)`UUID`(引き続き未対応)へ差し替えて、ガード自体の健全性を維持した。
+
+### 実プロジェクト複製での赤→緑実証(合成フィクスチャによるCounterモデル追加)
+
+`after-redo-1a`の実`ShokubutsuMizuyariKanriSuru4`を複製し、実在する`Plant`/`Store`は前回確認済みの修理を両複製へ適用(信号を純粋にするため、`Plant`自身の生成テストは赤緑どちらでも合格する状態にしておく)した上で、**合成の第2モデル**`Counter`/`CounterStore`(`count: Int`・`isFlagged: Bool`、`Plant`/`Store`と全く同じ欠陥クラス: 自前`ModelContext`を使い回さず毎回作る形)を`Models/Counter.swift`として追加した(赤=`Counter`のみ未修理、緑=`Counter`も同じ修理パターンを適用)。
+
+一時スクリプト(本コミットには含めない、作業後に削除)で実際の`SwiftDataGeneratedTestWiring.attempt(...)`を呼び出し、`GeneratedCounterRoundTripTests.swift`に`store.setCount(counter: first, count: 42)`・`store.setFlagged(counter: second, isFlagged: true)`の両方が実際に含まれることを確認した上で、専用Simulator`Claude Wire5 Proto Test`(作業後に削除、`Local Factory iPhone`には触れていない)で実行:
+
+- **赤**: `Plant`の生成テストは合格(信号が純粋であることの確認)、`Counter`の生成テストが独立して失敗。`read1?.count == 42`が失敗(`count→0`、Int)、`read2?.isFlagged == true`が失敗(`isFlagged→false`、Bool)、ログに`Illegal attempt to insert a model in to a different model context`を実際に出力(前回・前々回と同じ欠陥クラスであることを確認)。
+- **緑**(クリーンアンインストール後): `Plant`・`Counter`両方の生成テストが合格。
+
+### 分かったこと
+
+- Int/Bool対応は、既存のString/Date対応と全く同じ設計(`PropertyKind.allCases`への追加のみ)で実装でき、新しい分岐や特殊ケースを要しなかった。パラメータ有無の判定(前節で発見)・ベースライン比較・交互ターゲットの仕組みはすべて型非依存のまま機能した。
+- 実証拠には対応する実例が無いため、今回もString/Date節(第19節)と同様、合成フィクスチャでの検証であることを明記する。実証拠に該当するInt/Bool変更メソッドが将来見つかれば、この実装はそのまま適用できる。
+- 現時点で`PropertyKind`に含まれない型(`[String]`・カスタムenum・`UUID`等)は引き続きフェイルクローズドで除外され、既存のガードテストで確認済み。
+
+証拠: `swift build`成功。`swift test --filter "SwiftDataRoundTripTestSynthesizer|SwiftDataGeneratedTestWiring"` 27/27成功(新規5件を含む、既存2件の対象型をUUIDへ差し替え)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`SwiftDataRoundTripTestSynthesizer.swift`326行、350行制限内)。`swift test`(デフォルトスイート)1079件・253suite成功。証拠フォルダ68件のInt/Bool再走査結果(Intは作成時のみ・変更メソッド無し、Boolは全て同一の算出プロパティ、実証拠にミューテーション可能な実例は0件)。専用Simulator実行ログ(赤: `Plant`合格・`Counter`独立失敗〈`count→0`・`isFlagged→false`・`Illegal attempt to insert a model in to a different model context`の実際の出力〉、緑: `Plant`・`Counter`両方合格)。作業用シミュレータ(`Claude Wire5 Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。

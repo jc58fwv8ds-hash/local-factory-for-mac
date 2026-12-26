@@ -407,27 +407,27 @@ struct SwiftDataRoundTripTestSynthesizerTests {
         #expect(!generated.contains("Date()") && !generated.contains(".now"))
     }
 
-    /// An unsupported property type (`Int`) is not guessed at: a mutation method whose only assignment is to such
-    /// a property is skipped — fail-closed for that one mutation, without blocking a *different*, supported
-    /// mutation method the same model also has (監督 instruction「未対応型は…その変更だけ除外し、他の検証を
-    /// 巻き込まない」).
+    /// An unsupported property type (`UUID` — still not in `PropertyKind` even after Int/Bool were added) is not
+    /// guessed at: a mutation method whose only assignment is to such a property is skipped — fail-closed for
+    /// that one mutation, without blocking a *different*, supported mutation method the same model also has
+    /// (監督 instruction「未対応型は…その変更だけ除外し、他の検証を巻き込まない」).
     @Test func anUnsupportedPropertyTypeIsSkippedWithoutBlockingASupportedOne() throws {
         let text = """
         @Model
         final class Counter {
             var name: String
             var label: String = ""
-            var count: Int
+            var token: UUID
         }
         final class CounterStore {
             var counters: [Counter] { [] }
             func add(name: String) { let counter = Counter(); _ = counter }
-            func increment(counter: Counter, count: Int) { counter.count = count }
+            func retoken(counter: Counter, token: UUID) { counter.token = token }
             func relabel(counter: Counter, label: String) { counter.label = label }
         }
         """
         let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
-        // `increment` (Int-only) is excluded; `relabel` (String) is still found.
+        // `retoken` (UUID-only) is excluded; `relabel` (String) is still found.
         #expect(plan.mutations.map(\.method) == ["relabel"])
     }
 
@@ -439,14 +439,94 @@ struct SwiftDataRoundTripTestSynthesizerTests {
         @Model
         final class Counter {
             var label: String
-            var count: Int
+            var token: UUID
         }
         final class CounterStore {
             var counters: [Counter] { [] }
             func add(label: String) { let counter = Counter(); _ = counter }
-            func increment(counter: Counter, count: Int) { counter.count = count }
+            func retoken(counter: Counter, token: UUID) { counter.token = token }
         }
         """
         #expect(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text) == nil)
+    }
+
+    // MARK: - Int/Bool mutations (2026-12-26, 監督 instruction「Int/Bool等へ広げる場合は…赤→緑を確認できる型
+    // だけに限る」)
+    //
+    // 証拠フォルダ68件を全件探索したが、ミューテーション可能な(変更メソッドが実際に書き換える)Int・Bool型の
+    // 実プロパティは1件も見つからなかった: 実在する`Int`(`interval`)は作成時にしか設定されず、`Bool`のヒット
+    // は全て同一の算出プロパティ`isOverdue: Bool { daysUntilNext < 0 }`(保存されない、計算結果)だった。
+    // そのため、以下のテストは**合成フィクスチャ**であり、実証拠ではない(`RESULTS.md`第20節に明記)。
+
+    /// Int: a synthetic fixture, no real evidence project has a store method that mutates a stored `Int` property.
+    @Test func anIntMutationIsResolvedFromASyntheticFixture() throws {
+        let text = """
+        @Model
+        final class Counter {
+            var name: String
+            var count: Int = 0
+        }
+        final class CounterStore {
+            var counters: [Counter] { [] }
+            func add(name: String) { let counter = Counter(); _ = counter }
+            func setCount(counter: Counter, count: Int) { counter.count = count }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        #expect(plan.mutations.map(\.method) == ["setCount"])
+        #expect(plan.mutations[0].property == "count")
+        #expect(plan.mutations[0].newValue == "42")
+        let generated = SwiftDataRoundTripTestSynthesizer.synthesize(plan)
+        #expect(generated.contains("store.setCount(counter: first, count: 42)"))
+        #expect(generated.contains("#expect(read1?.count == 42"))
+    }
+
+    /// Bool: a synthetic fixture, same reason — no real evidence project mutates a *stored* `Bool`.
+    @Test func aBoolMutationIsResolvedFromASyntheticFixture() throws {
+        let text = """
+        @Model
+        final class Task {
+            var name: String
+            var isDone: Bool = false
+        }
+        final class TaskStore {
+            var tasks: [Task] { [] }
+            func add(name: String) { let task = Task(); _ = task }
+            func setDone(task: Task, isDone: Bool) { task.isDone = isDone }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        #expect(plan.mutations.map(\.method) == ["setDone"])
+        #expect(plan.mutations[0].property == "isDone")
+        #expect(plan.mutations[0].newValue == "true")
+        let generated = SwiftDataRoundTripTestSynthesizer.synthesize(plan)
+        #expect(generated.contains("store.setDone(task: first, isDone: true)"))
+        #expect(generated.contains("#expect(read1?.isDone == true"))
+    }
+
+    /// All four supported types together, each with its own mutation method on the same model, alternate targets
+    /// in source order exactly as String/Date already do — Int/Bool do not need any special-cased handling.
+    @Test func allFourSupportedTypesResolveTogetherOnOneModel() throws {
+        let text = """
+        @Model
+        final class Item {
+            var name: String
+            var detail: String = ""
+            var dueAt: Date = Date()
+            var count: Int = 0
+            var isDone: Bool = false
+        }
+        final class ItemStore {
+            var items: [Item] { [] }
+            func add(name: String) { let item = Item(); _ = item }
+            func setDetail(item: Item, detail: String) { item.detail = detail }
+            func reschedule(item: Item, dueAt: Date) { item.dueAt = dueAt }
+            func setCount(item: Item, count: Int) { item.count = count }
+            func setDone(item: Item, isDone: Bool) { item.isDone = isDone }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        #expect(plan.mutations.map(\.method) == ["setDetail", "reschedule", "setCount", "setDone"])
+        #expect(plan.mutations.map(\.newValue) == ["\"updated\"", "Date(timeIntervalSince1970: 1_700_000_001)", "42", "true"])
     }
 }

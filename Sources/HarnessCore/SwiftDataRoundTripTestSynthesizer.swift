@@ -25,20 +25,26 @@ public enum SwiftDataRoundTripTestSynthesizer {
         let method: String, recordLabel: String, property: String, newValue: String?
     }
 
-    /// The property types this round's extraction recognizes as safe to mutate in a generated test (2026-12-26,
-    /// 監督 instruction「少なくともDate型の変更メソッドを検証できるようにすること」). Any other type (`Int`,
-    /// `Bool`, …) is not in this list on purpose: broadening to them requires real or synthetic red→green evidence
-    /// per type, which this round only has for `String` (已存) and `Date` (the real `water(plant:)`/`lastWatered`
-    /// evidence, `RESULTS.md`第19節) — a mutation whose only changed property is of an unsupported type is simply
-    /// skipped (fail-closed per mutation, not per model and not per project).
+    /// The property types this round's extraction recognizes as safe to mutate in a generated test. `String` and
+    /// `Date` (2026-12-26, 監督 instruction「少なくともDate型の変更メソッドを検証できるようにすること」) are
+    /// backed by the real `Plant`/`Store` evidence (`updateNote`/`water`, `RESULTS.md`第19節). `Int`/`Bool`
+    /// (2026-12-26, 監督 instruction「Int/Bool等へ広げる場合は…赤→緑を確認できる型だけに限る」) are backed by a
+    /// *synthetic* fixture instead: a systematic search of all 68 evidence projects' `@Model` declarations found
+    /// no genuinely mutable `Int`/`Bool` property anywhere (the one real `Int`, `interval`, is only ever set at
+    /// creation; every real `Bool` hit is the same computed `isOverdue: Bool { daysUntilNext < 0 }`, never a
+    /// stored property) — `RESULTS.md`第20節 records this search and the synthetic fixture explicitly. Any type
+    /// still not in this list (`[String]`, custom enums, …) is excluded on purpose: a mutation whose only changed
+    /// property is of such a type is simply skipped (fail-closed per mutation, not per model and not per project).
     private enum PropertyKind: CaseIterable {
-        case string, date
+        case string, date, int, bool
 
         /// `\bvar\s+NAME\s*:\s*TYPE\b` for this kind's Swift type name.
         var typePattern: String {
             switch self {
             case .string: "String"
             case .date: "Date"
+            case .int: "Int"
+            case .bool: "Bool"
             }
         }
 
@@ -50,6 +56,8 @@ public enum SwiftDataRoundTripTestSynthesizer {
             switch self {
             case .string: "\"updated\""
             case .date: "Date(timeIntervalSince1970: 1_700_000_001)"
+            case .int: "42"
+            case .bool: "true"
             }
         }
     }
