@@ -153,21 +153,6 @@ package enum TaskOrchestrator {
         var runtimePlan: RequirementCoveragePlan?
         var verificationFailures = 0
 
-        func label(_ attempt: Int, repaired: Bool, pass: Bool) {
-            let verdict = pass ? "PASS" : "FAIL"
-            // A proposal that needed an anchor repair is not a first-pass result.
-            if attempt == 1 && !repaired {
-                record["modelFirstPass"] = budget.used.contains(.anchorRepair) ? "MODEL_FIRST_PASS_FAIL" : "MODEL_FIRST_PASS_\(verdict)"
-            }
-            if repaired { record["modelCompilerRepair"] = "MODEL_COMPILER_REPAIR_\(verdict)" }
-            if attempt >= 2 {
-                if runtimeFeedback != nil { record["modelRuntimeRepair"] = "MODEL_RUNTIME_REPAIR_\(verdict)" }
-                else { record["modelRequirementReplan"] = "MODEL_REQUIREMENT_REPLAN_\(verdict)" }
-            }
-        }
-        func fail(_ stage: String, _ error: Error, rollback: String = "NOT_NEEDED") throws {
-            try Self.recordFailure(stage, error, rollback: rollback, record: record, budget: budget)
-        }
 
         // Attempt 3 is reachable only through the repeated-replan recovery below, and
         // attempt 4 only through the second-verification-failure follow-up; every other
@@ -189,8 +174,8 @@ package enum TaskOrchestrator {
                 } else if case BatchCoverageStage.Stop.targetCoverageFail = error {
                     record["failureClass"] = "TARGET_COVERAGE_FAIL"
                 } else { record["failureClass"] = "Coverage plan (\(error))" }
-                label(attempt, repaired: false, pass: false)
-                try fail("plan", error); break attempts
+                Self.label(attempt, repaired: false, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
+                try Self.fail("plan", error, budget: budget, record: record); break attempts
             }
             try await ledger.end("plan")
             record["phase"] = "proposing"; try record.save()
@@ -204,8 +189,9 @@ package enum TaskOrchestrator {
                     feedback: feedback)
                 guard Set(task.appendOnly).isSubset(of: Set(proposals.map(\.relativePath))) else { throw Failure.testDiff }
             } catch {
-                record["failureClass"] = "ACI / Context (proposal rejected)"; label(attempt, repaired: false, pass: false)
-                try fail("proposal", error); break attempts
+                record["failureClass"] = "ACI / Context (proposal rejected)"
+                Self.label(attempt, repaired: false, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
+                try Self.fail("proposal", error, budget: budget, record: record); break attempts
             }
             // A replan that reproduces the rejected change is not applied or re-tested. Once, the
             // repetition itself is handed back as an observation and the model re-derives with a
@@ -245,8 +231,8 @@ package enum TaskOrchestrator {
                     continue attempts
                 }
                 record["failureClass"] = "Repeated failure (replan reproduced the previous proposal)"
-                label(attempt, repaired: false, pass: false)
-                try fail("replanRepeated", Failure.scope); break attempts
+                Self.label(attempt, repaired: false, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
+                try Self.fail("replanRepeated", Failure.scope, budget: budget, record: record); break attempts
             }
             try await ledger.end("propose")
             var attemptRecord: [String: Any] = ["attempt": attempt,
@@ -272,9 +258,10 @@ package enum TaskOrchestrator {
                 let before = observed?.files.filter { $0.status == "applied" }.map(\.path) ?? []
                 attemptRecord["appliedBeforeFailure"] = before
                 attemptRecord["partialApply"] = !before.isEmpty && before.count < (observed?.files.count ?? 0)
-                record.append("attempts", attemptRecord); label(attempt, repaired: false, pass: false)
+                record.append("attempts", attemptRecord)
+                Self.label(attempt, repaired: false, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
                 let reverted = try? await tx.run(root: root, direction: .rollback)
-                try fail("apply", error, rollback: reverted.map { $0.files.allSatisfy { $0.status == "unapplied" } ? "PASS" : "INCOMPLETE" } ?? "FAILED")
+                try Self.fail("apply", error, rollback: reverted.map { $0.files.allSatisfy { $0.status == "unapplied" } ? "PASS" : "INCOMPLETE" } ?? "FAILED", budget: budget, record: record)
                 break attempts
             }
             var repaired = false
@@ -369,7 +356,7 @@ package enum TaskOrchestrator {
                         "gateRelaxations": record["gateRelaxations"] ?? [Any](),
                         "recoveryActions": record["recoveryActions"] ?? [Any]()] as [String: Any]
                     attemptRecord["verification"] = "PASS"; record.append("attempts", attemptRecord)
-                    label(attempt, repaired: repaired, pass: true)
+                    Self.label(attempt, repaired: repaired, pass: true, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
                     // Any recovery action means the result was recovered, never a first-pass success.
                     // Tests passing never finalizes: the independent Requirement Gate decides (BatchRequirementGate).
                     try BatchRequirementGate.open(record: record, output: output, key: key, objective: task.objective, clauses: clauses,
@@ -383,9 +370,12 @@ package enum TaskOrchestrator {
                     try await ledger.end("test", succeeded: false)
                     attemptRecord["verificationFailureClass"] = verdict.kind.rawValue
                     attemptRecord["verification"] = "FAIL (requirements not met; details withheld from model)"
-                    record.append("attempts", attemptRecord); label(attempt, repaired: repaired, pass: false)
+                    record.append("attempts", attemptRecord)
+                    Self.label(attempt, repaired: repaired, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
                     let rolled = await Self.rollback(tx, repairTx, repairState, root: root)
-                    guard rolled == "PASS" else { try fail("verification", Failure.scope, rollback: rolled); break attempts }
+                    guard rolled == "PASS" else {
+                        try Self.fail("verification", Failure.scope, rollback: rolled, budget: budget, record: record); break attempts
+                    }
                     Self.noteRollback(record, rolled)
                     verificationFailures += 1
                     if verdict.runtimeRepairEligible && verificationFailures == 1 && budget.consume(.runtimeRepair) {
@@ -410,7 +400,7 @@ package enum TaskOrchestrator {
                     // Still abstract: no test names, assertions or expected values.
                     guard verdict.kind == .assertion, verificationFailures == 2, budget.consume(.verificationFollowUp) else {
                         record["failureClass"] = "Verification (requirements not met)"
-                        try fail("verification", Failure.scope, rollback: rolled); break attempts
+                        try Self.fail("verification", Failure.scope, rollback: rolled, budget: budget, record: record); break attempts
                     }
                     record.append("recoveryActions", "verificationFollowUp"); try record.save()
                     feedback = RequirementCoverage.verificationFeedback(previousPlan: plan, diff: CompilerRepair.renderDiff(changed))
@@ -423,12 +413,13 @@ package enum TaskOrchestrator {
                     continue attempts
                 }
             } catch {
-                record.append("attempts", attemptRecord); label(attempt, repaired: repaired, pass: false)
+                record.append("attempts", attemptRecord)
+                Self.label(attempt, repaired: repaired, pass: false, budget: budget, runtimeFeedback: runtimeFeedback, record: record)
                 let rolled = await Self.rollback(tx, repairTx, repairState, root: root)
                 // After a passing build, an exception comes from the test run itself (timeout / interruption).
                 let testStage = attemptRecord["isolatedBuild"] as? String == "PASS"
                 record["failureClass"] = record["failureClass"] ?? (testStage ? "Test execution did not finish (timeout or interruption)" : "Compile")
-                try fail(testStage ? "testExecution" : "compile", error, rollback: rolled); break attempts
+                try Self.fail(testStage ? "testExecution" : "compile", error, rollback: rolled, budget: budget, record: record); break attempts
             }
         }
         record["modelUsage"] = InferenceEnvironment.shared.usage; try record.save()

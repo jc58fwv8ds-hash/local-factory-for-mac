@@ -59,6 +59,30 @@ extension TaskOrchestrator {
         classifyEnvironment(record); try record.save()
     }
 
+    /// Records one attempt's first-pass/compiler-repair/runtime-repair/requirement-replan verdict (2026-12-26: takes
+    /// its inputs by value rather than capturing the attempt loop's locals, so it holds no live reference to them —
+    /// a nested closure doing that, alongside `inout` access to a field of the same aggregate across `await`, is
+    /// what the state-struct attempt's exclusivity crash traced back to; see docs/ARCHITECTURE.md).
+    static func label(_ attempt: Int, repaired: Bool, pass: Bool, budget: RequirementCoverage.Budget,
+                      runtimeFeedback: String?, record: BatchRunRecord) {
+        let verdict = pass ? "PASS" : "FAIL"
+        // A proposal that needed an anchor repair is not a first-pass result.
+        if attempt == 1 && !repaired {
+            record["modelFirstPass"] = budget.used.contains(.anchorRepair) ? "MODEL_FIRST_PASS_FAIL" : "MODEL_FIRST_PASS_\(verdict)"
+        }
+        if repaired { record["modelCompilerRepair"] = "MODEL_COMPILER_REPAIR_\(verdict)" }
+        if attempt >= 2 {
+            if runtimeFeedback != nil { record["modelRuntimeRepair"] = "MODEL_RUNTIME_REPAIR_\(verdict)" }
+            else { record["modelRequirementReplan"] = "MODEL_REQUIREMENT_REPLAN_\(verdict)" }
+        }
+    }
+
+    /// Same value-parameter shape as `label` above, for the same reason; forwards to `recordFailure`.
+    static func fail(_ stage: String, _ error: Error, rollback: String = "NOT_NEEDED", budget: RequirementCoverage.Budget,
+                     record: BatchRunRecord) throws {
+        try recordFailure(stage, error, rollback: rollback, record: record, budget: budget)
+    }
+
     /// Undoes the repair transactions (those that were started, last first) and then the proposal's.
     static func rollback(_ tx: RecoverableFileBatch, _ repairTx: RecoverableFileBatch, _ repairState: URL, root: URL) async -> String {
         let directory = repairState.deletingLastPathComponent().deletingLastPathComponent()
