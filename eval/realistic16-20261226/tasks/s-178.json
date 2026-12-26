@@ -1,0 +1,29 @@
+{
+  "id": "s-178",
+  "objective": "入れ子になったリスト(リストの中にリストが入っていてもよい)を、1段の整数の配列に平らにする関数を直してください。順番は元のまま、深さに関係なく全部取り出してください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"FlattenKit\",\n    targets: [\n        .target(name: \"FlattenKit\"),\n        .testTarget(name: \"FlattenKitTests\", dependencies: [\"FlattenKit\"])\n    ]\n)\n",
+    "Sources/FlattenKit/Flatten.swift": "import Foundation\n\n/// A JSON-like nested list of integers (e.g. a spreadsheet cell range that can itself contain sub-ranges).\npublic indirect enum NestedList {\n    case value(Int)\n    case list([NestedList])\n}\n\npublic enum Flatten {\n    /// Left-to-right, depth-first order.\n    public static func flatten(_ item: NestedList) -> [Int] {\n        switch item {\n        case .value(let v):\n            return [v]\n        case .list(let items):\n            var result: [Int] = []\n            for item in items {\n                if case .value(let v) = item {\n                    result.append(v)\n                }\n            }\n            return result\n        }\n    }\n}\n",
+    "Tests/FlattenKitTests/FlattenAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import FlattenKit\n\n@Suite struct FlattenAcceptanceTests {\n    @Test func nestedListInTheMiddleIsFlattened() {\n        let input: NestedList = .list([.value(1), .list([.value(2), .value(3)]), .value(4)])\n        #expect(Flatten.flatten(input) == [1, 2, 3, 4])\n    }\n\n    @Test func plainFlatListIsUnchanged() {\n        let input: NestedList = .list([.value(1), .value(2), .value(3)])\n        #expect(Flatten.flatten(input) == [1, 2, 3])\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/FlattenKitTests/FlattenAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/FlattenKit/Flatten.swift": "import Foundation\n\n/// A JSON-like nested list of integers (e.g. a spreadsheet cell range that can itself contain sub-ranges).\npublic indirect enum NestedList {\n    case value(Int)\n    case list([NestedList])\n}\n\npublic enum Flatten {\n    /// Left-to-right, depth-first order.\n    public static func flatten(_ item: NestedList) -> [Int] {\n        switch item {\n        case .value(let v):\n            return [v]\n        case .list(let items):\n            return items.flatMap { flatten($0) }\n        }\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/FlattenKitTests/FlattenHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import FlattenKit\n\n@Suite struct FlattenHoldoutTests {\n    @Test func threeLevelsDeepIsFullyFlattened() {\n        let input: NestedList = .list([.value(1), .list([.value(2), .list([.value(3), .value(4)])]), .value(5)])\n        #expect(Flatten.flatten(input) == [1, 2, 3, 4, 5])\n    }\n\n    @Test func nestedListAsFirstElement() {\n        let input: NestedList = .list([.list([.value(1), .value(2)]), .value(3)])\n        #expect(Flatten.flatten(input) == [1, 2, 3])\n    }\n\n    @Test func deeplyNestedSingleValue() {\n        let input: NestedList = .list([.list([.list([.value(42)])])])\n        #expect(Flatten.flatten(input) == [42])\n    }\n\n    @Test func nestedListAsLastElementWithMultipleValues() {\n        let input: NestedList = .list([.value(1), .value(2), .list([.value(3), .value(4), .value(5)])])\n        #expect(Flatten.flatten(input) == [1, 2, 3, 4, 5])\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/FlattenKit/Flatten.swift": "import Foundation\n\npublic indirect enum NestedList {\n    case value(Int)\n    case list([NestedList])\n}\n\npublic enum Flatten {\n    public static func flatten(_ item: NestedList) -> [Int] {\n        switch item {\n        case .value(let v):\n            return [v]\n        case .list(let items):\n            var result: [Int] = []\n            for item in items {\n                switch item {\n                case .value(let v):\n                    result.append(v)\n                case .list(let inner):\n                    for innerItem in inner {\n                        if case .value(let v) = innerItem {\n                            result.append(v)\n                        }\n                    }\n                }\n            }\n            return result\n        }\n    }\n}\n"
+  },
+  "origin": "JSON風の入れ子データ構造を平坦化するユーティリティ。再帰せずに1段だけ展開し、入れ子になったリストの要素を黙って読み飛ばしてしまう欠陥。",
+  "rationale": "見えるテストは、リストの途中に入れ子が1つあるだけで欠陥に気づけることを示す。隠しテストは、3段以上の深い入れ子・入れ子が先頭/末尾にある場合・入れ子だけが中身の場合など、再帰が本当にどこまで効いているかを確認する——1段だけ手で展開した「もっともらしい誤答」はここで初めて区別できる。"
+}
