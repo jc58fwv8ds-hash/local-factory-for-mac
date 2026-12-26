@@ -148,4 +148,66 @@ struct SwiftDataRoundTripTestSynthesizerTests {
         #expect(!installed)
         #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
+
+    private static let modelSource = """
+    @Model
+    final class Plant {
+        var name: String
+        var note: String = ""
+    }
+    final class Store {
+        var plants: [Plant] { [] }
+        func add(name: String) { let plant = Plant(); _ = plant }
+        func updateNote(plant: Plant, note: String) { plant.note = note }
+    }
+    """
+
+    /// The pipeline-safe entry point (2026-12-26, 監督 instruction "起点配線"): the ordinary case, a fresh folder
+    /// with only the user's own, unrelated test, still gets the generated test installed.
+    @Test func installIfSafeWritesIntoAFolderWithAnUnrelatedExistingTest() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftDataInstallIfSafeTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "@Test func somethingElseEntirely() {}\n".write(
+            to: folder.appendingPathComponent("UnrelatedTests.swift"), atomically: true, encoding: .utf8
+        )
+        let installed = try SwiftDataRoundTripTestSynthesizer.installIfSafe(modelSource: Self.modelSource, testModule: "App", testsFolder: folder)
+        #expect(installed)
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("GeneratedRoundTripTests.swift").path))
+    }
+
+    /// Re-running over the generator's own earlier output (same marker comment) is a safe refresh, not a clobber.
+    @Test func installIfSafeRefreshesItsOwnEarlierOutput() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftDataInstallIfSafeTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(try SwiftDataRoundTripTestSynthesizer.install(modelSource: Self.modelSource, testModule: "App", testsFolder: folder))
+        #expect(try SwiftDataRoundTripTestSynthesizer.installIfSafe(modelSource: Self.modelSource, testModule: "App", testsFolder: folder))
+    }
+
+    /// A real, user-authored file that happens to have the exact same name is never overwritten.
+    @Test func installIfSafeNeverOverwritesAUserFileWithTheSameName() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftDataInstallIfSafeTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let userOwn = "// hand-written, nothing to do with the generator\n@Test func myOwnTest() {}\n"
+        try userOwn.write(to: folder.appendingPathComponent("GeneratedRoundTripTests.swift"), atomically: true, encoding: .utf8)
+        let installed = try SwiftDataRoundTripTestSynthesizer.installIfSafe(modelSource: Self.modelSource, testModule: "App", testsFolder: folder)
+        #expect(!installed)
+        let unchanged = try String(contentsOf: folder.appendingPathComponent("GeneratedRoundTripTests.swift"), encoding: .utf8)
+        #expect(unchanged == userOwn)
+    }
+
+    /// A different existing test file that already defines a function with the exact same name the generator would
+    /// use is left alone too — writing the generated test would be a duplicate-symbol build break, not a feature.
+    @Test func installIfSafeSkipsWhenTheFunctionNameAlreadyExistsElsewhere() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftDataInstallIfSafeTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "@Test func twoRecordsEachKeepTheirOwnIdentityAndMutations() {}\n".write(
+            to: folder.appendingPathComponent("HandWrittenTests.swift"), atomically: true, encoding: .utf8
+        )
+        let installed = try SwiftDataRoundTripTestSynthesizer.installIfSafe(modelSource: Self.modelSource, testModule: "App", testsFolder: folder)
+        #expect(!installed)
+        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("GeneratedRoundTripTests.swift").path))
+    }
 }

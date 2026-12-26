@@ -569,3 +569,42 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 - 今回の`install`はどのパイプラインからも呼ばれていない(配線の起点、つまり「いつ`install`を呼ぶか」の判断は今回の範囲外): あくまで生成されたテストが本線の既存実行経路に正しく拾われることを実証した、という段階。
 
 証拠: `swift build`成功。`swift test --filter SwiftDataRoundTripTestSynthesizer` 5/5成功(新規2件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま。`swift test`(デフォルトスイート)1057件・252suite成功。専用Simulator実行ログ(赤: `xcodeTest succeeded=false`・`count→1`・`note`2件とも不一致・`Illegal attempt to insert a model in to a different model context`の実際の出力、緑: `xcodeTest succeeded=true`)。作業用シミュレータ(`Claude Wire Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。
+
+## 17. 起点配線: いつ`install`を呼ぶか(2026-12-26、Local Factory未起動)
+
+監督指示(「モデルソースとTestsフォルダが確定し、Xcode検証の前になる最も自然なパイプライン地点から呼ぶこと」)を実施した。
+
+### 呼び出し地点の選定
+
+`FileChangeAutopilot*.swift`には`session.validation.start(onComplete:)`の呼び出しが4箇所散らばっている(初回確認・iOS最低版引き上げ後の再確認・実行作成ファイルの退避後・変更なし確認)が、これらは全て`Sources/HarnessApp/ProjectValidationSession.swift`の`start(onComplete:)`(74行目)という一箇所を経由しており、そこで`provider.validate(rootPath: rootPath)`(86行目)を呼んでいる。さらにUI層(`FileChangeWorkspacePanel.swift`・`FileChangeReviewView.swift`)の`session.startPostEditValidation(...)`もこの同じ`start`へ合流する。つまりアプリ全体でXcode検証(または分離SwiftPM検証)が実際に走る直前は、この一箇所だけである。ここに1行、`SwiftDataGeneratedTestWiring.attempt(rootPath:support:)`の呼び出しを追加した(`provider.validate`の直前、`support`はこの時点で`detectSupport()`によりすでに判定済み)。これが「モデルソースとTestsフォルダが確定し、Xcode検証の前になる最も自然な地点」である。
+
+### 実装
+
+`Sources/HarnessApp/SwiftDataGeneratedTestWiring.swift`(新規)。`support`が`.xcode`でない(分離SwiftPM等)場合や`containerName`が`.xcodeproj`でない場合は何もしない。Local Factory生成アプリの命名規約(`AppleAppProjectTemplate.swift`: アプリソースは`{productName}`、テストは`{productName}Tests`、プロジェクトファイルは`{productName}.xcodeproj`)から`testModule`とTestsフォルダを導出し、アプリソースフォルダ内で`@Model`を含む最初の`.swift`ファイルを探して`SwiftDataRoundTripTestSynthesizer.installIfSafe(...)`へ渡す。`@Model`が見つからなければ何もしない。
+
+`Sources/HarnessCore/SwiftDataRoundTripTestSynthesizer.swift`に`installIfSafe(...)`(新規)を追加: 既存の`install`に2つのガードを足した安全版。(1) 書き込み先と同名のファイルがすでに存在し、かつこの生成器自身のマーカーコメントを含まない場合(＝ユーザー自身が書いた同名ファイル)は何もしない。(2) 生成するテストの関数名(`@Test func`の名前)が、同じTestsフォルダ内の別ファイルにすでに存在する場合は書かない(同名関数の重複はビルドを壊すため)。どちらのガードも「疑わしければ書かない」側に倒している。
+
+### 単体テスト(新規9件)
+
+`Tests/HarnessAppTests/SwiftDataRoundTripTestSynthesizerTests.swift`に4件追加: 無関係な既存テストがあるフォルダへは書き込める、自分自身の過去の出力は安全に上書き(再生成)できる、同名のユーザー自身のファイルは絶対に上書きしない(内容不変を確認)、別ファイルに同名関数がすでにある場合は書かない。
+
+`Tests/HarnessAppTests/SwiftDataGeneratedTestWiringTests.swift`(新規)5件: Xcodeプロジェクト+`@Model`があれば実際に`{productName}Tests/GeneratedRoundTripTests.swift`が書かれる、`support`が分離SwiftPMなら何もしない、`support`が`nil`(未判定)でも何もしない、`@Model`が無ければ何もしない、同名のユーザー自身のテストファイルは`attempt`経由でも上書きされない(内容不変を確認)。
+
+### 配線経由の赤→緑実証
+
+一時スクリプト(本コミットには含めない、`Tests/HarnessAppTests/ScratchWireProofTest2.swift`として作業後に削除)で、`ProjectValidationSession.start`が実際に呼ぶのと同じ関数`SwiftDataGeneratedTestWiring.attempt(rootPath:support:)`を直接呼び出して確認した:
+
+1. `after-redo-1a`の実`ShokubutsuMizuyariKanriSuru4`を`/tmp/wire2-red`(未修理)・`/tmp/wire2-green`(`plant-fix.diff`相当を適用済み)へ複製。
+2. 両方に対し`SwiftDataGeneratedTestWiring.attempt(rootPath: root, support: ProjectValidationSupport(system: .xcode, containerName: "ShokubutsuMizuyariKanriSuru4.xcodeproj"))`を実際に呼び出し、`ShokubutsuMizuyariKanriSuru4Tests/GeneratedRoundTripTests.swift`が実際に書き出されることを確認(ハンドラ自身、第16節で手動で呼んでいた`install`ではなく、今回配線した本物の起点関数経由)。
+3. 専用Simulator`Claude Wire2 Proto Test`(`910B5BE7-9AFF-4240-A7D5-A12BC2407652`、作業後に削除)を新規作成・起動。`Local Factory iPhone`(`9DFE9950-49D5-4327-BFA6-4E13502635BA`)には一切触れていない(作業後も`Shutdown`のまま変化なしを確認)。
+4. 既存の本番`XcodeSimulatorValidationService`を`/tmp/wire2-red`に対して実行 → **赤**: `xcodeTest succeeded=false`。前回と同じ失敗内容(`count→1`・`note`2件不一致・`Illegal attempt to insert a model in to a different model context`)。
+5. `xcrun simctl uninstall`でクリーン化後、`/tmp/wire2-green`に対して実行 → **緑**: `xcodeTest succeeded=true`。
+6. 一時テストファイル・複製・Simulatorはすべて作業後に削除。
+
+### 分かったこと
+
+- 「いつ呼ぶか」の答えは、既存のコードがすでに持っていた単一の合流点(`ProjectValidationSession.start`)だった。4つの呼び出し元それぞれに個別に配線する必要はなく、1箇所の変更で全ての経路に効く。
+- ガード(同名ユーザーファイルの保護・関数名重複の回避)は「疑わしければ何もしない」設計なので、`@Model`を使わないプロジェクトやSwiftPMプロジェクトでは一切何も起きない(単体テストで確認済み)。
+- 今回の配線は検証が走るたびに毎回試みられる(`@Model`ファイルが見つかる限り)。毎回書き直すこと自体の是非(キャッシュすべきか等)は今回の範囲外。
+
+証拠: `swift build`成功。`swift test --filter "SwiftDataRoundTripTestSynthesizer|SwiftDataGeneratedTestWiring"` 14/14成功(新規9件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`ProjectValidationSession.swift`126行、`SwiftDataGeneratedTestWiring.swift`36行、`SwiftDataRoundTripTestSynthesizer.swift`200行、いずれも350行制限内)。`swift test`(デフォルトスイート)1066件・253suite成功。専用Simulator実行ログ(赤: `xcodeTest succeeded=false`・前回と同じ失敗内容、緑: `xcodeTest succeeded=true`)。作業用シミュレータ(`Claude Wire2 Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。

@@ -83,6 +83,9 @@ final class ProjectValidationSession {
         validationTask = Task { [weak self] in
             guard let self else { return }
             do {
+                // The one call-in point for every validation in the app (2026-12-26, 監督 instruction "起点配線"):
+                // right before Xcode validation itself runs, with the project's files and Tests folder both fixed.
+                SwiftDataGeneratedTestWiring.attempt(rootPath: rootPath, support: support)
                 let result = try await provider.validate(rootPath: rootPath)
                 try Task.checkCancellation()
                 report = result
