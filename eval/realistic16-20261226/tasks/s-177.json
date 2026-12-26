@@ -1,0 +1,29 @@
+{
+  "id": "s-177",
+  "objective": "設定ファイルなどで使われるスネークケース(例: user_name)の識別子を、キャメルケース(例: userName)に変換する関数を直してください。最初の単語は小文字のまま、2つ目以降の単語だけ先頭を大文字にしてください。連続するアンダースコアや、先頭・末尾のアンダースコアは単なる区切りとして無視してください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"CaseConvertKit\",\n    targets: [\n        .target(name: \"CaseConvertKit\"),\n        .testTarget(name: \"CaseConvertKitTests\", dependencies: [\"CaseConvertKit\"])\n    ]\n)\n",
+    "Sources/CaseConvertKit/CaseConvert.swift": "import Foundation\n\n/// Converts a snake_case identifier (as stored in a config file) into camelCase for display.\npublic enum CaseConvert {\n    public static func snakeToCamel(_ s: String) -> String {\n        let words = s.split(separator: \"_\", omittingEmptySubsequences: true).map(String.init)\n        return words.map { capitalizeFirst($0) }.joined()\n    }\n\n    private static func capitalizeFirst(_ word: String) -> String {\n        guard let first = word.first else { return word }\n        return first.uppercased() + word.dropFirst()\n    }\n}\n",
+    "Tests/CaseConvertKitTests/CaseConvertAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import CaseConvertKit\n\n@Suite struct CaseConvertAcceptanceTests {\n    @Test func firstWordStaysLowercase() {\n        #expect(CaseConvert.snakeToCamel(\"user_name\") == \"userName\")\n    }\n\n    @Test func singleWordIsUnchanged() {\n        #expect(CaseConvert.snakeToCamel(\"id\") == \"id\")\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/CaseConvertKitTests/CaseConvertAcceptanceTests.swift"
+  ],
+  "maxEdits": 2,
+  "maxLines": 12,
+  "reference": {
+    "Sources/CaseConvertKit/CaseConvert.swift": "import Foundation\n\n/// Converts a snake_case identifier (as stored in a config file) into camelCase for display.\npublic enum CaseConvert {\n    public static func snakeToCamel(_ s: String) -> String {\n        let words = s.split(separator: \"_\", omittingEmptySubsequences: true).map(String.init)\n        guard let firstWord = words.first else { return \"\" }\n        return firstWord + words.dropFirst().map { capitalizeFirst($0) }.joined()\n    }\n\n    private static func capitalizeFirst(_ word: String) -> String {\n        guard let first = word.first else { return word }\n        return first.uppercased() + word.dropFirst()\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/CaseConvertKitTests/CaseConvertHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import CaseConvertKit\n\n@Suite struct CaseConvertHoldoutTests {\n    @Test func threeWordsOnlyFirstStaysLowercase() {\n        #expect(CaseConvert.snakeToCamel(\"get_user_id\") == \"getUserId\")\n    }\n\n    @Test func consecutiveUnderscoresCollapse() {\n        #expect(CaseConvert.snakeToCamel(\"user__name\") == \"userName\")\n    }\n\n    @Test func leadingUnderscoreIsIgnoredNotCapitalized() {\n        #expect(CaseConvert.snakeToCamel(\"_private_field\") == \"privateField\")\n    }\n\n    @Test func trailingUnderscoreIsIgnored() {\n        #expect(CaseConvert.snakeToCamel(\"trailing_\") == \"trailing\")\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/CaseConvertKit/CaseConvert.swift": "import Foundation\n\npublic enum CaseConvert {\n    public static func snakeToCamel(_ s: String) -> String {\n        let words = s.split(separator: \"_\", omittingEmptySubsequences: false).map(String.init)\n        guard let firstWord = words.first else { return \"\" }\n        return firstWord + words.dropFirst().map { capitalizeFirst($0) }.joined()\n    }\n\n    private static func capitalizeFirst(_ word: String) -> String {\n        guard let first = word.first else { return word }\n        return first.uppercased() + word.dropFirst()\n    }\n}\n"
+  },
+  "origin": "設定ファイル・ORM等でよくある識別子のケース変換ユーティリティ。「最初の単語も含めて全部大文字にしてしまう」という、2つ目以降だけ大文字にする規則の書き忘れ。",
+  "rationale": "見えるテストは単語が1つの場合(大文字化してはいけない唯一の単語)と2つの場合(最初だけ小文字)を確認する。隠しテストは3単語・連続アンダースコア・先頭アンダースコア・末尾アンダースコアという、区切り文字の扱いの細部を確認する——特に先頭アンダースコアの扱いは、空の構成要素をインデックス0として数えてしまう別の実装ミスも捕まえる。"
+}
