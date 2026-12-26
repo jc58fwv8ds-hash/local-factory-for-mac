@@ -1,0 +1,29 @@
+{
+  "id": "s-184",
+  "objective": "整数を、3桁ごとにカンマで区切った文字列に直す関数を直してください(例: 1234567→\"1,234,567\")。負の数は、マイナス記号を先頭に付けて、絶対値の部分だけを区切ってください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"NumberFormatKit\",\n    targets: [\n        .target(name: \"NumberFormatKit\"),\n        .testTarget(name: \"NumberFormatKitTests\", dependencies: [\"NumberFormatKit\"])\n    ]\n)\n",
+    "Sources/NumberFormatKit/NumberFormat.swift": "import Foundation\n\n/// Formats an integer with comma thousands separators (e.g. for a receipt total): \"1234567\" -> \"1,234,567\".\npublic enum NumberFormat {\n    public static func withThousandsSeparators(_ n: Int) -> String {\n        let isNegative = n < 0\n        let digits = String(abs(n))\n        var groups: [String] = []\n        var i = digits.startIndex\n        while i < digits.endIndex {\n            let end = digits.index(i, offsetBy: 3, limitedBy: digits.endIndex) ?? digits.endIndex\n            groups.append(String(digits[i..<end]))\n            i = end\n        }\n        let joined = groups.joined(separator: \",\")\n        return isNegative ? \"-\" + joined : joined\n    }\n}\n",
+    "Tests/NumberFormatKitTests/NumberFormatAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import NumberFormatKit\n\n@Suite struct NumberFormatAcceptanceTests {\n    @Test func sevenDigitsGroupFromTheRight() {\n        #expect(NumberFormat.withThousandsSeparators(1234567) == \"1,234,567\")\n    }\n\n    @Test func threeDigitsNeedNoSeparator() {\n        #expect(NumberFormat.withThousandsSeparators(999) == \"999\")\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/NumberFormatKitTests/NumberFormatAcceptanceTests.swift"
+  ],
+  "maxEdits": 3,
+  "maxLines": 6,
+  "reference": {
+    "Sources/NumberFormatKit/NumberFormat.swift": "import Foundation\n\n/// Formats an integer with comma thousands separators (e.g. for a receipt total): \"1234567\" -> \"1,234,567\".\npublic enum NumberFormat {\n    public static func withThousandsSeparators(_ n: Int) -> String {\n        let isNegative = n < 0\n        let digits = String(abs(n))\n        let reversed = String(digits.reversed())\n        var groups: [String] = []\n        var i = reversed.startIndex\n        while i < reversed.endIndex {\n            let end = reversed.index(i, offsetBy: 3, limitedBy: reversed.endIndex) ?? reversed.endIndex\n            groups.append(String(reversed[i..<end].reversed()))\n            i = end\n        }\n        let joined = groups.reversed().joined(separator: \",\")\n        return isNegative ? \"-\" + joined : joined\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/NumberFormatKitTests/NumberFormatHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import NumberFormatKit\n\n@Suite struct NumberFormatHoldoutTests {\n    @Test func negativeSevenDigits() {\n        #expect(NumberFormat.withThousandsSeparators(-1234567) == \"-1,234,567\")\n    }\n\n    @Test func fourDigits() {\n        #expect(NumberFormat.withThousandsSeparators(1234) == \"1,234\")\n    }\n\n    @Test func eightDigits() {\n        #expect(NumberFormat.withThousandsSeparators(12345678) == \"12,345,678\")\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/NumberFormatKit/NumberFormat.swift": "import Foundation\n\npublic enum NumberFormat {\n    public static func withThousandsSeparators(_ n: Int) -> String {\n        let digits = String(abs(n))\n        let reversed = String(digits.reversed())\n        var groups: [String] = []\n        var i = reversed.startIndex\n        while i < reversed.endIndex {\n            let end = reversed.index(i, offsetBy: 3, limitedBy: reversed.endIndex) ?? reversed.endIndex\n            groups.append(String(reversed[i..<end].reversed()))\n            i = end\n        }\n        return groups.reversed().joined(separator: \",\")\n    }\n}\n"
+  },
+  "origin": "レシート合計・金額表示でよくある桁区切り処理。3桁ずつの区切りを先頭(左)から数えてしまい、桁数が3の倍数でない時に区切り位置がずれる欠陥。",
+  "rationale": "見えるテストは、7桁の数(3の倍数でない)で区切り位置のずれに気づけることを示す。隠しテストは、負の数・4桁・8桁という異なる桁数で、右からの区切りが本当に一貫しているかを確かめる。plausibleWrongは、区切り自体は右から正しく行うが、マイナス記号を付け忘れる欠陥——見えるテスト(正の数のみ)は通るが、負の数の隠しテストだけで区別できる。"
+}
