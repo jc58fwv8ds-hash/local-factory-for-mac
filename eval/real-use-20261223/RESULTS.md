@@ -651,3 +651,50 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 - 単一型の既存経路(`plan`/`install`/`installIfSafe`の各シグネチャと既定動作)は一切変更しておらず、既存の単体テストは無修正のまま全て通った。
 
 証拠: `swift build`成功。`swift test --filter "SwiftDataRoundTripTestSynthesizer|SwiftDataGeneratedTestWiring"` 20/20成功(新規6件・新規1件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`SwiftDataRoundTripTestSynthesizer.swift`245行、`SwiftDataGeneratedTestWiring.swift`43行、いずれも350行制限内)。`swift test`(デフォルトスイート)1072件・253suite成功。証拠フォルダ68件の`@Model`再走査結果(複数ヒット4件は全て同一の重複フォルダ現象、`diff`で差分ゼロを確認、真の複数モデル実例は0件)。専用Simulator実行ログ(赤: 2モデルとも独立して失敗・`Illegal attempt to insert a model in to a different model context`の実際の出力、緑: 2モデルとも独立して合格)。作業用シミュレータ(`Claude Wire3 Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。
+
+## 19. `water()`のDate型変更を生成テストへ含める(2026-12-26、Local Factory未起動)
+
+監督指示(「生成行動テストが現在文字列プロパティの変更しか扱わず、実証拠65件全件にあった`water()`のDate型変更(`lastWatered`)を除外している穴を埋める」)を実施した。
+
+### (1) 除外地点の特定(実コード確認、推測なし)
+
+`Sources/HarnessCore/SwiftDataRoundTripTestSynthesizer.swift`(当時の行番号)の108行目`stringProperties`抽出が正規表現`\bvar\s+(\w+)\s*:\s*String\b(?!\s*\{)`で`String`型のみを対象としており、155行目のミューテーション候補フィルタが`stringProperties.filter(...)`のみを走査していた。これが`lastWatered: Date`を一度も候補にしなかった直接の地点であり、`RESULTS.md`第15節の記述(「`water`は`lastWatered`という`Date`型プロパティを書き換えており、この原型が対象とする文字列プロパティではないため正しく除外された」)と一致することを実コードで確認した。推測で範囲を広げる前に、この1点だけを特定してから着手した。
+
+### (2) 対応型の決定: String・Dateのみ、他はフェイルクローズド
+
+`PropertyKind`(新規、`private enum`)を導入し、`String`と`Date`の2種類のみを変更対象プロパティの候補とした。`Int`・`Bool`等は`PropertyKind.allCases`に含めていないため、そのプロパティしか変更しないメソッドは単に候補に一致せず、そのミューテーションだけが除外される(そのモデルの他のミューテーション、他のモデルの解決には一切影響しない)。`Int`/`Bool`を広げなかった理由: 実証拠(`Plant`/`Store`)にはInt型プロパティ`interval`があるが、これを変更する店メソッドは実在しない(作成時のみ設定、変更メソッド無し)ため、赤→緑を確認できる実例が無い。合成フィクスチャで無理に作ることもできるが、監督指示「実証拠または合成フィクスチャで赤→緑を確認できる型だけに限り」の条件を字義通り守り、今回は広げなかった。`Plant`専用の特殊分岐は一切追加していない(`PropertyKind`はモデル型名に依存しない汎用の型リスト)。
+
+### (3) 生成テストの構造変更: 片方だけ変更・もう片方は不変を判定
+
+従来は2レコード両方を異なる値で変更していたが、これは「片方だけ変更し、もう片方が変わっていないこと」を直接確認していなかった(両方とも変更される前提のため)。今回、ミューテーションごとに対象を交互に切り替える設計に変更した(偶数番目は`first`、奇数番目は`second`)。各ミューテーションについて:
+
+- 作成直後(どのミューテーションも実行する前)に、両レコードの対象プロパティの値を`originalFirst<Property>`/`originalSecond<Property>`という名前でキャプチャする(ライブな時刻呼び出しは一切行わない、一度だけ読んだ値)。
+- 対象のレコードだけにミューテーションを適用する。
+- 再読込後、対象レコードは「新しい値になっているか(パラメータ有りの場合は指定した値と一致、無しの場合はベースラインと異なる)」、**もう片方は「作成直後にキャプチャした値のまま変わっていないか」**を判定する。
+
+時刻比較の安定性(監督指示「時刻比較は実行時刻依存で不安定にならない形に」): 比較は常に「作成直後に一度だけ読んだ値」対「ミューテーション後に再読込した値」であり、アサーション実行時に新しい`Date()`やその場の時刻を評価することは一切ない。生成されるソースに`Date()`や`.now`が含まれないことを単体テストで直接確認した。
+
+### パラメータの有無による分岐(新しく分かったこと)
+
+当初、「変更メソッドはプロパティと同名のパラメータを取る」(`updateNote(plant:, note:)`のように)という前提で新しい値をコールの引数として渡す設計にしていたが、**実際の`water(plant: Plant)`にはそのような値パラメータが一切無い**(本体が自分で`Date()`を書くだけ)ことに気づいた。これをそのまま実装すると、生成されるコール`store.water(plant: first, lastWatered: ...)`が実際の`Store`に対してコンパイルエラーになる(`water`にそのパラメータが存在しないため)。これを見つけて修正した: `Mutation.newValue`を`String?`にし、メソッドのパラメータリストにプロパティと同名のラベルが実在するかを確認した上で、無ければ`newValue = nil`とし、生成されるコールは引数無し(`store.water(plant: first)`)にし、判定も「指定値と一致」ではなく「ベースラインと異なる(変化した)」に切り替えた。この発見・修正は単体テスト`aParameterlessMutationIsCalledBareAndCheckedAgainstItsOwnBaseline`で固定した。
+
+### 単一型・複数型・2ガードの維持確認
+
+既存の単体テスト(単一`@Model`型の`plan`/`install`/`installIfSafe`、複数`@Model`型の`plans`/`installAllIfSafe`、`installAllIfSafe`の2ガード: 同名ユーザーファイル保護・関数名重複回避)はいずれも無修正のまま全て通過した。これらの挙動がDate対応で壊れていないことを既存テストで確認した。
+
+### 実プロジェクト複製での赤→緑実証(実証拠そのもの、合成フィクスチャ不要)
+
+今回は実証拠`Plant`/`Store`自体がすでに`water`(Date・パラメータ無し)と`updateNote`(String・パラメータ有り)の両方を持つため、合成モデルを追加する必要が無かった。`after-redo-1a`の実`ShokubutsuMizuyariKanriSuru4`を複製(赤=未修理、緑=前回確認済みの修理パターンを適用)し、一時スクリプト(本コミットには含めない、作業後に削除)で実際の`SwiftDataGeneratedTestWiring.attempt(...)`を呼び出した。生成された`GeneratedPlantRoundTripTests.swift`に`store.water(plant: first)`(引数無し)と`store.updateNote(plant: second, note: "updated")`の両方が実際に含まれることを確認した上で、専用Simulator`Claude Wire4 Proto Test`(作業後に削除、`Local Factory iPhone`には触れていない)で実行:
+
+- **赤**: `xcodeTest succeeded=false`。`store.plants.count == 2`が失敗(`count→1`、欠陥1の一意制約による件数の潰れ)、`read2?.note == "updated"`が失敗(`""`のまま、欠陥3の保存漏れ)、`read1?.note == originalFirstNote`が失敗(`nil`、件数の潰れに巻き込まれて消失)。
+- **緑**(クリーンアンインストール後): `xcodeTest succeeded=true`。`water`(Date・ベースライン差分判定)と`updateNote`(String・指定値一致判定)の両方が独立して合格した。
+
+(作業メモ: この実証の最初の緑実行では、作業ミスで修理を複製へ反映し忘れたまま実行し、赤と同じ失敗が出た。実証拠と手順自体は正しかったため、`Plant.swift`へ修理を適用し直し、再度クリーンアンインストール後に再実行して本当の緑を確認した。単発の失敗観測を鵜呑みにせず、原因〈複製への反映漏れ〉を特定してから再実証した。)
+
+### 分かったこと
+
+- Date型対応の実装自体は、既存の`PerCallContextMutateCheck`等と同じ「型ごとに候補を列挙し、各型にリテラル生成規則を持たせる」設計で自然に一般化できた。
+- 「変更メソッドが新しい値をパラメータで受け取るか」はDate対応で初めて顕在化した、もう一つの軸であることが分かった(`water`はパラメータ無し、`updateNote`はパラメータ有り)。両方を生成テストが正しく扱えるようにしたことで、String以外の型を今後広げる際にも同じ分岐がそのまま使える。
+- Int/Bool等は「赤→緑を確認できる型だけに限る」という条件を字義通り守り、今回は広げていない。実証拠にその種の変更メソッドが実在すれば、次の最小工程として追加できる構造になっている。
+
+証拠: `swift build`成功。`swift test --filter "SwiftDataRoundTripTestSynthesizer|SwiftDataGeneratedTestWiring"` 24/24成功(新規4件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`SwiftDataRoundTripTestSynthesizer.swift`318行、350行制限内)。`swift test`(デフォルトスイート)1076件・253suite成功。専用Simulator実行ログ(赤: `xcodeTest succeeded=false`・`count→1`・`note`不一致・`Illegal attempt to insert a model in to a different model context`の実際の出力、緑: `xcodeTest succeeded=true`・`water`/`updateNote`両方合格)。生成テストに`Date()`/`.now`が一切含まれないことを単体テストで確認。作業用シミュレータ(`Claude Wire4 Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。

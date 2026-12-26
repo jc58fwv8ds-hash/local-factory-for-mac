@@ -17,48 +17,57 @@ struct SwiftDataRoundTripTestSynthesizerTests {
             secondRecordArguments: [("name", "\"モンステラ\""), ("interval", "7")],
             identifyingProperty: "name", firstRecordIdentity: "\"バジル\"", secondRecordIdentity: "\"モンステラ\"",
             readProperty: "plants",
-            mutations: [.init(method: "updateNote", recordLabel: "plant", property: "note", firstValue: "\"バジルのメモ\"", secondValue: "\"モンステラのメモ\"")]
+            mutations: [.init(method: "updateNote", recordLabel: "plant", property: "note", newValue: "\"更新済み\"")]
         )
         let text = SwiftDataRoundTripTestSynthesizer.synthesize(plan)
         #expect(text.contains("@testable import ShokubutsuMizuyariKanriSuru4"))
         #expect(text.contains("let store = Store()"))
         #expect(text.contains("store.add(name: \"バジル\", interval: 3)"))
         #expect(text.contains("let first = store.plants.first { $0.name == \"バジル\" }!"))
-        #expect(text.contains("store.updateNote(plant: first, note: \"バジルのメモ\")"))
-        #expect(text.contains("store.updateNote(plant: second, note: \"モンステラのメモ\")"))
+        #expect(text.contains("let originalFirstNote = first.note"))
+        #expect(text.contains("let originalSecondNote = second.note"))
+        // One mutation, index 0 (even) → targets `first`; `second` must stay at its own creation-time value.
+        #expect(text.contains("store.updateNote(plant: first, note: \"更新済み\")"))
+        #expect(!text.contains("store.updateNote(plant: second"))
         #expect(text.contains("#expect(store.plants.count == 2, \"both records are still there, not merged into one\")"))
-        #expect(text.contains("#expect(read1?.note == \"バジルのメモ\""))
-        #expect(text.contains("#expect(read2?.note == \"モンステラのメモ\""))
+        #expect(text.contains("#expect(read1?.note == \"更新済み\""))
+        #expect(text.contains("#expect(read2?.note == originalSecondNote"))
     }
 
-    /// Two mutation methods, not one, each applied to both records in turn — the generator does not assume there
-    /// is exactly one mutation method, the real `Plant`/`Store` evidence's own shape with `water` and `updateNote`.
-    @Test func multipleMutationsAreEachAppliedToBothRecords() {
+    /// Two mutation methods, not one — the generator does not assume there is exactly one, the real `Plant`/`Store`
+    /// evidence's own shape with `water` and `updateNote`. They alternate targets (index 0 → `first`, index 1 →
+    /// `second`), each checked against the *other* record's own creation-time baseline, not a second assigned value.
+    @Test func multipleMutationsAlternateWhichRecordTheyTarget() {
         let plan = SwiftDataRoundTripTestSynthesizer.Plan(
             testModule: "App", modelType: "Item", storeType: "Store", creationMethod: "add",
             firstRecordArguments: [("name", "\"A\"")], secondRecordArguments: [("name", "\"B\"")],
             identifyingProperty: "name", firstRecordIdentity: "\"A\"", secondRecordIdentity: "\"B\"",
             readProperty: "items",
-            mutations: [.init(method: "rename", recordLabel: "item", property: "name", firstValue: "\"A2\"", secondValue: "\"B2\""),
-                        .init(method: "tag", recordLabel: "item", property: "tag", firstValue: "\"x\"", secondValue: "\"y\"")]
+            mutations: [.init(method: "rename", recordLabel: "item", property: "label", newValue: "\"renamed\""),
+                        .init(method: "retag", recordLabel: "item", property: "tag", newValue: "\"retagged\"")]
         )
         let text = SwiftDataRoundTripTestSynthesizer.synthesize(plan)
-        #expect(text.contains("store.rename(item: first, name: \"A2\")"))
-        #expect(text.contains("store.rename(item: second, name: \"B2\")"))
-        #expect(text.contains("store.tag(item: first, tag: \"x\")"))
-        #expect(text.contains("store.tag(item: second, tag: \"y\")"))
-        #expect(text.contains("#expect(read1?.name == \"A2\""))
-        #expect(text.contains("#expect(read2?.tag == \"y\""))
+        // index 0 (rename/label) targets `first`.
+        #expect(text.contains("store.rename(item: first, label: \"renamed\")"))
+        #expect(!text.contains("store.rename(item: second"))
+        #expect(text.contains("#expect(read1?.label == \"renamed\""))
+        #expect(text.contains("#expect(read2?.label == originalSecondLabel"))
+        // index 1 (retag/tag) targets `second`.
+        #expect(text.contains("store.retag(item: second, tag: \"retagged\")"))
+        #expect(!text.contains("store.retag(item: first"))
+        #expect(text.contains("#expect(read2?.tag == \"retagged\""))
+        #expect(text.contains("#expect(read1?.tag == originalFirstTag"))
     }
 
-    /// 2026-12-26: `plan(testModule:modelSource:)` reads `Plan`'s fields mechanically off `Plant.swift`'s own real
-    /// source (the after-redo-1a incident, verbatim) — `add` as the creation method (not `water`/`updateNote`,
-    /// whose parameter lists name `Plant` itself), `updateNote` as the one mutation method found (`water` changes
-    /// `lastWatered`, a `Date`, not one of the model's `String` properties this prototype looks for), `name` as
-    /// the identifying property, `plants` as the read property. An earlier version of this extraction had a real
-    /// bug here — the condition meant to exclude a func whose own parameter is the model type instead matched by
-    /// coincidence on `add`'s `name:` parameter label, so `add` itself was never recognized as a creation method
-    /// at all; this test both documents the correct, fixed behavior and would have caught that regression.
+    /// 2026-12-26 (監督 instruction「water()のDate型変更を含める」): `plan(testModule:modelSource:)` now also finds
+    /// `water(plant:)` — it changes `lastWatered`, a `Date`, which an earlier round of this prototype excluded on
+    /// purpose because only `String` properties were recognized as mutation targets (`RESULTS.md`第15節). `add` as
+    /// the creation method (not `water`/`updateNote`, whose parameter lists name `Plant` itself), both `water` and
+    /// `updateNote` as mutation methods (in source order), `name` as the identifying property, `plants` as the
+    /// read property. An earlier version of this extraction had a real bug here — the condition meant to exclude a
+    /// func whose own parameter is the model type instead matched by coincidence on `add`'s `name:` parameter
+    /// label, so `add` itself was never recognized as a creation method at all; this test both documents the
+    /// correct, fixed behavior and would have caught that regression.
     @Test func theRealEvidenceExtractsTheSameFactsAsTheHandBuiltPlan() throws {
         let text = """
         import Foundation
@@ -111,8 +120,13 @@ struct SwiftDataRoundTripTestSynthesizerTests {
         """
         let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
         #expect(plan.storeType == "Store" && plan.creationMethod == "add" && plan.readProperty == "plants" && plan.identifyingProperty == "name")
-        #expect(plan.mutations.map(\.method) == ["updateNote"])
-        #expect(plan.mutations.first?.recordLabel == "plant" && plan.mutations.first?.property == "note")
+        #expect(plan.mutations.map(\.method) == ["water", "updateNote"])
+        #expect(plan.mutations[0].recordLabel == "plant" && plan.mutations[0].property == "lastWatered")
+        // `water(plant:)` takes no value parameter at all (it always writes its own `Date()`); the generated test
+        // must call it bare and check "changed from baseline", not assert a chosen literal it has no way to force.
+        #expect(plan.mutations[0].newValue == nil)
+        #expect(plan.mutations[1].recordLabel == "plant" && plan.mutations[1].property == "note")
+        #expect(plan.mutations[1].newValue == "\"updated\"")
     }
 
     /// The missing wiring itself (2026-12-26, 監督 instruction "配線本体へ進めて"): `install` writes the generated
@@ -328,5 +342,111 @@ struct SwiftDataRoundTripTestSynthesizerTests {
         #expect(installed == ["Plant"])
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("GeneratedPlantRoundTripTests.swift").path))
         #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("GeneratedBrokenRoundTripTests.swift").path))
+    }
+
+    // MARK: - Date-typed mutations (2026-12-26, 監督 instruction「water()のDate型変更を含める」)
+    //
+    // 証拠フォルダの実`Plant`/`Store`は `note: String` と `lastWatered: Date` の両方を変更メソッド経由で持つ
+    // (`water(plant:)`/`updateNote(plant:note:)`) — Date支援の対象は実証拠そのもの、合成フィクスチャではない。
+
+    /// A model whose *only* mutable, non-identifying property is `Date` (no `String` mutation exists at all) is
+    /// still resolved — Date support is not merely "also accept Date when a String mutation already exists".
+    @Test func aModelWithOnlyADateMutationIsStillResolved() throws {
+        let text = """
+        @Model
+        final class Visit {
+            var place: String
+            var visitedAt: Date
+        }
+        final class VisitStore {
+            var visits: [Visit] { [] }
+            func add(place: String) { let visit = Visit(); _ = visit }
+            func revisit(visit: Visit, visitedAt: Date) { visit.visitedAt = visitedAt }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        #expect(plan.mutations.map(\.method) == ["revisit"])
+        #expect(plan.mutations[0].property == "visitedAt")
+        #expect(plan.mutations[0].newValue == "Date(timeIntervalSince1970: 1_700_000_001)")
+        let generated = SwiftDataRoundTripTestSynthesizer.synthesize(plan)
+        // No live clock anywhere in the generated source — a fixed literal only (監督 instruction「時刻比較は
+        // 実行時刻依存で不安定にならない形に」).
+        #expect(!generated.contains("Date()") && !generated.contains(".now"))
+        #expect(generated.contains("Date(timeIntervalSince1970: 1_700_000_001)"))
+    }
+
+    /// The real `water(plant:)` shape: the mutation method takes no parameter for the value it changes at all (its
+    /// body always writes its own `Date()`), so no call-time literal is possible — the generated test must still
+    /// catch the defect, by calling the method bare and checking the property *changed* from its own captured
+    /// creation-time baseline, never by comparing against a live `Date()` evaluated at assertion time.
+    @Test func aParameterlessMutationIsCalledBareAndCheckedAgainstItsOwnBaseline() throws {
+        let text = """
+        @Model
+        final class Plant {
+            var name: String
+            var lastWatered: Date
+        }
+        final class Store {
+            var plants: [Plant] { [] }
+            func add(name: String) { let plant = Plant(); _ = plant }
+            func water(plant: Plant) { plant.lastWatered = Date() }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        #expect(plan.mutations.map(\.method) == ["water"])
+        #expect(plan.mutations[0].property == "lastWatered")
+        #expect(plan.mutations[0].newValue == nil)
+        let generated = SwiftDataRoundTripTestSynthesizer.synthesize(plan)
+        // No parameter passed — `water(plant: first)`, never `water(plant: first, lastWatered: ...)` (the real
+        // method would not even compile against the latter: it has no such parameter).
+        #expect(generated.contains("store.water(plant: first)"))
+        #expect(!generated.contains("lastWatered:"))
+        #expect(generated.contains("let originalFirstLastWatered = first.lastWatered"))
+        #expect(generated.contains("#expect(read1?.lastWatered != originalFirstLastWatered"))
+        #expect(generated.contains("#expect(read2?.lastWatered == originalSecondLastWatered"))
+        #expect(!generated.contains("Date()") && !generated.contains(".now"))
+    }
+
+    /// An unsupported property type (`Int`) is not guessed at: a mutation method whose only assignment is to such
+    /// a property is skipped — fail-closed for that one mutation, without blocking a *different*, supported
+    /// mutation method the same model also has (監督 instruction「未対応型は…その変更だけ除外し、他の検証を
+    /// 巻き込まない」).
+    @Test func anUnsupportedPropertyTypeIsSkippedWithoutBlockingASupportedOne() throws {
+        let text = """
+        @Model
+        final class Counter {
+            var name: String
+            var label: String = ""
+            var count: Int
+        }
+        final class CounterStore {
+            var counters: [Counter] { [] }
+            func add(name: String) { let counter = Counter(); _ = counter }
+            func increment(counter: Counter, count: Int) { counter.count = count }
+            func relabel(counter: Counter, label: String) { counter.label = label }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        // `increment` (Int-only) is excluded; `relabel` (String) is still found.
+        #expect(plan.mutations.map(\.method) == ["relabel"])
+    }
+
+    /// A model whose *only* mutation method touches an unsupported type resolves to no mutations at all, and the
+    /// whole model is therefore left unresolved (`plan` needs at least one mutation) — fail-closed at the model
+    /// level only when nothing else is left to test, never papering over it with a guess.
+    @Test func aModelWithOnlyAnUnsupportedMutationIsNotResolvedAtAll() {
+        let text = """
+        @Model
+        final class Counter {
+            var label: String
+            var count: Int
+        }
+        final class CounterStore {
+            var counters: [Counter] { [] }
+            func add(label: String) { let counter = Counter(); _ = counter }
+            func increment(counter: Counter, count: Int) { counter.count = count }
+        }
+        """
+        #expect(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text) == nil)
     }
 }

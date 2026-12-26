@@ -14,8 +14,44 @@ import Foundation
 public enum SwiftDataRoundTripTestSynthesizer {
     public struct Mutation {
         /// The store method's own name (`updateNote`), the record parameter's label (`plant`), the mutated
-        /// property's name (`note`) and the two distinct values given to the two records in turn.
-        let method: String, recordLabel: String, property: String, firstValue: String, secondValue: String
+        /// property's name (`note`), and the one deterministic new value given to whichever of the two records
+        /// this mutation targets — when the method actually takes the new value as a parameter at all.
+        /// `newValue == nil` is the real `water(plant:)` shape (2026-12-26, 監督 instruction「water()のDate型変更
+        /// を含める」): its body always writes `Date()` itself, with no parameter to drive the result to a chosen
+        /// literal, so the generated test calls it with no extra argument and checks "changed from its own
+        /// creation-time baseline" instead of "equals this literal" — still exact, still clock-independent at
+        /// *comparison* time (the baseline was captured once, before any mutation ran; no live `Date()` appears
+        /// in the comparison itself), just not asserting a specific resulting value nobody can predict.
+        let method: String, recordLabel: String, property: String, newValue: String?
+    }
+
+    /// The property types this round's extraction recognizes as safe to mutate in a generated test (2026-12-26,
+    /// 監督 instruction「少なくともDate型の変更メソッドを検証できるようにすること」). Any other type (`Int`,
+    /// `Bool`, …) is not in this list on purpose: broadening to them requires real or synthetic red→green evidence
+    /// per type, which this round only has for `String` (已存) and `Date` (the real `water(plant:)`/`lastWatered`
+    /// evidence, `RESULTS.md`第19節) — a mutation whose only changed property is of an unsupported type is simply
+    /// skipped (fail-closed per mutation, not per model and not per project).
+    private enum PropertyKind: CaseIterable {
+        case string, date
+
+        /// `\bvar\s+NAME\s*:\s*TYPE\b` for this kind's Swift type name.
+        var typePattern: String {
+            switch self {
+            case .string: "String"
+            case .date: "Date"
+            }
+        }
+
+        /// A fixed, clock-independent literal: no `Date()`/`.now` anywhere, so the generated test's own result
+        /// never depends on when it happens to run (監督 instruction「時刻比較は実行時刻依存で不安定にならない
+        /// 形に」) — whole seconds only, exactly representable, so round-tripping through SwiftData's own storage
+        /// cannot lose precision and turn an otherwise-passing comparison flaky.
+        var newValueLiteral: String {
+            switch self {
+            case .string: "\"updated\""
+            case .date: "Date(timeIntervalSince1970: 1_700_000_001)"
+            }
+        }
     }
 
     public struct Plan {
@@ -39,10 +75,13 @@ public enum SwiftDataRoundTripTestSynthesizer {
         let mutations: [Mutation]
     }
 
-    /// The test body: create two records with distinct identifying values, apply every mutation once per record
-    /// with a distinct value each, read everything back, and check that each record still has its own identity,
-    /// that neither was lost, and that each mutation landed on the record it was given to — not the other one,
-    /// and not conflated into one record (candidate2-demo's own defects 1/2/3, all at once, generically).
+    /// The test body: create two records with distinct identifying values, then for each mutation apply it to only
+    /// one of the two (alternating by index, so with more than one mutation both directions get exercised), and
+    /// check — after a real reload from the store — that the mutated one actually changed to the new value *and*
+    /// the untouched one still has exactly the value it had right after creation (captured once, before any
+    /// mutation runs, never re-derived) — not merged into the mutated one, not silently changed too (2026-12-26,
+    /// 監督 instruction「2レコードのうち片方だけを変更し…もう片方が変わっていないことまで判定する」, extending
+    /// candidate2-demo's own defects 1/2/3).
     public static func synthesize(_ plan: Plan) -> String {
         func call(_ method: String, _ arguments: [(label: String, value: String)]) -> String {
             "\(method)(\(arguments.map { "\($0.label): \($0.value)" }.joined(separator: ", ")))"
@@ -50,10 +89,14 @@ public enum SwiftDataRoundTripTestSynthesizer {
         func identified(_ identity: String) -> String {
             "store.\(plan.readProperty).first { $0.\(plan.identifyingProperty) == \(identity) }!"
         }
+        func baselineName(_ record: String, _ property: String) -> String {
+            "original\(record.prefix(1).uppercased() + record.dropFirst())\(property.prefix(1).uppercased() + property.dropFirst())"
+        }
         var lines = [
             "import Foundation", "import Testing", "@testable import \(plan.testModule)", "",
             "/// Generated by SwiftDataRoundTripTestSynthesizer (prototype, 監督 instruction 2026-12-26):",
-            "/// two records, every store mutation once per record with its own value, then read back.",
+            "/// each mutation targets only one of the two records; the untouched one must keep its own,",
+            "/// pre-mutation value — captured once, right after creation, never a live clock comparison.",
             "@Test func twoRecordsEachKeepTheirOwnIdentityAndMutationsFor\(plan.modelType)() {",
             "    let store = \(plan.storeType)()",
             // Not `let first = store.create(...)`: the creation method may not return the record at all
@@ -65,17 +108,31 @@ public enum SwiftDataRoundTripTestSynthesizer {
             "    let second = \(identified(plan.secondRecordIdentity))",
         ]
         for mutation in plan.mutations {
-            lines.append("    store.\(mutation.method)(\(mutation.recordLabel): first, \(mutation.property): \(mutation.firstValue))")
-            lines.append("    store.\(mutation.method)(\(mutation.recordLabel): second, \(mutation.property): \(mutation.secondValue))")
+            lines.append("    let \(baselineName("first", mutation.property)) = first.\(mutation.property)")
+            lines.append("    let \(baselineName("second", mutation.property)) = second.\(mutation.property)")
+        }
+        for (index, mutation) in plan.mutations.enumerated() {
+            let target = index.isMultiple(of: 2) ? "first" : "second"
+            let arguments = mutation.newValue.map { ", \(mutation.property): \($0)" } ?? ""
+            lines.append("    store.\(mutation.method)(\(mutation.recordLabel): \(target)\(arguments))")
         }
         lines += [
             "    let read1 = store.\(plan.readProperty).first { $0.\(plan.identifyingProperty) == \(plan.firstRecordIdentity) }",
             "    let read2 = store.\(plan.readProperty).first { $0.\(plan.identifyingProperty) == \(plan.secondRecordIdentity) }",
             "    #expect(store.\(plan.readProperty).count == 2, \"both records are still there, not merged into one\")",
         ]
-        for mutation in plan.mutations {
-            lines.append("    #expect(read1?.\(mutation.property) == \(mutation.firstValue), \"the first record's own \(mutation.property)\")")
-            lines.append("    #expect(read2?.\(mutation.property) == \(mutation.secondValue), \"the second record's own \(mutation.property), not the first's\")")
+        for (index, mutation) in plan.mutations.enumerated() {
+            let targetIsFirst = index.isMultiple(of: 2)
+            let targetRead = targetIsFirst ? "read1" : "read2"
+            let otherRead = targetIsFirst ? "read2" : "read1"
+            let targetBaseline = baselineName(targetIsFirst ? "first" : "second", mutation.property)
+            let otherBaseline = baselineName(targetIsFirst ? "second" : "first", mutation.property)
+            if let newValue = mutation.newValue {
+                lines.append("    #expect(\(targetRead)?.\(mutation.property) == \(newValue), \"the mutated record's own \(mutation.property)\")")
+            } else {
+                lines.append("    #expect(\(targetRead)?.\(mutation.property) != \(targetBaseline), \"the mutated record's own \(mutation.property) actually changed\")")
+            }
+            lines.append("    #expect(\(otherRead)?.\(mutation.property) == \(otherBaseline), \"the untouched record's \(mutation.property), unchanged since creation\")")
         }
         lines.append("}")
         return lines.joined(separator: "\n") + "\n"
@@ -103,12 +160,18 @@ public enum SwiftDataRoundTripTestSynthesizer {
             let modelType = source.code.substring(with: model.range(at: 1))
             guard let modelBody = source.block(at: source.ranges(#"\{"#, in: model.range.upperBound..<source.count).first?.range.location ?? -1)
             else { return nil }
-            // Stored, simple (non-computed) String properties: `var NAME: String` with no `{` right after on the
-            // same declaration — a computed property's body starts there instead.
+            // Stored, simple (non-computed) properties of each supported type: `var NAME: TYPE` with no `{` right
+            // after on the same declaration — a computed property's body starts there instead. The identifying
+            // property stays String-only (used to look a record back up by equality right after creation; nothing
+            // asked to broaden that), but a *mutated* property can be String or Date (see `PropertyKind`).
             let stringProperties = source.ranges(#"\bvar\s+(\w+)\s*:\s*String\b(?!\s*\{)"#, in: modelBody).map { source.code.substring(with: $0.range(at: 1)) }
             guard let identifyingProperty = stringProperties.first(where: { $0 == "name" }) ?? stringProperties.first else { return nil }
+            let mutableProperties: [(property: String, kind: PropertyKind)] = PropertyKind.allCases.flatMap { kind in
+                source.ranges(#"\bvar\s+(\w+)\s*:\s*"# + kind.typePattern + #"\b(?!\s*\{)"#, in: modelBody)
+                    .map { (source.code.substring(with: $0.range(at: 1)), kind) }
+            }
             return Self.plan(testModule: testModule, modelType: modelType, modelTypes: modelTypes,
-                             stringProperties: stringProperties, identifyingProperty: identifyingProperty, source: source)
+                             mutableProperties: mutableProperties, identifyingProperty: identifyingProperty, source: source)
         }
     }
 
@@ -118,7 +181,7 @@ public enum SwiftDataRoundTripTestSynthesizer {
     /// to a *different* model (no matching read property) is simply skipped, not mistaken for this model's own.
     private static func plan(
         testModule: String, modelType: String, modelTypes: Set<String>,
-        stringProperties: [String], identifyingProperty: String, source: SwiftOutline
+        mutableProperties: [(property: String, kind: PropertyKind)], identifyingProperty: String, source: SwiftOutline
     ) -> Plan? {
         for store in source.ranges(#"\bfinal class\s+(\w+)\b(?!\s*:\s*\w*Decodable)"#) {
             let storeType = source.code.substring(with: store.range(at: 1))
@@ -148,15 +211,25 @@ public enum SwiftDataRoundTripTestSynthesizer {
                     creationMethod = (name, arguments)
                     continue
                 }
-                // A mutation method: one parameter is the model type, and the body assigns one of its String
-                // properties — the same parameter-finding `PerCallContextMutateCheck`/`PerCallContextDeleteCheck`
-                // already do, reused here for a constructive purpose instead of flagging a defect.
+                // A mutation method: one parameter is the model type, and the body assigns one of its String or
+                // Date properties — the same parameter-finding `PerCallContextMutateCheck`/`PerCallContextDeleteCheck`
+                // already do, reused here for a constructive purpose instead of flagging a defect. A property of
+                // any other type is simply never a candidate here (fail-closed per `PropertyKind`, see its own
+                // doc comment) — a mutation method whose only assignment is to such a property matches nothing
+                // below and is skipped entirely, without affecting any other mutation method this model has.
                 guard let recordParameter = parameters.first(where: { parameterList.contains("\($0): \(modelType)") }) else { continue }
-                guard let assignment = stringProperties.filter({ $0 != identifyingProperty })
-                    .compactMap({ property -> String? in source.matches(#"\b"# + recordParameter + #"\."# + property + #"\s*=(?!=)"#, in: body) ? property : nil })
-                    .first
+                guard let assignment = mutableProperties.first(where: {
+                    $0.property != identifyingProperty && source.matches(#"\b"# + recordParameter + #"\."# + $0.property + #"\s*=(?!=)"#, in: body)
+                })
                 else { continue }
-                mutations.append(Mutation(method: name, recordLabel: recordParameter, property: assignment, firstValue: "\"1\"", secondValue: "\"2\""))
+                // Does this method actually take the new value as a parameter (`updateNote(plant:, note:)`), or
+                // does it always compute its own (`water(plant:)`'s own `plant.lastWatered = Date()`, no `Date`
+                // parameter at all)? Only the first shape can be driven to a chosen literal.
+                let hasValueParameter = parameters.contains(assignment.property) && parameterList.contains("\(assignment.property):")
+                mutations.append(Mutation(
+                    method: name, recordLabel: recordParameter, property: assignment.property,
+                    newValue: hasValueParameter ? assignment.kind.newValueLiteral : nil
+                ))
             }
             guard let creationMethod, !mutations.isEmpty else { continue }
             return Plan(testModule: testModule, modelType: modelType, storeType: storeType, creationMethod: creationMethod.name,
