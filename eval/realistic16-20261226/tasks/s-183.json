@@ -1,0 +1,26 @@
+{
+  "id": "s-183",
+  "objective": "小文字の英単語を1つ、豚語(Pig Latin)に変換する関数を直してください。母音(a,e,i,o,u)で始まる単語は末尾に\"way\"を付けるだけ。子音で始まる単語は、最初の母音が出てくるまでの子音のかたまり全部を単語の末尾へ移してから\"ay\"を付けてください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"PigLatinKit\",\n    targets: [\n        .target(name: \"PigLatinKit\"),\n        .testTarget(name: \"PigLatinKitTests\", dependencies: [\"PigLatinKit\"])\n    ]\n)\n",
+    "Sources/PigLatinKit/PigLatin.swift": "import Foundation\n\n/// Translates a single lowercase English word into Pig Latin. A word starting with a vowel (a, e, i, o, u) just\n/// gets \"way\" appended; otherwise the whole leading consonant cluster moves to the end, then \"ay\" is appended.\npublic enum PigLatin {\n    private static let vowels: Set<Character> = [\"a\", \"e\", \"i\", \"o\", \"u\"]\n\n    public static func translate(_ word: String) -> String {\n        guard let first = word.first else { return word }\n        if vowels.contains(first) {\n            return word + \"way\"\n        }\n        let rest = word.dropFirst()\n        return rest + String(first) + \"ay\"\n    }\n}\n",
+    "Tests/PigLatinKitTests/PigLatinAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import PigLatinKit\n\n@Suite struct PigLatinAcceptanceTests {\n    @Test func wholeConsonantClusterMoves() {\n        #expect(PigLatin.translate(\"string\") == \"ingstray\")\n    }\n\n    @Test func vowelStartJustAppendsWay() {\n        #expect(PigLatin.translate(\"eat\") == \"eatway\")\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/PigLatinKitTests/PigLatinAcceptanceTests.swift"
+  ],
+  "maxEdits": 1,
+  "maxLines": 4,
+  "reference": {
+    "Sources/PigLatinKit/PigLatin.swift": "import Foundation\n\n/// Translates a single lowercase English word into Pig Latin. A word starting with a vowel (a, e, i, o, u) just\n/// gets \"way\" appended; otherwise the whole leading consonant cluster moves to the end, then \"ay\" is appended.\npublic enum PigLatin {\n    private static let vowels: Set<Character> = [\"a\", \"e\", \"i\", \"o\", \"u\"]\n\n    public static func translate(_ word: String) -> String {\n        guard let first = word.first else { return word }\n        if vowels.contains(first) {\n            return word + \"way\"\n        }\n        let splitIndex = word.firstIndex(where: { vowels.contains($0) }) ?? word.endIndex\n        let cluster = word[word.startIndex..<splitIndex]\n        let rest = word[splitIndex...]\n        return rest + cluster + \"ay\"\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/PigLatinKitTests/PigLatinHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import PigLatinKit\n\n@Suite struct PigLatinHoldoutTests {\n    @Test func threeConsonantCluster() {\n        #expect(PigLatin.translate(\"three\") == \"eethray\")\n    }\n\n    @Test func twoConsonantClusterGL() {\n        #expect(PigLatin.translate(\"glove\") == \"oveglay\")\n    }\n\n    @Test func twoConsonantClusterSM() {\n        #expect(PigLatin.translate(\"smile\") == \"ilesmay\")\n    }\n}\n"
+  },
+  "origin": "英語学習アプリ等で見かける豚語変換の定番処理。子音のかたまり全部ではなく、最初の1文字だけを移してしまう欠陥(1子音の単語では気づけない)。",
+  "rationale": "見えるテストは、3子音(\"str\")が続く単語で欠陥に気づけることを示す。隠しテストは、3子音・2子音(gl)・2子音(sm)という異なるかたまりの長さで、「最初の母音が出るまで全部移す」規則が一貫しているかを確かめる。plausibleWrongは、移すかたまりの境界を母音を含めて1つ余分に取ってしまう案を試したが、見えるテストまで壊れてしまい区別できなかったため、スキーマ上任意であることを確認した上で省略した。"
+}
