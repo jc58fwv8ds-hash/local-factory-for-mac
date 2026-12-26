@@ -383,3 +383,15 @@ Eden経由で②・③3a・③3b・④4a・④4b・④4c・④4dがすべて完�
 
 限界: 今回は手で書いたテストを実機で走らせて効果を確認したプロトタイプで、Factoryの自動実行パイプラインへの
 配線はしていない(汎用のテスト合成機構は未実装)。
+
+## 9. 「要求の合間・本文途中受信での停止」からの復旧: 既存コード・既存テストでの切り分け(2026-12-26、Local Factory未起動、ビルド・swift testのみ)
+
+Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止のうち、「本文途中受信での停止」は既存の
+自動テストで裏取りでき、「要求の合間の停止」はその一部(通知の表示側)だけが自動テストで裏取りできる。production側
+(実際にサーバーの死活を見て起動し直す側)は、実サーバーを起動するライブテスト以外に経路がないことを確認した。
+
+- **本文途中受信での停止(`InferenceError.connectionFailed`、本文が流れ始めた後の切断)**: `Tests/HarnessAppTests/ModelStopTests.swift`の`theFileIsWrittenAgainWhenTheModelIsBack`・`aModelThatCameBackIsStartedAgainTheNextTime`・`aRepairIsAskedForAgain`・`theCheckOfAStepIsAskedAgain`、`Tests/HarnessAppTests/ModelRecoveryNoticeTests.swift`の`aStopTheRunHasToldIsNotToldAgain`等で、ファイル生成・修復・ステップ確認・計画のそれぞれの経路について再試行と通知の抑止(二重通知防止)が既にテストされている。`swift test --filter "ModelStopTests|ModelRecoveryNoticeTests"`は全件成功(下記証拠)。これは、`app21`の2回目の停止(本文が流れ始めた後に中継を止めた実機試験、`EDEN-RESULT-20261226.md`55行目以降)で実機確認済みの経路と同じ形。**不足は再現しなかった**。
+- **要求の合間の停止(モデルに何も要求していない時間帯にサーバーが落ち、次の要求で検知・起動し直す)**: 表示側(`ModelRecoveryNotice.record`/`take`が1回だけ消費される、同じ停止を二重に言わない等)は`ModelRecoveryNoticeTests.swift`の`oneIncidentIsRememberedUntilTaken`・`aPendingRecoveryIsReportedOnceAndOnlyOnce`等で裏取りできる。しかし**実際に死活を見て起動し直す側**(`Sources/HarnessApp/Rem5Server.swift`の`ensureRunning(model:)`、`Sources/HarnessApp/BackburnerServer.swift`の`ensureRunning(model:)`。`hadServer`/`stopReason`を調べてから`start(model:)`を呼び、成功したら`ModelRecoveryNotice.shared.record(...)`を呼ぶ一連の判断)には、`Tests/HarnessAppTests/Rem5ServerTests.swift`・`BackburnerServerTests.swift`のいずれにも自動テストが無い。この2ファイルで`ensureRunning`に触れているのは`HARNESS_REM5_LIVE=1`/`HARNESS_BACKBURNER_LIVE=1`で開く実サーバー起動のライブテスト(`liveStartAnswerSeeAndStop`等、既定では走らない)だけで、`ProcessStopReason`自体は`ProcessStopReasonTests.swift`で単体に裏取りされているが、それを`ensureRunning`が呼ぶ判断自体(`hadServer && !wasHealthy`等)は、実サーバーを起動する以外の経路でテストできない(`actor`内部の`private var process: Process?`/`adopted`/`currentModel`は`@testable`でも`private`のままで、実サーバー以外の状態を注入できない)。
+- **結論**: 今回の制約(Local Factory起動禁止・ビルドとswift testのみ)の下では、「要求の合間」のproduction側はこれ以上再現・特性化できない。表示側は既に裏取り済みで、production側は2026-12-26のEden P2実機試験(`0.9.275`/`0.9.276`、`EDEN-RESULT-20261226.md`146〜157行目、4パターンとも`ModelRecoveryNotice`の文言が正しく1回だけ出ることを確認済み)で確認されている。コードの変更は無し(本節は記録のみ)。
+
+証拠: `swift build` 成功。`swift test --filter "ModelStopTests|ModelRecoveryNoticeTests|ProcessStopReasonTests"` 全件成功(後述コミットに証跡)。`swift run HarnessCoreChecks` 全項目✓。`check_architecture.sh`残件は既知の2件のまま(`PracticalTaskRunner+AgentLoop.swift`548行、`TaskOrchestrator.swift`438行)。
