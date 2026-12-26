@@ -79,6 +79,28 @@ struct StepCheckTests {
         #expect(ask.contains("filler0"))
     }
 
+    /// 2026-12-26, redo-26 (eden-clone-wt-96, real-use evidence): a row's delete button was already correctly on
+    /// .trailing (the side that appears on a left swipe); the check judged 「左にスワイプしたら削除できるようにする」 as
+    /// still not done, and the rewrite that followed turned the untouched .leading edit button into a second delete
+    /// button, losing edit entirely. Confirmed against the actual evidence files
+    /// (~/local-factory-evidence-20261224/accept/relay-fault/requests/095558-2134378.json and
+    /// diag/watch-redo-26.log.snaps/095612.656_…PlantRowView.swift) before this fix: the request asked to rewrite
+    /// .leading into a delete button, and the resulting file has onDelete(plant) on both .trailing and .leading.
+    @Test func swipeChecksAreToldTheEdgeIsOppositeTheSwipeDirection() {
+        let diff = "+         .swipeActions(edge: .leading) {"
+        let askedAboutAChange = StepCheck.request(step: "植物の行を左にスワイプしたら削除できるようにする", path: "PlantRowView.swift", diff: diff)
+        #expect(askedAboutAChange.contains("edge: .trailing は指を左にスワイプしたときに出て"))
+
+        let askedAboutAnUnchangedFile = StepCheck.unchangedRequest(
+            step: "植物の行を左にスワイプしたら削除できるようにする", path: "PlantRowView.swift",
+            file: ".swipeActions(edge: .trailing) { Button(role: .destructive) { onDelete(plant) } }")
+        #expect(askedAboutAnUnchangedFile.contains("edge: .leading は指を右にスワイプしたときに出ます"))
+
+        // A step with no swipeActions in sight stays as it was — the note would be noise, not help.
+        let unrelated = StepCheck.request(step: "ボタンの色を変える", path: "RowView.swift", diff: "+ .tint(.red)")
+        #expect(!unrelated.contains("スワイプする向き"))
+    }
+
     // 2026-11-25 review: an answer that could not be read was taken as OK and the change was saved as checked.
     @Test func anUnreadableAnswerIsNotAPass() {
         #expect(StepCheck.verdict(from: "OK") == .ok)

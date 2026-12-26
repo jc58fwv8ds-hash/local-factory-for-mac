@@ -11,6 +11,7 @@ extension FileChangeAutopilot {
             + DeadLongPressGestureCheck.diagnostics(rootURL: root) + EditOnlyDeleteSwipeCheck.diagnostics(rootURL: root)
             + NewRecordIdentityCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + UnshownToolbarCheck.diagnostics(rootURL: root) + LostConfirmationCheck.diagnostics(rootURL: root)
+            + DuplicateSwipeActionCheck.diagnostics(rootURL: root)
             + DuplicateLiteralKeyCheck.diagnostics(rootURL: root) + BundledPromptCheck.diagnostics(rootURL: root)
             + UnshownButtonShapeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)
             + UnfinishedCodeCheck.diagnostics(rootURL: root, savedFiles: savedFiles, before: before)

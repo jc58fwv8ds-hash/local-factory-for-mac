@@ -24,7 +24,7 @@ public enum StepCheck {
 
         変更(- は消した行、+ は足した行):
         \(String(diff.prefix(maximumDiffCharacters)))\(whole)
-
+        \(swipeDirectionNote(diff: diff, file: file))
         頼まれたことのうち、このファイルですべきことを、変更後のファイルが実際にしていれば(前からあって今回変えていない部分でも)、1 行目に OK とだけ書いてください。
         していないこと(名前を変えただけ、似た別のことをしただけ、コメントだけ、一部だけ)があれば、
         1 行目に MISSING: と書き、そのあとに、していないことを日本語で 1〜3 文で具体的に書いてください。
@@ -43,9 +43,22 @@ public enum StepCheck {
 
         まず、頼まれたことのうちこのファイルですべきことを一つずつ短く挙げ、それぞれについて、いまのファイルのどの行でそうなっているか、またはまだそうなっていないかを書いてください(全部で 6 行以内)。
         ほかのファイルですべきことは挙げないでください。「〜なら変える」のような条件付きのことは、いまのファイルが条件に当てはまるときだけ挙げてください。
+        \(swipeDirectionNote(diff: nil, file: file))
         そのあと最後の 1 行に、すべてすでにそうなっている(または、このファイルですべきことが無い)なら OK とだけ、
         一つでもまだなら MISSING: と、まだのことを日本語で 1〜3 文で具体的に書いてください。
         """
+    }
+
+    /// SwiftUI's .swipeActions edge is the side the button appears on, the OPPOSITE of the finger's swipe direction — and
+    /// a plan step is usually phrased the intuitive way round ("左にスワイプしたら削除"), not in edge terms. Left unsaid, the
+    /// check itself can make this same mistake (2026-12-26, redo-26: a row's delete button was already correctly on
+    /// .trailing, the check judged 「植物の行を左にスワイプしたら削除できるようにする」as still not done, and the rewrite that
+    /// followed turned the untouched .leading edit button into a second delete button, losing edit entirely). Shown
+    /// whenever the step's own file mentions `swipeActions` — this is a reusable convention, not specific to one app.
+    static func swipeDirectionNote(diff: String?, file: String?) -> String {
+        guard diff?.contains("swipeActions") == true || file?.contains("swipeActions") == true else { return "" }
+        return "\n参考: .swipeActions(edge:) は指でスワイプする向きと逆の辺に出ます。"
+            + "edge: .trailing は指を左にスワイプしたときに出て、edge: .leading は指を右にスワイプしたときに出ます。\n"
     }
 
     /// The whole file when it fits; a longer one as the functions the step or the change names (2026-11-18: 14Translate's
