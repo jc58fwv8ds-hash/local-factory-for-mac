@@ -1,0 +1,29 @@
+{
+  "id": "s-185",
+  "objective": "文字列の中で、同じ文字が出てこない連続した部分の、一番長いものの長さを求める関数を直してください。",
+  "size": "small",
+  "category": "bugfix",
+  "multiFile": false,
+  "unfamiliar": false,
+  "initialFiles": {
+    "Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"UniqueSubstringKit\",\n    targets: [\n        .target(name: \"UniqueSubstringKit\"),\n        .testTarget(name: \"UniqueSubstringKitTests\", dependencies: [\"UniqueSubstringKit\"])\n    ]\n)\n",
+    "Sources/UniqueSubstringKit/UniqueSubstring.swift": "import Foundation\n\n/// The length of the longest run of *consecutive* characters with no repeats (e.g. the longest stretch of a log\n/// line before a character code repeats).\npublic enum UniqueSubstring {\n    public static func longestLength(_ s: String) -> Int {\n        let chars = Array(s)\n        var lastSeen: [Character: Int] = [:]\n        var start = 0\n        var best = 0\n        for i in 0..<chars.count {\n            if let seenAt = lastSeen[chars[i]] {\n                start = seenAt + 1\n            }\n            lastSeen[chars[i]] = i\n            best = max(best, i - start + 1)\n        }\n        return best\n    }\n}\n",
+    "Tests/UniqueSubstringKitTests/UniqueSubstringAcceptanceTests.swift": "import Foundation\nimport Testing\n@testable import UniqueSubstringKit\n\n@Suite struct UniqueSubstringAcceptanceTests {\n    @Test func staleRepeatOutsideTheWindowIsIgnored() {\n        #expect(UniqueSubstring.longestLength(\"abba\") == 2)\n    }\n\n    @Test func allUniqueCharactersCountEverything() {\n        #expect(UniqueSubstring.longestLength(\"abcde\") == 5)\n    }\n}\n"
+  },
+  "protectedTests": [
+    "Tests/UniqueSubstringKitTests/UniqueSubstringAcceptanceTests.swift"
+  ],
+  "maxEdits": 1,
+  "maxLines": 1,
+  "reference": {
+    "Sources/UniqueSubstringKit/UniqueSubstring.swift": "import Foundation\n\n/// The length of the longest run of *consecutive* characters with no repeats (e.g. the longest stretch of a log\n/// line before a character code repeats).\npublic enum UniqueSubstring {\n    public static func longestLength(_ s: String) -> Int {\n        let chars = Array(s)\n        var lastSeen: [Character: Int] = [:]\n        var start = 0\n        var best = 0\n        for i in 0..<chars.count {\n            if let seenAt = lastSeen[chars[i]] {\n                start = max(start, seenAt + 1)\n            }\n            lastSeen[chars[i]] = i\n            best = max(best, i - start + 1)\n        }\n        return best\n    }\n}\n"
+  },
+  "holdoutTests": {
+    "Tests/UniqueSubstringKitTests/UniqueSubstringHoldoutTests.swift": "import Foundation\nimport Testing\n@testable import UniqueSubstringKit\n\n@Suite struct UniqueSubstringHoldoutTests {\n    @Test func dvdfKeepsTheLaterWindow() {\n        #expect(UniqueSubstring.longestLength(\"dvdf\") == 3)\n    }\n\n    @Test func abcabcbbRepeatsEarly() {\n        #expect(UniqueSubstring.longestLength(\"abcabcbb\") == 3)\n    }\n\n    @Test func staleRepeatFarBeforeTheWindow() {\n        #expect(UniqueSubstring.longestLength(\"tmmzuxt\") == 5)\n    }\n}\n"
+  },
+  "plausibleWrong": {
+    "Sources/UniqueSubstringKit/UniqueSubstring.swift": "import Foundation\n\npublic enum UniqueSubstring {\n    public static func longestLength(_ s: String) -> Int {\n        let chars = Array(s)\n        var lastSeen: [Character: Int] = [:]\n        var start = 0\n        var best = 0\n        for i in 0..<chars.count {\n            if let seenAt = lastSeen[chars[i]] {\n                start = max(start, seenAt + 1)\n            } else {\n                lastSeen[chars[i]] = i\n            }\n            best = max(best, i - start + 1)\n        }\n        return best\n    }\n}\n"
+  },
+  "origin": "ログ行の中で文字コードが繰り返すまでの最長区間を測るような、スライディングウィンドウの定番処理。ウィンドウの開始位置を、現在位置より前に戻してしまう(既にウィンドウの外にある古い出現位置をそのまま使ってしまう)欠陥。",
+  "rationale": "見えるテストは\"abba\"という、古い出現位置がウィンドウの外にある単純な例で欠陥に気づけることを示す。隠しテストは、繰り返しがウィンドウ内にある普通の場合(dvdf・abcabcbb)と、古い出現位置がずっと前にある場合(tmmzuxt)を分けて確かめる。plausibleWrongは、開始位置の巻き戻し防止は直すが、繰り返した文字の出現位置を更新し忘れる欠陥——見えるテストは通るが、同じ文字が3回以上出てくる隠しテストだけで区別できる。"
+}
