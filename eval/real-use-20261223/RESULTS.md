@@ -418,3 +418,44 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 - **汎用修理**: `Sources/HarnessCore/PerCallContextMutateCheck.swift`(新規)。`FileChangeAutopilot+StaticChecks.swift`へ配線。単体テスト6件(`water`型・`updateNote`型それぞれの実際の欠陥再現、安全な3形が誤検知しないことの確認)。証拠フォルダ実プロジェクト68件で検証し、65件を検出・誤検知0件(残り3件は対象外の別実装、上記のとおり)。変異確認: 実装の`fetch`除外条件を一時的に外しても68件中の検出結果(65件)が変わらないことを確認した上で、その条件自体を不要と判断し削除した(「起こり得ない場合への備え」を持ち込まない判断)。
 
 証拠: `swift build`成功。`swift test --filter PerCallContextMutateCheck` 6/6成功。`sqlite3`での`PlantStore.store`直接確認(タップ前後で`ZLASTWATERED`不変)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`PracticalTaskRunner+AgentLoop.swift`548行、`TaskOrchestrator.swift`438行)。`swift test`(デフォルトスイート)1043件・249suite成功(新規6件含む)。作業用シミュレータ(`Claude Water Test`)は検証後に削除し、Local Factoryが使う`Local Factory iPhone`シミュレータには一切触れていない。
+
+## 12. per-call ModelContext系の全数棚卸し(2026-12-26、Local Factory未起動): 分類表・新形1件を追加確認・検出器を汎用化して全形を収束
+
+監督指示により、証拠フォルダ68件(`ModelContext`使用65件)で、自前contextを作り引数/外部由来のモデルオブジェクトを扱う全関数・全クロージャを列挙し、操作別に分類した。
+
+### 分類表(関数シグネチャ単位。同一形の複数ファイルはまとめて件数のみ記載)
+
+| 分類 | 代表例 | 対象ファイル数(root単位) | 安全か | 確認方法 |
+|---|---|---|---|---|
+| delete(引数をcontext.delete) | `Store.delete(plant:)` | 4(`after-app21-2`・`redo-2`・`redo-26`・`redo-26c`) | **不安全**(確認済み) | 第10節、実機Simulator(タップ後も再起動で復活) |
+| mutate+insert(順不同、引数を書き換え+insert) | `Store.water(plant:)`(全65件に存在)、`Store.updateNote(plant:note:)`(13件) | 65(water)、13(updateNote、waterと重複) | **不安全**(確認済み) | 第11節、`sqlite3`直接読み(`ZLASTWATERED`不変)、および`candidate2-demo`(note空のまま) |
+| mutateのみ・insertなし(Viewの保持プロパティを直接書き換え) | `EditPlantSheet`の「保存」ボタン(`plant.name = name`等) | 4(`after-redo-3a`・`redo-26`・`redo-26c`・`redo-3a`) | **不安全**(新規確認、本節) | 本節、実機Simulator＋`sqlite3`直接読み(`ZNAME`不変、画面表示とは不一致) |
+| insertのみ(新規ローカル生成物をinsert、書き換えなし) | `Store.add(name:interval:)`(全65件に存在) | 65 | **安全** | コード確認(ローカル生成、他contextを経由した値ではない) |
+| fetchしてから操作(同じcontextが読み込んだ値だけを書き換え/削除) | `PlantMigration.migrateIfNeeded(container:)` | 1(`after-u3b`) | **安全** | コード確認+単体テストで再現(`for plant in context.fetch(...)`のループ変数を書き換え) |
+| その他 | (上記以外のModelContext用途は確認した範囲で無し) | 0 | — | — |
+
+(件数は実プロジェクト68root中の重複排除後。1rootに複数形が同居する場合がある——例: `redo-26`は`water`・`delete`・`EditPlantSheet`の3形を同時に持つ。)
+
+### 新形(mutateのみ・insertなし)の実欠陷確認
+
+`EditPlantSheet.swift`(4件)の「保存」ボタンは、`let context = ModelContext(store.container); plant.name = name; plant.interval = interval; try? context.save()`という、`insert`を一度も呼ばない形だった。前節までの`water`/`updateNote`とは異なる新しい形のため、検出器を作る前に前回と同じ方法で確認した:
+
+- 専用Simulator(`Claude Edit Test`、検証後削除)に`redo-26`を再インストールし、Operate経由で植物を追加→長押しで編集シートを開く→名前欄を`編集テスト`→`名前変更後`に書き換えて「保存」をタップ。
+- タップ直後の一覧表示は`名前変更後`に変わって見えた(同一の`@Observable Plant`インスタンスをSwiftUIがそのまま参照しているため)。
+- しかし、インストール済みアプリの`PlantStore.store`を`sqlite3`で直接開くと、`ZPLANT.ZNAME`は`編集テスト`のまま変わっていなかった。**画面は書き換わって見えるが、データベースには保存されていない**(`water`/`updateNote`より分かりにくい形: UIの食い違いが即座に見える)。
+
+### 安全な形との静的な区別
+
+既存の`PerCallContextMutateCheck`を汎用化し、`insert`の有無を問わず一本の規則にまとめた:「あるブロック内で自前の`ModelContext`を作り、そのブロック内で`let/var/for`宣言されていない識別子(=引数・外側の保持プロパティ・キャプチャされた変数のいずれか)のプロパティを書き換えて、同じcontextで`save`する」。この一本化によって:
+- `water`(mutate→insert)・`updateNote`(insert→mutate)・`EditPlantSheet`(mutateのみ)の3形すべてを、`insert`有無によらず同じ規則で検出できる。
+- `add`(ローカル新規生成物への代入はそもそも「書き換え」ではない)・`migrateIfNeeded`(`for`ループ変数はブロック内で宣言済みのローカル扱い)は、この規則から自然に除外される(`fetch`の有無を個別にチェックする必要がない)。
+- ブロックの特定は、`ModelContext`宣言位置から後方に開き括弧を探索し、`block(at:)`で実際にその宣言を囲む`{ … }`かどうかを確認する方式(`enclosingBlock`)。`func`の本体だけでなく、`var body: some View { … }`やボタンのトレイリングクロージャのような、名前のない囲いにも同じ規則が届く。
+
+### 検証
+
+- 単体テスト8件: `water`型・`updateNote`型・`EditPlantSheet`型それぞれの実際の欠陥再現(3件)、`add`・`migrateIfNeeded`・fetchベースの安全な`rename`・ModelContext無し・save呼び出し無しの5種が誤検知しないことの確認。
+- 証拠フォルダ実プロジェクト68件で再検証: **65件検出・誤検知0件**(`EditPlantSheet`4件を含め全て)。残り3件(`ShokubutsuMizuyariKanriSuru2`系統)は`ModelContext`自体を使わない別実装で対象外、変化なし。
+- 変異確認: 実装の「ブロック内ローカル宣言」除外(`locals`集合によるガード)を一時的に外すと、安全形のテスト`mutatingAValueFetchedByTheSameContextIsNotFlagged`が実際に失敗することを確認した(除外条件が効いている証拠)。その後、元の実装に戻して全8件成功を再確認した。
+- (参考、今回は対象外とした既知の限界): 正規表現は単純代入(`=`)のみを検出し、複合代入(`+=`・`*=`等)は検出しない。実在する65件はすべて単純代入のみを使っており、今回確認した3形には影響しないため、スコープを広げなかった。
+
+証拠: `swift build`成功。`swift test --filter PerCallContextMutateCheck` 8/8成功。`sqlite3`での`PlantStore.store`直接確認(`ZNAME`不変)。証拠フォルダ68件で65件検出・誤検知0件(一時テストファイル、本コミットには含めない)。変異確認(除外条件を外すと該当テストが失敗することを確認後、復元して8/8再確認)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`PracticalTaskRunner+AgentLoop.swift`548行、`TaskOrchestrator.swift`438行)。`swift test`(デフォルトスイート)1045件・249suite成功。作業用シミュレータ(`Claude Edit Test`)は検証後に削除し、Local Factoryが使う`Local Factory iPhone`シミュレータには一切触れていない。

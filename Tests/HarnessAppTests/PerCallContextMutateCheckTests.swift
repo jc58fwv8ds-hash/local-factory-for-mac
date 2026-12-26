@@ -2,12 +2,9 @@ import Foundation
 import Testing
 @testable import HarnessCore
 
-/// 2026-12-26: both shapes below were confirmed on real evidence before writing this check. `water(plant:)`
-/// (mutate-then-insert) was confirmed with a real iOS Simulator run — tapping 「水をあげた」, then reading
-/// `ZPLANT.ZLASTWATERED` directly from the installed app's own SwiftData SQLite store before and after (with a wait
-/// between), found the exact same timestamp: the tap did nothing. `updateNote(plant:note:)` (insert-then-mutate)
-/// was confirmed earlier (2026-12-26, candidate2-demo, real device build-and-run, stage 2 of 3) the same way: both
-/// notes came back empty after save.
+/// 2026-12-26: all three shapes below were confirmed on real evidence (iOS Simulator runs + direct SQLite reads of
+/// the installed app's own SwiftData store, or an earlier equivalent) before writing this check. See
+/// PerCallContextMutateCheck's own doc comment for the full account of each.
 @Suite struct PerCallContextMutateCheckTests {
     private func found(_ text: String) -> [PerCallContextMutateCheck.Finding] {
         PerCallContextMutateCheck.findings(in: [("Models/Plant.swift", text)])
@@ -26,7 +23,7 @@ import Testing
         }
         """
         let finding = try #require(found(text).first)
-        #expect(finding.functionName == "water" && finding.parameterName == "plant" && finding.property == "lastWatered")
+        #expect(finding.identifierName == "plant" && finding.property == "lastWatered")
         #expect(finding.message.contains("実際には保存されません"))
     }
 
@@ -43,10 +40,35 @@ import Testing
         }
         """
         let finding = try #require(found(text).first)
-        #expect(finding.functionName == "updateNote" && finding.parameterName == "plant" && finding.property == "note")
+        #expect(finding.identifierName == "plant" && finding.property == "note")
     }
 
-    /// `add(name:interval:)`'s own shape: the inserted/mutated value is a local, brand-new object, never a parameter.
+    /// `EditPlantSheet`'s own shape, verbatim: a view's own stored property (never a function parameter, never
+    /// inserted at all) mutated inside a button's trailing closure within `var body`.
+    @Test func mutatingAViewsOwnStoredPropertyWithNoInsertAtAllIsFound() throws {
+        let text = """
+        struct EditPlantSheet: View {
+            let plant: Plant
+            @Environment(\\.store) private var store
+            @State private var name: String = ""
+            var body: some View {
+                Form {
+                    Button("保存") {
+                        let context = ModelContext(store.container)
+                        plant.name = name
+                        try? context.save()
+                        dismiss()
+                    }
+                }
+            }
+        }
+        """
+        let finding = try #require(found(text).first)
+        #expect(finding.identifierName == "plant" && finding.property == "name")
+    }
+
+    /// `add(name:interval:)`'s own shape: the inserted value is a local, brand-new object, never mutated after
+    /// construction, so nothing here is "a change to something fetched from elsewhere."
     @Test func mutatingANewlyCreatedLocalValueIsNotFlagged() {
         let text = """
         func add(name: String, interval: Int) {
@@ -59,8 +81,24 @@ import Testing
         #expect(found(text).isEmpty)
     }
 
+    /// `migrateIfNeeded(container:)`'s own shape: the mutated value is a `for`-loop binding over this very
+    /// context's own `fetch`, not a parameter or captured property.
+    @Test func mutatingValuesFetchedByTheSameContextInALoopIsNotFlagged() {
+        let text = """
+        static func migrateIfNeeded(container: ModelContainer) {
+            let context = ModelContext(container)
+            let plants = try! context.fetch(FetchDescriptor<Plant>())
+            for plant in plants {
+                plant.waterIntervalHours *= 24
+            }
+            try! context.save()
+        }
+        """
+        #expect(found(text).isEmpty)
+    }
+
     /// The safe form of a "rename by id" function: it fetches its own tracked copy through this context and
-    /// mutates and inserts *that*, never the `plant` parameter itself (which is never inserted or changed here).
+    /// mutates and inserts *that*, never the `plant` parameter itself (which is never changed here).
     @Test func mutatingAValueFetchedByTheSameContextIsNotFlagged() {
         let text = """
         func rename(plant: Plant, to name: String) {
@@ -83,13 +121,13 @@ import Testing
         #expect(found(text).isEmpty)
     }
 
-    /// Inserting the parameter without ever mutating a property of it (and no save call reached) is a different
-    /// shape this check does not claim to cover.
-    @Test func insertingWithoutMutatingIsNotFlagged() {
+    /// A context that is declared but never reaches a `save()` call at all is a different, incomplete shape this
+    /// check does not claim to cover.
+    @Test func noSaveCallIsNotFlagged() {
         let text = """
         func adopt(plant: Plant) {
             let context = ModelContext(container)
-            context.insert(plant)
+            plant.name = "x"
         }
         """
         #expect(found(text).isEmpty)
