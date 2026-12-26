@@ -529,4 +529,89 @@ struct SwiftDataRoundTripTestSynthesizerTests {
         #expect(plan.mutations.map(\.method) == ["setDetail", "reschedule", "setCount", "setDone"])
         #expect(plan.mutations.map(\.newValue) == ["\"updated\"", "Date(timeIntervalSince1970: 1_700_000_001)", "42", "true"])
     }
+
+    // MARK: - Multiple mutation methods changing the same property (2026-12-26, 監督 instruction「候補2の複数
+    // メソッド同時変更への対応」)
+    //
+    // 証拠フォルダ68件を全件探索したが、2つ以上の変更メソッドが同一モデルの同一プロパティを書き換える実例は
+    // 1件も見つからなかった(Python AST風の簡易解析で各メソッド本体の代入先プロパティを集計し、1プロパティに
+    // 2つ以上のメソッドが対応する行を全件検索、ヒット0件)。このため以下は合成フィクスチャ、実証拠ではない。
+    //
+    // 対応前の実際の挙動(修正前のコードで直接確認済み、`RESULTS.md`第21節に記録): 2つの方法が同じプロパティを
+    // 書き換えると、`plan.mutations`に両方が別エントリとして追加され、`synthesize(_:)`が
+    // `let originalFirstDetail = …`を2回生成する(Swiftの再宣言エラー)。加えて、生成されるコードが仮にコンパ
+    // イルできたとしても、後から呼ばれる方のメソッドが前のメソッドの結果を上書きし、「変化していないはず」の
+    // 判定が誤って失敗する(论理的にも壊れている)。
+
+    /// Two different methods assigning the same property: only the first one found (source order) is kept as a
+    /// mutation — consistent with how `identifyingProperty`/`creationMethod` already pick "the first one" — and
+    /// the second is simply left out, not guessed at, not merged, not silently miscompiled.
+    @Test func whenTwoMethodsAssignTheSamePropertyOnlyTheFirstIsKept() throws {
+        let text = """
+        @Model
+        final class Item {
+            var label: String
+            var detail: String = ""
+        }
+        final class Store {
+            var items: [Item] { [] }
+            func add(label: String) { let item = Item(); _ = item }
+            func rename(item: Item, detail: String) { item.detail = detail }
+            func relabel2(item: Item, detail: String) { item.detail = detail }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        #expect(plan.mutations.map(\.method) == ["rename"])
+        let generated = SwiftDataRoundTripTestSynthesizer.synthesize(plan)
+        // Exactly one baseline declaration per record/property — the confirmed-broken duplicate is gone.
+        #expect(generated.components(separatedBy: "let originalFirstDetail").count == 2) // one occurrence
+        #expect(generated.components(separatedBy: "let originalSecondDetail").count == 2)
+        #expect(!generated.contains("relabel2"))
+    }
+
+    /// A method claiming a *different* property is still found even after an earlier property on the same model
+    /// was already claimed by a colliding pair — the dedup guard is scoped to one property, not the whole model.
+    @Test func aDifferentPropertyIsStillFoundAfterAnEarlierCollision() throws {
+        let text = """
+        @Model
+        final class Item {
+            var label: String
+            var detail: String = ""
+            var note: String = ""
+        }
+        final class Store {
+            var items: [Item] { [] }
+            func add(label: String) { let item = Item(); _ = item }
+            func rename(item: Item, detail: String) { item.detail = detail }
+            func relabel2(item: Item, detail: String) { item.detail = detail }
+            func annotate(item: Item, note: String) { item.note = note }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        #expect(plan.mutations.map(\.method) == ["rename", "annotate"])
+    }
+
+    /// Real-Simulator-equivalent proof at the unit level: the deduped, single-kept-method generated test still
+    /// correctly distinguishes a genuinely broken `rename` from a correctly-fixed one — the dedup guard does not
+    /// weaken detection of the method it *does* keep.
+    @Test func theKeptMethodStillCatchesItsOwnRealDefectShape() throws {
+        let text = """
+        @Model
+        final class Item {
+            var label: String
+            var detail: String = ""
+        }
+        final class Store {
+            var items: [Item] { [] }
+            func add(label: String) { let item = Item(); _ = item }
+            func rename(item: Item, detail: String) { item.detail = detail }
+            func relabel2(item: Item, detail: String) { item.detail = detail }
+        }
+        """
+        let plan = try #require(SwiftDataRoundTripTestSynthesizer.plan(testModule: "App", modelSource: text))
+        let generated = SwiftDataRoundTripTestSynthesizer.synthesize(plan)
+        #expect(generated.contains("store.rename(item: first, detail: \"updated\")"))
+        #expect(generated.contains("#expect(read1?.detail == \"updated\""))
+        #expect(generated.contains("#expect(read2?.detail == originalSecondDetail"))
+    }
 }

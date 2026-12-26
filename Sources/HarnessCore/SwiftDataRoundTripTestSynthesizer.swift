@@ -202,6 +202,17 @@ public enum SwiftDataRoundTripTestSynthesizer {
             // A creation method: none of its own parameters is the model type, and its body constructs one locally.
             var creationMethod: (name: String, arguments: [(label: String, value: String)])?
             var mutations: [Mutation] = []
+            // Properties already claimed by an earlier mutation method, in source order (2026-12-26, 監督
+            // instruction「複数の変更メソッドが同じプロパティを変更する場合」): generating one `Mutation` per
+            // *method* without this guard produces two `let originalFirst<Property> = …` declarations for the
+            // same name — a genuine Swift redeclaration error — confirmed directly by probing the unguarded
+            // extraction against a hand-built two-method fixture before this guard existed (`RESULTS.md`第21節).
+            // No real evidence project has two different methods assigning the same property (a systematic scan
+            // of all 68 found none), so this fails closed the same way an unsupported `PropertyKind` does: the
+            // first method found keeps testing that property (consistent with how `identifyingProperty` and
+            // `creationMethod` already pick "the first one"); any later method for the *same* property is simply
+            // left out of `mutations` — not guessed at, not merged, not silently miscompiled.
+            var claimedProperties: Set<String> = []
             for found in source.ranges(#"\bfunc\s+(\w+)\s*\(([^)]*)\)[^{}]*\{"#, in: storeBody) {
                 guard let body = source.block(at: found.range.upperBound - 1) else { continue }
                 let name = source.code.substring(with: found.range(at: 1))
@@ -227,9 +238,11 @@ public enum SwiftDataRoundTripTestSynthesizer {
                 // below and is skipped entirely, without affecting any other mutation method this model has.
                 guard let recordParameter = parameters.first(where: { parameterList.contains("\($0): \(modelType)") }) else { continue }
                 guard let assignment = mutableProperties.first(where: {
-                    $0.property != identifyingProperty && source.matches(#"\b"# + recordParameter + #"\."# + $0.property + #"\s*=(?!=)"#, in: body)
+                    $0.property != identifyingProperty && !claimedProperties.contains($0.property)
+                        && source.matches(#"\b"# + recordParameter + #"\."# + $0.property + #"\s*=(?!=)"#, in: body)
                 })
                 else { continue }
+                claimedProperties.insert(assignment.property)
                 // Does this method actually take the new value as a parameter (`updateNote(plant:, note:)`), or
                 // does it always compute its own (`water(plant:)`'s own `plant.lastWatered = Date()`, no `Date`
                 // parameter at all)? Only the first shape can be driven to a chosen literal.

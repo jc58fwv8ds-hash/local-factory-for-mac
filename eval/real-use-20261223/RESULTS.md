@@ -736,3 +736,52 @@ Eden P2/P3(`EDEN-RESULT-20261226.md`)が実機で確認した2種類の停止の
 - 現時点で`PropertyKind`に含まれない型(`[String]`・カスタムenum・`UUID`等)は引き続きフェイルクローズドで除外され、既存のガードテストで確認済み。
 
 証拠: `swift build`成功。`swift test --filter "SwiftDataRoundTripTestSynthesizer|SwiftDataGeneratedTestWiring"` 27/27成功(新規5件を含む、既存2件の対象型をUUIDへ差し替え)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`SwiftDataRoundTripTestSynthesizer.swift`326行、350行制限内)。`swift test`(デフォルトスイート)1079件・253suite成功。証拠フォルダ68件のInt/Bool再走査結果(Intは作成時のみ・変更メソッド無し、Boolは全て同一の算出プロパティ、実証拠にミューテーション可能な実例は0件)。専用Simulator実行ログ(赤: `Plant`合格・`Counter`独立失敗〈`count→0`・`isFlagged→false`・`Illegal attempt to insert a model in to a different model context`の実際の出力〉、緑: `Plant`・`Counter`両方合格)。作業用シミュレータ(`Claude Wire5 Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。
+
+## 21. 複数の変更メソッドが同じプロパティを変更する場合の扱い(2026-12-26、Local Factory未起動)
+
+監督指示(候補2の複数メソッド同時変更への対応。現状の「最初に一致したメソッドのみ採用する未検証挙動」を切り分け、実証拠のある形で赤→緑を確認、対応できない形はフェイルクローズドを維持)を実施した。
+
+### 実証拠の事前探索: 実例は無かった
+
+証拠フォルダ68件全件の`@Model`型について、各store メソッド本体の代入先プロパティをPythonスクリプトで集計し(各関数のブレース対応で本体を切り出し、`\w+\.\w+\s*=`で代入先を抽出)、1プロパティに2つ以上のメソッドが対応するケースを探索した。ヒットは0件だった(スクリプト自体は既知の`Plant.swift`で正しく動作することを確認済み: `water`→`lastWatered`、`updateNote`→`note`の2件のみを正しく検出)。つまり68件の実証拠には、複数メソッドが同一プロパティを変更する実例が1件も存在しなかった。
+
+### 修正前の実際の挙動(直接確認)
+
+修正前のコードに対し、手作業で「`rename`と`relabel2`の2つのメソッドが同じ`detail`プロパティを書き換える」合成フィクスチャを与えて実行した。結果:
+
+- `plan.mutations`に`rename`・`relabel2`の両方が別エントリとして追加された。
+- `synthesize(_:)`が`let originalFirstDetail = first.detail`と`let originalSecondDetail = second.detail`をそれぞれ**2回ずつ**生成した——Swiftの変数再宣言エラーになる、実際にビルドできないコードだった。
+- 仮にこれが何らかの理由でコンパイルできたとしても、2番目のメソッド(`relabel2`)の呼び出しが1番目(`rename`)の結果を上書きし、「変化していないはず」という判定の一部が論理的に誤って失敗する状態だった。
+
+これが監督指示の言う「現状の未検証挙動」の具体的な中身であり、推測ではなく実際にこのコードを実行して確認した。
+
+### 修正方針: フェイルクローズド(最初の1件のみ採用)
+
+`identifyingProperty`・`creationMethod`・storeの選び方がいずれも既存コードで「最初に一致したものを採用する」設計であることと一貫させ、同一プロパティに複数のメソッドが一致した場合は、ソース順で最初に見つかったメソッドだけを`mutations`へ残し、以降の同一プロパティへのメソッドは除外する(`claimedProperties`という`Set<String>`で、一度採用したプロパティを以後の候補から外すガードを追加)。これにより:
+
+- 重複宣言によるビルド不能は起きなくなる(確認済み)。
+- 採用されなかった側のメソッドの欠陥はこの生成テストではカバーされない——これは意図的なフェイルクローズドであり、黙って混ぜたり推測したりはしない。
+- 同じモデルの**別のプロパティ**を対象とする別のメソッドは、衝突の有無に関わらず引き続き正しく見つかる(ガードはプロパティ単位であり、モデル全体を諦める設計ではない)。
+
+`Plant`/`water`専用の特殊分岐は追加していない(`claimedProperties`はプロパティ名ベースの汎用ガード)。
+
+### 単体テスト(新規3件)
+
+`whenTwoMethodsAssignTheSamePropertyOnlyTheFirstIsKept`(修正後、`rename`のみが残り、`relabel2`は含まれず、ベースライン宣言が重複しないことを確認)、`aDifferentPropertyIsStillFoundAfterAnEarlierCollision`(衝突した`detail`以外の別プロパティ`note`は正しく見つかることを確認)、`theKeptMethodStillCatchesItsOwnRealDefectShape`(採用された側のメソッドが正しく判定されるテストを生成することを確認)。
+
+### 実プロジェクト複製での赤→緑実証(合成フィクスチャによるLabelモデル追加)
+
+`after-redo-1a`の実`ShokubutsuMizuyariKanriSuru4`を複製し、実在する`Plant`/`Store`は両複製とも前回確認済みの修理を適用(信号を純粋にするため)した上で、**合成の第2モデル**`Label`/`LabelStore`(`tag: String`・`text: String`、`rename`と`relabel`の2つのメソッドが両方とも`.text`を変更する、`Plant`/`Store`と同じ自前`ModelContext`の欠陥クラス)を`Models/Label.swift`として追加した(赤=`Label`のみ未修理、緑=`Label`も同じ修理パターンを適用)。
+
+一時スクリプト(本コミットには含めない、作業後に削除)で実際の`SwiftDataGeneratedTestWiring.attempt(...)`を呼び出し、`GeneratedLabelRoundTripTests.swift`に`rename`の呼び出しのみが含まれ(`relabel`という文字列が一切含まれない)、ベースライン宣言が重複していないことを確認した上で、専用Simulator`Claude Wire6 Proto Test`(作業後に削除、`Local Factory iPhone`には触れていない)で実行:
+
+- **ビルド**: `** TEST BUILD SUCCEEDED **`(修正前なら重複宣言で失敗していたはずのビルドが成功することを実機で確認)。
+- **赤**: `Plant`の生成テストは合格(信号が純粋であることの確認)、`Label`の生成テストが独立して失敗(`read1?.text == "updated"`が失敗、`read1?.text → ""`、ログに`Illegal attempt to insert a model in to a different model context`を実際に出力)。
+- **緑**(クリーンアンインストール後): `Plant`・`Label`両方の生成テストが合格。
+
+### 分かったこと
+
+- 「最初に一致したメソッドのみ採用する」という既存の一貫した設計方針(`identifyingProperty`等)をそのまま延長することで、重複宣言という確認済みの実バグを、新しい分岐や特殊ケース無しに修正できた。
+- 採用されなかった側のメソッド(`relabel`/`relabel2`)の欠陥は、この生成テストの範囲では引き続き未検証のまま——これは監督指示の「対応できない形はフェイルクローズドを維持する」に沿った、意図的かつ明記された限界である。将来、同一プロパティに対する複数メソッドをすべて独立に検証する必要が生じた場合は、現在の「作成直後に1回だけ読む固定ベースライン」設計を「各ミューテーション後に読み直して更新する可変ベースライン」設計へ拡張する必要があり、これは今回の範囲を超える(実証拠が無いまま大きな再設計に投資しない、という判断)。
+
+証拠: `swift build`成功。`swift test --filter "SwiftDataRoundTripTestSynthesizer|SwiftDataGeneratedTestWiring"` 30/30成功(新規3件を含む)。`swift run HarnessCoreChecks`全項目✓。`check_architecture.sh`残件は既知の2件のまま(`SwiftDataRoundTripTestSynthesizer.swift`339行、350行制限内)。`swift test`(デフォルトスイート)1082件・253suite成功。証拠フォルダ68件の全メソッド代入先プロパティ集計(衝突実例0件、検出スクリプトは既知ファイルで動作確認済み)。専用Simulator実行ログ(ビルド成功の実機確認、赤: `Plant`合格・`Label`独立失敗〈`Illegal attempt to insert a model in to a different model context`の実際の出力〉、緑: `Plant`・`Label`両方合格)。作業用シミュレータ(`Claude Wire6 Proto Test`)は検証後に削除し、`Local Factory iPhone`には一切触れていない(作業後も`Shutdown`のまま)。
