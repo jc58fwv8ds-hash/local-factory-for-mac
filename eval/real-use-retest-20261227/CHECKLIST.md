@@ -2,9 +2,11 @@
 
 ## 事前(毎回)
 
-- [ ] 使うビルドを確認する(`HARNESS-BUILD-STATUS-AND-RETEST-DECISIONS-20261227.md`の結論どおり、
-      既存`outputs/Harness-v0.9.276.app`は今回の反映内容を含まないため使わない。新規パッケージの
-      版番号・署名時刻を記録する)。
+- [ ] 使うビルドを確認する(2026-12-28更新: `README.md`の「使うビルド」節のとおり、
+      `outputs/Harness-manual-main-ba5469d.app`(またはユーザー側で`package_release.sh`を実行した
+      正式パッケージ)を使う。版番号・対応コミット・ビルド日時を記録に書く。過去の検証用ビルド
+      (`e7a0b9b`・`d1d6ad1`版、既存`outputs/Harness-v0.9.276.app`等)は今回の一連の修正を含まない
+      ため使わない)。
 - [ ] 電源をAC接続・バッテリー残量を確認する。
 - [ ] `trial-project-template/`を使い捨てのコピー先(例: `/tmp/trial-notes-<日付>-<連番>/`)へ複製
       する(テンプレート本体はeval配下に残し、複製だけを使う)。
