@@ -78,6 +78,48 @@ struct ValidationFailureClassificationTests {
         #expect(!assessment.permitsCodeChanges)
     }
 
+    /// 2026-12-28 night (ValidationFailureClassifier sweep, same pattern as
+    /// PhysicalDeviceBuildFailureClassifier's fix, 監督 instruction): a real build failure's output always
+    /// includes the "Selected provisioning profile: ..." info line that precedes every build attempt,
+    /// whether it signs correctly or not. Before this fix, a purely code-only compile error (no real signing
+    /// problem) was misclassified as .mixed just because that innocuous line was present, which blocks
+    /// permitsCodeChanges for a failure the model could otherwise safely repair. Reproduced failing before
+    /// the fix (domain was .mixed); this test pins the corrected .implementation classification.
+    @Test func anInnocuousProvisioningProfileInfoLineDoesNotTurnAPureImplementationFailureIntoMixed() {
+        let assessment = classify(
+            kind: .build,
+            output: """
+            Selected provisioning profile: "iOS Team Provisioning Profile: local.harness.sample" (expires 2027-01-01)
+            Sources/App.swift:12:4: error: cannot find 'value' in scope
+            """,
+            analysis: sourceAnalysis()
+        )
+
+        #expect(assessment.domain == .implementation)
+        #expect(assessment.permitsCodeChanges)
+    }
+
+    /// 2026-12-28 night: CoreSimulator service log lines are routine boilerplate on essentially every
+    /// simulator-based test run, pass or fail -- before this fix, a purely behavioral test failure
+    /// (XCTAssertEqual) was misclassified as .mixed just because a CoreSimulatorService log line was present
+    /// nearby, blocking a repair the model could otherwise safely make. Reproduced failing before the fix
+    /// (domain was .mixed); this test pins the corrected .testBehavior classification.
+    @Test func coreSimulatorServiceBoilerplateDoesNotTurnAPureTestBehaviorFailureIntoMixed() {
+        let assessment = classify(
+            kind: .xcodeTest,
+            output: """
+            2026-12-28 03:40:00.000 xcodebuild[1234:5678] [MT] IDETestOperationsObserverDebug: 18.123 elapsed -- Testing started completed.
+            CoreSimulatorService: booted iPhone 17 Simulator (iOS 27.0)
+            Test Case '-[AppTests.FeatureTests testAddsTwoItems]' failed (0.012 seconds).
+            XCTAssertEqual failed: ("1") is not equal to ("2")
+            ** TEST FAILED **
+            """
+        )
+
+        #expect(assessment.domain == .testBehavior)
+        #expect(assessment.permitsCodeChanges)
+    }
+
     @Test func unknownBuildFailureStaysConservative() {
         let assessment = classify(kind: .build, output: "emit-module command failed")
 

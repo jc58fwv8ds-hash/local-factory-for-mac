@@ -120,6 +120,15 @@ public enum ValidationFailureClassifier {
         if containsAny(output, toolchainMarkers) { domains.insert(.toolchain) }
         if containsAny(output, simulatorMarkers) { domains.insert(.simulator) }
         if containsAny(output, signingMarkers) { domains.insert(.signing) }
+        // "provisioning profile" alone also matches the "Selected provisioning profile: ..." info line that
+        // precedes every build attempt, success or fail (2026-12-28, see
+        // eval/coverage-audit-20261227/VALIDATION-FAILURE-CLASSIFIER-SWEEP-20261228.md): a genuinely
+        // code-only failure (e.g. a real compile error, with no actual signing problem) was wrongly combined
+        // into .mixed -- which blocks permitsCodeChanges -- purely because that innocuous line is present.
+        // Requiring "error:" on the SAME line (not just anywhere in the output) distinguishes it from a real
+        // signing failure without adding a second hardcoded phrase, the same principle used for
+        // PhysicalDeviceBuildFailureClassifier's identical bug.
+        if sameLineContainsBoth(output, "provisioning profile", "error:") { domains.insert(.signing) }
         if containsAny(output, dependencyMarkers) { domains.insert(.dependency) }
         if containsAny(output, resourceMarkers) { domains.insert(.resources) }
         // "Operation not permitted" alone is too generic; require it alongside a cache/sandbox signal so an
@@ -147,21 +156,34 @@ public enum ValidationFailureClassifier {
         markers.contains { value.contains($0) }
     }
 
+    /// `text` is already lowercased by the caller (`classify`'s `output`). True when some line contains
+    /// both `a` and `b` -- see the call site's comment for why a whole-output `.contains` is not enough.
+    private static func sameLineContainsBoth(_ text: String, _ a: String, _ b: String) -> Bool {
+        text.split(separator: "\n", omittingEmptySubsequences: false).contains { $0.contains(a) && $0.contains(b) }
+    }
+
     private static let toolchainMarkers = [
         "invalid active developer path", "xcode license", "xcode-select",
         "unable to find utility \"xcodebuild\"", "sdk cannot be located",
         "xcodeの初回セットアップ", "command line tools",
         "テストの実行を確認できませんでした"
     ]
+    // 2026-12-28: "coresimulator" removed -- it is the simulator service's own name, present in routine
+    // informational log lines (e.g. "CoreSimulatorService: booted iPhone ...") on essentially every
+    // simulator-based test run whether it passes or fails, not a failure phrase on its own. The genuine
+    // simulator-failure wordings below ("unable to find a destination", "no available devices", "simulator
+    // is not available") are untouched and already cover the real cases this classifier has tests for.
     private static let simulatorMarkers = [
-        "unable to find a destination", "no available devices", "coresimulator",
+        "unable to find a destination", "no available devices",
         "simulator is not available", "利用できるiphone simulator",
         "simulatorを確認できません"
     ]
+    // "provisioning profile" moved out (2026-12-28): see detectedEnvironmentDomains's sameLineContainsBoth
+    // call -- it needed a same-line "error:" requirement to stop matching the innocuous info line, which a
+    // flat whole-output marker list like this one cannot express.
     private static let signingMarkers = [
         "requires a development team", "no signing certificate",
-        "provisioning profile", "code signing is required",
-        "failed to register bundle identifier"
+        "code signing is required", "failed to register bundle identifier"
     ]
     private static let dependencyMarkers = [
         "failed to clone repository", "could not resolve host",
