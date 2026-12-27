@@ -48,3 +48,46 @@ struct PhysicalDeviceParserTests {
     #expect(PhysicalDeviceBuildFailureClassifier.classify(output) == .accountMissing)
     #expect(PhysicalDeviceBuildFailureClassifier.classify("/p/App/SpeechListener.swift:64:42: error: sending 'buffer' risks causing data races") == .codeError)
 }
+
+/// 2026-12-28 night (false-success/misclassification sweep, 監督 instruction): a real xcodebuild log for a
+/// genuine Swift compile error routinely contains earlier boilerplate mentioning "provisioning profile" (the
+/// signing-resolution step that already succeeded before CompileSwift ran) -- before this fix,
+/// PhysicalDeviceBuildFailureClassifier.classify checked `.provisioningFailed` before `.codeError`, so this
+/// realistic log was misclassified as provisioningFailed: a genuinely unfixable-by-retry compile error was
+/// marked retryable (wasting the retry budget) and shown the wrong guidance text ("check Signing &
+/// Capabilities" instead of "say 直して"). Reproduced against this exact log before the fix (confirmed
+/// failing), fixed by checking the compile-error signal first (see the function's own comment for why that
+/// ordering is safe for every other real case), and this test now pins the fixed behavior.
+@Test func aRealCompileErrorLogIsNotMisclassifiedAsProvisioningFailedByItsOwnSigningBoilerplate() {
+    let realisticLog = """
+    Build settings from command line:
+        DEVELOPMENT_TEAM = ABCDE12345
+
+    CheckProvisioningProfile /path/to/App.app
+        Selected provisioning profile: "iOS Team Provisioning Profile: local.harness.sample" (expires 2027-01-01)
+        Signing identity: "Apple Development: Taro Yamada (ABCDE12345)"
+    Automatic signing is enabled; provisioning profile resolution completed successfully.
+
+    CompileSwift normal arm64 /path/to/App/ContentView.swift
+    /path/to/App/ContentView.swift:42:13: error: cannot find 'undefinedSymbol' in scope
+            let x = undefinedSymbol
+                    ^~~~~~~~~~~~~~~
+
+    ** BUILD FAILED **
+    """
+    #expect(PhysicalDeviceBuildFailureClassifier.classify(realisticLog) == .codeError)
+}
+
+/// Regression guard for the reordering above: a genuine provisioningFailed log (no compile diagnostic at all)
+/// must still classify correctly -- moving the compile-error check first must not have broken the ordinary
+/// case it used to handle.
+@Test func aGenuineProvisioningFailureWithNoCompileErrorStillClassifiesCorrectly() {
+    let log = """
+    Build settings from command line:
+        DEVELOPMENT_TEAM = ABCDE12345
+    error: Failed to register bundle identifier.
+    The app identifier "local.harness.sample" cannot be registered to your development team because it is not available.
+    ** BUILD FAILED **
+    """
+    #expect(PhysicalDeviceBuildFailureClassifier.classify(log) == .provisioningFailed)
+}

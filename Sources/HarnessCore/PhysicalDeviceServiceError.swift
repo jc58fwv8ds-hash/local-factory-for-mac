@@ -35,6 +35,20 @@ public enum PhysicalDeviceBuildFailure: String, Equatable, Sendable {
 public enum PhysicalDeviceBuildFailureClassifier {
     public static func classify(_ output: String) -> PhysicalDeviceBuildFailure {
         let value = output.lowercased()
+        // 2026-12-28 (false-success/misclassification sweep, see
+        // eval/coverage-audit-20261227/BUILD-FAILURE-MISCLASSIFICATION-FIX-20261228.md): checked FIRST, not
+        // last. A real xcodebuild run only reaches the compiler after signing/account/destination resolution
+        // already succeeded for that attempt -- a genuine `.swift:`/`.m:`/`.c:` compiler diagnostic cannot
+        // coexist in a real log with an actual account/team/certificate/destination failure (those stop the
+        // build before any CompileSwift step runs). But the reverse is common: a real compile-error log's
+        // earlier boilerplate (signing resolution, "Selected provisioning profile: ...") can innocuously
+        // contain "provisioning profile" or other signing-related words, which used to make this function
+        // misclassify a genuine, unfixable-by-retry compile error as provisioningFailed (retryable) -- wasting
+        // the retry budget on a cause retrying can never fix, and showing the wrong guidance text to the
+        // person (told to check Signing & Capabilities instead of being told to say "直して").
+        if value.contains(": error:") && (value.contains(".swift:") || value.contains(".m:") || value.contains(".c:")) {
+            return .codeError
+        }
         // Xcode 27: `No Account for Team "…". Add a new account in Accounts settings` (2026-10-18, a real iPhone).
         if value.contains("no accounts") || value.contains("add an account") || value.contains("no account for team")
             || value.contains("add a new account") {
@@ -58,10 +72,6 @@ public enum PhysicalDeviceBuildFailureClassifier {
         if value.contains("provisioning profile")
             || value.contains("failed to register bundle identifier") {
             return .provisioningFailed
-        }
-        // A compile error is not a signing problem (2026-11-11: it was told to check Signing & Capabilities).
-        if value.contains(": error:") && (value.contains(".swift:") || value.contains(".m:") || value.contains(".c:")) {
-            return .codeError
         }
         return .generic
     }
