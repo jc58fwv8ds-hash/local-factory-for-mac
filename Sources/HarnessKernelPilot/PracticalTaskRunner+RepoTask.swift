@@ -6,11 +6,17 @@ extension PracticalTaskRunner {
     // MARK: - Existing repository
 
     static func runRepoTask(arguments: [String]) async throws {
-        guard (9...10).contains(arguments.count) else {
+        // 12 args = the two extra trailing ones are a holdout pair (source file, destination path
+        // inside repoRoot): dropped in and re-verified only after the agent's own verification
+        // already passed, mirroring --suite-task's holdout mechanism (SuiteTaskRunner.swift) for a
+        // path that otherwise has no hidden-test detector at all (eval/detector-audit-20261227).
+        // 11 is deliberately not accepted: a holdout pair is only meaningful together.
+        guard [9, 10, 12].contains(arguments.count) else {
             throw Failure.arguments(
                 "--practical-repo-task <repoRoot> <instructionFile> <model> "
                     + "<evidenceDir> <verifyCommandsJSON> <allowedPrefixesCSV> "
-                    + "<protectedCSV> [allowedExtensionsCSV]")
+                    + "<protectedCSV> [allowedExtensionsCSV] "
+                    + "[holdoutTestFile holdoutDestinationRelativePath]")
         }
         let root = URL(fileURLWithPath: arguments[2])
             .standardizedFileURL.resolvingSymlinksInPath()
@@ -51,6 +57,14 @@ extension PracticalTaskRunner {
         let protected = arguments[8].split(separator: ",").map(String.init)
         let protectedPrefixes = protected.filter { $0.hasSuffix("/") }
         let protectedExact = Set(protected.filter { !$0.hasSuffix("/") })
+        var holdout: (source: URL, destination: String)?
+        if arguments.count == 12 {
+            let destination = arguments[11]
+            guard !destination.hasPrefix("/"), !destination.contains("..") else {
+                throw Failure.arguments("holdoutDestinationRelativePath must be a relative path")
+            }
+            holdout = (URL(fileURLWithPath: arguments[10]), destination)
+        }
 
         var summary: [String: Any] = [
             "mode": "repo-task",
@@ -67,7 +81,7 @@ extension PracticalTaskRunner {
         """
         do {
             let options = loopOptions()
-            let outcome = try await AgentLoop(
+            let loop = AgentLoop(
                 root: root, instruction: instruction, context: context, model: model,
                 evidence: evidence, verifyCommands: verify,
                 policy: EditPolicy(
@@ -82,8 +96,30 @@ extension PracticalTaskRunner {
                 baselinePath: options.baselinePath,
                 acceptanceTests: options.acceptanceTests,
                 captureBaseline: options.captureBaseline
-            ).run()
+            )
+            let outcome = try await loop.run()
             summary.merge(outcome) { _, new in new }
+            if let holdout {
+                // Dropped in only now, after the agent's own (visible-tests-only) verification
+                // already passed -- the model never saw this file. Re-runs the identical
+                // verifyCommands the agent itself used (AgentLoop.verify, not a reimplementation),
+                // so this measures the real verify path, not a second guess at it.
+                let destinationURL = root.appendingPathComponent(holdout.destination)
+                try FileManager.default.createDirectory(
+                    at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: holdout.source, to: destinationURL)
+                let holdoutRound = ((outcome["verifyRounds"] as? [Any])?.count ?? 0) + 1
+                let holdoutCheck = await loop.verify(round: holdoutRound)
+                summary["holdoutVerifyPassed"] = holdoutCheck.passed
+                summary["holdoutExitCodes"] = holdoutCheck.exitCodes
+                try? holdoutCheck.report.write(
+                    to: evidence.appendingPathComponent("holdout-verify.log"), atomically: true, encoding: .utf8)
+                // Vocabulary matches SuiteTaskRunner.swift's holdout fields (testsPassed/holdout/
+                // proxySuccess/falseSuccess) so a reader already familiar with --suite-task's kpi.json
+                // does not need a second vocabulary for the same concept on this path.
+                summary["proxySuccess"] = holdoutCheck.passed
+                summary["falseSuccess"] = !holdoutCheck.passed
+            }
             summary["gitDiffStat"] = await gitOutput(
                 ["diff", "--stat"], root: root, evidence: evidence, name: "final-diff-stat.txt")
             _ = await gitOutput(
