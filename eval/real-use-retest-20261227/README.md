@@ -36,9 +36,16 @@ package_release.shは不触のまま):
 1. **(提案)** 主checkoutの`./.build/debug/Harness`を裸の実行体としてそのまま起動する——
    コーディング依頼の主系統(`OrchestratedEditService`)が使う自動検出がそのまま働く構造になって
    いる(起動確認は未実施)。
-2. 手組みの`outputs/Harness-manual-origin-main-d1d6ad1.app`を起動する——見た目は通常の`.app`だが、
-   自動検出は働かないため`harness.experimental.orchestratorCandidatePath`の手動設定か、
-   旧来の一括編集経路へのフォールバックに委ねることになる。
+2. 手組みの`.app`を起動する。**版によって自動検出の成否が異なるため区別すること**:
+   - `outputs/Harness-manual-origin-main-d1d6ad1.app`(旧版、`checkout(containing:)`修正**前**の
+     コードでビルド): 自動検出は働かない(`harness.experimental.orchestratorCandidatePath`の
+     手動設定か、旧来の一括編集経路へのフォールバックに委ねることになる)。
+   - `outputs/Harness-manual-harness-remote-phase2-e7a0b9b.app`(新版、修正**後**のコード
+     (`e7a0b9b`)でビルド): `checkout(containing:)`に実際にこの`.app`の実行体パスを渡し、
+     checkoutルート(`/Users/yuta/Tools/local-factory-for-mac`)が正しく返ることを確認済み
+     (一時的なテストで直接呼び出して確認、常設はしていない)。したがって**自動検出が成立する
+     はずである**。ただし**これは検出ロジックの確認であり、実際にHarnessを起動して動作することの
+     確認ではない**(このセッションでは起動していない)——起動確認はユーザー/Eden側で行うこと。
 3. ユーザー側で`scripts/package_release.sh`を実行し、正式な新規パッケージを作る(従来案)。
 
 いずれかで起動した後、`CHECKLIST.md`に沿って`instructions/01`から順に実行する。
