@@ -1,0 +1,7 @@
+この簡易設定ファイルパーサー(ConfigPipeline)を直してください。やることは3つあります、順番に全部やってください:
+
+1. `parse(_:)` が、キーと値の前後の空白を取り除いていません。例えば `"name = bob"` という行は、キーが `"name"`(末尾の空白を含まない)、値が `"bob"`(前後の空白を含まない)になるように、前後の空白を取り除いてください。
+
+2. 必須キーが揃っているかを確認する `validate(_ config: [String: String], requiredKeys: [String]) -> [String]` を追加してください。`requiredKeys`のうち`config`に存在しないキーの一覧を返してください(順序はrequiredKeysの順で構いません)。全て揃っていれば空配列を返してください。
+
+3. 2つの設定を合成する `merge(base: [String: String], override: [String: String]) -> [String: String]?` を追加してください。`override`に含まれるキーは全て`base`にも存在していなければならず、`base`に無いキーが`override`に1つでもあれば`nil`を返してください(何も合成しない)。問題が無ければ、`override`の値で`base`の同じキーを上書きした結果の辞書を返してください。
