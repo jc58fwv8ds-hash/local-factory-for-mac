@@ -5,6 +5,54 @@ import Foundation
 /// device:onStage:)`/`prepare`/`readConfiguration` (the higher-level prepare/sign/build/install orchestration,
 /// left in LocalPhysicalDeviceService.swift) call into every one of these; none of these calls back into them.
 extension LocalPhysicalDeviceService {
+    /// Bounded, classified retry around the plain build command only (2026-12-27, eval/realistic21-20261227):
+    /// the one-shot GUI signing repair (run by the caller before this) never runs twice in one install --
+    /// only the xcodebuild invocation that follows it gets retried here, and only for reasons
+    /// `PhysicalDeviceFailureClassifier` calls retryable (provisioningFailed/destinationUnavailable: a
+    /// profile-propagation delay or a transient device hiccup are both plausible). Every other reason,
+    /// including a signing-repair problem already known before the first attempt, stops immediately with its
+    /// own guidance intact.
+    func signedBuild(prepared: PreparedProject, device: PhysicalAppleDevice,
+                      signing: SigningPreparation, derivedDataURL: URL) async throws {
+        let outcome = await installLaunchRetrier.run(
+            attempt: { [self] _ in
+                guard let buildResult = try? await run(
+                    arguments: signedBuildArguments(
+                        container: prepared.container, scheme: prepared.configuration.scheme,
+                        destinationIdentifier: device.destinationIdentifier,
+                        derivedDataURL: derivedDataURL, team: signing.teamForBuild
+                    ),
+                    currentDirectoryURL: prepared.rootURL, environment: prepared.environment
+                ) else { return .buildFailed(.generic) }
+                guard buildResult.exitCode != 0 else { return nil }
+                if let problem = signing.repairProblem { return .signingSetupFailed(problem) }
+                let reason = PhysicalDeviceBuildFailureClassifier.classify(buildResult.output)
+                var rawLog = String(buildResult.output.suffix(1500))
+                rawLog = rawLog.split(separator: "\n").filter { !$0.lowercased().contains("password") }
+                    .joined(separator: "\n")
+                if PhysicalDeviceFailureClassifier.accountLimitLikely(rawLog: rawLog) {
+                    rawLog = "[アカウント側の上限の可能性あり] " + rawLog
+                }
+                return .buildFailed(reason, rawLog: rawLog)
+            },
+            reDetectReachable: { [self] _ in
+                (try? await deviceInventory.listDevices())?
+                    .first(where: { $0.deviceIdentifier == device.deviceIdentifier })?
+                    .reachability != .unavailable
+            }
+        )
+        guard case .gaveUp(let finalError, let history) = outcome else { return }
+        signing.retirement?.restore()
+        if case .signingSetupFailed = finalError { throw finalError }
+        let trail = PhysicalDeviceInstallLaunchRetrier.enrichedDescription(
+            finalError: finalError, history: history, maxAttempts: installLaunchRetrier.maxAttempts)
+        if case .buildFailed(let reason, let rawLog) = finalError {
+            throw PhysicalDeviceServiceError.buildFailed(
+                reason, rawLog: [rawLog, trail].compactMap { $0 }.joined(separator: " / "))
+        }
+        throw finalError
+    }
+
     func iconError(
         _ problem: AppIconProblem,
         rootPath: String,

@@ -79,7 +79,7 @@ public enum PhysicalDeviceServiceError: LocalizedError, Equatable, Sendable {
     case signingProfileMissing
     /// See AppleAppLibraryError.iconMissing: no icon asset, so nothing is installed.
     case iconMissing(AppIconProblem, attempts: Int, alreadyStopped: Bool)
-    case buildFailed(PhysicalDeviceBuildFailure)
+    case buildFailed(PhysicalDeviceBuildFailure, rawLog: String? = nil)
     case appProductUnavailable
     case installFailed(String? = nil)
     case launchFailed(String? = nil)
@@ -109,8 +109,8 @@ public enum PhysicalDeviceServiceError: LocalizedError, Equatable, Sendable {
             problem.message + (attempts >= InstallFailureBudget.limit
                 ? "同じ失敗が\(InstallFailureBudget.limit)回続いたため、再試行を止めました。直してからもう一度押してください。"
                 : "")
-        case let .buildFailed(reason):
-            "実機向けビルドを完了できませんでした。\(reason.guidance)"
+        case let .buildFailed(reason, rawLog):
+            "実機向けビルドを完了できませんでした。\(reason.guidance)" + (rawLog.map { "(詳細: \($0))" } ?? "")
         case .appProductUnavailable:
             "ビルド済みアプリを安全な一時領域内で確認できませんでした。"
         case let .installFailed(reason):

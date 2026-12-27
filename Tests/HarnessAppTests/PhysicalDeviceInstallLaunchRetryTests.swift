@@ -18,6 +18,39 @@ struct PhysicalDeviceInstallLaunchRetryTests {
         #expect(PhysicalDeviceFailureClassifier.classify(.installFailed(nil)) == .retryable)
         #expect(PhysicalDeviceFailureClassifier.classify(.installFailed("devicectlでunavailableです")) == .retryable)
         #expect(PhysicalDeviceFailureClassifier.classify(.buildFailed(.generic)) == .stopEarly)
+        #expect(PhysicalDeviceFailureClassifier.classify(.buildFailed(.provisioningFailed)) == .retryable)
+        #expect(PhysicalDeviceFailureClassifier.classify(.buildFailed(.destinationUnavailable)) == .retryable)
+        #expect(PhysicalDeviceFailureClassifier.classify(.buildFailed(.accountMissing)) == .stopEarly)
+        #expect(PhysicalDeviceFailureClassifier.classify(.buildFailed(.teamMissing)) == .stopEarly)
+        #expect(PhysicalDeviceFailureClassifier.classify(.buildFailed(.certificateMissing)) == .stopEarly)
+        #expect(PhysicalDeviceFailureClassifier.classify(.buildFailed(.deviceLocked)) == .stopEarly)
+        #expect(PhysicalDeviceFailureClassifier.classify(.buildFailed(.codeError)) == .stopEarly)
+    }
+
+    @Test func accountLimitLikelyIsDiagnosticOnlyAndRequiresBothWords() {
+        #expect(PhysicalDeviceFailureClassifier.accountLimitLikely(
+            rawLog: "error: You have reached the maximum number of App IDs that can be created."))
+        #expect(PhysicalDeviceFailureClassifier.accountLimitLikely(rawLog: "App ID limit reached for this team."))
+        #expect(!PhysicalDeviceFailureClassifier.accountLimitLikely(
+            rawLog: "error: No profile found matching the bundle identifier."))
+        #expect(!PhysicalDeviceFailureClassifier.accountLimitLikely(rawLog: "maximum number of retries"))
+    }
+
+    @Test func aRetryableBuildFailureStopsEarlyOnceAKnownHumanActionIsNeeded() async {
+        actor Calls { var count = 0; func next() -> Int { count += 1; return count } }
+        let attemptCalls = Calls()
+        let retrier = PhysicalDeviceInstallLaunchRetrier(maxAttempts: 3, backoff: { _ in .zero }, sleep: { _ in })
+        let outcome = await retrier.run(
+            attempt: { attemptNumber in
+                _ = await attemptCalls.next()
+                // Looks retryable at first (provisioning), then reveals the real, non-retryable cause.
+                return attemptNumber == 1 ? .buildFailed(.provisioningFailed) : .buildFailed(.accountMissing)
+            },
+            reDetectReachable: { _ in true }
+        )
+        #expect(await attemptCalls.count == 2, "stops as soon as a stopEarly reason is seen, not at the budget limit")
+        guard case .gaveUp(_, let history) = outcome else { Issue.record("expected gaveUp"); return }
+        #expect(history.map(\.classification) == [.retryable, .stopEarly])
     }
 
     @Test func aTransientFailureRecoversOnRetry() async {

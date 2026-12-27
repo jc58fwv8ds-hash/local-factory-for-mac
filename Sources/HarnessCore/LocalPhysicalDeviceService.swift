@@ -127,26 +127,7 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
             onSigningSetup: { await onStage(.signingSetup) }
         )
         await onStage(.building)
-        let buildResult = try await run(
-            arguments: signedBuildArguments(
-                container: prepared.container,
-                scheme: prepared.configuration.scheme,
-                destinationIdentifier: device.destinationIdentifier,
-                derivedDataURL: derivedDataURL,
-                team: signing.teamForBuild
-            ),
-            currentDirectoryURL: prepared.rootURL,
-            environment: prepared.environment
-        )
-        guard buildResult.exitCode == 0 else {
-            signing.retirement?.restore()
-            if let problem = signing.repairProblem {
-                throw PhysicalDeviceServiceError.signingSetupFailed(problem)
-            }
-            throw PhysicalDeviceServiceError.buildFailed(
-                PhysicalDeviceBuildFailureClassifier.classify(buildResult.output)
-            )
-        }
+        try await signedBuild(prepared: prepared, device: device, signing: signing, derivedDataURL: derivedDataURL)
 
         let appURL = try builtAppURL(
             configuration: prepared.configuration,
@@ -334,7 +315,8 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
 
 }
 
-private struct PreparedProject: Sendable {
+// Widened from private: read from LocalPhysicalDeviceService+Build.swift's signedBuild(...) too.
+struct PreparedProject: Sendable {
     let rootURL: URL
     let container: XcodeProjectContainer
     let configuration: PhysicalDeviceProjectConfiguration

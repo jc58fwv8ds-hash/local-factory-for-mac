@@ -1,9 +1,10 @@
 import Foundation
 
-/// How a single install+launch attempt's failure should affect retrying (2026-12-27): classifies the failure, not
-/// the device, since the same device can produce a persistent reason (locked) on one attempt and a transient one
-/// (a dropped devicectl connection) on the next. Covers install/launch failures only -- build, signing and
-/// project-configuration errors are rejected earlier in `LocalPhysicalDeviceService.run` and never reach here.
+/// How a single attempt's failure should affect retrying (2026-12-27, widened for the signing/build step after
+/// eval/realistic21-20261227): classifies the failure, not the device, since the same device can produce a
+/// persistent reason (locked) on one attempt and a transient one (a dropped devicectl connection) on the next.
+/// Project-configuration errors (missing scheme, unreadable settings) are rejected earlier in
+/// `LocalPhysicalDeviceService.run` and never reach here -- only install, launch and the signed build step do.
 public enum PhysicalDeviceRetryClassification: Sendable, Equatable {
     /// Worth retrying: the reason is unknown or looks like a one-off communication hiccup, not a cause that
     /// retrying the identical command would reproduce forever.
@@ -26,9 +27,29 @@ public enum PhysicalDeviceFailureClassifier {
             return .retryable
         case .installFailed:
             return .retryable
+        case .buildFailed(let reason, _):
+            // provisioningFailed/destinationUnavailable: a profile-propagation delay or a transient device
+            // communication hiccup are both plausible, and retrying the identical build is cheap and bounded.
+            // Every other reason's own `guidance` text already says a human action or a real code fix is
+            // needed (sign into Xcode, pick a team, create a certificate, unlock the screen, fix the compile
+            // error) -- retrying the identical command cannot do any of that.
+            switch reason {
+            case .provisioningFailed, .destinationUnavailable: return .retryable
+            default: return .stopEarly
+            }
         default:
             return .stopEarly
         }
+    }
+
+    /// Diagnostic-only (2026-12-27): never affects the retry decision above, only the label attached to a final
+    /// giving-up error. Looks for commonly-known Apple provisioning-quota wording in the raw build log -- this
+    /// has never been confirmed against a real log from this project (none was captured before this fix), so a
+    /// non-match says nothing either way; it is not a second classification path.
+    public static func accountLimitLikely(rawLog: String) -> Bool {
+        let lowered = rawLog.lowercased()
+        return (lowered.contains("maximum number of") && lowered.contains("app id"))
+            || lowered.contains("app id limit") || lowered.contains("application id limit")
     }
 }
 
