@@ -180,7 +180,13 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
                         environment: deviceEnvironment
                     )
                     guard installResult.exitCode == 0 else {
-                        return PhysicalDeviceServiceError.installFailed()
+                        // Capture devicectl's own words (2026-12-27, eval/device-self-repair-live-20261227):
+                        // previously always nil, so an install failure's real cause (confirmed live: e.g. a
+                        // free-provisioning app-count limit reached) was invisible to both the retry history
+                        // and anyone reading summary.json afterward -- unlike launchFailed, which already
+                        // inspects launchResult.output for known patterns just below.
+                        let tail = installResult.output.suffix(300)
+                        return PhysicalDeviceServiceError.installFailed(tail.isEmpty ? nil : String(tail))
                     }
                     await onStage(.launching)
                     let launchResult = try await run(
