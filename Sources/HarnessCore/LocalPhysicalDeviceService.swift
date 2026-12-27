@@ -11,6 +11,10 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
     private let signingPreparer: SigningPreparer
     // Read from LocalPhysicalDeviceService+Build.swift's iconError() too; same widening as deviceInventory above.
     let failureBudget: InstallFailureBudget
+    /// Bounded retry around the install+launch step only (2026-12-27): see
+    /// PhysicalDeviceInstallLaunchRetry.swift. Injectable so tests can use a near-instant backoff/sleep instead
+    /// of waiting real seconds.
+    let installLaunchRetrier: PhysicalDeviceInstallLaunchRetrier
     // Read from LocalPhysicalDeviceService+Build.swift's run(arguments:...); same widening as the properties above.
     let runner = BoundedCommandRunner(timeout: .seconds(180), maximumOutputBytes: 2_000_000)
     // Read from LocalPhysicalDeviceService+Build.swift's run(arguments:...) too; same widening as above.
@@ -18,10 +22,12 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
 
     public init(preparationProvider: any DevicePreparationProviding = LocalDevicePreparationService(),
                 signingRepairer: (any SigningRepairing)? = nil,
-                failureBudget: InstallFailureBudget = .shared) {
+                failureBudget: InstallFailureBudget = .shared,
+                installLaunchRetrier: PhysicalDeviceInstallLaunchRetrier = PhysicalDeviceInstallLaunchRetrier()) {
         self.preparationProvider = preparationProvider
         self.signingPreparer = SigningPreparer(repairer: signingRepairer)
         self.failureBudget = failureBudget
+        self.installLaunchRetrier = installLaunchRetrier
     }
 
     /// A team the install can sign with without asking the user: the project's, the keychain's, or one the GUI
@@ -159,32 +165,62 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
         let watchProblem = await watchProblem(appURL: appURL)
         let deviceEnvironment = try await environment(for: "devicectl")
 
-        await onStage(.installing)
-        let installResult = try await run(
-            arguments: [
-                "devicectl", "device", "install", "app",
-                "--device", device.deviceIdentifier, appURL.path, "--quiet"
-            ],
-            environment: deviceEnvironment
+        // Install+launch only (2026-12-27): bounded, classified retry -- see PhysicalDeviceInstallLaunchRetry.swift
+        // for why build/signing/icon failures above never reach this retrier (they're code/project problems a
+        // retry of the identical devicectl command cannot fix; only this device-communication step gets one).
+        let outcome = await installLaunchRetrier.run(
+            attempt: { [self] _ in
+                await onStage(.installing)
+                do {
+                    let installResult = try await run(
+                        arguments: [
+                            "devicectl", "device", "install", "app",
+                            "--device", device.deviceIdentifier, appURL.path, "--quiet"
+                        ],
+                        environment: deviceEnvironment
+                    )
+                    guard installResult.exitCode == 0 else {
+                        return PhysicalDeviceServiceError.installFailed()
+                    }
+                    await onStage(.launching)
+                    let launchResult = try await run(
+                        arguments: [
+                            "devicectl", "device", "process", "launch",
+                            "--device", device.deviceIdentifier, bundleIdentifier,
+                            "--terminate-existing", "--activate", "--quiet"
+                        ],
+                        environment: deviceEnvironment
+                    )
+                    guard launchResult.exitCode == 0 else {
+                        // Said as it is (2026-11-11: an app that quit at launch was reported as a locked iPhone).
+                        let reason = launchResult.output.contains("10004") ? "アプリが起動してすぐに終了しました(起動時の不具合)。"
+                            : launchResult.output.lowercased().contains("locked") ? "iPhone がロックされています。" : nil
+                        return PhysicalDeviceServiceError.launchFailed(reason)
+                    }
+                    return nil
+                } catch {
+                    return PhysicalDeviceServiceError.installFailed(String(describing: error))
+                }
+            },
+            reDetectReachable: { [self] _ in
+                guard let redetected = try? await deviceInventory.listDevices()
+                    .first(where: { $0.deviceIdentifier == device.deviceIdentifier }),
+                    redetected.reachability != .unavailable else { return false }
+                guard let observation = try? await preparationProvider.inspect(deviceIdentifier: device.deviceIdentifier)
+                else { return false }
+                return observation.isReady(for: device.deviceIdentifier)
+            }
         )
-        guard installResult.exitCode == 0 else {
-            throw PhysicalDeviceServiceError.installFailed()
-        }
-
-        await onStage(.launching)
-        let launchResult = try await run(
-            arguments: [
-                "devicectl", "device", "process", "launch",
-                "--device", device.deviceIdentifier, bundleIdentifier,
-                "--terminate-existing", "--activate", "--quiet"
-            ],
-            environment: deviceEnvironment
-        )
-        guard launchResult.exitCode == 0 else {
-            // Said as it is (2026-11-11: an app that quit at launch was reported as a locked iPhone).
-            let reason = launchResult.output.contains("10004") ? "アプリが起動してすぐに終了しました(起動時の不具合)。"
-                : launchResult.output.lowercased().contains("locked") ? "iPhone がロックされています。" : nil
-            throw PhysicalDeviceServiceError.launchFailed(reason)
+        switch outcome {
+        case .success:
+            break
+        case .gaveUp(let finalError, let history):
+            let trail = PhysicalDeviceInstallLaunchRetrier.enrichedDescription(
+                finalError: finalError, history: history, maxAttempts: installLaunchRetrier.maxAttempts)
+            switch finalError {
+            case .launchFailed: throw PhysicalDeviceServiceError.launchFailed(trail)
+            default: throw PhysicalDeviceServiceError.installFailed(trail)
+            }
         }
         // Its output, kept while it runs, for 「止まった」 later (2026-11-13).
         DeviceConsoleLog.attach(xcrunURL: Self.xcrunURL, projectRoot: rootPath, deviceIdentifier: device.deviceIdentifier,

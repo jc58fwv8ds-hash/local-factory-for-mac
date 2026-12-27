@@ -1,0 +1,106 @@
+import Foundation
+import HarnessCore
+import Testing
+
+/// Covers the three required scenarios (2026-12-27, eval/coverage-audit-20261227/DEVICE-SELF-REPAIR-DESIGN-20261227.md):
+/// a transient failure that recovers, a standing failure that stops early instead of wasting the retry budget,
+/// and an unknown-reason failure that goes through the generic retryable path. No real device is used -- the
+/// `attempt`/`reDetectReachable` closures are plain fakes.
+struct PhysicalDeviceInstallLaunchRetryTests {
+    private func instantRetrier(maxAttempts: Int = 3) -> PhysicalDeviceInstallLaunchRetrier {
+        PhysicalDeviceInstallLaunchRetrier(maxAttempts: maxAttempts, backoff: { _ in .zero }, sleep: { _ in })
+    }
+
+    @Test func classifiesKnownStandingReasonsAsStopEarly() {
+        #expect(PhysicalDeviceFailureClassifier.classify(.launchFailed("iPhone がロックされています。")) == .stopEarly)
+        #expect(PhysicalDeviceFailureClassifier.classify(.launchFailed("アプリが起動してすぐに終了しました(起動時の不具合)。")) == .stopEarly)
+        #expect(PhysicalDeviceFailureClassifier.classify(.launchFailed(nil)) == .retryable)
+        #expect(PhysicalDeviceFailureClassifier.classify(.installFailed(nil)) == .retryable)
+        #expect(PhysicalDeviceFailureClassifier.classify(.installFailed("devicectlでunavailableです")) == .retryable)
+        #expect(PhysicalDeviceFailureClassifier.classify(.buildFailed(.generic)) == .stopEarly)
+    }
+
+    @Test func aTransientFailureRecoversOnRetry() async {
+        actor Calls { var count = 0; func next() -> Int { count += 1; return count } }
+        let calls = Calls()
+        let redetects = Calls()
+        let outcome = await instantRetrier().run(
+            attempt: { _ in
+                await calls.next() == 1 ? PhysicalDeviceServiceError.installFailed(nil) : nil
+            },
+            reDetectReachable: { _ in _ = await redetects.next(); return true }
+        )
+        guard case .success(let attempts) = outcome else {
+            Issue.record("expected success, got \(outcome)"); return
+        }
+        #expect(attempts == 2)
+        #expect(await redetects.count == 1, "re-detect must run exactly once, before the one retry")
+    }
+
+    @Test func aStandingFailureStopsEarlyWithoutExhaustingTheBudget() async {
+        actor Calls { var count = 0; func next() -> Int { count += 1; return count } }
+        let attemptCalls = Calls()
+        let redetectCalls = Calls()
+        let outcome = await instantRetrier(maxAttempts: 5).run(
+            attempt: { _ in _ = await attemptCalls.next(); return .launchFailed("iPhone がロックされています。") },
+            reDetectReachable: { _ in _ = await redetectCalls.next(); return true }
+        )
+        guard case .gaveUp(let finalError, let history) = outcome else {
+            Issue.record("expected gaveUp, got \(outcome)"); return
+        }
+        #expect(await attemptCalls.count == 1, "a standing cause must stop after the first attempt, not use all 5")
+        #expect(await redetectCalls.count == 0, "no retry follows a stopEarly failure, so no re-detect should run")
+        #expect(history.count == 1)
+        #expect(history[0].classification == .stopEarly)
+        if case .launchFailed = finalError {} else { Issue.record("expected launchFailed, got \(finalError)") }
+    }
+
+    @Test func anUnknownReasonFailureExhaustsTheGenericRetryPathHonestly() async {
+        actor Calls { var count = 0; func next() -> Int { count += 1; return count } }
+        let attemptCalls = Calls()
+        let redetectCalls = Calls()
+        let outcome = await instantRetrier(maxAttempts: 3).run(
+            attempt: { _ in _ = await attemptCalls.next(); return .installFailed(nil) },
+            reDetectReachable: { _ in await redetectCalls.next() % 2 == 1 } // alternates true/false, as evidence only
+        )
+        guard case .gaveUp(let finalError, let history) = outcome else {
+            Issue.record("expected gaveUp, got \(outcome)"); return
+        }
+        #expect(await attemptCalls.count == 3, "an unknown reason must use the full retry budget, not stop early")
+        #expect(await redetectCalls.count == 2, "re-detect runs between attempts only: 2 times for 3 attempts")
+        #expect(history.count == 3)
+        #expect(history.allSatisfy { $0.classification == .retryable })
+        #expect(history[0].deviceReachableBeforeRetry == true)
+        #expect(history[1].deviceReachableBeforeRetry == false)
+        #expect(history[2].deviceReachableBeforeRetry == nil, "the final attempt has no retry after it, so no re-detect result")
+        if case .installFailed = finalError {} else { Issue.record("expected installFailed, got \(finalError)") }
+    }
+
+    @Test func theRetryIsStructurallyBoundedNotJustByCount() async {
+        // maxAttempts: 1 means a single try, never a retry, regardless of classification.
+        actor Calls { var count = 0; func next() -> Int { count += 1; return count } }
+        let attemptCalls = Calls()
+        let outcome = await instantRetrier(maxAttempts: 1).run(
+            attempt: { _ in _ = await attemptCalls.next(); return .installFailed(nil) },
+            reDetectReachable: { _ in true }
+        )
+        #expect(await attemptCalls.count == 1)
+        guard case .gaveUp(_, let history) = outcome else { Issue.record("expected gaveUp"); return }
+        #expect(history.count == 1)
+    }
+
+    @Test func enrichedDescriptionCarriesEveryAttemptsReasonAndClassification() {
+        let history = [
+            PhysicalDeviceAttemptRecord(attempt: 1, errorDescription: "最初の理由", classification: .retryable,
+                                        deviceReachableBeforeRetry: true),
+            PhysicalDeviceAttemptRecord(attempt: 2, errorDescription: "二回目の理由", classification: .retryable,
+                                        deviceReachableBeforeRetry: nil)
+        ]
+        let text = PhysicalDeviceInstallLaunchRetrier.enrichedDescription(
+            finalError: .installFailed("二回目の理由"), history: history, maxAttempts: 2)
+        #expect(text.contains("最初の理由"))
+        #expect(text.contains("二回目の理由"))
+        #expect(text.contains("試行1/2"))
+        #expect(text.contains("試行2/2"))
+    }
+}
