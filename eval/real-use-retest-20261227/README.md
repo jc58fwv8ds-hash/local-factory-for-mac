@@ -26,7 +26,16 @@
 
 ## 開始に必要な残りの操作(このセッションでは実施しない)
 
-1. ユーザー側で`scripts/package_release.sh`を実行し、新規パッケージ(`origin/main` = `d1d6ad1`
-   相当)を作る。
-2. そのビルドでHarnessを実際に起動する(このセッションからは行わない)。
-3. `CHECKLIST.md`に沿って、`instructions/01`から順に実行する。
+起動そのものはこのセッションからは行わない。使うビルドは以下のいずれか
+(`PACKAGE-RELEASE-ALTERNATIVE-INVESTIGATION-20261227.md`訂正版を参照、
+package_release.shは不触のまま):
+
+1. **(提案)** 主checkoutの`./.build/debug/Harness`を裸の実行体としてそのまま起動する——
+   コーディング依頼の主系統(`OrchestratedEditService`)が使う自動検出がそのまま働く構造になって
+   いる(起動確認は未実施)。
+2. 手組みの`outputs/Harness-manual-origin-main-d1d6ad1.app`を起動する——見た目は通常の`.app`だが、
+   自動検出は働かないため`harness.experimental.orchestratorCandidatePath`の手動設定か、
+   旧来の一括編集経路へのフォールバックに委ねることになる。
+3. ユーザー側で`scripts/package_release.sh`を実行し、正式な新規パッケージを作る(従来案)。
+
+いずれかで起動した後、`CHECKLIST.md`に沿って`instructions/01`から順に実行する。
