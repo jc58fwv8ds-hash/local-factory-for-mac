@@ -11,6 +11,10 @@ enum ClarifyStage {
     typealias Point = ClarifyQuestions.Point
     /// The two raw responses of the last run, kept for the measurement record.
     nonisolated(unsafe) static var lastRaw: [String] = []
+    /// Whether the empty-questions case (below) was a deliberate "nothing to ask" or an unparseable response
+    /// (2026-12-28, chappy実コード監査): read by the caller right after `clarify` returns, same pattern as
+    /// `lastRaw` -- a diagnostic, not part of the throwing return type, so existing callers are unaffected.
+    nonisolated(unsafe) static var lastGenerationOutcome: ClarifyQuestions.GenerationOutcome = .noQuestionsNeeded
 
     static func clarify(objective: String, files: [String: String], protected: [String], model: String,
                         mode: String, reference: [String: String]) async throws -> [Point] {
@@ -22,6 +26,7 @@ enum ClarifyStage {
         let raw = try await DogfoodLocalProposalRunner.collect(.init(runtime: .ollama, modelIdentifier: model,
             messages: [.init(role: .user, content: ask)], maximumOutputTokens: 1024, temperature: 0))
         lastRaw = [raw]
+        lastGenerationOutcome = ClarifyQuestions.generationOutcome(in: raw)
         let questions = ClarifyQuestions.questions(in: raw)
         guard !questions.isEmpty else { return [] }
         let numbered = questions.enumerated().map { "Q\($0.offset + 1): \($0.element)" }.joined(separator: "\n")

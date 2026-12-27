@@ -120,6 +120,9 @@ extension PracticalTaskRunner {
                 summary["clarify"] = [
                     "mode": mode,
                     "questions": clarified.map { ["q": $0.question, "a": $0.answer] },
+                    // 2026-12-28, chappy実コード監査: an empty "questions" array alone no longer has to mean
+                    // "decided there was nothing to ask" -- distinguishes it from an unparseable response.
+                    "generationOutcome": String(describing: ClarifyStage.lastGenerationOutcome),
                 ]
             } catch {
                 summary["clarify"] = ["mode": mode, "error": String(describing: error)]

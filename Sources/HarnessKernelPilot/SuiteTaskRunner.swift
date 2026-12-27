@@ -86,6 +86,9 @@ enum SuiteTaskRunner {
                                   "root": root.path, "output": output.path,
                                   "suiteMaxLines": task.maxLines, "harnessMaxLines": budget, "maxEdits": task.maxEdits,
                                   "clarify": options["clarify"] ?? "off", "clarifySeconds": clarifySeconds, "clarifyError": clarifyError ?? "", "clarifyRaw": ClarifyStage.lastRaw,
+                                  // 2026-12-28, chappy実コード監査: a plain empty `clarified` no longer has to mean
+                                  // "decided there was nothing to ask" -- this says which of the two it actually was.
+                                  "clarifyGenerationOutcome": options["clarify"] != nil ? String(describing: ClarifyStage.lastGenerationOutcome) : "off",
                                   "clarified": clarified.map { ["q": $0.question, "a": $0.answer] }]
         var selectedRoot = root, selectedOutput = output
         do {

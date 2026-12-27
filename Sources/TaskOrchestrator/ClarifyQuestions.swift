@@ -38,6 +38,25 @@ public enum ClarifyQuestions {
         return Array(found.prefix(3))
     }
 
+    /// Whether an empty `questions(in:)` result means the builder genuinely found nothing to ask, or the
+    /// response just did not parse (2026-12-28, chappy実コード監査: these two were conflated -- both looked
+    /// like a plain empty `questions` array, with no way to tell "decided the project has no ambiguity" from
+    /// "the model's response was garbled and nothing matched the `Q:` pattern"). The prompt (`prompt(objective:
+    /// sources:)` above) explicitly asks for a literal 「なし」 when there is nothing to ask; anything else
+    /// that also fails to parse as `Q:` lines is a parsing/generation problem, not a deliberate "no questions".
+    public enum GenerationOutcome: Equatable, Sendable {
+        case noQuestionsNeeded
+        case questionsFound(Int)
+        case unparseable
+    }
+
+    public static func generationOutcome(in text: String) -> GenerationOutcome {
+        let found = questions(in: text)
+        guard found.isEmpty else { return .questionsFound(found.count) }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.contains("なし") ? .noQuestionsNeeded : .unparseable
+    }
+
     /// The request with the answered points appended, as the builder sees it. Unanswered points add nothing.
     public static func objective(_ objective: String, with points: [Point]) -> String {
         let answered = points.filter { !$0.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
