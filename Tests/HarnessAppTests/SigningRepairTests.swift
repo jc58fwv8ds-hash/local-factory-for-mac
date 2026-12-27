@@ -135,8 +135,9 @@ struct SigningRepairTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let now = Date(timeIntervalSinceReferenceDate: floor(Date().timeIntervalSinceReferenceDate))
-        func write(_ name: String, bundle: String, team: String, expires: Date) throws {
+        func write(_ name: String, bundle: String, team: String, expires: Date, created: Date = Date(timeIntervalSinceReferenceDate: 0)) throws {
             let plist: [String: Any] = [
+                "CreationDate": created,
                 "ExpirationDate": expires,
                 "TeamIdentifier": [team],
                 "Entitlements": ["application-identifier": "\(team).\(bundle)"]
@@ -162,6 +163,94 @@ struct SigningRepairTests {
         // Another team's profile does not count for this team.
         #expect(ProvisioningProfileRenewal.status(bundleIdentifier: bundle, team: "ZYXWV98765",
                                                   now: now, directories: [directory]) == .missing)
+    }
+
+    /// 2026-12-27, eval/realistic21-20261227: the preflight diagnostic's own fixture helper -- `created` is the
+    /// one new thing this round (CreationDate, read the same way DeviceInstallRecords.swift's
+    /// ProvisioningProfileReader.parse already reads it from a built app's embedded profile).
+    private func writeProfile(_ name: String, bundle: String, team: String, created: Date, expires: Date, in directory: URL) throws {
+        let plist: [String: Any] = [
+            "CreationDate": created,
+            "ExpirationDate": expires,
+            "TeamIdentifier": [team],
+            "Entitlements": ["application-identifier": "\(team).\(bundle)"]
+        ]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: directory.appendingPathComponent(name + ".mobileprovision"))
+    }
+
+    @Test func preflightCountsDistinctRecentBundleIdentifiersAcrossTheSevenDayBoundary() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = Date(timeIntervalSinceReferenceDate: floor(Date().timeIntervalSinceReferenceDate))
+        let team = "ABCDE12345"
+
+        // Nothing cached at all: a brand-new bundle identifier, zero recent creations.
+        var summary = ProvisioningProfilePreflight.summary(
+            bundleIdentifier: "local.harness.new1", team: team, now: now, windowDays: 7, directories: [directory])
+        #expect(summary.isNewBundleIdentifier && summary.recentlyCreatedBundleIdentifierCount == 0 && summary.note == nil)
+
+        // Just inside the 7-day window (6 days 23 hours ago): counted.
+        try writeProfile("insideWindow", bundle: "local.harness.insideWindow", team: team,
+                         created: now.addingTimeInterval(-(7 * 86_400 - 3_600)), expires: now.addingTimeInterval(6 * 86_400), in: directory)
+        // Just outside the 7-day window (7 days 1 hour ago): not counted.
+        try writeProfile("outsideWindow", bundle: "local.harness.outsideWindow", team: team,
+                         created: now.addingTimeInterval(-(7 * 86_400 + 3_600)), expires: now.addingTimeInterval(6 * 86_400), in: directory)
+        summary = ProvisioningProfilePreflight.summary(
+            bundleIdentifier: "local.harness.new1", team: team, now: now, windowDays: 7, directories: [directory])
+        #expect(summary.recentlyCreatedBundleIdentifierCount == 1)
+        #expect(summary.note?.contains("1件") == true)
+
+        // A second, distinct bundle identifier created inside the window: now 2.
+        try writeProfile("anotherInsideWindow", bundle: "local.harness.anotherInsideWindow", team: team,
+                         created: now.addingTimeInterval(-86_400), expires: now.addingTimeInterval(6 * 86_400), in: directory)
+        summary = ProvisioningProfilePreflight.summary(
+            bundleIdentifier: "local.harness.new1", team: team, now: now, windowDays: 7, directories: [directory])
+        #expect(summary.recentlyCreatedBundleIdentifierCount == 2)
+    }
+
+    @Test func preflightNeverDoubleCountsARenewalOfTheSameBundleIdentifier() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = Date(timeIntervalSinceReferenceDate: floor(Date().timeIntervalSinceReferenceDate))
+        let team = "ABCDE12345"
+
+        // The same bundle identifier created 10 days ago (outside the window), then renewed yesterday (a fresh
+        // CreationDate, inside the window) -- the renewal must not look like a second new bundle identifier.
+        try writeProfile("original", bundle: "local.harness.renewed", team: team,
+                         created: now.addingTimeInterval(-10 * 86_400), expires: now.addingTimeInterval(-3 * 86_400), in: directory)
+        try writeProfile("renewed", bundle: "local.harness.renewed", team: team,
+                         created: now.addingTimeInterval(-86_400), expires: now.addingTimeInterval(6 * 86_400), in: directory)
+        let summary = ProvisioningProfilePreflight.summary(
+            bundleIdentifier: "local.harness.renewed", team: team, now: now, windowDays: 7, directories: [directory])
+        // Earliest known creation (10 days ago) is outside the window, so this identifier contributes 0 to the count.
+        #expect(summary.recentlyCreatedBundleIdentifierCount == 0)
+        #expect(!summary.isNewBundleIdentifier)
+        #expect(summary.note == nil)
+    }
+
+    @Test func preflightTreatsAnExistingBundleIdentifierAsReuseNotNewRegardlessOfTheCount() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = Date(timeIntervalSinceReferenceDate: floor(Date().timeIntervalSinceReferenceDate))
+        let team = "ABCDE12345"
+
+        // Ten other bundle identifiers created inside the window (a high count)...
+        for index in 0..<10 {
+            try writeProfile("other\(index)", bundle: "local.harness.other\(index)", team: team,
+                             created: now.addingTimeInterval(-Double(index) * 3_600), expires: now.addingTimeInterval(6 * 86_400), in: directory)
+        }
+        // ...and the bundle identifier about to be built already has its own cached profile too (a reuse).
+        try writeProfile("reused", bundle: "local.harness.reused", team: team,
+                         created: now.addingTimeInterval(-2 * 86_400), expires: now.addingTimeInterval(5 * 86_400), in: directory)
+        let summary = ProvisioningProfilePreflight.summary(
+            bundleIdentifier: "local.harness.reused", team: team, now: now, windowDays: 7, directories: [directory])
+        #expect(summary.recentlyCreatedBundleIdentifierCount == 11)      // the count itself is unaffected
+        #expect(!summary.isNewBundleIdentifier)                          // but this one is a reuse, not new
+        #expect(summary.note == nil)                                     // so no note, despite the high count
     }
 
     @Test func journalLabelsCarryNoTeamOrAccount() {

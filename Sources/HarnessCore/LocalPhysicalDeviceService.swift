@@ -127,7 +127,13 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
             onSigningSetup: { await onStage(.signingSetup) }
         )
         await onStage(.building)
-        try await signedBuild(prepared: prepared, device: device, signing: signing, derivedDataURL: derivedDataURL)
+        // Computed from local profile-cache state only, before the build is attempted at all (2026-12-27,
+        // eval/realistic21-20261227) -- never from the build's own output, so it is available even if the
+        // build never produces any output to read.
+        let preflight = ProvisioningProfilePreflight.summary(
+            bundleIdentifier: prepared.configuration.bundleIdentifier ?? "", team: signing.teamForBuild)
+        try await signedBuild(prepared: prepared, device: device, signing: signing,
+                              derivedDataURL: derivedDataURL, preflight: preflight)
 
         let appURL = try builtAppURL(
             configuration: prepared.configuration,

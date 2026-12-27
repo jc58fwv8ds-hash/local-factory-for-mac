@@ -243,7 +243,8 @@ struct ProvisioningProfileRenewalTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         func write(_ name: String, _ identifier: String, _ expires: Date) throws {
-            let plist: [String: Any] = ["ExpirationDate": expires, "Entitlements": ["application-identifier": "TEAMID1234." + identifier]]
+            let plist: [String: Any] = ["CreationDate": Date(timeIntervalSinceReferenceDate: 0), "ExpirationDate": expires,
+                                        "Entitlements": ["application-identifier": "TEAMID1234." + identifier]]
             try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
                 .write(to: directory.appendingPathComponent(name + ".mobileprovision"))
         }

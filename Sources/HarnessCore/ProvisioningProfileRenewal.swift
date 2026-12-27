@@ -54,7 +54,10 @@ public enum ProvisioningProfileRenewal {
         return ProvisioningProfileRetirement(moved: moved)
     }
 
-    private static func matches(_ profile: Details, bundleIdentifier: String, team: String?) -> Bool {
+    /// Widened from `private` (2026-12-27, eval/realistic21-20261227): `ProvisioningProfilePreflight` in the
+    /// same module needs the exact same "does this cached profile match this bundle identifier" rule a renewal
+    /// check uses, so a new-vs-reused-bundle-identifier judgment never drifts from the one already proven here.
+    static func matches(_ profile: Details, bundleIdentifier: String, team: String?) -> Bool {
         let identifier = profile.appIdentifier
         let bundleMatches = identifier.hasSuffix("." + bundleIdentifier)
             || identifier.contains("." + bundleIdentifier + ".")
@@ -63,7 +66,8 @@ public enum ProvisioningProfileRenewal {
         return profile.teamIdentifiers.contains(team) || identifier.hasPrefix(team + ".")
     }
 
-    private static func profiles(in directories: [URL]) -> [Details] {
+    /// Widened from `private` (2026-12-27): same reason as `matches` above.
+    static func profiles(in directories: [URL]) -> [Details] {
         directories.flatMap { directory -> [Details] in
             guard let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             else { return [] }
@@ -75,6 +79,7 @@ public enum ProvisioningProfileRenewal {
         let file: URL
         let appIdentifier: String
         let teamIdentifiers: [String]
+        let createdAt: Date
         let expiresAt: Date
     }
 
@@ -93,11 +98,15 @@ public enum ProvisioningProfileRenewal {
 
     static func parse(_ plist: Data, file: URL) -> Details? {
         guard let object = try? PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any],
+              // CreationDate read the same way ProvisioningProfileReader.parse already reads it from a built
+              // app's embedded.mobileprovision (DeviceInstallRecords.swift) -- same key, same plist shape, now
+              // read here too so a cached profile's registration age is available before any build is attempted.
+              let created = object["CreationDate"] as? Date,
               let expires = object["ExpirationDate"] as? Date,
               let entitlements = object["Entitlements"] as? [String: Any],
               let identifier = entitlements["application-identifier"] as? String else { return nil }
         return Details(file: file, appIdentifier: identifier,
-                       teamIdentifiers: object["TeamIdentifier"] as? [String] ?? [], expiresAt: expires)
+                       teamIdentifiers: object["TeamIdentifier"] as? [String] ?? [], createdAt: created, expiresAt: expires)
     }
 }
 

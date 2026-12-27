@@ -12,8 +12,8 @@ extension LocalPhysicalDeviceService {
     /// profile-propagation delay or a transient device hiccup are both plausible). Every other reason,
     /// including a signing-repair problem already known before the first attempt, stops immediately with its
     /// own guidance intact.
-    func signedBuild(prepared: PreparedProject, device: PhysicalAppleDevice,
-                      signing: SigningPreparation, derivedDataURL: URL) async throws {
+    func signedBuild(prepared: PreparedProject, device: PhysicalAppleDevice, signing: SigningPreparation,
+                      derivedDataURL: URL, preflight: ProvisioningProfilePreflight.Summary) async throws {
         let outcome = await installLaunchRetrier.run(
             attempt: { [self] _ in
                 guard let buildResult = try? await run(
@@ -32,6 +32,13 @@ extension LocalPhysicalDeviceService {
                     .joined(separator: "\n")
                 if PhysicalDeviceFailureClassifier.accountLimitLikely(rawLog: rawLog) {
                     rawLog = "[アカウント側の上限の可能性あり] " + rawLog
+                }
+                // The preflight note is computed before this build ran at all (LocalPhysicalDeviceService.run),
+                // from local profile-cache state only -- attached here, at the point a provisioning failure
+                // actually occurs, so it reaches the same evidence surface (rawLog -> summary.json) a human or
+                // the CLI already reads, without inventing a second reporting channel.
+                if reason == .provisioningFailed, let note = preflight.note {
+                    rawLog = "[事前診断] " + note + " / " + rawLog
                 }
                 return .buildFailed(reason, rawLog: rawLog)
             },
