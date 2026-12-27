@@ -1,0 +1,6 @@
+{
+  "reference": {
+    "Sources/InventoryReserver/InventoryReserver.swift": "public struct Inventory: Sendable {\n    public private(set) var stock: Int\n    public init(stock: Int) { self.stock = stock }\n\n    /// `stock` represents physical units currently on the shelf.\n    public mutating func reserve(_ amount: Int) -> Bool {\n        guard amount <= stock else { return false }\n        stock -= amount\n        return true\n    }\n}\n"
+  },
+  "rationale": "在庫が足りない場合は予約を拒否し、在庫は一切変更しない。部分予約もマイナス在庫も許可しない。在庫は物理的な棚の数量を表すので、マイナスになることに意味は無い。"
+}
