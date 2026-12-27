@@ -1,0 +1,12 @@
+キロメートルとマイルを相互変換する単位変換アプリを作ってください。変換履歴を保存し、入力エラーを種類ごとに区別して表示してください。
+
+- 画面に数値の入力欄と、変換方向(キロメートル→マイル or マイル→キロメートル)を選ぶ部分、変換ボタンを置いてください。変換ボタンを押すと、結果を表示し、変換履歴に追加してください。
+- 変換ロジックは `UnitConverterStore` という名前の型にまとめてください。1キロメートル = 0.621371マイルとして計算してください。`UnitConverterStore`には次のメソッド・プロパティを用意してください:
+  - `enum ConversionError: Error, Equatable { case notANumber, negativeValueNotAllowed }`
+  - `func convert(input: String, kilometersToMiles: Bool) -> Result<Double, ConversionError>` — `input`を数値として解釈できない場合は`.failure(.notANumber)`を返す(履歴に追加しない)。数値として解釈できるが0未満の場合は`.failure(.negativeValueNotAllowed)`を返す(履歴に追加しない)。0以上の場合は変換結果を`.success`で返し、変換履歴に1件追加して永続化する。
+  - `var history: [(input: Double, kilometersToMiles: Bool, result: Double)]` — 変換履歴を、変換した順序で返す。
+- 2種類のエラーは、画面上でも異なる文言で表示してください(例: 数値として読めない場合は「数値を入力してください」、負の値の場合は「0以上の数値を入力してください」)。
+- 保存先は`UserDefaults.standard`のキー`"converter.history"`を使い、値は`Data`型(JSON化したもの)で保存してください。
+- アプリを完全に終了して開き直しても、変換履歴がそのまま復元されるようにしてください。
+- 保存先のデータが壊れている・読めない形式だった場合は、アプリをクラッシュさせず、`history`は空配列`[]`を返してください。
+- 具体例: `convert(input: "10", kilometersToMiles: true)` は `.success(6.21371)` を返し履歴に`(10, true, 6.21371)`を追加する。`convert(input: "abc", kilometersToMiles: true)` は `.failure(.notANumber)` を返し履歴は変化しない。`convert(input: "-5", kilometersToMiles: true)` は `.failure(.negativeValueNotAllowed)` を返し履歴は変化しない。
