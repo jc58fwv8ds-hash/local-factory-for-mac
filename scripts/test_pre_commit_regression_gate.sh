@@ -54,4 +54,27 @@ chmod +x "$WORK/repo2/.git/hooks/pre-commit"
 (cd "$WORK/repo2" && git log --oneline | grep -q "no gate present") || fail "commit should proceed when regression_gate.sh itself is missing"
 echo "PASS: commit allowed (not silently broken) when regression_gate.sh is absent"
 
+# 4. A gate that rewrites REGRESSION-GATE-STATE.json must have that rewrite folded into
+#    the SAME commit, not left for a separate follow-up commit (which would otherwise
+#    make the next commit see a stale recorded head and re-run already-tested code --
+#    the exact waste this hook exists to prevent, discovered happening to the hook's own
+#    bookkeeping during this feature's first real use).
+rm -rf "$WORK/repo3"
+mkdir -p "$WORK/repo3/scripts" "$WORK/repo3/.git/hooks"
+(cd "$WORK/repo3" && git init -q && git config user.email t@example.com && git config user.name t)
+cat > "$WORK/repo3/scripts/regression_gate.sh" <<'EOF'
+#!/bin/bash
+echo '{"head": "'"$(git rev-parse HEAD 2>/dev/null || echo none)"'"}' > REGRESSION-GATE-STATE.json
+exit 0
+EOF
+chmod +x "$WORK/repo3/scripts/regression_gate.sh"
+cp "$REPO_ROOT/scripts/hooks/pre-commit" "$WORK/repo3/.git/hooks/pre-commit"
+chmod +x "$WORK/repo3/.git/hooks/pre-commit"
+(cd "$WORK/repo3" && echo one > a.txt && git add a.txt && git commit -q -m "first")
+(cd "$WORK/repo3" && git show --stat HEAD | grep -q "REGRESSION-GATE-STATE.json") \
+  || fail "the state-file rewrite must be included in the commit the gate ran for, not left uncommitted"
+(cd "$WORK/repo3" && git status --porcelain | grep -q "REGRESSION-GATE-STATE.json") \
+  && fail "the state file must not be left dirty after the commit it was folded into"
+echo "PASS: a state-file rewrite by the gate is folded into the same commit, not a follow-up one"
+
 echo "ALL PASS"

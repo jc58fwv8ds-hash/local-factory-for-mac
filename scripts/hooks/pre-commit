@@ -29,4 +29,14 @@ if ! scripts/regression_gate.sh "$EVIDENCE_DIR"; then
   echo "pre-commit: regression_gate.sh failed -- see $EVIDENCE_DIR for swift-test-output.log / check-architecture-output.log. Commit blocked." >&2
   exit 1
 fi
+
+# The gate computes CURRENT_HEAD before this commit exists, then writes that as the new
+# last-known-good head into REGRESSION-GATE-STATE.json -- re-staging it here folds that
+# write into the commit actually being made, instead of leaving it to land one commit
+# later (which would otherwise make the *next* commit see a stale recorded head and
+# re-run the exact same already-tested code a second time -- the discovery during
+# 2026-12-28's own accountLimitLikely fix commit that led to this one-line addition).
+if [ -f REGRESSION-GATE-STATE.json ]; then
+  git add REGRESSION-GATE-STATE.json
+fi
 exit 0
