@@ -15,6 +15,9 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
     /// PhysicalDeviceInstallLaunchRetry.swift. Injectable so tests can use a near-instant backoff/sleep instead
     /// of waiting real seconds.
     let installLaunchRetrier: PhysicalDeviceInstallLaunchRetrier
+    /// Confirms a launch survives past devicectl's own exit code (2026-12-27): see
+    /// LaunchLivenessCheck.swift. Injectable so tests can use a near-instant sleep.
+    let launchLivenessChecker: LaunchLivenessChecker
     // Read from LocalPhysicalDeviceService+Build.swift's run(arguments:...); same widening as the properties above.
     let runner = BoundedCommandRunner(timeout: .seconds(180), maximumOutputBytes: 2_000_000)
     // Read from LocalPhysicalDeviceService+Build.swift's run(arguments:...) too; same widening as above.
@@ -23,11 +26,13 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
     public init(preparationProvider: any DevicePreparationProviding = LocalDevicePreparationService(),
                 signingRepairer: (any SigningRepairing)? = nil,
                 failureBudget: InstallFailureBudget = .shared,
-                installLaunchRetrier: PhysicalDeviceInstallLaunchRetrier = PhysicalDeviceInstallLaunchRetrier()) {
+                installLaunchRetrier: PhysicalDeviceInstallLaunchRetrier = PhysicalDeviceInstallLaunchRetrier(),
+                launchLivenessChecker: LaunchLivenessChecker = LaunchLivenessChecker()) {
         self.preparationProvider = preparationProvider
         self.signingPreparer = SigningPreparer(repairer: signingRepairer)
         self.failureBudget = failureBudget
         self.installLaunchRetrier = installLaunchRetrier
+        self.launchLivenessChecker = launchLivenessChecker
     }
 
     /// A team the install can sign with without asking the user: the project's, the keychain's, or one the GUI
@@ -202,6 +207,24 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
                         let reason = launchResult.output.contains("10004") ? "アプリが起動してすぐに終了しました(起動時の不具合)。"
                             : launchResult.output.lowercased().contains("locked") ? "iPhone がロックされています。" : nil
                         return PhysicalDeviceServiceError.launchFailed(reason)
+                    }
+                    // devicectl's own exit code only confirms the launch REQUEST was accepted, not that the
+                    // process survives (2026-12-27, eval/device-self-repair-live-20261227: confirmed live twice,
+                    // an app calling exit(0) and one calling fatalError in its own init both reported this exit
+                    // code as 0). Reusing the exact "起動してすぐに終了" phrase the classifier already treats as
+                    // stopEarly -- no change to the classifier itself, no new special case.
+                    let productName = prepared.configuration.productName
+                    let marker = "\(productName).app/\(productName)"
+                    let stayedAlive = await launchLivenessChecker.staysAlive {
+                        guard let check = try? await run(
+                            arguments: ["devicectl", "device", "info", "processes", "--device", device.deviceIdentifier],
+                            environment: deviceEnvironment
+                        ) else { return false }
+                        return check.output.contains(marker)
+                    }
+                    guard stayedAlive else {
+                        return PhysicalDeviceServiceError.launchFailed(
+                            "起動してすぐに終了しました(起動後の生存確認で検出)。")
                     }
                     return nil
                 } catch {
