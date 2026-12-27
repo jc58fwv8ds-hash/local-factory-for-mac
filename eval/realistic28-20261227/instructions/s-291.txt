@@ -1,0 +1,14 @@
+StreamingPlaybackというSwiftパッケージの再生許可ロジックに不具合があります。直してください。
+
+現状の不具合:
+- `ContentRating.requiresParentalConsent(for:)` は、成人向け(`isMature`)コンテンツでも常に`false`を返し、保護者の同意が必要と判定されることがありません。
+- `PlaybackValidator.validate(viewer:content:)` は保護者の同意状況を一切確認せず、常に承認してしまいます。
+- `PlaybackService.play(viewer:content:)` は`PlaybackValidator`の判定を一切使わず、常に`.allowed`を返してしまいます。
+
+直してほしい動き:
+
+1. `ContentRating.requiresParentalConsent(for:)` は、成人向けコンテンツのときだけ`true`を返すようにしてください。
+2. `PlaybackValidator.validate(viewer:content:)` は、`ContentRating.requiresParentalConsent(for:)`が`true`で、かつ視聴者(`viewer`)が保護者の同意(`hasParentalConsent`)を得ていない場合、`.rejected(reason: "保護者の同意が必要です")`を返してください。それ以外は`.approved`を返してください。
+3. `PlaybackService.play(viewer:content:)` は、まず`PlaybackValidator.validate(viewer:content:)`を呼んでください。却下(`.rejected`)なら、そのまま`.denied(reason:)`として返し、承認(`.approved`)なら`.allowed`を返してください。
+
+`Viewer`・`Content`・`PlaybackResult`・`PlaybackSummary`の定義や動きは変える必要はありません(壊さないでください)。

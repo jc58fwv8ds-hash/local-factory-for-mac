@@ -1,0 +1,14 @@
+InsuranceClaimというSwiftパッケージの保険金請求ロジックに不具合があります。直してください。
+
+現状の不具合:
+- `ClaimRiskClassifier.requiresManagerApproval(for:)` は、高額(50万セント以上)の請求でも常に`false`を返し、承認者の承認が必要と判定されることがありません。
+- `ClaimValidator.validate(claim:policy:)` は承認者の承認状況を一切確認せず、契約の有効性だけで判定します。
+- `ClaimService.submit(claim:policy:)` は`ClaimValidator`の判定を一切使わず、常に`.approved`を返してしまいます。
+
+直してほしい動き:
+
+1. `ClaimRiskClassifier.requiresManagerApproval(for:)` は、請求額(`amountCents`)が50万以上のときだけ`true`を返すようにしてください。
+2. `ClaimValidator.validate(claim:policy:)` は、まず`ClaimRiskClassifier.requiresManagerApproval(for:)`が`true`で`claim.hasManagerApproval`が`false`の場合、`.rejected(reason: "承認者の承認が必要です")`を返してください。それ以外の場合は、従来どおり`policy.isActive`が`false`なら`.rejected(reason: "保険契約が無効です")`、それ以外は`.approved`を返してください。
+3. `ClaimService.submit(claim:policy:)` は、まず`ClaimValidator.validate(claim:policy:)`を呼んでください。却下(`.rejected`)なら、そのまま`.rejected(reason:)`として返し、承認(`.approved`)なら`.approved`を返してください。
+
+`Claim`・`Policy`・`ClaimResult`・`ClaimSummary`の定義や動きは変える必要はありません(壊さないでください)。

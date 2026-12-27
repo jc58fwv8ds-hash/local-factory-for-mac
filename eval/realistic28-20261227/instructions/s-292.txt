@@ -1,0 +1,14 @@
+RestaurantReservationというSwiftパッケージの予約受付ロジックに不具合があります。直してください。
+
+現状の不具合:
+- `PartySizeClassifier.requiresDeposit(for:)` は、人数が多い団体(8人以上)でも常に`false`を返し、デポジットが必要と判定されることがありません。
+- `ReservationValidator.validate(party:restaurant:)` はデポジットの状況を一切確認せず、席数の上限だけで判定します。
+- `ReservationService.reserve(party:restaurant:)` は`ReservationValidator`の判定を一切使わず、常に`.confirmed`を返してしまいます。
+
+直してほしい動き:
+
+1. `PartySizeClassifier.requiresDeposit(for:)` は、人数が8人以上の団体のときだけ`true`を返すようにしてください。
+2. `ReservationValidator.validate(party:restaurant:)` は、まず`PartySizeClassifier.requiresDeposit(for:)`が`true`で`party.hasDepositPaid`が`false`の場合、`.rejected(reason: "デポジットが必要です")`を返してください。それ以外の場合は、従来どおり`party.size`が`restaurant.maxPartySize`を超えるなら`.rejected(reason: "人数が多すぎます")`、それ以外は`.approved`を返してください。
+3. `ReservationService.reserve(party:restaurant:)` は、まず`ReservationValidator.validate(party:restaurant:)`を呼んでください。却下(`.rejected`)なら、そのまま`.declined(reason:)`として返し、承認(`.approved`)なら`.confirmed`を返してください。
+
+`Party`・`Restaurant`・`ReservationResult`・`ReservationSummary`の定義や動きは変える必要はありません(壊さないでください)。
