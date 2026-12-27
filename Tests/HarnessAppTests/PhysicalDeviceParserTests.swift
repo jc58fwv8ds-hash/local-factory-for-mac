@@ -91,3 +91,52 @@ struct PhysicalDeviceParserTests {
     """
     #expect(PhysicalDeviceBuildFailureClassifier.classify(log) == .provisioningFailed)
 }
+
+/// 2026-12-28 night (systematic pairwise sweep of the remaining categories, 監督 instruction): a genuine
+/// destinationUnavailable failure's own log still carries the "Signing certificate \"X\" selected
+/// automatically" info line that precedes every build (signing resolves before the destination/install step
+/// is even attempted) -- before this fix, that innocuous info line alone matched the bare "signing
+/// certificate \"" check and preempted the real, retryable destinationUnavailable classification with a
+/// wrong, stopEarly certificateMissing. Reproduced failing before the fix (classified as certificateMissing);
+/// this test now pins the corrected classification.
+@Test func aDestinationFailureIsNotPreemptedByItsOwnSuccessfulCertificateSelectionInfoLine() {
+    let log = """
+    Signing certificate "Apple Development: Taro Yamada (ABCDE12345)" selected automatically.
+    ** CHECK DEPENDENCIES SUCCEEDED **
+    error: Unable to install "App.app" on device -- destination is unavailable.
+    ** BUILD FAILED **
+    """
+    #expect(PhysicalDeviceBuildFailureClassifier.classify(log) == .destinationUnavailable)
+}
+
+/// 2026-12-28 night: a build that fails for a genuinely unrelated, uncategorized reason (here, a linker
+/// error -- undefined symbols) still carries the "Selected provisioning profile: ..." info line that
+/// precedes every build attempt regardless of what eventually fails -- before this fix, that innocuous line
+/// alone matched the bare "provisioning profile" check and the real failure was misclassified as
+/// provisioningFailed (retryable) instead of generic (stopEarly), wasting the retry budget on a cause
+/// retrying can never fix. Reproduced failing before the fix (classified as provisioningFailed); this test
+/// now pins the corrected classification.
+@Test func anUnrelatedLinkerFailureIsNotMisclassifiedAsProvisioningFailedByItsOwnProfileSelectionInfoLine() {
+    let log = """
+    Build settings from command line:
+        DEVELOPMENT_TEAM = ABCDE12345
+    CheckProvisioningProfile /path/to/App.app
+        Selected provisioning profile: "iOS Team Provisioning Profile: local.harness.sample" (expires 2027-01-01)
+    Ld /path/to/DerivedData/Build/Products/Debug-iphoneos/App.app/App normal arm64
+        Undefined symbols for architecture arm64:
+          "_OBJC_CLASS_$_SomeMissingClass", referenced from:
+    The following build commands failed:
+        Ld /path/to/DerivedData/Build/Products/Debug-iphoneos/App.app/App normal arm64
+    ** BUILD FAILED **
+    """
+    #expect(PhysicalDeviceBuildFailureClassifier.classify(log) == .generic)
+}
+
+/// Regression guard: the existing real-world wording ("error: Unable to find a destination matching the
+/// provisioning profile.", already used elsewhere in this codebase, see
+/// PhysicalDeviceInstallLaunchRetryTests.swift) carries BOTH "provisioning profile" and "error:" on the same
+/// line -- the same-line requirement added above must not stop matching this genuine case.
+@Test func aGenuineProvisioningFailureWordedAsADestinationMismatchStillClassifiesAsProvisioningFailed() {
+    #expect(PhysicalDeviceBuildFailureClassifier.classify(
+        "error: Unable to find a destination matching the provisioning profile.") == .provisioningFailed)
+}

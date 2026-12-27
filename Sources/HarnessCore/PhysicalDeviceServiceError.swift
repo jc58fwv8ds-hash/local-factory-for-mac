@@ -33,6 +33,20 @@ public enum PhysicalDeviceBuildFailure: String, Equatable, Sendable {
 }
 
 public enum PhysicalDeviceBuildFailureClassifier {
+    /// True when some line of `text` contains both `phrase` and `errorMarker` (2026-12-28, see
+    /// eval/coverage-audit-20261227/BUILD-FAILURE-MISCLASSIFICATION-SWEEP-20261228.md): a whole-string
+    /// `.contains` check cannot tell an innocuous info line ("Selected provisioning profile: ...", "Signing
+    /// certificate \"...\" selected automatically") from a real failure mentioning the same words, because a
+    /// real xcodebuild log for ANY failure still prints that info line earlier, unrelated to the real cause.
+    /// Requiring both words on the SAME line is cheap and matches how xcodebuild actually marks a real
+    /// problem (an `error:` token on that specific line), without needing a second hardcoded phrase per case.
+    private static func sameLine(in text: String, contains phrase: String, and errorMarker: String = "error:") -> Bool {
+        text.split(separator: "\n", omittingEmptySubsequences: false).contains { line in
+            let lowered = line.lowercased()
+            return lowered.contains(phrase) && lowered.contains(errorMarker)
+        }
+    }
+
     public static func classify(_ output: String) -> PhysicalDeviceBuildFailure {
         let value = output.lowercased()
         // 2026-12-28 (false-success/misclassification sweep, see
@@ -58,8 +72,12 @@ public enum PhysicalDeviceBuildFailureClassifier {
             || value.contains("development team is required") {
             return .teamMissing
         }
+        // "signing certificate \"" alone also matches a successful "Signing certificate \"X\" selected
+        // automatically" info line that precedes every build, failure or not -- requiring "error:" on that
+        // same line (2026-12-28) distinguishes the real "No signing certificate \"X\" found" failure wording
+        // (already covered unconditionally by "no signing certificate" above) from that innocuous info line.
         if value.contains("no signing certificate")
-            || value.contains("signing certificate \"") {
+            || sameLine(in: output, contains: "signing certificate \"") {
             return .certificateMissing
         }
         if value.contains("device is locked") || value.contains("locked device") {
@@ -69,7 +87,13 @@ public enum PhysicalDeviceBuildFailureClassifier {
             && (value.contains("not found") || value.contains("unavailable")) {
             return .destinationUnavailable
         }
-        if value.contains("provisioning profile")
+        // Same reasoning as the certificate check above: "provisioning profile" alone also matches the
+        // "Selected provisioning profile: ..." info line present before every build attempt, so a build that
+        // fails for a genuinely unrelated, uncategorized reason (e.g. a linker error) was being misclassified
+        // as provisioningFailed (retryable) purely because that innocuous line exists earlier in the same
+        // log -- wasting the retry budget on a cause retrying cannot fix. "failed to register bundle
+        // identifier" is left unconditional (it is itself already an unambiguous failure phrase).
+        if sameLine(in: output, contains: "provisioning profile")
             || value.contains("failed to register bundle identifier") {
             return .provisioningFailed
         }
