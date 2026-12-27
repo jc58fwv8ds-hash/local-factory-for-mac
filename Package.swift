@@ -63,6 +63,10 @@ let package = Package(
         .testTarget(
             name: "HarnessAppTests",
             dependencies: ["HarnessApp", "TaskOrchestrator"]
+        ),
+        .testTarget(
+            name: "HarnessKernelPilotTests",
+            dependencies: ["HarnessKernelPilot"]
         )
     ]
 )

@@ -194,7 +194,7 @@ enum PracticalTaskRunner {
             try writeSummary(summary, evidence: evidence)
             print("Practical new-app run finished: \(root.path)")
         } catch {
-            summary["error"] = String(describing: error)
+            summary["error"] = Self.errorSummaryText(error)
             try? writeSummary(summary, evidence: evidence)
             throw error
         }
@@ -213,7 +213,7 @@ enum PracticalTaskRunner {
             summary["device"] = try await installOnDevice(root: root, evidence: evidence)
             try writeSummary(summary, evidence: evidence)
         } catch {
-            summary["error"] = String(describing: error)
+            summary["error"] = Self.errorSummaryText(error)
             try? writeSummary(summary, evidence: evidence)
             throw error
         }
@@ -308,6 +308,17 @@ enum PracticalTaskRunner {
         }
         try FileManager.default.createDirectory(at: evidence, withIntermediateDirectories: true)
         return evidence
+    }
+
+    /// A GUI-style error message (e.g. PhysicalDeviceServiceError's errorDescription, which embeds the
+    /// signing-preflight note -- see eval/coverage-audit-20261227/PREFLIGHT-NOTE-DISPLAY-PATH-20261228.md)
+    /// when the thrown error offers one, falling back to the existing `String(describing:)` rendering
+    /// otherwise (2026-12-28: PracticalTaskRunner.Failure is CustomStringConvertible, not LocalizedError,
+    /// so switching unconditionally to `.localizedDescription` would have replaced its clean "device: ..."
+    /// text with Foundation's generic NSError-bridged message -- this keeps every existing error's own
+    /// best available text instead of picking one representation for everything).
+    static func errorSummaryText(_ error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? String(describing: error)
     }
 
     /// Widened from private: used by runRepoTask too (PracticalTaskRunner+RepoTask.swift), nothing outside the module could reach either either way.
