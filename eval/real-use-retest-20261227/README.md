@@ -21,8 +21,11 @@
   このセッションでできること/できないこと。
 - `../coverage-audit-20261227/HARNESS-BUILD-STATUS-AND-RETEST-DECISIONS-20261227.md`: 使うべき
   ビルドの判断(既存outputsは不十分、新規パッケージが必要)。
-- `../coverage-audit-20261227/PACKAGE-RELEASE-ALTERNATIVE-INVESTIGATION-20261227.md`:
-  package_release.shを使わない代替経路の調査(無い、という結論)。
+- `../coverage-audit-20261227/PACKAGE-RELEASE-ALTERNATIVE-INVESTIGATION-20261227.md`(訂正版):
+  package_release.shを使わない代替経路の調査——初回の「無い」という結論は撤回済み。裸の実行体
+  (`.build/debug/Harness`)なら主系統が成立することを確認し、`.app`形態での自動検出欠落
+  (`OrchestratedRunSettings.checkout(containing:)`)は`Sources/HarnessApp/OrchestratedEditService.swift`
+  側で汎用修正済み(2026-12-27)。
 
 ## 開始に必要な残りの操作(このセッションでは実施しない)
 

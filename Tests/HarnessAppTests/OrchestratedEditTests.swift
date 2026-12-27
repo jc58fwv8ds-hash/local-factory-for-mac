@@ -46,6 +46,57 @@ struct OrchestratedEditTests {
         #expect(OrchestratedRunSettings(defaults: defaults, executable: inCheckout).service == nil)       // explicitly off
     }
 
+    /// A synthetic checkout (`Package.swift` + a built pilot stub), not the real repo, so these don't depend on
+    /// where this test happens to run from or on `outputs/` actually containing a build.
+    func syntheticCheckout() throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("b4-checkout-\(UUID().uuidString)")
+        let pilot = root.appendingPathComponent(".build/debug/HarnessKernelPilot")
+        try FileManager.default.createDirectory(at: pilot.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "// swift-tools-version: 6.0".write(to: root.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
+        try "#!/bin/sh".write(to: pilot, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: pilot.path)
+        return root.resolvingSymlinksInPath()
+    }
+
+    @Test func checkoutDetectionCoversABareExecutableAndAnAppBundleInsideTheSameCheckout() throws {
+        let root = try syntheticCheckout()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bareExecutable = root.appendingPathComponent(".build/debug/Harness")
+        #expect(OrchestratedRunSettings.checkout(containing: bareExecutable) == root)
+
+        // Packaged .app form (2026-12-27 fix target): a built-or-hand-assembled .app sitting anywhere
+        // under the same checkout (e.g. `<checkout>/outputs/Name.app/...`) must be found too.
+        let appExecutable = root.appendingPathComponent("outputs/Harness-manual.app/Contents/MacOS/Harness")
+        try FileManager.default.createDirectory(at: appExecutable.deletingLastPathComponent(), withIntermediateDirectories: true)
+        #expect(OrchestratedRunSettings.checkout(containing: appExecutable) == root)
+    }
+
+    @Test func checkoutDetectionFindsNothingForAnAppOutsideAnyCheckout() throws {
+        // A separate temp root with no Package.swift/pilot anywhere above it -- must not false-match
+        // some unrelated ancestor (e.g. /tmp itself).
+        let outsideRoot = FileManager.default.temporaryDirectory.appendingPathComponent("b4-outside-\(UUID().uuidString)")
+        let appExecutable = outsideRoot.appendingPathComponent("Somewhere/Harness.app/Contents/MacOS/Harness")
+        try FileManager.default.createDirectory(at: appExecutable.deletingLastPathComponent(), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: outsideRoot) }
+        #expect(OrchestratedRunSettings.checkout(containing: appExecutable) == nil)
+    }
+
+    @Test func manualCandidatePathOutranksAutoDetectionForBothExecutableForms() throws {
+        let root = try syntheticCheckout()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let appExecutable = root.appendingPathComponent("outputs/Harness-manual.app/Contents/MacOS/Harness")
+        try FileManager.default.createDirectory(at: appExecutable.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+        let elsewhere = try syntheticCheckout()
+        defer { try? FileManager.default.removeItem(at: elsewhere) }
+
+        let name = "b4-manual-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(elsewhere.path, forKey: OrchestratedRunSettings.candidateKey)
+        #expect(OrchestratedRunSettings(defaults: defaults, executable: appExecutable).candidatePath == elsewhere.path)
+    }
+
     @Test(arguments: [false, true])
     func sessionRoutesByFlagAndNeverWritesBeforeApproval(flagOn: Bool) async throws {
         let root = try project()

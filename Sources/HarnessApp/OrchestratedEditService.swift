@@ -19,15 +19,20 @@ struct OrchestratedRunSettings {
         candidatePath = defaults.string(forKey: Self.candidateKey) ?? executable.flatMap(Self.checkout(containing:))?.path
     }
 
-    /// The package checkout an executable was built in (`<checkout>/.build/<config>/<exe>`), if it has the pilot.
+    /// The package checkout an executable was built in, if it has the pilot. Walks every ancestor
+    /// directory looking for one that is itself a checkout root (has `Package.swift` and the built
+    /// `HarnessKernelPilot`) -- this covers both a bare `<checkout>/.build/<config>/<exe>` executable
+    /// and a packaged or hand-assembled `.app` sitting anywhere under a checkout (e.g.
+    /// `<checkout>/outputs/Name.app/Contents/MacOS/<exe>`, 2026-12-27: `.app` form never matched the
+    /// old `.build`-named-ancestor check). An `.app` outside any checkout has no such ancestor, so
+    /// nothing is found and the legacy single-call path is used, as before.
     static func checkout(containing executable: URL) -> URL? {
         var url = executable.resolvingSymlinksInPath().deletingLastPathComponent()
+        let fm = FileManager.default
         while url.path != "/" {
-            if url.lastPathComponent == ".build" {
-                let root = url.deletingLastPathComponent()
-                let fm = FileManager.default
-                return fm.fileExists(atPath: root.appendingPathComponent("Package.swift").path)
-                    && fm.isExecutableFile(atPath: root.appendingPathComponent(".build/debug/HarnessKernelPilot").path) ? root : nil
+            if fm.fileExists(atPath: url.appendingPathComponent("Package.swift").path),
+               fm.isExecutableFile(atPath: url.appendingPathComponent(".build/debug/HarnessKernelPilot").path) {
+                return url
             }
             url = url.deletingLastPathComponent()
         }
