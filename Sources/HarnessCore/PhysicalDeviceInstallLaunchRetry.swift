@@ -42,13 +42,23 @@ public enum PhysicalDeviceFailureClassifier {
         }
     }
 
-    /// Diagnostic-only (2026-12-27): never affects the retry decision above, only the label attached to a final
-    /// giving-up error. Looks for commonly-known Apple provisioning-quota wording in the raw build log -- this
-    /// has never been confirmed against a real log from this project (none was captured before this fix), so a
-    /// non-match says nothing either way; it is not a second classification path.
+    /// Diagnostic-only (2026-12-27, widened 2026-12-28): never affects the retry decision above, only the
+    /// label attached to a final giving-up error. Looks for commonly-known Apple provisioning-quota wording in
+    /// the raw build log -- this has never been confirmed against a real log from this project (none was
+    /// captured before the 2026-12-27 fix), so a non-match says nothing either way; it is not a second
+    /// classification path. 2026-12-28: the original two fixed phrases ("maximum number of ... app id" /
+    /// "app id limit") would miss another publicly reported wording for the same Apple-side quota --
+    /// "You have registered too many App IDs in the last 7 days" -- which never says "maximum" or "limit" at
+    /// all. Generalized to "an App-ID mention" AND "a quota-type word" (maximum/too many/limit), rather than
+    /// adding a third fixed phrase, so a future wording variant using either category still matches.
     public static func accountLimitLikely(rawLog: String) -> Bool {
         let lowered = rawLog.lowercased()
-        return (lowered.contains("maximum number of") && lowered.contains("app id"))
+        let mentionsAppID = lowered.contains("app id") || lowered.contains("application id")
+        // Deliberately not a bare "limit" check on its own: a long xcodebuild log can mention an unrelated
+        // network "rate limit" with no connection to the App-ID quota. "app id limit" as one contiguous phrase
+        // is specific enough to keep as its own fixed case (the original 2026-12-27 phrasing).
+        let mentionsQuotaWording = lowered.contains("maximum number of") || lowered.contains("too many")
+        return (mentionsAppID && mentionsQuotaWording)
             || lowered.contains("app id limit") || lowered.contains("application id limit")
     }
 }

@@ -36,6 +36,46 @@ struct PhysicalDeviceInstallLaunchRetryTests {
         #expect(!PhysicalDeviceFailureClassifier.accountLimitLikely(rawLog: "maximum number of retries"))
     }
 
+    /// 2026-12-28, eval/realistic21-20261227 (署名層の証拠固め): realistic21's 4 real
+    /// `buildFailed(provisioningFailed)` failures left no captured raw log (the capture fix postdates them),
+    /// so there is no confirmed real-log text to test against. These fixtures use publicly reported Apple
+    /// error wording for the free-account weekly App-ID quota (not a log this project has actually captured)
+    /// specifically to pin that a second, differently worded real variant is not missed, and that genuinely
+    /// different provisioning failures are never misclassified as account-limit-likely.
+    @Test func accountLimitLikelyCatchesAPubliclyReportedWordingVariantTheOriginalTwoPhrasesWouldHaveMissed() {
+        // "registered too many" never says "maximum" or "limit" at all -- the pre-2026-12-28 matcher
+        // (maximum-number-of-app-id OR app-id-limit OR application-id-limit) would have missed this entirely.
+        #expect(PhysicalDeviceFailureClassifier.accountLimitLikely(
+            rawLog: "error: You have registered too many App IDs in the last 7 days. Try again later."))
+        #expect(PhysicalDeviceFailureClassifier.accountLimitLikely(
+            rawLog: "Too many Application IDs registered this week."))
+    }
+
+    @Test func accountLimitLikelyNeverMisclassifiesADifferentRealProvisioningFailureAsTheAccountLimit() {
+        // Typical wording for every OTHER PhysicalDeviceBuildFailure reason's own error path -- none of these
+        // are the account-limit case, and none should ever be tagged as such.
+        let otherFailureTexts = [
+            "error: No Account for Team \"Taro Yamada\". Add a new account in Accounts settings.",
+            "error: Signing for \"App\" requires a development team.",
+            "error: No signing certificate \"iOS Development\" found.",
+            "error: iPhone is locked. To use with Xcode, unlock iPhone and choose to trust it.",
+            "error: Unable to find a destination matching the provisioning profile.",
+            "error: No profile found matching the bundle identifier \"local.harness.sample\".",
+            "/path/to/File.swift:12:5: error: cannot find 'foo' in scope",
+        ]
+        for text in otherFailureTexts {
+            #expect(!PhysicalDeviceFailureClassifier.accountLimitLikely(rawLog: text), "false positive on: \(text)")
+        }
+    }
+
+    @Test func accountLimitLikelyDoesNotFirePurelyOnAnUnrelatedRateLimitMention() {
+        // A long xcodebuild log can mention an unrelated network "rate limit" somewhere, and separately mention
+        // "App ID" elsewhere (e.g. just stating the bundle's App ID while building) -- the two co-occurring
+        // must not, by themselves, look like the App-ID quota.
+        #expect(!PhysicalDeviceFailureClassifier.accountLimitLikely(
+            rawLog: "warning: API rate limit exceeded while fetching metadata.\nApp ID: local.harness.sample\nBuild succeeded with warnings."))
+    }
+
     @Test func aRetryableBuildFailureStopsEarlyOnceAKnownHumanActionIsNeeded() async {
         actor Calls { var count = 0; func next() -> Int { count += 1; return count } }
         let attemptCalls = Calls()
