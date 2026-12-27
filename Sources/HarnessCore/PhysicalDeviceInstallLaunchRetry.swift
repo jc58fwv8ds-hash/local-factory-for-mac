@@ -42,15 +42,28 @@ public enum PhysicalDeviceFailureClassifier {
         }
     }
 
-    /// Diagnostic-only (2026-12-27, widened 2026-12-28): never affects the retry decision above, only the
-    /// label attached to a final giving-up error. Looks for commonly-known Apple provisioning-quota wording in
-    /// the raw build log -- this has never been confirmed against a real log from this project (none was
-    /// captured before the 2026-12-27 fix), so a non-match says nothing either way; it is not a second
-    /// classification path. 2026-12-28: the original two fixed phrases ("maximum number of ... app id" /
-    /// "app id limit") would miss another publicly reported wording for the same Apple-side quota --
-    /// "You have registered too many App IDs in the last 7 days" -- which never says "maximum" or "limit" at
-    /// all. Generalized to "an App-ID mention" AND "a quota-type word" (maximum/too many/limit), rather than
-    /// adding a third fixed phrase, so a future wording variant using either category still matches.
+    /// Diagnostic-only (2026-12-27, widened 2026-12-28 twice): never affects the retry decision above, only
+    /// the label attached to a final giving-up error. Looks for commonly-known Apple provisioning-quota
+    /// wording in the raw build log -- this has never been confirmed against a real log from this project
+    /// (none was captured before the 2026-12-27 fix), so a non-match says nothing either way; it is not a
+    /// second classification path.
+    ///
+    /// First widening (2026-12-28, morning): added "an App-ID mention AND a quota-type word
+    /// (maximum/too many)" as a category, alongside the original "app id limit"/"application id limit" fixed
+    /// phrase, after finding a publicly reported wording ("You have registered too many App IDs...") that the
+    /// original two fixed phrases would miss.
+    ///
+    /// Second widening (2026-12-28, evening, 監督 instruction to verify against Apple's own documentation
+    /// where possible): re-checked every wording variant against primary/semi-primary sources via WebFetch
+    /// (eval/realistic21-20261227/WEEKLY-APP-ID-LIMIT-PRIMARY-SOURCE-CHECK-20261228.md has the full source
+    /// list and access dates). Found "Your maximum App ID limit has been reached" independently confirmed by
+    /// several sources and already matched by the existing "app id limit" phrase -- no gap there. But also
+    /// found a wording this function still missed: "You may only register 10 App IDs every 7 days" (cited as
+    /// Apple's own API error 3013 by docs.sidestore.io/docs/troubleshooting/error-codes, accessed 2026-12-28)
+    /// and "You cannot register more than 10 App IDs within a 7 day period" (a client tool's own wrapper
+    /// wording for the same condition) -- neither says "maximum", "too many", or "limit" at all. Added a third
+    /// category ("register" + "7 day" mentioned together) rather than two more fixed phrases, so a future
+    /// variant using either wording keeps matching without a fourth hardcoded string.
     public static func accountLimitLikely(rawLog: String) -> Bool {
         let lowered = rawLog.lowercased()
         let mentionsAppID = lowered.contains("app id") || lowered.contains("application id")
@@ -58,7 +71,8 @@ public enum PhysicalDeviceFailureClassifier {
         // network "rate limit" with no connection to the App-ID quota. "app id limit" as one contiguous phrase
         // is specific enough to keep as its own fixed case (the original 2026-12-27 phrasing).
         let mentionsQuotaWording = lowered.contains("maximum number of") || lowered.contains("too many")
-        return (mentionsAppID && mentionsQuotaWording)
+        let mentionsRegistrationWindow = lowered.contains("register") && lowered.contains("7 day")
+        return (mentionsAppID && (mentionsQuotaWording || mentionsRegistrationWindow))
             || lowered.contains("app id limit") || lowered.contains("application id limit")
     }
 }

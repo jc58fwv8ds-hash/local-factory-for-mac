@@ -38,17 +38,38 @@ struct PhysicalDeviceInstallLaunchRetryTests {
 
     /// 2026-12-28, eval/realistic21-20261227 (署名層の証拠固め): realistic21's 4 real
     /// `buildFailed(provisioningFailed)` failures left no captured raw log (the capture fix postdates them),
-    /// so there is no confirmed real-log text to test against. These fixtures use publicly reported Apple
-    /// error wording for the free-account weekly App-ID quota (not a log this project has actually captured)
-    /// specifically to pin that a second, differently worded real variant is not missed, and that genuinely
-    /// different provisioning failures are never misclassified as account-limit-likely.
-    @Test func accountLimitLikelyCatchesAPubliclyReportedWordingVariantTheOriginalTwoPhrasesWouldHaveMissed() {
+    /// so there is no confirmed real-log text to test against. These fixtures use a wording pattern for the
+    /// free-account weekly App-ID quota (not a log this project has actually captured) specifically to pin
+    /// that a second, differently worded variant is not missed, and that genuinely different provisioning
+    /// failures are never misclassified as account-limit-likely.
+    ///
+    /// Honest provenance note (2026-12-28 evening, re-checked against primary/semi-primary sources -- see
+    /// eval/realistic21-20261227/WEEKLY-APP-ID-LIMIT-PRIMARY-SOURCE-CHECK-20261228.md): this exact
+    /// "registered too many App IDs" phrasing could NOT be independently re-confirmed today against any
+    /// source found via web search -- every source found instead consistently reports "Your maximum App ID
+    /// limit has been reached" (already covered by the "app id limit" fixed phrase, see the test below) or
+    /// "You may only register 10 App IDs every 7 days" (covered by the new test below). This fixture is kept
+    /// as a plausible-but-unconfirmed wording check, not represented as a confirmed real Apple string.
+    @Test func accountLimitLikelyCatchesAnUnconfirmedButPlausibleWordingVariantTheOriginalTwoPhrasesWouldHaveMissed() {
         // "registered too many" never says "maximum" or "limit" at all -- the pre-2026-12-28 matcher
         // (maximum-number-of-app-id OR app-id-limit OR application-id-limit) would have missed this entirely.
         #expect(PhysicalDeviceFailureClassifier.accountLimitLikely(
             rawLog: "error: You have registered too many App IDs in the last 7 days. Try again later."))
         #expect(PhysicalDeviceFailureClassifier.accountLimitLikely(
             rawLog: "Too many Application IDs registered this week."))
+    }
+
+    /// 2026-12-28 evening: unlike the fixture above, this wording IS independently confirmed today --
+    /// docs.sidestore.io/docs/troubleshooting/error-codes (accessed 2026-12-28) attributes "You may only
+    /// register 10 App IDs every 7 days." to Apple's own developer-API error 3013 (distinguished there from
+    /// SideStore's own client-side wrapper error 1009, "You cannot register more than 10 App IDs within a 7
+    /// day period", also tested here since both are now real, found wordings). Neither says "maximum", "too
+    /// many", or "limit" -- the pre-this-fix matcher would have missed both.
+    @Test func accountLimitLikelyCatchesTheRegistrationWindowWordingConfirmedViaSideStoresDocumentedAppleErrorCode() {
+        #expect(PhysicalDeviceFailureClassifier.accountLimitLikely(
+            rawLog: "error: You may only register 10 App IDs every 7 days."))
+        #expect(PhysicalDeviceFailureClassifier.accountLimitLikely(
+            rawLog: "error: You cannot register more than 10 App IDs within a 7 day period."))
     }
 
     @Test func accountLimitLikelyNeverMisclassifiesADifferentRealProvisioningFailureAsTheAccountLimit() {
@@ -74,6 +95,14 @@ struct PhysicalDeviceInstallLaunchRetryTests {
         // must not, by themselves, look like the App-ID quota.
         #expect(!PhysicalDeviceFailureClassifier.accountLimitLikely(
             rawLog: "warning: API rate limit exceeded while fetching metadata.\nApp ID: local.harness.sample\nBuild succeeded with warnings."))
+    }
+
+    /// 2026-12-28 evening: the new "register" + "7 day" category (added alongside the mentionsAppID check)
+    /// must still require an App-ID mention -- a device re-registering, or an unrelated retry-after-7-days
+    /// note, must not by themselves look like the App-ID quota.
+    @Test func accountLimitLikelyDoesNotFirePurelyOnAnUnrelatedRegistrationOrSevenDayMention() {
+        #expect(!PhysicalDeviceFailureClassifier.accountLimitLikely(
+            rawLog: "Device registered successfully. If the build still fails, retry again in 7 days."))
     }
 
     @Test func aRetryableBuildFailureStopsEarlyOnceAKnownHumanActionIsNeeded() async {
