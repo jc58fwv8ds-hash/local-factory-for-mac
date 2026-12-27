@@ -1,0 +1,15 @@
+ShipmentTrackingというSwiftパッケージの配送ロジックに不具合があります。直してください。
+
+現状の不具合:
+- `RateCalculator.baseRate(for:)` は、壊れやすい(`isFragile`)荷物でも通常料金と同じで、追加料金が一切かかりません。
+- `RouteValidator.validate(item:carrier:)` は保険の対応状況を一切確認せず、常に承認してしまいます。
+- `ShipmentService.ship(item:carrier:)` は`RouteValidator`の判定を一切使わず、常に基本料金で受け付けてしまいます。
+
+直してほしい動き:
+
+1. `RateCalculator.baseRate(for:)` は、壊れやすい荷物には追加料金を上乗せしてください(通常料金より高くなること)。壊れやすくない荷物の料金は変更しないでください。
+2. `RateCalculator.requiresInsurance(for:)` は、壊れやすい荷物のときだけ`true`を返すようにしてください。
+3. `RouteValidator.validate(item:carrier:)` は、`RateCalculator.requiresInsurance(for:)`が`true`で、かつその配送業者(`carrier`)が保険に対応していない(`offersInsurance == false`)場合、`.rejected(reason: "保険未対応の配送業者です")`を返してください。それ以外は`.approved`を返してください。
+4. `ShipmentService.ship(item:carrier:)` は、まず`RouteValidator.validate(item:carrier:)`を呼んでください。却下(`.rejected`)なら、そのまま`.rejected(reason:)`として返し(荷物は受け付けない・料金も計算しない)、承認(`.approved`)なら`.accepted(totalCents: RateCalculator.baseRate(for:))`として受け付けてください。
+
+`Item`・`Carrier`・`ShipmentResult`・`ShipmentSummary`の定義や動きは変える必要はありません(壊さないでください)。

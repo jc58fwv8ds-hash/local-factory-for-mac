@@ -1,0 +1,15 @@
+LoanApprovalというSwiftパッケージの融資審査ロジックに不具合があります。直してください。
+
+現状の不具合:
+- `RiskScorer.tier(for:)` は、信用スコアが低い申込者でも常に`.standard`を返し、高リスクと判定されることがありません。
+- `ApprovalValidator.validate(applicant:lender:hasCosigner:)` は保証人(cosigner)の要否を一切確認せず、スコアの閾値だけで判定します。
+- `ApprovalService.apply(applicant:lender:hasCosigner:)` は`ApprovalValidator`の判定を一切使わず、常に`.accepted`を返してしまいます。
+
+直してほしい動き:
+
+1. `RiskScorer.tier(for:)` は、信用スコアが600未満の申込者には`.high`、600以上には`.standard`を返してください。
+2. `RiskScorer.requiresCosigner(for:)` は、`.high`リスクの申込者のときだけ`true`を返すようにしてください。
+3. `ApprovalValidator.validate(applicant:lender:hasCosigner:)` は、まず`RiskScorer.requiresCosigner(for:)`が`true`で`hasCosigner`が`false`の場合、`.rejected(reason: "保証人が必要です")`を返してください。それ以外の場合は、従来どおり`applicant.creditScore`が`lender.minScoreAllowed`未満なら`.rejected(reason: "スコア不足です")`、それ以外は`.approved`を返してください。
+4. `ApprovalService.apply(applicant:lender:hasCosigner:)` は、まず`ApprovalValidator.validate(applicant:lender:hasCosigner:)`を呼んでください。却下(`.rejected`)なら、そのまま`.declined(reason:)`として返し、承認(`.approved`)なら`.accepted`を返してください。
+
+`Applicant`・`Lender`・`ApprovalResult`・`ApprovalSummary`の定義や動きは変える必要はありません(壊さないでください)。
