@@ -247,7 +247,11 @@ public struct LocalPhysicalDeviceService: PhysicalDeviceProviding, Sendable {
         )
     }
 
-    private func prepare(rootPath: String, device: PhysicalAppleDevice, derivedDataURL: URL) async throws -> PreparedProject {
+    // Widened from private (2026-12-27, eval/realistic21-20261227): lets a test call prepare()+signedBuild()
+    // directly on a real scaffold with an existing, already-provisioned bundle ID, to verify the signing/build
+    // fix (5bfb0e7) end to end without ever reaching install -- nothing outside the module could reach it either
+    // way.
+    func prepare(rootPath: String, device: PhysicalAppleDevice, derivedDataURL: URL) async throws -> PreparedProject {
         try validateIdentifier(device.destinationIdentifier)
         let rootURL = URL(fileURLWithPath: rootPath).standardizedFileURL.resolvingSymlinksInPath()
         guard let container = locator.locate(rootPath: rootURL.path) else {
