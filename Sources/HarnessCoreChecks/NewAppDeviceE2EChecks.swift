@@ -61,14 +61,21 @@ enum NewAppDeviceE2EChecks {
         let deviceService = LocalPhysicalDeviceService()
         let devices = try await deviceService.listDevices()
         guard let device = devices.first else {
-            print("ℹ No physical iPhone detected (listDevices() returned none); stopping before device install.")
+            // No device is a missing precondition, not evidence the install/launch chain works -- must never
+            // read as a pass (2026-12-28, chappy実コード監査 P0).
+            let outcome = DeviceE2EOutcome.inconclusive(
+                reason: "No physical iPhone detected (listDevices() returned none); stopped before device install.")
+            print(outcome.summaryLine)
             return
         }
         print("✓ Found device: \(device.name) (\(device.modelName), iOS \(device.osVersion), \(device.connection.displayName))")
 
         let readiness = try await deviceService.inspect(rootPath: scaffold.rootPath, device: device)
         guard readiness.canRun else {
-            print("ℹ Device not ready for an automatic install: \(readiness.requirements.map(\.title).joined(separator: "、"))")
+            let outcome = DeviceE2EOutcome.inconclusive(
+                reason: "Device not ready for an automatic install: " +
+                    readiness.requirements.map(\.title).joined(separator: "、"))
+            print(outcome.summaryLine)
             return
         }
 
@@ -76,12 +83,26 @@ enum NewAppDeviceE2EChecks {
             let report = try await deviceService.run(rootPath: scaffold.rootPath, device: device) { stage in
                 print("… \(stage.displayName)")
             }
-            print("✓ Installed and launched \(report.productName) (\(report.bundleIdentifier)) on \(report.deviceName)")
-            if let profile = report.profile {
-                print("  signing profile: \(profile)")
-            }
+            // Install+launch succeeded; this check never taps the Ping button or reads the on-screen text, so
+            // the UI behavior itself (does Pong! actually appear) is explicitly out of this check's verified
+            // scope (2026-12-28, chappy実コード監査 P0) -- said here rather than left implicit.
+            let outcome = DeviceE2EOutcome.passed(
+                detail: "Installed and launched \(report.productName) (\(report.bundleIdentifier)) on " +
+                    "\(report.deviceName)\(report.profile.map { " [signing profile: \($0)]" } ?? ""). " +
+                    "Not verified by this check: the Ping→Pong UI behavior itself (no on-device tap/read).")
+            print(outcome.summaryLine)
         } catch {
-            print("ℹ Device run failed: \(error.localizedDescription) [\(error)] (project kept at \(scaffold.rootPath))")
+            // A real failure in signing/build/install/launch must FAIL (throw), not be swallowed into a
+            // printed note that still lets the process exit 0 (2026-12-28, chappy実コード監査 P0). The
+            // scratch project is about to be removed by this function's own `defer`, so it is copied out to a
+            // persistent location first -- the failure's description only claims a path that is actually there.
+            let preserved = FailureEvidencePreserver.preserve(
+                projectAt: URL(fileURLWithPath: scaffold.rootPath), reason: "\(error)")
+            let reason = "\(error.localizedDescription) [\(error)]" +
+                (preserved.map { " (project evidence kept at \($0.path))" } ?? " (project evidence could not be preserved)")
+            let outcome = DeviceE2EOutcome.failed(reason: reason)
+            print(outcome.summaryLine)
+            throw CheckFailure(description: outcome.summaryLine)
         }
     }
 }
