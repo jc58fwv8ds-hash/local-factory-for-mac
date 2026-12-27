@@ -1,11 +1,30 @@
 import Foundation
 import HarnessCore
 import HarnessExecution
+import TaskOrchestrator
 
 extension PracticalTaskRunner {
     // MARK: - Existing repository
 
     static func runRepoTask(arguments: [String]) async throws {
+        // Trailing key=value options (clarify=self|oracle[, clarifyReference=<path>]) are stripped
+        // before the positional-argument count check below, so a call with no options behaves
+        // exactly as before (eval/realistic25-20261227/CLARIFY-WIRING-AUDIT-20261227.md: the wiring
+        // must not change existing --practical-repo-task behavior when unused).
+        var positional = arguments
+        var clarifyOptions: [String: String] = [:]
+        while let last = positional.last, let eq = last.firstIndex(of: "="),
+              last[last.startIndex..<eq].range(of: #"^[a-zA-Z]+$"#, options: .regularExpression) != nil {
+            clarifyOptions[String(last[last.startIndex..<eq])] = String(last[last.index(after: eq)...])
+            positional.removeLast()
+        }
+        guard Set(clarifyOptions.keys).isSubset(of: ["clarify", "clarifyReference"]),
+              clarifyOptions["clarify"].map({ ["self", "oracle"].contains($0) }) ?? true,
+              (clarifyOptions["clarify"] == "oracle") == (clarifyOptions["clarifyReference"] != nil) else {
+            throw Failure.arguments(
+                "trailing options must be clarify=self|oracle, with clarifyReference=<path> required iff clarify=oracle")
+        }
+        let arguments = positional
         // 12 args = the two extra trailing ones are a holdout pair (source file, destination path
         // inside repoRoot): dropped in and re-verified only after the agent's own verification
         // already passed, mirroring --suite-task's holdout mechanism (SuiteTaskRunner.swift) for a
@@ -16,7 +35,8 @@ extension PracticalTaskRunner {
                 "--practical-repo-task <repoRoot> <instructionFile> <model> "
                     + "<evidenceDir> <verifyCommandsJSON> <allowedPrefixesCSV> "
                     + "<protectedCSV> [allowedExtensionsCSV] "
-                    + "[holdoutTestFile holdoutDestinationRelativePath]")
+                    + "[holdoutTestFile holdoutDestinationRelativePath] "
+                    + "[clarify=self|oracle] [clarifyReference=<path>]")
         }
         let root = URL(fileURLWithPath: arguments[2])
             .standardizedFileURL.resolvingSymlinksInPath()
@@ -74,6 +94,30 @@ extension PracticalTaskRunner {
             "allowedExtensions": allowedExtensions.sorted(),
             "protected": protected,
         ]
+        // Pre-build clarify pass (same two existing ClarifyStage modes used by --suite-task; no new
+        // logic). Omitting clarify= entirely leaves this instruction untouched, matching the
+        // pre-wiring behavior exactly (eval/realistic25-20261227/CLARIFY-WIRING-AUDIT-20261227.md).
+        var clarifiedInstruction = instruction
+        if let mode = clarifyOptions["clarify"] {
+            var reference: [String: String] = [:]
+            if mode == "oracle" {
+                struct Reference: Decodable { let reference: [String: String]; let rationale: String }
+                let decoded = try JSONDecoder().decode(
+                    Reference.self, from: Data(contentsOf: URL(fileURLWithPath: clarifyOptions["clarifyReference"]!)))
+                reference = decoded.reference
+                reference["(作者のメモ)"] = decoded.rationale
+            }
+            let sources = ClarifyQuestions.sources(in: root)
+            let files = Dictionary(uniqueKeysWithValues: sources.map { ($0.path, $0.content) })
+            let clarified = try await ClarifyStage.clarify(
+                objective: instruction, files: files, protected: protected, model: model,
+                mode: mode, reference: reference)
+            clarifiedInstruction = ClarifyQuestions.objective(instruction, with: clarified)
+            summary["clarify"] = [
+                "mode": mode,
+                "questions": clarified.map { ["q": $0.question, "a": $0.answer] },
+            ]
+        }
         let context = """
         これは既存リポジトリです。まず構造とREADME、関係するコードとテストを自分で読んでから編集してください。
         編集できるのは \(allowedPrefixes.joined(separator: "、")) 配下の \(allowedExtensions.sorted().map { ".\($0)" }.joined(separator: "、")) ファイルだけです。保護対象（\(protected.joined(separator: ", "))）は編集できません。
@@ -82,7 +126,7 @@ extension PracticalTaskRunner {
         do {
             let options = loopOptions()
             let loop = AgentLoop(
-                root: root, instruction: instruction, context: context, model: model,
+                root: root, instruction: clarifiedInstruction, context: context, model: model,
                 evidence: evidence, verifyCommands: verify,
                 policy: EditPolicy(
                     allowedPrefixes: allowedPrefixes,
