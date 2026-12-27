@@ -1,0 +1,6 @@
+◇ Test reReadingFromWordsAloneUpdatesTheStoredRun() started.
+✔ Test reReadingFromWordsAloneUpdatesTheStoredRun() passed after 0.427 seconds.
+◇ Test withoutAModelTheRunSaysSo() started.
+✔ Test withoutAModelTheRunSaysSo() passed after 0.290 seconds.
+✔ Suite AutopilotConsumptionTests passed after 62.683 seconds.
+✔ Test run with 1094 tests in 255 suites passed after 62.684 seconds.

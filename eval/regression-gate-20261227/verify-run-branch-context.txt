@@ -1,0 +1,3 @@
+current_head: 6efa290863b2d53c6f9c4c1f86e51f9d00c16dd6
+last_known_good_head: （なし）
+gate_paths: Sources/ Tests/ Package.swift Package.resolved

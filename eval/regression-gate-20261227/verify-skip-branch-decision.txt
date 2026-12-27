@@ -1,0 +1,3 @@
+branch: skip
+reason: Sources/ Tests/ Package.swift Package.resolved に差分なし（上記diff-against-last-known-good.txtで確認済み）
+previous_result: previous-state.jsonに記録済みの前回合格結果を参照
