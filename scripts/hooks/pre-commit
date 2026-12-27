@@ -1,0 +1,32 @@
+#!/bin/bash
+# Installed by scripts/install_hooks.sh into .git/hooks/pre-commit.
+#
+# 2026-12-28, self-audit recurrence (eval/coverage-audit-20261227/
+# SELF-AUDIT-REGRESSION-RECURRENCE-20261228.md): regression_gate.sh (d1d6ad1) was built
+# to stop re-running the full swift test suite when nothing in Sources/Tests/Package.*
+# changed, but it is opt-in -- a commit can still bypass it by running `swift test`
+# directly (or not at all). One recurrence was found after the gate existed. A gate that
+# can be skipped by habit is not decisive; this hook makes invoking it unconditional for
+# every commit instead of relying on remembering to call it.
+#
+# Always runs scripts/regression_gate.sh (which itself decides skip vs. run based on a
+# real diff against the last known-good HEAD -- this hook does not duplicate that logic,
+# only guarantees the gate is always consulted) and blocks the commit if it exits
+# non-zero (a real swift test failure, never a stale/skippable state).
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+if [ ! -x "scripts/regression_gate.sh" ]; then
+  echo "pre-commit: scripts/regression_gate.sh not found or not executable -- allowing commit without a gate check." >&2
+  exit 0
+fi
+
+EVIDENCE_DIR=".git/regression-gate-precommit"
+rm -rf "$EVIDENCE_DIR"
+if ! scripts/regression_gate.sh "$EVIDENCE_DIR"; then
+  echo "pre-commit: regression_gate.sh failed -- see $EVIDENCE_DIR for swift-test-output.log / check-architecture-output.log. Commit blocked." >&2
+  exit 1
+fi
+exit 0
