@@ -109,14 +109,21 @@ extension PracticalTaskRunner {
             }
             let sources = ClarifyQuestions.sources(in: root)
             let files = Dictionary(uniqueKeysWithValues: sources.map { ($0.path, $0.content) })
-            let clarified = try await ClarifyStage.clarify(
-                objective: instruction, files: files, protected: protected, model: model,
-                mode: mode, reference: reference)
-            clarifiedInstruction = ClarifyQuestions.objective(instruction, with: clarified)
-            summary["clarify"] = [
-                "mode": mode,
-                "questions": clarified.map { ["q": $0.question, "a": $0.answer] },
-            ]
+            // A transient model-call failure here (e.g. emptyResponse) must not crash the whole
+            // run before any evidence is written -- same precedent as SuiteTaskRunner.swift's
+            // clarifyError, which falls back to the unmodified instruction rather than throwing.
+            do {
+                let clarified = try await ClarifyStage.clarify(
+                    objective: instruction, files: files, protected: protected, model: model,
+                    mode: mode, reference: reference)
+                clarifiedInstruction = ClarifyQuestions.objective(instruction, with: clarified)
+                summary["clarify"] = [
+                    "mode": mode,
+                    "questions": clarified.map { ["q": $0.question, "a": $0.answer] },
+                ]
+            } catch {
+                summary["clarify"] = ["mode": mode, "error": String(describing: error)]
+            }
         }
         let context = """
         これは既存リポジトリです。まず構造とREADME、関係するコードとテストを自分で読んでから編集してください。
