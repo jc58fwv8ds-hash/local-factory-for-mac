@@ -20,25 +20,36 @@
 
 ## 対象プロジェクトの事前安全確認(本準備作業中に実施済み、内容変更なし)
 
-既存プロジェクト2件はいずれも**git管理されていなかった**(`WRITE-TARGET-PROCEDURE-20261228.md`の
-仕組み上、選択中のプロジェクトがそのまま書き込み先になるため、復旧手段の無い実フォルダへ直接
-変更が入るリスクがあった)。本準備作業中に、**ファイル内容を一切変更せず**、`git init`+baseline
-commitのみを実行し、独立した復旧手段(`git diff`・`git checkout`)を確保した:
+- `ShokubutsuMizuyariKanriSuru4`(git未管理だった): `git init`+baseline commit `a6d91bf`を
+  実行し、独立した復旧手段(`git diff`・`git checkout`)を確保した(`git status --short`が
+  空であることを確認済み)。
+- `14Translate`(`FourteenTranslate`): **既にgit管理されていた**が、着手前の`git status
+  --short`で**11ファイルに未コミットの変更が既にあった**(過去のHarnessとの作業の続きと
+  推測)。これを一切内容を変えずにbaseline commit `4e7d48b`として保存した(discardしていない)。
 
-- `/Users/yuta/Library/Application Support/Harness/Projects/ShokubutsuMizuyariKanriSuru4`:
-  baseline commit `a6d91bf`
-- `/Users/yuta/Tools/PersonalMemory`: baseline commit `9a0258a`
+(`PersonalMemory`に`git init`+baseline commit `9a0258a`を実行していたが、下記の訂正により
+対象から外れた——この操作自体は内容変更を伴わないため、実害なくそのまま残している。)
 
-(どちらも`git status --short`が空であることを確認済み——ベースラインコミット後に未コミットの
-変更は残っていない。)
-
-## 訂正: 当初候補だった`mojisu`/`mojisu2`はフォルダが実在しない
+## 訂正1: 当初候補だった`mojisu`/`mojisu2`はフォルダが実在しない
 
 監督への確認で候補に挙がった`mojisu`/`mojisu2`(`workspace.json`記載のパス
 `/Users/yuta/Projects/mojisu-src`・`mojisu-src2`)は、**該当フォルダが現在ディスク上に存在しない**
-(`/Users/yuta/Projects`自体は空)——Harnessのライブラリに残った古い参照と推測される。このため
-既存プロジェクト対象は**ShokubutsuMizuyariKanriSuru4・PersonalMemory の2件**に差し替えた
+(`/Users/yuta/Projects`自体は空)——Harnessのライブラリに残った古い参照と推測される。
+
+## 訂正2: `PersonalMemory`は2026-12-25に閉じた仕事のため除外、`14Translate`に差し替え
+
+ユーザー確認により、`PersonalMemory`は2026-12-25に不要として閉じた仕事のため対象から除外した。
+既存プロジェクト対象は**ShokubutsuMizuyariKanriSuru4・14Translate の2件**に確定した
 (詳細は`TASKS.md`参照)。
+
+## 5件の題材(ユーザー確定版)
+
+1. 植物メモ改修(ShokubutsuMizuyariKanriSuru4、既存の実改修)
+2. 実在既存プロジェクト改修(14Translate、既存の実改修)
+3. 懸賞応募記録アプリ(新規)
+4. ヴォコーダーアプリ(新規、GarageBand等のDAWと連携可能なソフトシンセ、microKORG/Korg VC-10
+   資料を参考に——**資料の文章・図版はそのまま複製しない**、`TASKS.md`・`CRITERIA.md`参照)
+5. メルカリ出品・発送管理アプリ(新規)
 
 ## 既存指標との分離
 

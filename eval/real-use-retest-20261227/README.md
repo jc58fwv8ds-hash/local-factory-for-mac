@@ -33,21 +33,21 @@
 同じコミットで普段使い版`outputs/Harness-manual-main-ba5469d.app`を再ビルド済み。** 以後はこれを
 主候補として使う(`scripts/package_release.sh`は使っていない)。
 
-1. **(推奨)** `outputs/Harness-manual-main-ba5469d.app`を起動する。由来は`main`/
-   `harness-remote-phase2`の共通HEAD `ba5469d`(2026-12-28ビルド)。`OrchestratedRunSettings.
-   checkout(containing:)`に実際にこの`.app`の実行体パスを渡し、checkoutルート
-   (`/Users/yuta/Tools/local-factory-for-mac`)が正しく返ることを確認済み(一時テストで直接
-   呼び出し、復元・未コミット——`MAIN-AND-DAILY-USE-REFLECTION-20261228.md`参照)。**これは
-   検出ロジックの確認であり、実際に起動してUIが動作することの確認ではない**(本セッションの
-   標準制約によりHarness.app自体は起動していない)——起動確認はユーザー/Eden側で初めて行う
-   ことになる。
+1. **(実施済み)** `outputs/Harness-manual-main-ba5469d.app`は2026-12-28に実際に起動し
+   (PID 91191、稼働継続中)、`instructions/01〜03`のパイロットを完了・**両方とも合格**した
+   (`eval/real-use-retest-20261227/records/20261228-01.md`・`20261228-02.md`、commit
+   `2b59301`)。起動直後は`Harness_HarnessApp.bundle`(SwiftPM生成リソース)の同梱漏れで
+   2回クラッシュしたが修正済み(`eval/coverage-audit-20261227/DAILY-USE-APP-CRASH-FIX-AND-GUI-ACCESS-BLOCKER-20261228.md`)。
+   `OrchestratedRunSettings.checkout(containing:)`の検出ロジックも実ファイルで確認済み
+   (`MAIN-AND-DAILY-USE-REFLECTION-20261228.md`)。
 2. 主checkoutの`./.build/debug/Harness`を裸の実行体としてそのまま起動する代替も引き続き有効
-   (同じくcheckout自動検出が働く構造)。
+   (同じくcheckout自動検出が働く構造、こちらは今回未使用)。
 3. 過去の検証用ビルド(`outputs/Harness-manual-harness-remote-phase2-e7a0b9b.app`・
    `outputs/Harness-manual-origin-main-d1d6ad1.app`)は上書きせず残っているが、**いずれも
-   `ba5469d`より古く、その後の一連の修正(preflight・P0・偽成功/誤分類修正3件等)を含まない**
-   ため、今回のパイロットでは使わないこと。
+   `ba5469d`より古く、その後の一連の修正(preflight・P0・偽成功/誤分類修正3件等、および
+   起動クラッシュ修正)を含まない**ため、使わないこと。
 4. ユーザー側で`scripts/package_release.sh`を実行し、正式な新規パッケージを作る経路も
    引き続き有効(署名済みの配布可能な版が要る場合)。
 
-いずれかで起動した後、`CHECKLIST.md`に沿って`instructions/01`から順に実行する。
+パイロットの正確な書き込み先の決まり方は`WRITE-TARGET-PROCEDURE-20261228.md`参照
+(`/tmp`はファイル選択ダイアログで選べず、実際には`~/trial-notes-20261228-01`・`02`を使った)。
