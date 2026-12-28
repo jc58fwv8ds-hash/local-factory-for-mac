@@ -73,7 +73,7 @@ extension WorkspaceStore {
     var chatCodeChangeContext: (service: any OrchestratedEditing, root: String, model: ModelSelection)? {
         guard workspaceMode == .code, let service = chatOrchestratorOverride ?? OrchestratedRunSettings().service,
               let root = library.selectedRecord?.sourceLocation,
-              FileManager.default.fileExists(atPath: URL(fileURLWithPath: root).appendingPathComponent("Package.swift").path),
+              OrchestratedRunSettings.isSwiftPackage(rootPath: root),
               let model = (project.selectedModel ?? WorkspaceStore.automaticModel), model.runtime == .ollama || model.runtime == .backburner else { return nil }
         return (service, root, model)
     }

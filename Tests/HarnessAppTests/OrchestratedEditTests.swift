@@ -120,6 +120,40 @@ struct OrchestratedEditTests {
         #expect(try String(contentsOf: root.appendingPathComponent("Sources/Meter/Meter.swift"), encoding: .utf8) == Self.source)
     }
 
+    /// 2026-12-28 (chappy実コード監査, 実制作1件目 -- a real Xcode project with no Package.swift hit
+    /// `OrchestratedEditError.notSwiftPackage` and stopped with no proposal, because `askAI()` used to call the
+    /// orchestrator unconditionally whenever one was configured, with no check that the project actually is a
+    /// Swift Package). This project deliberately has no `Package.swift` -- the orchestrator being available must
+    /// not stop the edit; it must fall back to the same legacy direct-inference path used when no orchestrator
+    /// is configured at all.
+    func nonSwiftPackageProject() throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("b4-xcode-like-\(UUID().uuidString)")
+        let fileURL = root.appendingPathComponent("Sources/Meter/Meter.swift")
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Self.source.write(to: fileURL, atomically: true, encoding: .utf8)
+        return root.resolvingSymlinksInPath()
+    }
+
+    @Test func aNonSwiftPackageProjectFallsBackToTheLegacyPathInsteadOfStoppingWhenAnOrchestratorIsAvailable() async throws {
+        let root = try nonSwiftPackageProject()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let editor = ProjectFileEditor()
+        let legacy = CountingInference(response: #"{"content":"public struct Meter { public init() {} }\n"}"#)
+        let fake = FakeOrchestrator(content: "should never be used")
+        let session = FileChangeSession(rootPath: root.path, model: model, editor: editor,
+            gitCheckpointProvider: GitCheckpointService(fileEditor: editor), inferenceProvider: legacy,
+            validationProvider: LocalProjectValidationService(), orchestrator: fake) { _ in }
+        await session.loadFiles()
+        await session.select("Sources/Meter/Meter.swift")
+        session.aiInstruction = Self.objective
+        session.askAI()
+        await session.generationTask?.value
+        #expect(session.proposal != nil, "\(session.errorMessage ?? "")")
+        #expect(await fake.calls == [], "the orchestrator must never be called for a non-Swift-Package project")
+        #expect(await legacy.count > 0, "the legacy direct-inference path must run instead")
+        #expect(session.orchestratedOutcome == nil)
+    }
+
     func multiFileSession(_ root: URL, extra: [OrchestratedFileChange]) async -> FileChangeSession {
         let editor = ProjectFileEditor()
         let fake = FakeOrchestrator(content: Self.source.replacingOccurrences(of: "return v", with: "return min(v, 10)"), extra: extra)

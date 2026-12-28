@@ -46,6 +46,8 @@ PersonalMemory(`/Users/yuta/Tools/PersonalMemory`)は、2026-12-25に不要と�
 
 ### 4. ヴォコーダーアプリの新規制作
 
+- **対象プラットフォーム(確定、`~/factory-task1-fix.md`)**: **Macアプリ**(GarageBand等のDAWと
+  連携できる必要があるため)。
 - **依頼文の骨子(確定)**: GarageBand等のDAWと連携可能なソフトシンセ。資料として
   microKORGサービスマニュアル・Korg VC-10資料・`synthxl.com/korg-vc-10/`を参照し、UIと音を
   作り込む。**資料の文章や図版はそのまま複製しない**(`CRITERIA.md`のタスク4専用基準で判定)。

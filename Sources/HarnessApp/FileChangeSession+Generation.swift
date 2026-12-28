@@ -18,7 +18,8 @@ extension FileChangeSession {
         let creationPath = newFileRelativePath.trimmingCharacters(in: .whitespacesAndNewlines)
         let existingDocument = document
         let createsFile = isCreatingNewFile
-        if let orchestrator, !createsFile, let doc = existingDocument {
+        if let orchestrator, !createsFile, let doc = existingDocument,
+           OrchestratedRunSettings.isSwiftPackage(rootPath: rootPath) {
             return askOrchestrator(orchestrator, document: doc, instruction: instruction, model: model)
         }
         isGenerating = true

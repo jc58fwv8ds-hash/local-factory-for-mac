@@ -39,6 +39,20 @@ struct OrchestratedRunSettings {
         return nil
     }
 
+    /// True when `rootPath` is a Swift Package (has `Package.swift`) -- the only project system the orchestrated
+    /// run's isolated staging/build/test pipeline (IsolatedPackageExecution) currently knows how to verify.
+    /// 2026-12-28 (chappy実コード監査, 実制作1件目): `FileChangeSession.askAI()` used to call the orchestrator
+    /// unconditionally whenever one was available, with no such check -- for an Xcode project (.xcodeproj, no
+    /// Package.swift) this reached `OrchestratedEditService.proposeEdit`'s own `.notSwiftPackage` guard and
+    /// stopped with no proposal at all, instead of falling back to the already-working legacy direct-inference
+    /// path (the same one used before the orchestrator existed, and the one `chatCodeChangeContext` already
+    /// checks this exact condition to fall back to). Shared here so both call sites use one generic rule
+    /// ("use the orchestrator only where it actually applies") instead of duplicating the check -- or, worse,
+    /// one of them drifting out of sync with the other.
+    static func isSwiftPackage(rootPath: String) -> Bool {
+        FileManager.default.fileExists(atPath: URL(fileURLWithPath: rootPath).appendingPathComponent("Package.swift").path)
+    }
+
     /// Nil unless the flag is on and the candidate has the built supervisor helper isolation requires.
     var service: (any OrchestratedEditing)? {
         guard enabled, let candidatePath else { return nil }
