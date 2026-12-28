@@ -1,70 +1,67 @@
-# 5件の内訳(2026-12-28(月)、ユーザー確定版)
+# 5件の内訳(2026-12-28(月)、確定版 — `~/factory-real-production-5.md`反映)
 
-割合: 既存2件+新規3件(ユーザー承認済み)。依頼文の正確な文面(自然な書式)は実行時に決める——
-ここに書くのは確定した**対象・題材**であり、一字一句の指示文そのものではない。
+割合: 既存プロジェクトの実改修3件(1・2・5)+新規小アプリ制作2件(3・4)。依頼文も含めて
+ユーザー確定済み。
 
-## 訂正: PersonalMemoryを対象から除外
+## 訂正1: PersonalMemoryを対象から除外
 
 PersonalMemory(`/Users/yuta/Tools/PersonalMemory`)は、2026-12-25に不要として閉じた仕事のため
-対象から除外した(ユーザー確認)。本準備作業中に行った`git init`+baseline commit(`9a0258a`)は
-内容変更を伴わない安全な操作であり、そのまま残している(実害なし、他の用途でも使える状態)。
+対象から除外(ユーザー確認)。本準備作業中に行った`git init`+baseline commit(`9a0258a`)は
+内容変更を伴わない安全な操作であり、そのまま残している(実害なし)。
 
-## 既存プロジェクトの実改修(2件)
+## 訂正2: `mojisu`/`mojisu2`は実在せず対象外
 
-### 1. 植物メモ改修 — ShokubutsuMizuyariKanriSuru4(植物の水やり管理アプリ、実物)
+`workspace.json`記載のパス(`/Users/yuta/Projects/mojisu-src`・`mojisu-src2`)は、該当フォルダが
+現在ディスク上に存在しない(`/Users/yuta/Projects`自体は空)——対象外のまま。
+
+## 訂正3: 5件目は「メルカリ出品・発送管理アプリ」から「14Translateの改修」へ差し替え
+
+`~/factory-real-production-5.md`により、5件目は新規アプリではなく**14Translateの2件目の実改修**
+に確定した。これにより、既存プロジェクト実改修が3件(1・2・5)、新規小アプリ制作が2件(3・4)
+という内訳になる。
+
+## 既存プロジェクトの実改修(3件)
+
+### 1. 植物の水やり管理アプリ(ShokubutsuMizuyariKanriSuru4)の改修
 
 - 場所: `/Users/yuta/Library/Application Support/Harness/Projects/ShokubutsuMizuyariKanriSuru4`
-- 対象: iPhone、SwiftData使用。`ContentView.swift`(一覧・追加・削除)・`Plant`モデル
-  (`lastWatered`・`daysLeft`等)・`DesignSystem.swift`・`RemoteSession.swift`/`RemoteProtocol.swift`
-  で構成。
 - 安全確認: `git init`+baseline commit `a6d91bf`実施済み(内容変更なし)。
-- 題材: 植物メモ(水やり記録・ピン留め等)の改修。正確な依頼文は実行時に決定。
+- **依頼文(確定)**: 「メモを植物ごとに書けるようにし、一覧にも出て、アプリを閉じても残る
+  ようにする。」
 
-### 2. 実在既存プロジェクト改修 — 14Translate(リアルタイム翻訳アプリ、実物)
+### 2. 14Translate の実改修(1件目)
 
 - 場所: `/Users/yuta/Library/Application Support/Harness/Projects/FourteenTranslate`
-- 対象: iPhone。音声認識(`SpeechListener.swift`)・翻訳(`PlamoTranslator.swift`・
-  `TranslationController.swift`)・画面(`TranslationScreen.swift`・`TranscriptListView.swift`)・
-  俗語辞書(`SlangGlossary.swift`)等で構成。**既にgit管理されていた**(`.git`あり、他2候補
-  (`mojisu`/`mojisu2`は実在せず、`PersonalMemory`は除外)と違い新規の`git init`は不要)。
-- **安全確認で判明した重要事項**: 着手前の`git status --short`で**11ファイルに未コミットの
-  変更が既にあった**(過去のHarnessとの作業の続き、`git log`の"Factory: ..."という一連の
-  コミットメッセージと同じ由来と推測される)。これを**一切内容を変えずに**baseline commit
-  `4e7d48b`として保存し、作業開始前の状態を確定させた(discardしていない——既存の未コミット
-  作業を失わせないよう、commitという可逆な形で確保した)。
-- 題材: 実在既存プロジェクトの改修。正確な依頼文は実行時に決定。
+- 安全確認: 既にgit管理下にあったが、着手前に11ファイルの未コミット変更があったため、内容を
+  変えずbaseline commit `4e7d48b`として保存(discardしていない)。
+- 依頼文: 「14Translate の実改修」——具体的な直したい点は実行時にユーザー自身が自然な書式で
+  決める(`~/factory-real-production-5.md`では題材のみ確定、文面は未確定)。
 
-## 新規小アプリ制作(3件)
+## 新規小アプリ制作(2件)
 
-Harnessの「新規プロジェクト」から立ち上げる。題材はユーザー確定済み、具体的な依頼文の文面
-(普段どおりの自然な書式)は実行時に決める。
+### 3. 懸賞応募記録アプリの新規制作
 
-### 3. 懸賞応募記録アプリ(新規)
+- **依頼文の骨子(確定)**: 応募日・締切・当選を記録できる懸賞応募記録アプリ。正確な自然文は
+  実行時に決める。
 
-応募した懸賞(応募日・応募先・賞品・当落等)を記録・管理する小アプリ。
+### 4. ヴォコーダーアプリの新規制作
 
-### 4. ヴォコーダーアプリ(新規、資料参照あり)
-
-GarageBand等のDAWと連携可能なソフトシンセ(ヴォコーダー)。**参照資料**: microKORGの
-サービスマニュアル、Korg VC-10関連資料、`synthxl.com/korg-vc-10/`。
-
-**重要な制約(資料の扱い)**: これらの資料の**文章や図版をそのまま複製しない**。UIの見た目・
-音の特性・仕様の**参考**として使うにとどめ、著作権のある文章・図をコード内コメントやアセットに
-転記しない。実行時の依頼文自体にもこの制約を明記すること(例:「microKORGやKorg VC-10を参考に
-UIと音を作り込んでほしいが、資料の文章や画像はそのまま使わないで」)。
-
-### 5. メルカリ出品・発送管理アプリ(新規)
-
-メルカリでの出品(商品名・価格・出品日等)と発送(発送日・配送方法・追跡番号等)を記録・管理する
-小アプリ。
+- **依頼文の骨子(確定)**: GarageBand等のDAWと連携可能なソフトシンセ。資料として
+  microKORGサービスマニュアル・Korg VC-10資料・`synthxl.com/korg-vc-10/`を参照し、UIと音を
+  作り込む。**資料の文章や図版はそのまま複製しない**(`CRITERIA.md`のタスク4専用基準で判定)。
 
 ### 新規作成時の共通手順
 
-新規プロジェクトは作成直後にgitが自動初期化されない(`Sources/HarnessApp/*.swift`・
-`Sources/HarnessCore/*.swift`に`git init`の呼び出しが無いことを確認済み)——`CHECKLIST.md`の
-手順どおり、作成直後にgit初期化+baseline commitを行ってから依頼を進めること。
+新規プロジェクトは作成直後にgitが自動初期化されない——`CHECKLIST.md`の手順どおり、作成直後に
+git初期化+baseline commitを行ってから依頼を進めること。
+
+## 5. 14Translate の改修(2件目)
+
+- 場所: 同上(`FourteenTranslate`)。
+- 安全確認: 1件目(項目2)の実施後、その時点のgit HEADを新たな基準として、2件目開始前にも
+  `git status --short`が空であることを確認してから進めること。
+- 依頼文: 具体的な内容は実行時にユーザー自身が決める。
 
 ## 判定基準・記録
 
-`CRITERIA.md`・`records/`参照。4(ヴォコーダー)は、上記の資料複製禁止の制約も判定に含める
-(`CRITERIA.md`に追記済み)。
+`CRITERIA.md`・`records/`参照。4(ヴォコーダー)は資料複製禁止の制約も判定に含める。
