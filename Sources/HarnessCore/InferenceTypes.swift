@@ -79,6 +79,15 @@ public enum InferenceError: LocalizedError, Equatable, Sendable {
     case serverError(statusCode: Int, message: String)
     case connectionFailed(RuntimeKind, String)
     case emptyResponse
+    /// 2026-12-28 (realistic5件実制作1件目、見た目はemptyResponseと区別できなかった反復停止の原因調査):
+    /// an OpenAI-compatible reasoning template (Qwen4 with `reasoning_effort`) streamed its whole chain-of-
+    /// thought on the separate `reasoning_content` delta field and hit `maximumOutputTokens` before `content`
+    /// ever got a single token -- confirmed by a direct diagnostic call to the live rem5 server
+    /// (finish_reason:"length", zero content, reasoning_content present on every chunk). Indistinguishable from
+    /// `.emptyResponse` to a caller reading only `content`, but the cause and the fix differ: this is a
+    /// thinking-budget exhaustion, not a broken/empty server reply, so `LocalInferenceService` retries once with
+    /// thinking fully disabled instead of surfacing this to the caller at all (see its own comment).
+    case reasoningExhaustedBudget
     case repeatedResponse
     case unchangedRephrase
     case responseSentenceCount(expected: Int, actual: Int)
@@ -102,6 +111,8 @@ public enum InferenceError: LocalizedError, Equatable, Sendable {
             "\(runtime.rawValue)へ接続できませんでした。サーバーを起動してください。\(detail)"
         case .emptyResponse:
             "AIモデルから本文を受け取れませんでした。"
+        case .reasoningExhaustedBudget:
+            "AIモデルが考える処理だけで出力上限に達し、本文が出ませんでした(考える処理を減らして再試行します)。"
         case .repeatedResponse:
             "考え直しても前と同じ返答だったため、新しい提案として保存していません。次に具体化したい点をひとつ教えてね。"
         case .unchangedRephrase:

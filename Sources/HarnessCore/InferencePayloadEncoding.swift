@@ -3,7 +3,8 @@ import Foundation
 public enum InferencePayloadEncoder {
     /// `schemaInPrompt`: see the OpenAI-compatible case.
     public static func body(for request: InferenceRequest,
-                            schemaInPrompt: Bool = ProcessInfo.processInfo.environment["HARNESS_OPENAI_SCHEMA_IN_PROMPT"] == "1") throws -> Data {
+                            schemaInPrompt: Bool = ProcessInfo.processInfo.environment["HARNESS_OPENAI_SCHEMA_IN_PROMPT"] == "1",
+                            disableThinking: Bool = false) throws -> Data {
         guard VisualAttachmentPolicy.validationError(
             for: request.images.map(\.descriptor)
         ) == nil else {
@@ -40,7 +41,8 @@ public enum InferencePayloadEncoder {
                     temperature: temperature,
                     stream: true,
                     maxTokens: request.maximumOutputTokens,
-                    responseFormat: schemaInPrompt || schema == nil ? nil : OpenAIResponseFormat()
+                    responseFormat: schemaInPrompt || schema == nil ? nil : OpenAIResponseFormat(),
+                    chatTemplateKwargs: disableThinking ? .thinkingDisabled : .reasoningLow
                 ),
                 schema: schema
             )
@@ -145,7 +147,7 @@ private struct OpenAIInferencePayload: Encodable {
     let stream: Bool
     let maxTokens: Int
     let responseFormat: OpenAIResponseFormat?
-    let chatTemplateKwargs = ChatTemplateKwargs()
+    let chatTemplateKwargs: ChatTemplateKwargs
 
     enum CodingKeys: String, CodingKey {
         case model, messages, temperature, stream
@@ -164,14 +166,24 @@ private struct OpenAIInferencePayload: Encodable {
 /// the `reasoning_effort` field being added (2026-12-26) until this fix, including the realistic17 production
 /// batch (all 10 tasks: `ENVIRONMENT_INVALID`/`noGeneration`, since the server never returns a body to read from).
 /// `enable_thinking: false` alone fully silences Qwen4's reasoning (0 chars); `reasoning_effort: "low"` alone
-/// only reduces it (confirmed ~44-276 chars on short/medium prompts, well within health-probe and task budgets)
-/// — an accepted, measured trade-off to keep one field that both model families' templates accept together.
+/// only reduces it (confirmed ~44-276 chars on short/medium prompts, well within health-probe and task budgets,
+/// but 2026-12-28: a large/complex real-project prompt can push reasoning past the whole output budget even at
+/// "low" -- confirmed live against the rem5 server, `finish_reason:"length"` with zero `content` ever streamed.
+/// `LocalInferenceService` retries exactly once with `.thinkingDisabled` when that specific failure is detected,
+/// rather than changing this default for every call -- the default stays the measured, accepted trade-off above).
 private struct ChatTemplateKwargs: Encodable {
-    let reasoningEffort = "low"
+    let reasoningEffort: String?
+    let enableThinking: Bool?
 
     enum CodingKeys: String, CodingKey {
         case reasoningEffort = "reasoning_effort"
+        case enableThinking = "enable_thinking"
     }
+
+    static let reasoningLow = ChatTemplateKwargs(reasoningEffort: "low", enableThinking: nil)
+    /// 2026-12-28: used only by LocalInferenceService's one-time retry after a confirmed reasoning-budget
+    /// exhaustion -- never sent alongside `reasoning_effort` (the Jinja conflict above).
+    static let thinkingDisabled = ChatTemplateKwargs(reasoningEffort: nil, enableThinking: false)
 }
 
 private struct OpenAIMessage: Encodable {

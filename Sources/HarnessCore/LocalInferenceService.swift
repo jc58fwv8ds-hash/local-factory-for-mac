@@ -4,10 +4,35 @@ public actor LocalInferenceService: ModelInferenceProvider {
     public init() {}
 
     public func events(for request: InferenceRequest) async -> AsyncThrowingStream<String, Error> {
-        do {
-            return Self.events(sending: try Self.makeURLRequest(for: request), runtime: request.runtime)
-        } catch {
-            return AsyncThrowingStream { $0.finish(throwing: error) }
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let urlRequest = try Self.makeURLRequest(for: request)
+                    for try await piece in Self.events(sending: urlRequest, runtime: request.runtime) {
+                        continuation.yield(piece)
+                    }
+                    continuation.finish()
+                } catch InferenceError.reasoningExhaustedBudget {
+                    // One generic, transparent retry (2026-12-28, see InferenceError.reasoningExhaustedBudget's
+                    // own comment): this error only fires when attempt 1 yielded zero content to the caller
+                    // (the whole output budget went to the model's own reasoning channel), so nothing needs to
+                    // be rolled back here -- the retry's stream is simply forwarded in its place. Disabling
+                    // thinking entirely frees the full budget for the actual answer. Applies to any caller
+                    // (chat, the orchestrated code-edit run, the CLI) with no caller-side change needed.
+                    do {
+                        let retryRequest = try Self.makeURLRequest(for: request, disableThinking: true)
+                        for try await piece in Self.events(sending: retryRequest, runtime: request.runtime) {
+                            continuation.yield(piece)
+                        }
+                        continuation.finish()
+                    } catch {
+                        continuation.finish(throwing: error)
+                    }
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { @Sendable _ in task.cancel() }
         }
     }
 
@@ -33,17 +58,22 @@ public actor LocalInferenceService: ModelInferenceProvider {
                     }
 
                     var receivedContent = false
+                    var receivedReasoning = false
                     for try await line in bytes.lines {
                         try Task.checkCancellation()
                         let content = try Self.content(from: line, runtime: runtime)
                         if let content, !content.isEmpty {
                             receivedContent = true
                             continuation.yield(content)
+                        } else if (runtime == .lmStudio || runtime == .backburner), InferenceStreamParser.openAICarriesReasoning(line) {
+                            receivedReasoning = true
                         }
                     }
 
                     try Task.checkCancellation()
-                    guard receivedContent else { throw InferenceError.emptyResponse }
+                    guard receivedContent else {
+                        throw receivedReasoning ? InferenceError.reasoningExhaustedBudget : InferenceError.emptyResponse
+                    }
                     continuation.finish()
                 } catch is CancellationError {
                     continuation.finish(throwing: CancellationError())
@@ -84,9 +114,9 @@ public actor LocalInferenceService: ModelInferenceProvider {
     public static let rem5ChatURL = "http://127.0.0.1:8088/v1/chat/completions"
     public static let rem5Prefix = "rem5:"
 
-    private static func makeURLRequest(for request: InferenceRequest) throws -> URLRequest {
+    private static func makeURLRequest(for request: InferenceRequest, disableThinking: Bool = false) throws -> URLRequest {
         let resolved: URL
-        let body = try InferencePayloadEncoder.body(for: request)
+        let body = try InferencePayloadEncoder.body(for: request, disableThinking: disableThinking)
 
         switch request.runtime {
         case .ollama:
