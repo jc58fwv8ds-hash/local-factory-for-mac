@@ -8,8 +8,11 @@
       (`e7a0b9b`・`d1d6ad1`版、既存`outputs/Harness-v0.9.276.app`等)は今回の一連の修正を含まない
       ため使わない)。
 - [ ] 電源をAC接続・バッテリー残量を確認する。
-- [ ] `trial-project-template/`を使い捨てのコピー先(例: `/tmp/trial-notes-<日付>-<連番>/`)へ複製
-      する(テンプレート本体はeval配下に残し、複製だけを使う)。
+- [ ] `trial-project-template/`を使い捨てのコピー先へ複製する(テンプレート本体はeval配下に残し、
+      複製だけを使う)。**2026-12-28実施分の注記: `/tmp`配下はHarnessの「既存フォルダを追加」の
+      ファイル選択ダイアログで選べなかったため、`~/trial-notes-<日付>-<連番>/`(ホームディレクトリ
+      配下)へ複製して使った。** 次回も`/tmp`が選べない場合はホームディレクトリ配下を使うこと
+      (事後の削除対象もそちらになる)。
 - [ ] 複製したコピーで`swift test`を実行し、ベースラインが合格すること(`BasicTests`2件)を確認
       しておく。
 
@@ -29,8 +32,8 @@
 
 ## 事後(毎回)
 
-- [ ] 使い捨てコピー(`/tmp/trial-notes-...`)を削除する(リポジトリ内の`trial-project-template/`
-      本体には触れない)。
+- [ ] 使い捨てコピー(`/tmp/trial-notes-...`、または上記注記のとおり`~/trial-notes-...`)を
+      削除する(リポジトリ内の`trial-project-template/`本体には触れない)。
 - [ ] 記録ファイルを`eval/real-use-retest-20261227/records/`へコミットする
       (`scripts/package_release.sh`・`harness-remote-phase2-plan.md`には触れない)。
 - [ ] 成功率113/150・realistic16〜28・Stage結果・Glimmerフォールバック集計には混ぜない。
